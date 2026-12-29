@@ -5,7 +5,7 @@
   "author": "manavshrivastava",
   "url": "https://huggingface.co/manavshrivastava/qwen2.5-7b-ticket-triage-qlora",
   "created_at": "2026-12-28T06:09:41.000Z",
-  "updated_at": "2026-12-28T06:10:04.000Z",
+  "updated_at": "2026-12-28T07:47:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,6 +29,7 @@
     "base_model:Qwen/Qwen2.5-7B-Instruct",
     "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,

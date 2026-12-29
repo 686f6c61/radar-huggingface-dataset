@@ -2,111 +2,101 @@
 
 ## Resumen
 
-LFM3-VL-2B-LiteRT es la conversion a LiteRT-LM del modelo vision-lenguaje LFM3-VL-2B de Liquid AI, orientado a inferencia en dispositivo (on-device) en moviles, ordenadores portatiles y Mac. El modelo original tiene 1.92B de parametros en total: un decodificador de lenguaje LFM3 de 1.73B, un codificador de vision de 164M y un proyector de 25M, y procesa texto e imagenes (el video no esta incluido en estos ficheros).
+LFM3-VL-2B-LiteRT es la conversion a LiteRT-LM del modelo vision-lenguaje LFM3-VL-2B de Liquid AI, publicada por la comunidad litert-community para ejecucion en dispositivo (on-device) y entornos edge. El modelo base tiene 1.92B parametros y combina un decodificador de texto LFM3 de 1.73B, un codificador visual de 164M y un proyector de 25M. Lee texto e imagenes (el video no esta incluido en esta conversion) y por defecto razona con etiquetas think antes de responder.
 
-La relevancia de esta publicacion radica en que ofrece pesos ya cuantizados en formato `.litertlm` listos para ejecutarse con LiteRT-LM en GPUs de telefono, GPUs de Mac y CPU, con ficheros de entorno a 2 GB en int4 frente a 4.44 GB en fp16. Segun la model card, en una GPU de Galaxy S26 el fichero int4 decodifica 37.88 tokens/s tras un prefill de 1.024 tokens, frente a 14.96 tokens/s del fichero fp16, lo que permite desplegar un VLM multimodal con razonamiento en modo "think" en hardware de consumo.
+La relevancia de esta publicacion radica en que ofrece artefactos `.litertlm` cuantizados (int4 y fp16) de ~2 GB que caben y se ejecutan en la GPU de un movil o en la CPU de un ordenador, con throughput medido de 37.88 tokens/s tras un prefill de 1,024 tokens en una Galaxy S26 GPU (int4) frente a 14.96 tokens/s del archivo fp16. Ademas se distribuyen paquetes precompilados para NPU (Qualcomm SM8850, Google Tensor G6) y variantes con contexto de 2,048 o 4,096 tokens.
 
-El repositorio (47.7 GB en total, con cuatro ficheros `.litertlm`, paquetes AOT para NPU y paquetes de CPU) esta mantenido por litert-community sobre el modelo base LiquidAI/LFM3-VL-2B, con licencia LFM 1.0 y soporte declarado unicamente para ingles.
+Es util ahora porque permite desplegar comprension visual local sin envio de datos a la nube, con licencia lfm1.0 y soporte oficial de LiteRT-LM 0.21.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje hibrida: decodificador LFM3 de 24 capas (13 convoluciones cortas con compuerta, 5 atenciones de ventana deslizante, 6 atenciones globales), codificador de vision de 14 capas (8 convoluciones 2D con profundidad y compuerta, 6 atenciones bidireccionales) y proyector |
-| Parametros totales | 1.92B (1.73B decodificador de texto + 164M codificador de vision + 25M proyector) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | 2.048 tokens en `LFM3-VL-2B_int4.litertlm`, `_int4_gpu_composite_v0210` y `_f16`; 4.096 tokens en `LFM3-VL-2B_int4_ctx4096.litertlm`. Una imagen equivale a 256 tokens a 512 x 512 |
-| Tipos de cuantizacion | int4 (pesos en bloques de 32) con proyeccion de salida int8 y tabla de embeddings en int8; fp16 para pesos del decodificador; vision encoder en fp32 y adaptador en fp16; paquetes AOT con int8 dinamico para CPU |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | LFM 1.0 (`license: other`, `license_name: lfm1.0`) |
-| Formato de pesos | `.litertlm` (LiteRT-LM / TFLite), mas manifiesto `litertlm_manifest.json` |
-
-Ficheros principales:
-
-| Fichero | Uso recomendado | Tamano |
-|---|---|---|
-| `LFM3-VL-2B_int4.litertlm` | GPU de telefono y CPU de ordenador | 2.07 GB |
-| `LFM3-VL-2B_int4_ctx4096.litertlm` | Igual que el anterior, con contexto de 4.096 tokens | 2.07 GB |
-| `LFM3-VL-2B_int4_gpu_composite_v0210.litertlm` | GPU de Mac con LiteRT-LM 0.21.0 o superior | 2.08 GB |
-| `LFM3-VL-2B_f16.litertlm` | Referencia en precision fp16 | 4.44 GB |
+| Arquitectura | Vision-lenguaje hibrida: decodificador de texto LFM3 con 24 capas (13 convoluciones cortas con compuerta, 5 atencion de ventana deslizante, 6 atencion global); codificador visual de 14 capas (8 convoluciones 2D con compuerta separables por profundidad, 6 atencion bidireccional); proyector |
+| Parametros totales | 1.92B (1.73B lenguaje + 164M vision + 25M proyector) |
+| Parametros activos | No es MoE (no aplica) |
+| Longitud de contexto | 2,048 tokens (archivos base) o 4,096 tokens (archivo `ctx4096`); una imagen a 512x512 consume 256 tokens |
+| Tipos de cuantizacion | int4 (bloques de 32, proyeccion de salida int8, tabla de embeddings int8, codificador vision fp32 y adaptador fp16), fp16 (decodificador fp16), y dynamic-int8 en paquete CPU |
+| Idiomas soportados | Ingles (en) |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | `.litertlm` (LiteRT-LM / TFLite); repo de 47.7 GB con multiples artefactos y paquetes AOT NPU/Cpu |
 
 ## Arquitectura y entrenamiento
 
-El decodificador de lenguaje sigue un diseno hibrido de 24 capas que combina 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Esta mezcla reduce el coste de la atencion completa y encaja con el despliegue en GPU y NPU de movil. El codificador de vision tiene 14 capas: 8 convoluciones 2D con profundidad y compuerta seguidas de 6 capas de atencion bidireccional; un proyector de 25M conecta las representaciones visuales con el espacio del decodificador de texto.
+El modelo base LFM3-VL-2B usa una arquitectura hibrida que combina convoluciones cortas con compuerta con atencion de ventana deslizante y atencion global, en lugar de un transformer puramente atencional. El decodificador de texto tiene 24 capas: 13 son convoluciones cortas con compuerta, 5 son atencion de ventana deslizante y 6 son atencion global. El codificador visual de 164M parametros tiene 14 capas: 8 convoluciones 2D con compuerta (separables por profundidad) y 6 capas de atencion bidireccional. Un proyector de 25M parametros alinea las representaciones visuales con el espacio del decodificador.
 
-La conversion a LiteRT-LM se ha realizado con `litert-torch` (release 0.10.0 para el codificador de vision y commit f61d0b7 de la rama main para el decodificador de texto) y `litert-lm-builder` 0.18.1 para LiteRT-LM 0.18.1, mas una exportacion adicional con operaciones composite de GPU para LiteRT-LM 0.21.0. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El modelo tiene por defecto un modo de razonamiento que piensa dentro de un bloque de etiquetas think antes de responder; la model card indica que el modelo fue evaluado con el pensamiento activado y desactivado.
+Esta conversion concreta anade la cuantizacion a LiteRT-LM. Los archivos int4 usan pesos int4 en bloques de 32 con proyeccion de salida int8 y tabla de embeddings int8; el codificador visual permanece en fp32 y el adaptador en fp16. La conversion se realizo con litert-torch (release 0.10.0 para el codificador visual, commit f61d0b7 de main para el decodificador) y litert-lm-builder 0.18.1, mas un archivo especifico para GPU con LiteRT-LM 0.21.0 (`LFM3-VL-2B_int4_gpu_composite_v0210.litertlm`). No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni metodos de alineacion (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Comprension de texto e imagenes (image-text-to-text); una imagen se tokeniza en 256 tokens a 512 x 512.
-- Generacion de texto y razonamiento multimodal, con modo de pensamiento (etiquetas think) activado por defecto que puede desactivarse.
-- Respuesta a preguntas visuales de respuesta unica: segun la model card, el modelo acerto el 100% de las 7 preguntas planteadas en Galaxy S26, 7 en Pixel 8a y 18 en un Mac, tanto con pensamiento activado como desactivado.
-- Tareas espaciales sobre imagen: con el fichero de contexto 4.096 y pensamiento activado, acerto 21 de 30 peticiones de localizacion de objetos en una foto, frente a 17 de 30 del fichero de 2.048 tokens.
-- El modelo base lee texto, imagenes y video; los ficheros LiteRT de este repositorio no incluyen video.
-- Soporte de tool calling, function calling o agentes: no disponible en la informacion proporcionada.
-- Idiomas: ingles unicamente.
+- Generacion de texto y comprension de imagenes: entrada de texto e imagen (un imagen a 512x512 equivale a 256 tokens); cada archivo admite una imagen por prompt segun la descripcion de tokens por imagen indicada en la model card.
+- Razonamiento con modo "thinking": por defecto el modelo genera un bloque de etiquetas think antes de responder; puede activarse o desactivarse, y la version de contexto 4,096 tokens reduce los cortes por falta de espacio en tareas de razonamiento largo.
+- Comprension visual: preguntas sobre imagenes con respuesta unica, localizacion de objetos en una foto (donde colocar un objeto), segun los tests descritos en la model card.
+- Ejecucion en dispositivo: modelos cuantizados int4 y fp16 para GPU de movil, GPU de Mac y CPU; paquetes AOT para NPU de movil (Snapdragon SM8850 y Google Tensor G6) y CPU dynamic-int8.
+- Multilingue: solo ingles; no se declaran otros idiomas.
+- Tool calling, agentes y capacidades de audio: no disponible en la informacion proporcionada.
+- Video: el modelo base lo contempla, pero esta conversion solo incluye texto e imagenes (el video no esta incluido).
 
 ## Casos de uso
 
-- Asistente visual en aplicaciones moviles: integracion en apps Android/iOS mediante LiteRT-LM para describir fotos, leer texto en imagenes o responder preguntas sobre una imagen capturada, con 2 GB de pesos int4 que caben en la memoria de un telefono de gama alta.
-- Accesibilidad en el dispositivo: lectura en voz alta del contenido de imagenes o documentos fotografios sin enviar datos a la nube, usando el codigo abierto del fichero int4 y el modo de pensar desactivado para minimizar latencia.
-- Router o filtro visual en pipelines de camara: clasificacion y descripcion rapida de fotogramas en una GPU de movil (37.88 tokens/s de decodificacion tras prefill en Galaxy S26), apta para asistentes de camara que describen escenas en tiempo casi real.
-- Localizacion de objetos en imagenes para interfaces de realidad aumentada: el fichero `int4_ctx4096` responde donde colocar o localizar un objeto (21 de 30 aciertos en la prueba de la model card) gracias al contexto de 4.096 tokens que evita quedarse sin espacio en cadenas de razonamiento largas.
-- Despliegue en portatil de desarrollo sin GPU dedicada: con el fichero int4 en CPU, un desarrollador puede prototipar una aplicacion multimodal local en Mac o PC para validar prompts y plantillas antes de portarlo a movil.
-- Redaccion de descripciones de producto a partir de fotos: un flujo automatizado que consume la imagen de producto (512 x 512, 256 tokens) y genera texto descriptivo en ingles; el modelo es adecuado por su tamano reducido y su consumo de memoria de 2 GB en int4.
-- Evaluacion de documentacion escaneada en entornos sin conectividad: el modelo, al procesar texto e imagen, puede extraer y resumir contenido de capturas o formularios en dispositivos aislados, con las limitaciones de idioma (solo ingles) y de resolucion de imagen (512 x 512).
+- Asistencia visual en el movil sin conexion: el modelo corre en la GPU del telefono (37.88 tokens/s int4 en Galaxy S26 tras prefill de 1,024 tokens), permitiendo preguntas sobre fotos del carrete o de la camara sin enviar imagenes a la nube.
+- Accesibilidad para personas con discapacidad visual: descripcion de escenas y localizacion de objetos en imagenes capturadas por la camara, con procesado local que evita latencia de red y problemas de privacidad.
+- Reconocimiento de productos y etiquetas en tienda: el usuario fotografia un producto o una etiqueta y el modelo responde preguntas concretas en ingles, usando el paquete NPU (Tensor G6/SM8850) para mayor eficiencia energetica.
+- Inspeccion visual en campo (obra, agricultura, mantenimiento): en dispositivos rugged o moviles sin cobertura, el modelo identifica y localiza objetos en fotos; el archivo `ctx4096` evita cortes en respuestas con razonamiento largo.
+- Filtrado y moderacion de imagenes en el propio dispositivo: clasificacion de contenido visual con inferencia local antes de subir archivos, reduciendo coste de backend y cumplimiento de privacidad.
+- Asistente de documentos y fotos personales en escritorio Mac: uso del archivo `gpu_composite_v0210` con LiteRT-LM 0.21.0+ para CPU/GPU de escritorio, respondiendo preguntas sobre capturas y fotos locales.
+- Educacion: tutor de comprension de figuras, diagramas y fotos para estudiantes de habla inglesa, ejecutado en un movil o tableta sin coste de API por consulta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados son medidas de decodificacion y de exactitud sobre pruebas propias:
+La model card no publica puntuaciones de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Se dispone de mediciones de rendimiento y pruebas internas descritas por el autor:
 
-| Medicion | Valor | Hardware / fichero |
+| Metrica | Valor | Contexto |
 |---|---|---|
-| Decodificacion tras prefill de 1.024 tokens | 37.88 tokens/s | Galaxy S26 GPU, `LFM3-VL-2B_int4.litertlm` (2026-10-31) |
-| Decodificacion tras prefill de 1.024 tokens | 14.96 tokens/s | Galaxy S26 GPU, `LFM3-VL-2B_f16.litertlm` (2026-10-31) |
-| Decodificacion tras prefill de 1.024 tokens | 34.35 tokens/s | Galaxy S26 GPU, `LFM3-VL-2B_int4_ctx4096.litertlm` (2026-11-01) |
-| Decodificacion tras prefill de 1.024 tokens | 37.65 tokens/s | Galaxy S26 GPU, `LFM3-VL-2B_int4.litertlm` (2026-11-01) |
-| Preguntas visuales con respuesta unica | 7/7 (Galaxy S26), 7/7 (Pixel 8a), 18/18 (Mac) | Con pensamiento activado y desactivado |
-| Localizacion de objetos en foto | 21/30 con contexto 4.096, 17/30 con contexto 2.048 | Mac GPU, 2026-11-01 |
+| Decodificacion GPU Galaxy S26, int4 `LFM3-VL-2B_int4.litertlm` | 37.88 tokens/s | Tras prefill de 1,024 tokens (2026-10-31) |
+| Decodificacion GPU Galaxy S26, fp16 | 14.96 tokens/s | Misma serie de ejecuciones |
+| Decodificacion GPU Galaxy S26, int4 ctx4096 | 34.35 tokens/s | Tras prefill de 1,024 tokens (2026-11-01) |
+| Decodificacion GPU Galaxy S26, int4 ctx2048 | 37.65 tokens/s | Misma serie de ejecuciones |
+| Acierto en preguntas visuales con respuesta unica | 7/7 en Galaxy S26, 7/7 en Pixel 8a, 18/18 en Mac | Con thinking off y thinking on |
+| Localizacion de objeto (donde colocarlo en una foto), contexto 4,096 | 21/30 aciertos, 0 cortes de espacio | Mac GPU, 2026-11-01 |
+| Localizacion de objeto, contexto 2,048 | 17/30 aciertos, 7 cortes antes de responder | Mac GPU, 2026-11-01 |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria necesaria en inferencia: 2.07 GB para los ficheros int4 y 4.44 GB para el fichero fp16, segun el tamano de los `.litertlm`.
-- GPU de telefono: Galaxy S26 (GPU) y Pixel 8a (GPU) son los dispositivos de prueba de la model card; en Pixel 8a el fichero fp16 queda al limite de la memoria del telefono.
-- GPU de Mac: el fichero `LFM3-VL-2B_int4_gpu_composite_v0210.litertlm` esta pensado para GPU de Mac con LiteRT-LM 0.21.0 o superior; los ficheros int4 sin composite funcionan en LiteRT-LM 0.20.2 o anterior.
-- CPU: existe un paquete AOT de CPU con int8 dinamico para ejecucion en ordenadores sin GPU; en Mac, el fichero int4 decodifica mas rapido que el fp16, aunque hace el prefill de un prompt de texto de 1.024 tokens mas lento.
-- NPU de telefono: paquetes AOT precompilados para Snapdragon SM8850 y Google Tensor G6 (no se detalla su tamano en la informacion disponible).
-- Frameworks de despliegue: LiteRT-LM (libreria `litert-lm`, versiones 0.18.1 y 0.21.0 mencionadas), con `litert-torch` y `litert-lm-builder` como herramientas de conversion. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 37.88 tokens/s en GPU de Galaxy S26 con el fichero int4 tras prefill de 1.024 tokens; sin datos de latencia extremo a extremo ni de NPU.
+- VRAM/RAM estimada para inferencia: int4 ~2.07 GB en disco; fp16 ~4.44 GB en disco. La memoria en ejecucion depende del runtime y del backend, no disponible.
+- GPU recomendadas: GPU de movil (Galaxy S26 como referencia con int4; Pixel 8a), NPU de movil (Qualcomm SM8850, Google Tensor G6 mediante paquetes AOT), GPU de Mac (int4 con LiteRT-LM 0.21.0+ para el archivo gpu_composite; en versiones 0.20.2 o anteriores se indica usar la CPU del Mac).
+- Cabe en GPU consumer: si, en moviles y en Mac; en GPU de escritorio dedicada no se aportan datos en la informacion disponible.
+- Opciones de despliegue: LiteRT-LM (0.18.1 para los archivos base y 0.21.0 o superior para `gpu_composite_v0210`), paquetes AOT NPU y CPU dynamic-int8 del mismo repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 37.88 tokens/s (int4, Galaxy S26 GPU, prefill 1,024), 34.35 tokens/s (int4 ctx4096, misma GPU), 14.96 tokens/s (fp16, misma GPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-LiteRT (esta ficha) | 1.92B totales | 2.048 o 4.096 tokens | LFM 1.0 | LiteRT-LM, ficheros `.litertlm` de 2.07 GB | Conversion cuantizada para on-device de LiquidAI/LFM3-VL-2B |
-| LiquidAI/LFM3-VL-2B | 1.92B totales | No disponible | LFM 1.0 | Hugging Face, pesos del modelo base | Modelo de origen; lee texto, imagen y video |
-| LFM3-VL-2B en fp16 (fichero `_f16.litertlm`) | 1.92B totales | 2.048 tokens | LFM 1.0 | En el mismo repositorio, 4.44 GB | Decodifica 14.96 tokens/s en Galaxy S26 GPU frente a 37.88 del int4 |
-
-No se dispone en la informacion proporcionada de comparativas con otros VLM de tamano similar (por ejemplo, modelos de 2B de otros autores).
+| LFM3-VL-2B-LiteRT (esta ficha) | 1.92B | 2,048 / 4,096 tokens | LiteRT-LM (int4, fp16) | lfm1.0 | Hugging Face, 4,713 descargas, 5 likes |
+| LFM3-VL-2B (modelo base, LiquidAI) | 1.92B | No indicado en la informacion disponible | Pesos originales de LiquidAI | lfm1.0 | Hugging Face |
+| Alternativas vision-lenguaje on-device de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles; no hay soporte declarado de castellano ni de otros idiomas.
-- Video: aunque el modelo base LFM3-VL-2B lee texto, imagenes y video, los ficheros LiteRT de este repositorio solo aceptan texto e imagen.
-- Resolucion de imagen: cada imagen se reduce a 256 tokens a 512 x 512, lo que limita la lectura de texto pequeno o detalles finos.
-- Contexto: los ficheros por defecto tienen 2.048 tokens; con pensamiento activado, las respuestas largas pueden agotar el contexto (en la prueba de localizacion, el fichero de 2.048 tokens se quedo sin espacio en 7 de 30 peticiones). Solo `int4_ctx4096` dispone de 4.096 tokens.
-- Licencia LFM 1.0: es una licencia propia con condiciones; debe revisarse antes de uso comercial. Los paquetes NPU AOT estan restringidos a Snapdragon SM8850 y Google Tensor G6.
-- Cifras de exactitud: las pruebas de la model card se basan en conjuntos pequenos (7, 7, 18 y 30 peticiones) y no sustituyen a una evaluacion con benchmarks estandar.
-- Riesgo de alucinacion: no se documenta ningun estudio especifico; como en cualquier VLM de 2B en int4, conviene validar las respuestas en produccion.
-- Compatibilidad de ficheros: mezclar el fichero composite con versiones de LiteRT-LM anteriores a 0.21.0 o usar el fichero estandar con el motor de GPU composite puede no funcionar; hay que elegir el fichero segun la version del runtime.
-- Repositorio de 47.7 GB: incluye paquetes AOT y artefactos auxiliares; descargar solo el fichero necesario.
+- Modelo solo en ingles; no se declara soporte de castellano ni de otros idiomas.
+- Contexto limitado a 2,048 tokens en los archivos base; con thinking activado y tareas de razonamiento largo puede agotar el espacio y cortar la respuesta (7 cortes de 30 en el test de localizacion con contexto 2,048). Para esos casos se recomienda el archivo `ctx4096`.
+- Una imagen a 512x512 consume 256 tokens, reduciendo el espacio efectivo para texto en el contexto de 2,048.
+- El video no esta incluido en esta conversion aunque el modelo base lo soporte.
+- Riesgo de alucinacion: no se aportan tasas medidas; como modelo vision-lenguaje de 1.92B cuantizado a int4, cabe esperar imprecisiones en tareas de lectura de texto en imagen o conteo, aunque no hay datos publicados en la informacion disponible.
+- La cuantizacion int4 puede degradar la precision frente al fp16; no se publican comparativas de exactitud entre archivos.
+- Licencia lfm1.0: es una licencia "other" con condiciones especificas; consultar el archivo LICENSE del repositorio antes de uso comercial.
+- El archivo `LFM3-VL-2B_int4_ctx4096.litertlm` fue reemplazado el 2026-12-09 (UTC); descargas parciales anteriores deben eliminarse y repetirse para evitar mezclar versiones.
+- Dependencia de version del runtime: `gpu_composite_v0210` requiere LiteRT-LM 0.21.0 o superior; el resto se construyo para LiteRT-LM 0.18.1.
+- Advertencia de seguridad: la model card recomienda no ejecutar el modelo como codigo de confianza sin auditar los archivos proporcionados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT
+- Hugging Face: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Licencia: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/blob/main/LICENSE
-- Fichero `LFM3-VL-2B_int4.litertlm`: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/blob/main/LFM3-VL-2B_int4.litertlm
-- Fichero `LFM3-VL-2B_int4_gpu_composite_v0210.litertlm`: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/blob/main/LFM3-VL-2B_int4_gpu_composite_v0210.litertlm
-- Manifiesto de ficheros: `litertlm_manifest.json` en el repositorio (https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/blob/main/litertlm_manifest.json)
-- Imagenes de demostracion: carpeta `fixtures/` del repositorio
+- Archivo int4: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/blob/main/LFM3-VL-2B_int4.litertlm
+- Archivo int4 GPU composite: https://huggingface.co/litert-community/LFM3-VL-2B-LiteRT/blob/main/LFM3-VL-2B_int4_gpu_composite_v0210.litertlm
+- Otros enlaces (papers, blogs, repos, demos): no disponible en la informacion proporcionada.

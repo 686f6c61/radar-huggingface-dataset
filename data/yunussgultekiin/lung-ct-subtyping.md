@@ -2,95 +2,89 @@
 
 ## Resumen
 
-El modelo `yunussgultekiin/lung-ct-subtyping` es un clasificador de imagenes de tomografia computarizada (TC) de pulmon, construido mediante fine-tuning de EfficientNet-B0 sobre el dataset `Kabil007/LungCancer4Types`. Distingue cuatro categorias: `adenocarcinoma`, `large.cell.carcinoma`, `normal` y `squamous.cell.carcinoma`. Lo desarrolla el usuario de Hugging Face yunussgultekiin como proyecto de investigacion, no como producto clinico.
+El modelo `lung-ct-subtyping`, publicado por el usuario `yunussgultekiin` en Hugging Face, es un clasificador de imágenes basado en EfficientNet-B0 afinado para distinguir cuatro categorías en imágenes de TC pulmonar: `adenocarcinoma`, `large.cell.carcinoma`, `normal` y `squamous.cell.carcinoma`. Se apoya en el conjunto de datos público `Kabil007/LungCancer4Types` (licencia Apache-2.0) y se distribuye bajo licencia MIT.
 
-Su relevancia no reside tanto en la arquitectura (un EfficientNet-B0 estandar preentrenado en ImageNet) como en la metodologia de preparacion de datos: el autor audita el dataset original, detecta duplicados masivos en la clase `normal` y fuga de informacion entre particiones, deduplica a 824 imagenes unicas y reconstruye particiones agrupadas por cluster de duplicados. Sobre esa base entrena con fine-tuning en dos etapas y validacion cruzada de 5 folds agrupada, obteniendo 0,9333 de accuracy y 0,8863 de macro F1 en un conjunto de test reservado de 165 imagenes.
+Su principal aporte no es arquitectónico, sino metodológico: el autor audita el dataset original con hashing exacto (MD5) y perceptual (pHash) y detecta duplicación masiva en la clase `normal` (4,39x) y fugas entre particiones (el 85 % de las imágenes `normal` del test original son duplicados del train/valid). A partir de ahí reconstruye particiones sin fuga: 824 imágenes únicas, un test fijo de 165 imágenes y una validación cruzada agrupada en 5 folds sobre las 659 restantes.
 
-El modelo es de proposito muy acotado: clasificacion de imagen medica en cuatro clases, con entrada RGB de 224x224. No es un modelo de lenguaje, no genera texto, no soporta tool calling ni razonamiento multi-paso. Su interes para desarrolladores e investigadores es como referencia de buenas practicas de auditoria de datasets medicos pequenos y de evaluacion libre de fuga, mas que como componente listo para produccion.
+Es relevante como ejemplo de buenas prácticas en clasificación médica de baja escala: fine-tuning en dos fases con learning rates discriminativos y una única evaluación sobre el conjunto de test reservado, con 0,9333 de accuracy y 0,8863 de macro F1. El propio autor lo etiqueta como uso exclusivamente investigador y no como dispositivo médico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-B0 (torchvision), backbone preentrenado en ImageNet con cabeza `Dropout -> Linear(num_classes)` |
-| Parametros totales | no disponible (EfficientNet-B0 tiene aproximadamente 5,3 millones, dato no confirmado en la model card) |
+| Arquitectura | EfficientNet-B0 (torchvision), cabeza `Dropout -> Linear(num_classes)` |
+| Parametros totales | no disponible (EfficientNet-B0 estandar, en torno a 5,3 M, dato no publicado en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 224x224 RGB) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 224x224 RGB) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificacion de imagen) |
+| Idiomas soportados | no disponible (no aplica; clasificacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (libreria pytorch; el repositorio figura como 0.0 GB, sin pesos publicados visibles) |
+| Formato de pesos | no disponible (repositorio con `library_name: pytorch`; tamano del repo 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un EfficientNet-B0 de torchvision, preentrenado en ImageNet, con la cabeza de clasificacion reconstruida como `Dropout` seguido de `Linear(num_classes)` para las cuatro clases. La entrada es de 224x224 RGB normalizada con media y desviacion tipica estandar de ImageNet. El aumento de datos en entrenamiento es deliberadamente suave dado el dominio medico: volteo horizontal aleatorio, rotacion de mas o menos 10 grados, traslacion y escala afines de mas o menos 5 por ciento y 90-110 por ciento, y jitter de brillo y contraste de mas o menos 15 por ciento. No se aplica volteo vertical ni cutout, para no ocultar regiones diagnosticas.
+Backbone `torchvision.models.efficientnet_b0` preentrenado en ImageNet, con la cabeza clasificadora sustituida por `Dropout -> Linear(num_classes)`. La entrada es de 224x224 píxeles en RGB normalizados con la media y desviación estándar estándar de ImageNet. El entrenamiento se hace en dos fases: primero se congela el backbone y solo se entrena la cabeza clasificadora; después se descongela toda la red con learning rates discriminativos (menor para el backbone, mayor para la cabeza), siguiendo la receta de transfer learning popularizada por ULMFiT y fastai. El scheduler por defecto es warmup con decaimiento coseno, con `ReduceLROnPlateau` y learning rate constante como alternativas.
 
-El entrenamiento sigue un esquema de fine-tuning en dos etapas con tasas de aprendizaje discriminativas: la etapa 1 congela el backbone y entrena solo la cabeza; la etapa 2 descongela toda la red con una tasa menor para el backbone y mayor para la cabeza. El scheduler por defecto es warmup con decaimiento coseno, con opcion de `ReduceLROnPlateau` o tasa constante. La validacion cruzada de 5 folds entrena cinco modelos independientes desde pesos ImageNet frescos, agrupando por identificador de cluster de duplicados (no existe agrupacion por paciente porque el dataset no contiene identificadores de paciente ni de estudio). El conjunto de test reservado se evalua una sola vez.
+La aumentación de datos se aplica solo en entrenamiento y es deliberadamente suave por tratarse de TC médicas: flip horizontal aleatorio, rotación de ±10°, afinidad aleatoria con traslación y escala (±5 % / 90-110 %) y jitter de brillo y contraste de ±15 %. Se evitan el flip vertical y técnicas como cutout o erasing que podrían ocultar regiones diagnósticas.
 
-El trabajo de datos es el componente tecnico mas destacable: la auditoria con MD5 y hash perceptual (`imagehash.phash`) revelo que solo 49 de los 215 archivos de la clase `normal` eran imagenes distintas (duplicacion de 4,39x), que el 85 por ciento de las imagenes `normal` del test original eran copias exactas o casi exactas de train/valid, y que una imagen aparecia etiquetada a la vez como `large.cell.carcinoma` y `squamous.cell.carcinoma` (ambas copias excluidas). Tras deduplicar quedan 824 imagenes unicas: 165 en test reservado y 659 en el pool de desarrollo para los 5 folds.
+El pipeline completo (`run.sh`) ejecuta `model-info -> audit-data -> make-splits -> cv -> final-train -> evaluate`. La auditoría del dataset reduce las 1000 imágenes originales a 824 únicas y excluye un par de copias byte-idénticas con etiquetas mutuamente excluyentes (`large.cell.carcinoma` y `squamous.cell.carcinoma`), probable error de etiquetado. La validación cruzada se agrupa por identificador de clúster de duplicados al no existir identificadores de paciente o estudio en el dataset.
 
 ## Capacidades
 
-- Clasificacion de imagenes de TC de pulmon en cuatro clases: `adenocarcinoma`, `large.cell.carcinoma`, `normal` y `squamous.cell.carcinoma`.
-- Salida de probabilidades por clase mediante la cabeza lineal (clasificacion multiclase estandar).
-- Procesamiento de imagenes RGB de 224x224 con normalizacion ImageNet.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo thinking, vision generativa, audio ni ninguna capacidad multimodal mas alla de la clasificacion.
+- Clasificación de imágenes de TC pulmonar en cuatro clases: `adenocarcinoma`, `large.cell.carcinoma`, `normal` y `squamous.cell.carcinoma`.
+- Clasificación de imagen única (pipeline `image-classification`), sin generación de texto.
+- Inferencia directa con PyTorch (entrada 224x224 RGB).
+- Sin soporte documentado de tool calling, agentes, razonamiento multi-paso ni modo thinking.
+- Sin capacidades multimodales más allá de la visión monocanal descrita (imagen de entrada, etiqueta de salida).
+- Sin capacidades multilingües aplicables (no procesa texto).
 
 ## Casos de uso
 
-- Investigacion en clasificacion de subtipos de cancer de pulmon: el modelo sirve como linea base reproducible para comparar tecnicas de aumento de datos, schedulers o backbones en un dataset publico pequeno, con particiones libres de fuga ya definidas.
-- Docencia en auditoria de datasets medicos: el pipeline `audit-data` ilustra como detectar duplicados y fuga entre particiones con hashing exacto y perceptual, un caso practico para cursos de ML aplicado a salud.
-- Prototipado de pipelines de vision medica: el script unico `run.sh` encadena auditoria, particiones, validacion cruzada, entrenamiento final y evaluacion, y sirve como plantilla de referencia para proyectos similares.
-- Estudio de transferencia de aprendizaje con pocos datos: con solo 824 imagenes unicas, el esquema de dos etapas con tasas discriminativas es un ejemplo concreto de fine-tuning eficiente sobre EfficientNet-B0.
-- Evaluacion de tecnicas de deduplicacion: investigadores pueden reutilizar los clusters de duplicados y el par con etiquetas cruzadas para medir el impacto de la limpieza de datos en metricas de test.
-- Referencia de despliegue ligero: al ser EfficientNet-B0 (unos 5 millones de parametros), es adecuado para experimentar con inferencia en CPU o GPU de consumo dentro de entornos de investigacion, nunca en decision clinica.
+- **Investigación sobre clasificación histológica de cáncer de pulmón**: el modelo sirve como línea base reproducible para comparar técnicas de transfer learning en un dataset pequeño (824 imágenes únicas) con particiones libres de fuga.
+- **Estudio de metodología de auditoría de datasets médicos**: el repositorio documenta el flujo de deduplicación y agrupación por clúster, reutilizable como plantilla para auditar otros datasets con imágenes duplicadas o etiquetas inconsistentes.
+- **Prototipado de herramientas de curaduría de imagen médica**: puede usarse en entornos de laboratorio para preclasificar imágenes de archivo antes de revisión humana, siempre con supervisión de un radiólogo o patólogo.
+- **Educación y demostración en cursos de machine learning médico**: el pipeline de una sola orden (`run.sh`) permite ilustrar el ciclo completo desde la auditoría de datos hasta la evaluación final en test reservado.
+- **Prueba de conceptos de transfer learning con EfficientNet**: el script de entrenamiento en dos fases con learning rates discriminativos sirve como referencia para modelos de visión con datasets de cientos de imágenes.
+- **Generación de baselines en competiciones o benchmarks internos**: el resultado de 0,9333 accuracy y 0,8863 macro F1 sobre un test fijo de 165 imágenes da una referencia concreta para comparar otros enfoques.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Accuracy (test reservado, 165 imagenes) | 0,9333 |
-| Macro F1 (test reservado) | 0,8863 |
+Los únicos resultados publicados en la model card son sobre el conjunto de test reservado:
 
-No se han publicado en la informacion disponible resultados desglosados por clase, matrices de confusion ni comparaciones con otros modelos sobre el mismo conjunto de test. Las metricas de validacion cruzada de 5 folds no se detallan en la model card.
+| Conjunto | Metrica | Valor |
+|---|---|---|
+| Test reservado (165 imagenes) | Accuracy | 0,9333 |
+| Test reservado (165 imagenes) | Macro F1 | 0,8863 |
+
+No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja. EfficientNet-B0 en FP32 ocupa del orden de decenas de MB de pesos; la VRAM total depende del tamano de lote y de la resolucion de entrada (224x224). No se han publicado cifras exactas.
-- GPU recomendadas: cualquier GPU moderna es suficiente; una RTX 3060 o superior sobra para inferencia. Para entrenamiento, una RTX 4090 o una A100 aceleran los 5 folds, pero el modelo es pequeno y cabe en GPUs de consumo.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU con al menos unos pocos GB de VRAM, e incluso en CPU para inferencia individual.
-- Opciones de despliegue: al ser un modelo PyTorch de torchvision, se puede servir con TorchServe, FastAPI mas PyTorch, ONNX Runtime tras exportacion, o dentro de un pipeline de Hugging Face. No se mencionan integraciones con vLLM, llama.cpp ni Ollama (no aplican a vision).
-- Latencia y throughput estimados: no disponibles.
+- No se han publicado requisitos de hardware en la informacion disponible.
+- Por el tamaño de EfficientNet-B0 (entorno a 5,3 millones de parámetros, dato no confirmado en la model card) y la entrada de 224x224, la inferencia es viable en GPU de consumo; no se especifica un modelo concreto.
+- El repo ocupa 0,0 GB según Hugging Face, aunque los pesos no están incluidos en el repositorio.
+- Opciones de despliegue: inferencia en PyTorch (indicado en la model card como `library_name: pytorch`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| lung-ct-subtyping (este) | EfficientNet-B0 | no disponible (aprox. 5,3 M) | 224x224 RGB | 0,9333 accuracy / 0,8863 macro F1 en test propio | MIT | Hugging Face |
-| EfficientNet-B0 ImageNet (base) | EfficientNet-B0 | aprox. 5,3 M | 224x224 RGB | No entrenado para subtipos de cancer de pulmon | Apache-2.0 (torchvision) | Amplia |
-| Otros clasificadores sobre LungCancer4Types | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de comparaciones publicadas con otros modelos sobre el mismo conjunto de test depurado, por lo que la comparativa cuantitativa con alternativas no esta disponible.
+No disponible. La informacion proporcionada no menciona modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: el autor declara explicitamente que no es un dispositivo medico y que no debe usarse para diagnostico ni decisiones sanitarias.
-- Dataset muy pequeno tras deduplicar (824 imagenes unicas), con riesgo alto de sobreajuste y de generalizacion limitada a otras fuentes, escaneres o protocolos de adquisicion.
-- Sin agrupacion por paciente: el dataset carece de identificadores de paciente o estudio, por lo que la validacion cruzada agrupa por cluster de duplicados como aproximacion; puede persistir fuga residual no detectada.
-- Sesgos desconocidos: no se documenta la procedencia demografica ni clinica de las imagenes, por lo que no se puede evaluar el sesgo poblacional.
-- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero el modelo puede producir clasificaciones erroneas con alta confianza en imagenes fuera de distribucion.
-- El repositorio figura como 0.0 GB: no se confirma que los pesos entrenados esten publicados; verificar antes de intentar cargar el modelo.
-- No hay informacion sobre cuantizacion, formato de pesos ni latencia, lo que dificulta planificar un despliegue.
-- Restricciones de licencia: MIT permite uso comercial del codigo y pesos, pero el aviso de "solo investigacion" y la ausencia de validacion clinica desaconsejan cualquier uso en produccion sanitaria.
+- **Uso exclusivamente investigador**: el autor declara que no es un dispositivo médico, no está destinado a uso clínico, diagnóstico ni decisiones asistenciales, y no ha sido validado para ello. Las predicciones nunca deben usarse para decisiones médicas reales sin revisión de un patólogo o radiólogo cualificado.
+- **Fuga y duplicación en el dataset original**: el test original no es un holdout limpio (el 85 % de las imágenes `normal` del test son duplicados del train/valid), por lo que los resultados sobre particiones no auditadas no serían fiables.
+- **Sin agrupación a nivel de paciente**: no existen identificadores de paciente o estudio; la agrupación por clúster de duplicados es una aproximación, lo que puede sobreestimar el rendimiento generalizable en casos con múltiples cortes del mismo paciente.
+- **Dataset pequeño**: 824 imágenes únicas, lo que limita la robustez del modelo ante variaciones de adquisición, equipo o población.
+- **Un error de etiquetado detectado**: un par de imágenes idénticas aparece bajo dos etiquetas mutuamente excluyentes; el autor excluye ambas, sin poder determinar cuál era la correcta.
+- **Riesgo de alucinación**: no aplicable en sentido textual; sí existe riesgo de predicciones erróneas con alta confianza por el desequilibrio y la duplicación original del dataset.
+- **Licencia MIT**: permisiva para uso comercial, pero las restricciones de uso clínico son responsabilidad del usuario y el autor explícitamente las excluye.
+- **Sin datos de cuantización ni de rendimiento en producción**: no hay evidencia de latencia, throughput ni tamaño en memoria para despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yunussgultekiin/lung-ct-subtyping
-- Dataset de origen: https://huggingface.co/datasets/Kabil007/LungCancer4Types
-- Repositorio torchvision (EfficientNet): https://github.com/pytorch/vision
-- Paper de EfficientNet: https://arxiv.org/abs/1905.11946
-- Paper de ULMFiT (receta de tasas discriminativas): https://arxiv.org/abs/1801.06146
-- Libreria imagehash (hash perceptual): https://github.com/JohannesBuchner/imagehash
+- [Repositorio en Hugging Face](https://huggingface.co/yunussgultekiin/lung-ct-subtyping)
+- [Licencia MIT en el repositorio](https://huggingface.co/yunussgultekiin/lung-ct-subtyping/blob/main/LICENSE)
+- [Notebook de analisis exploratorio de datos](https://huggingface.co/yunussgultekiin/lung-ct-subtyping/blob/main/exploratory_data_analysis.ipynb)
+- [Dataset Kabil007/LungCancer4Types](https://huggingface.co/datasets/Kabil007/LungCancer4Types)

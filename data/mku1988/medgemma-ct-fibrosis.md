@@ -2,87 +2,86 @@
 
 ## Resumen
 
-medgemma-ct-fibrosis es un adaptador LoRA (PEFT) publicado por el usuario mku1988 sobre el modelo base unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit, una variante cuantizada a 4 bits de MedGemma 1.5 de 4.000 millones de parametros orientada a tareas de imagen-texto en el dominio medico. El adaptador está especializado en radiología de tomografía computarizada (CT) y, de forma específica, en fibrosis pulmonar, según declaran los metadatos del repositorio. El pipeline declarado es image-text-to-text, por lo que el modelo recibe una imagen médica y un prompt textual y genera una respuesta en lenguaje natural.
+medgemma-ct-fibrosis es un adaptador LoRA (PEFT) publicado por el usuario mku1988 sobre el modelo base unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit, una variante de MedGemma 1.5 de 4.000 millones de parametros orientada a tareas de imagen-texto en el ambito medico. El adaptador esta especializado en radiologia toracica, concretamente en el analisis de tomografias computarizadas (CT) para la deteccion y descripcion de fibrosis pulmonar. El pipeline declarado es image-text-to-text y los pesos se distribuyen en formato safetensors con libreria PEFT.
 
-El interés de esta ficha es acotado: no se trata de un modelo fundacional nuevo, sino de un ajuste fino ligero (LoRA) sobre un modelo médico ya existente, con un conjunto de datos de entrenamiento no documentado públicamente en la información disponible. El repositorio tiene 0,1 GB, lo que es coherente con un adaptador LoRA y no con pesos completos. En el momento de la consulta registra 0 descargas y 0 likes, y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face.
+El modelo resuelve el problema de generar informes o respuestas textuales a partir de imagenes de CT pulmonar, una tarea que en el flujo clinico requiere interpretacion experta. Su relevancia actual radica en que demuestra un patron de personalizacion de subagentes medicos multimodales mediante LoRA y cuantizacion de 4 bits, lo que reduce el coste de inferencia frente al modelo completo. El repositorio ocupa aproximadamente 0,1 GB, lo que concuerda con un adaptador ligero mas que con un modelo completo.
 
-La relevancia práctica es limitada pero concreta: sirve como ejemplo de especialización de un modelo médico multimodal de tamano medio (4B) mediante LoRA y cuantización de 4 bits, un patrón habitual para prototipado en entornos con recursos de GPU modestos. No obstante, la ausencia de documentación sobre datos de entrenamiento, métricas y procedimiento de evaluación impide validar su rendimiento clínico.
+Conviene senalar que el ID de modelo indica cero descargas y cero likes a fecha de la informacion disponible, y que el acceso esta restringido (gated), por lo que es un artefacto experimental o de investigacion incipiente mas que un modelo consolidado. No se proporcionan datos de entrenamiento, evaluacion ni tamanos de contexto especificos del adaptador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre MedGemma 1.5 4B IT (transformer multimodal imagen-texto) |
-| Parámetros totales | No disponible (adaptador LoRA; el modelo base es de 4B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Modelo base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | Inglés (en) |
-| Licencia | health-ai-developer-foundations (licencia "other" en metadatos) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA sobre modelo base multimodal MedGemma 1.5 4B (imagen-texto) |
+| Parametros totales | no disponible (modelo base de 4.000 millones; adaptador no cuantificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Base en 4 bits (bnb-4bit segun el ID del modelo base); cuantizaciones del adaptador no disponibles |
+| Idiomas soportados | Ingles (en) |
+| Licencia | health-ai-developer-foundations (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (PEFT / LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA entrenado con la librería Unsloth sobre unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit, una versión del modelo MedGemma 1.5 4B instruction-tuned cuantizada a 4 bits. El modelo base es un transformer multimodal de tipo image-text-to-text, orientado a preguntas y respuestas sobre imágenes médicas. El adaptador en sí no modifica la arquitectura del modelo base: añade matrices de bajo rango en capas seleccionadas, cuyo rango, alpha, capas objetivo y demás hiperparámetros no se detallan en la información disponible.
+El artefacto es un adaptador LoRA entrenado mediante PEFT sobre unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit. El modelo base pertenece a la familia MedGemma 1.5, un modelo multimodal instruction-tuned de 4.000 millones de parametros capacitado para recibir imagenes y texto y producir texto. La cuantizacion de 4 bits del base (bnb-4bit) junto con el uso de Unsloth indica un proceso de ajuste eficiente en memoria, tipico de entornos con recursos limitados. No se especifica la configuracion exacta de LoRA (rango, alpha, modulos objetivo).
 
-No se especifica en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, si se emplearon imágenes CT anotadas de fibrosis pulmonar, ni si hubo etapas de RLHF o DPO. Tampoco se documenta el procedimiento de evaluación ni la partición train/validation/test. La única indicación sobre el dominio es la colección de etiquetas del repositorio: medical, radiology, computed-tomography, pulmonary-fibrosis, lora, unsloth, medgemma.
+No se dispone de informacion sobre el conjunto de datos de entrenamiento del adaptador, el numero de tokens, la composicion del dataset ni si se aplico RLHF, DPO o un ajuste supervisado estandar. Tampoco se detalla si las imagenes de entrenamiento proceden de un corpus publico de CT toracica o de datos propietarios, ni el numero de ejemplos. El nombre del repositorio (medgemma-ct-fibrosis) sugiere una especializacion en fibrosis pulmonar sobre CT, pero no hay documentacion que cuantifique el alcance de las etiquetas ni el esquema de anotacion.
 
 ## Capacidades
 
-- Generación de texto condicionada por imagen (image-text-to-text) en el dominio médico, según el pipeline declarado.
-- Descripción e interpretación de imágenes de tomografía computarizada, con especialización declarada en fibrosis pulmonar.
-- Respuesta a preguntas en lenguaje natural sobre hallazgos radiológicos, en la medida en que lo permita el modelo base MedGemma 1.5 4B IT.
-- Soporte multilingüe limitado al inglés según los metadatos del repositorio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades especiales (modo thinking, audio, vídeo): no disponibles en la información proporcionada.
+- Generacion de texto a partir de imagenes de tomografia computarizada toracica (pipeline image-text-to-text).
+- Descripcion y analisis orientado a fibrosis pulmonar, segun la especializacion indicada por el nombre del repositorio.
+- Razonamiento multimodal imagen-texto heredado del modelo base MedGemma 1.5 4B.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma declarada.
+- Capacidades especiales (modo de razonamiento, vision, audio): vision por imagen medica; no se documentan otras.
 
 ## Casos de uso
 
-- Prototipado de asistencia a la lectura de CT torácica: el adaptador puede emplearse para generar descripciones preliminares de estudios CT con sospecha de fibrosis pulmonar, como paso previo a la revisión por un radiólogo. Es adecuado por su especialización declarada y su tamano reducido, que permite iterar rápido en un entorno de investigación.
-- Investigación en visión-lenguaje médica: sirve como punto de partida para experimentos de ajuste fino con LoRA sobre MedGemma, comparando distintos adaptadores especializados por patología con un coste de entrenamiento bajo.
-- Generación de borradores de informes radiológicos: el modelo puede producir texto estructurado a partir de una imagen y un prompt, que después se revisa y edita manualmente; útil para medir ahorro de tiempo en flujos documentales simulados.
-- Docencia y formación: construcción de ejercicios interactivos en los que el alumno plantea preguntas sobre una imagen CT y el modelo responde en inglés, siempre con supervisión y sin uso clínico directo.
-- Evaluación comparativa de adaptadores médicos: al ser un LoRA ligero (0,1 GB), se puede desplegar junto a otros adaptadores sobre el mismo modelo base para comparar respuestas sobre el mismo conjunto de imágenes.
-- Filtrado y triaje experimental de estudios: en un pipeline de investigación, el modelo puede clasificar o resumir hallazgos compatibles con fibrosis en grandes volúmenes de imágenes, con validación humana obligatoria y sin uso diagnóstico.
-- Integración en cuadernos de experimentación: al cargarse con PEFT sobre el modelo base cuantizado a 4 bits, encaja en entornos de GPU de gama media para pruebas rápidas de prompts y de robustez.
+- Apoyo a la lectura de CT toracica en investigacion: el adaptador puede recibir una imagen de CT y generar una descripcion textual orientada a fibrosis pulmonar, util para preetiquetado de estudios en un corpus de investigacion antes de la revision por un radiologo.
+- Prototipado de sistemas de triaje radiologico: integrado en un pipeline que envia estudios CT a un servicio de inferencia, el modelo puede priorizar casos con patrones sugestivos de fibrosis para revision temprana.
+- Generacion de informes preliminares en entornos de investigacion clinica: el modelo produce texto estructurado a partir de la imagen que sirve de borrador para que el especialista lo valide y edite.
+- Evaluacion comparativa de adaptadores medicos: al ser un LoRA sobre un base cuantizado en 4 bits, resulta util como referencia para medir las ganancias y costes de especializar MedGemma en una tarea concreta frente al modelo base sin ajustar.
+- Demostracion de flujos eficientes de ajuste: el uso de Unsloth, PEFT y bnb-4bit documenta un patron reproducible para entrenar adaptadores de tamano reducido (repo de ~0,1 GB) en GPUs de gama media.
+- Educacion y formacion en imagenologia: el modelo puede generar explicaciones textuales de hallazgos en imagenes de muestra para material didactico, siempre con supervision experta y sin uso diagnostico directo.
+- Integracion en asistentes de documentacion clinica en investigacion: combinado con un orquestador de texto, el adaptador aporta la descripcion visual mientras un LLM de texto redacta el informe final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el modelo base está cuantizado a 4 bits y tiene 4B de parámetros, por lo que se espera un consumo en el rango de varios GB, aunque la cifra concreta no se documenta.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; la cuantización a 4 bits del modelo base sugiere que podría ejecutarse en GPUs de consumo con VRAM suficiente, pero no se aporta confirmación.
-- Opciones de despliegue: PEFT (carga del adaptador sobre el modelo base), con posible uso de Transformers; vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador en la información disponible.
+- VRAM estimada: no disponible de forma especifica para el adaptador. El base de 4.000 millones de parametros en 4 bits ocupa del orden de 2 a 3 GB de pesos; con KV cache y overhead de inferencia suele requerir aproximadamente 4 a 8 GB de VRAM, aunque la cifra no esta documentada para esta variante.
+- GPU recomendadas: no disponible en la informacion proporcionada. Un modelo de 4B en 4 bits cabe previsiblemente en GPUs consumer como RTX 3060 12 GB o RTX 4090, pero no hay datos confirmados para este adaptador.
+- Opciones de despliegue: el formato PEFT/safetensors requiere cargar el modelo base (unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit) y aplicar el adaptador. No se documentan soportes especificos para vLLM, llama.cpp, Ollama o TGI; llama.cpp y Ollama no son compatibles directamente con adaptadores PEFT sin conversion a GGUF.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| mku1988/medgemma-ct-fibrosis | Adaptador LoRA sobre base de 4B | No disponible | CT torácica / fibrosis pulmonar | health-ai-developer-foundations | Gated en Hugging Face |
-| unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit (base) | 4B | No disponible | Médico multimodal general | Según modelo original MedGemma | Público en Hugging Face |
-| MedGemma 1.5 4B IT (original) | 4B | No disponible | Médico multimodal general | health-ai-developer-foundations | Gated en Hugging Face |
+| mku1988/medgemma-ct-fibrosis | Adaptador sobre base 4B | no disponible | CT toracica / fibrosis pulmonar | health-ai-developer-foundations | Gated, 0 descargas |
+| unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit | 4B (4 bits) | no disponible | Multimodal medico general (imagen-texto) | heredada de MedGemma | Base de este adaptador |
+| MedGemma 1.5 (original) | 4B | no disponible | Multimodal medico general | health-ai-developer-foundations | Modelo de referencia |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada, ni de identificacion detallada de alternativas especializadas equivalentes en fibrosis pulmonar.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico: no se documenta validación clínica, y no debe usarse para diagnóstico ni para decisiones terapéuticas.
-- Ausencia total de documentación sobre el dataset de entrenamiento: se desconoce el origen, tamano y anotación de las imágenes CT empleadas, lo que impide evaluar sesgos y generalización.
-- Riesgo de alucinación: como modelo generativo de lenguaje, puede producir descripciones radiológicas plausibles pero incorrectas; requiere revisión humana en cualquier uso.
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre un dominio acotado, puede sobrerrepresentar patrones de fibrosis y fallar en otras patologías torácicas.
-- Limitación de idioma: solo se declara inglés, lo que restringe su uso en entornos clínicos en castellano.
-- Licencia health-ai-developer-foundations: impone condiciones específicas para uso comercial y sanitario; es necesario revisar los términos antes de cualquier despliegue. El repositorio es de acceso restringido (gated).
-- Contexto máximo no documentado: se desconoce la ventana de contexto efectiva del modelo base en esta configuración.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de revisión por terceros.
-- El adaptador depende de un modelo base cuantizado a 4 bits de Unsloth, lo que puede introducir degradaciones adicionales respecto al modelo original en precisión completa.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo; esto limita su uso inmediato y su evaluacion por terceros.
+- Licencia health-ai-developer-foundations: impone condiciones especificas para uso comercial y desarrollo de productos sanitarios; debe revisarse detenidamente antes de incorporarlo a cualquier producto o servicio.
+- Sin metricas publicadas: no hay benchmarks, evaluacion clinica ni validacion de exactitud, por lo que no se puede garantizar calidad diagnostica alguna.
+- Riesgo de alucinacion: como todo modelo generativo aplicado a imagenes medicas, puede generar descripciones plausibles pero incorrectas, especialmente fuera de la distribucion de entrenamiento.
+- Especializacion estrecha y no documentada: la unica indicacion de la tarea es el nombre del repositorio; no se detallan clases, criterios de anotacion ni el dominio de imagenes cubierto.
+- Idioma: solo ingles segun las etiquetas; no se garantiza calidad en castellano ni en otros idiomas.
+- Repositorio nuevo y sin traccion: creado en noviembre de 2026 con 0 descargas y 0 likes, lo que impide conocer informes de la comunidad.
+- No apto para diagnostico sin supervision: no debe emplearse en decisiones clinicas sin revision de un profesional y sin una validacion local exhaustiva.
+- Dependencia del modelo base: requiere cargar el base de 4 bits, cuyas condiciones de licencia y acceso tambien aplican.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mku1988/medgemma-ct-fibrosis
-- Modelo base: https://huggingface.co/unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Repositorio en Hugging Face: https://huggingface.co/mku1988/medgemma-ct-fibrosis
+- Modelo base (adaptador sobre): https://huggingface.co/unsloth/medgemma-1.5-4b-it-unsloth-bnb-4bit
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

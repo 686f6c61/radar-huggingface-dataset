@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Rx3a/recap-small",
+  "slug": "rx3a-recap-small",
+  "author": "Rx3a",
+  "url": "https://huggingface.co/Rx3a/recap-small",
+  "created_at": "2026-12-29T15:32:02.000Z",
+  "updated_at": "2026-12-29T15:32:13.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "punctuation",
+    "truecasing",
+    "speech-recognition",
+    "token-classification",
+    "en",
+    "dataset:PleIAs/YouTube-Commons",
+    "base_model:google/electra-small-discriminator",
+    "base_model:quantized:google/electra-small-discriminator",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 14980942,
+  "storage_human": "15 MB",
+  "context_length": null,
+  "base_model": "google/electra-small-discriminator",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

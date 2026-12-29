@@ -45,6 +45,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "AI-generated text detection",
+      "dataset": "Kazakh AI-text detection",
+      "metric": null,
+      "value": 0.896
+    },
+    {
+      "task": "AI-generated text detection",
+      "dataset": "Kazakh AI-text detection",
+      "metric": "Macro F1",
+      "value": 0.901
+    }
+  ],
   "sources": []
 }

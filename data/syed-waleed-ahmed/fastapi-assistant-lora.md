@@ -2,102 +2,99 @@
 
 ## Resumen
 
-FastAPI Assistant es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por el usuario syed-waleed-ahmed. Su proposito es responder preguntas tecnicas sobre el framework web FastAPI, un framework de Python para construir APIs, proporcionando respuestas concisas acompanadas de ejemplos de codigo minimos y ejecutables. El adaptador no es un modelo autonomo: debe cargarse sobre el modelo base mediante la libreria PEFT.
+FastAPI Assistant es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, desarrollado por syed-waleed-ahmed. Su proposito es responder preguntas tecnicas sobre el framework web FastAPI en Python, ofreciendo respuestas concisas acompanadas de ejemplos de codigo minimos y ejecutables. El adaptador se distribuye como pesos PEFT (formato safetensors) que deben cargarse sobre el modelo base, no como un modelo autonomo.
 
-El modelo resuelve un problema de especializacion vertical: en lugar de un asistente generico de codigo, se enfoca exclusivamente en el ecosistema FastAPI, con un system prompt fijo que instruye al modelo a responder solo sobre ese framework y a admitir brevemente cuando una pregunta queda fuera de su dominio. Esto lo hace util para herramientas de documentacion, asistentes integrados en IDE o bots de soporte para equipos que trabajan con FastAPI.
+El proyecto aborda un caso de uso de nicho: asistentes especializados en un framework concreto, donde un modelo pequeno (1.5B parametros) ajustado con LoRA puede superar al modelo base en precision terminologica y validez del codigo generado, con un coste de inferencia muy bajo. La relevancia actual reside en la tendencia a crear asistentes verticales mediante fine-tuning eficiente (PEFT/LoRA) sobre modelos open source pequenos, desplegables en hardware de consumo o en el edge.
 
-Tecnicamente, se trata de un fine-tune LoRA de rango 16 sobre un transformer decoder-only de aproximadamente 1.1B parametros, con una ventana de contexto de 2.048 tokens y licencia Apache 2.0. El repositorio contiene unicamente los pesos del adaptador (unos 0,1 GB), lo que facilita su despliegue junto al modelo base. Es relevante ahora por su enfoque en evaluacion automatica con puertas de calidad y por su pipeline de servicio open source con recuperacion sobre la documentacion de FastAPI.
+El adaptador se entreno con LoRA (r=16, alpha=32) sobre pares pregunta-respuesta curados de FastAPI, con una ventana de contexto de 2.048 tokens y soporte exclusivo para ingles. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA |
-| Parametros totales | Aproximadamente 1.1B en el modelo base; el adaptador LoRA es una fraccion adicional |
+| Parametros totales | 1.5B (modelo base) + adaptador LoRA (r=16, alpha=32) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF (mencionado en la model card para despliegue cuantizado); no se detallan variantes concretas |
+| Tipos de cuantizacion | GGUF (mencionado en la model card para despliegue con llama.cpp); no se detallan variantes concretas |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF para despliegue cuantizado |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF para el modelo cuantizado desplegado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5 orientado a codigo. El fine-tune emplea LoRA con rango r=16, alpha=32 y dropout de 0,05, aplicado a los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se usa perdida completion-only, es decir, solo se entrenan los tokens de respuesta, manteniendo el mismo chat template en entrenamiento, evaluacion y servicio. La configuracion de entrenamiento incluye 3 epocas, learning rate de 0,0002 y longitud maxima de secuencia de 512 tokens.
+El adaptador se aplica sobre Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.5B parametros especializado en codigo. El fine-tuning emplea LoRA con r=16, alpha=32, dropout=0.05 y modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Se entreno durante 3 epocas con learning rate 0.0002 y longitud maxima de secuencia de 512 tokens, usando loss solo sobre los tokens de respuesta (completion-only loss) y el mismo chat template en entrenamiento, evaluacion y servicio.
 
-Los datos de entrenamiento son pares pregunta-respuesta curados sobre FastAPI, alojados en el repositorio de origen, con un conjunto de evaluacion reservado que nunca se usa para entrenamiento ni para seleccion de checkpoints. No se especifica el numero total de tokens de entrenamiento ni la composicion detallada del dataset. Como innovacion operativa, el autor define una puerta de calidad automatica que puntua cada respuesta con recall de palabras clave, validez del codigo Python y ROUGE-L frente a una respuesta de referencia.
+Los datos de entrenamiento consisten en pares pregunta-respuesta curados sobre FastAPI, disponibles en el repositorio fuente. El conjunto de evaluacion held-out (108 preguntas) nunca se uso para entrenamiento ni seleccion de checkpoints. No se menciona el numero total de tokens de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional especializado en preguntas sobre el framework FastAPI.
-- Generacion de ejemplos de codigo Python minimos y ejecutables para endpoints, validacion, dependencias y respuestas HTTP.
-- Respuestas concisas con formato de chat mediante el chat template del modelo base.
-- Adherencia a un system prompt fijo que delimita el dominio a FastAPI y admite brevemente preguntas fuera de alcance.
-- Capacidad de servir como API HTTP con streaming y recuperacion sobre la documentacion de FastAPI a traves del repositorio de origen.
-- Soporte de endpoint compatible con OpenAI en el pipeline de servicio del autor.
-- No soporta tool calling, function calling, agentes multi-paso, vision ni audio segun la informacion disponible.
-- Capacidades multilingues limitadas al ingles.
+- Generacion de texto tecnico en ingles sobre el framework FastAPI.
+- Generacion de codigo Python con ejemplos minimos y ejecutables.
+- Respuestas conversacionales con formato de chat (system/user/assistant) heredado del modelo base.
+- Especializacion en nombres de APIs y patrones de FastAPI (mejora en keyword recall respecto al base).
+- Capacidad de reconocer preguntas fuera de dominio e indicarlo brevemente (segun el system prompt de entrenamiento).
+- No dispone de tool calling, vision, audio ni modo de razonamiento extendido documentados.
 
 ## Casos de uso
 
-- Asistente de documentacion para equipos: integrado en un portal interno, responde dudas sobre como declarar endpoints, dependencias o codigos de estado en FastAPI, con ejemplos de codigo que el desarrollador puede copiar y verificar.
-- Bot de soporte en canales de desarrollo: desplegado como API HTTP con streaming, atiende preguntas frecuentes de un equipo que migra a FastAPI, reduciendo consultas repetitivas a los ingenieros senior.
-- Autocompletado contextual en IDE: cargado localmente sobre el modelo base, sugiere fragmentos de codigo FastAPI mientras el desarrollador escribe, aprovechando su especializacion y su bajo requisito de VRAM.
-- Generacion de ejemplos para tutoriales: produce snippets minimos para articulos o cursos sobre FastAPI, que el autor revisa antes de publicar.
-- Pruebas de concepto de fine-tuning vertical: sirve como referencia reproducible para equipos que quieran entrenar adaptadores LoRA especializados en un dominio concreto, dado que el pipeline, los datos y las puertas de evaluacion son publicos.
-- Servicio de bajo coste en el edge: por su tamano reducido y su despliegue cuantizado en GGUF, puede ejecutarse en hardware modesto para responder consultas de un dominio acotado.
-- Filtro de primera linea en soporte tecnico: clasifica y responde consultas claramente dentro del dominio FastAPI, derivando al equipo humano las que quedan fuera o requieren verificacion.
+- Asistente de documentacion para desarrolladores: responde preguntas frecuentes sobre endpoints, codigos de estado, dependencias y validacion en FastAPI, con ejemplos de codigo que el desarrollador puede verificar contra la documentacion oficial.
+- Integracion en IDE o editor: autocompletado y explicaciones contextuales sobre FastAPI mediante un endpoint HTTP compatible con OpenAI, desplegable con el servicio del repositorio fuente.
+- Chatbot de soporte interno: atiende consultas de un equipo sobre el framework con un modelo de 1.5B ejecutable en hardware modesto, reduciendo coste frente a modelos mayores.
+- Generacion de snippets para pruebas: produce ejemplos minimos de rutas, modelos Pydantic y manejo de errores que sirven como punto de partida en tests o prototipos.
+- Despliegue en el edge: el adaptador y el modelo base cuantizado en GGUF caben en entornos con recursos limitados, como el demo publico sin clave de API.
+- Filtrado y triaje de preguntas: clasifica consultas como dentro o fuera del ambito FastAPI antes de escalarlas a un modelo mayor o a un humano.
+- Educacion y onboarding: explica conceptos basicos de FastAPI a desarrolladores nuevos, siempre con revision humana del codigo generado.
 
 ## Benchmarks y rendimiento
 
-Resultados de la puerta de evaluacion del autor sobre 108 preguntas reservadas de FastAPI, con decodificacion greedy, comparando el adaptador con el modelo base:
+Evaluacion automatica sobre 108 preguntas held-out de FastAPI con decodificacion greedy, comparando el adaptador con el modelo base:
 
 | Metrica | Este release | Modelo base |
 |---|---|---|
-| Puntuacion compuesta | 0,672 | 0,558 |
-| Recall de palabras clave | 0,711 | 0,622 |
-| Validez del codigo | 0,856 | 0,721 |
-| ROUGE-L | 0,455 | 0,345 |
+| Composite score | 0.672 | 0.576 |
+| Keyword recall | 0.711 | 0.622 |
+| Code validity | 0.856 | 0.779 |
+| ROUGE-L | 0.455 | 0.345 |
 
-Las metricas son automaticas y lexicas: premian nombrar las APIs correctas y que el codigo parsee, no la correccion semantica. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las metricas son automaticas y lexicas: premian mencionar las APIs correctas y que el codigo parsee, no la correccion funcional. El modelo base fue re-puntuado con el scorer de la release 2.4.5, lo que elevo su code validity de 0.721 y su composite de 0.558; los scores del adaptador no cambiaron. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en precision completa ocupa aproximadamente 2-3 GB; en cuantizacion de 4 bits puede caber en torno a 1 GB, aunque no se detallan variantes concretas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente para el modelo base de 1.1B; en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU con llama.cpp.
-- Opciones de despliegue: transformers con peft para cargar el adaptador, llama.cpp para el GGUF cuantizado, y el pipeline de servicio propio del autor con endpoint compatible con OpenAI. No se mencionan vLLM, Ollama ni TGI de forma explicita.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB en fp16 para el modelo base de 1.5B mas el adaptador; menos de 2 GB con cuantizacion GGUF de 4 bits.
+- GPU recomendadas: cualquier GPU consumer con 4-6 GB de VRAM es suficiente (RTX 3060, RTX 4060, RTX 4090); en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con al menos 4 GB de VRAM, e incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers + peft (carga del adaptador), llama.cpp con la version GGUF cuantizada, y el servicio HTTP compatible con OpenAI del repositorio fuente con streaming y recuperacion sobre la documentacion de FastAPI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FastAPI Assistant (este) | ~1.1B (base) + LoRA | 2.048 | FastAPI | Apache 2.0 | Hugging Face, demo y repo |
-| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32.768 (segun modelo base) | Codigo general | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA genericos de codigo | Variable | Variable | Codigo general | Variable | Hugging Face |
+| FastAPI Assistant (este) | 1.5B + LoRA | 2.048 | FastAPI (ingles) | Apache 2.0 | Hugging Face (adaptador PEFT) |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | 32.768 (segun modelo base) | Codigo general | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct | 7B | 32.768 (segun modelo base) | Codigo general | Apache 2.0 | Hugging Face |
 
-El adaptador mejora al modelo base en las metricas lexicas del autor (compuesta 0,672 frente a 0,558) a costa de restringir el dominio a FastAPI y reducir el contexto efectivo a 2.048 tokens. No se dispone de comparaciones con otros adaptadores especializados en la informacion proporcionada.
+Frente al modelo base, el adaptador mejora en las metricas lexicas de su dominio (composite 0.672 vs 0.576) a cambio de una ventana de contexto reducida a 2.048 tokens y de perder generalidad fuera de FastAPI. Frente a modelos mayores como Qwen2.5-Coder-7B, el adaptador ofrece menor coste de inferencia pero menor capacidad general y mayor riesgo de errores factuales. No se dispone de datos comparativos con otros adaptadores LoRA especializados en FastAPI.
 
 ## Limitaciones y advertencias
 
-- Con aproximadamente 1.1B parametros, el modelo se equivoca a menudo, incluso en codigo que parsee: inventa parametros y APIs y los afirma con seguridad. Las respuestas deben verificarse contra la documentacion oficial de FastAPI.
-- El codigo generado no es de confianza: debe revisarse y ejecutarse solo en un entorno aislado (sandbox).
-- Dominio limitado a FastAPI e idioma limitado al ingles, con ventana de contexto de 2.048 tokens.
-- El modelo no emite siempre el token de fin de secuencia y puede continuar con un turno inventado; es necesario detener la generacion en los marcadores de rol del template.
-- Las metricas de evaluacion son automaticas y lexicas, por lo que no garantizan correccion semantica.
-- Riesgo de alucinacion en nombres de funciones, parametros y comportamientos del framework.
-- No se documentan sesgos especificos ni evaluaciones de sesgo en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero al derivar del modelo base de Qwen se mantiene la atribucion y el aviso NOTICE correspondiente.
+- A 1.5B parametros el modelo se equivoca con frecuencia, incluso en codigo que parsea correctamente: inventa parametros y APIs y los afirma con seguridad. Las respuestas deben verificarse contra la documentacion oficial de FastAPI.
+- El codigo generado no es confiable: revisarlo y ejecutarlo solo en un sandbox.
+- Ambito limitado a FastAPI e ingles; las preguntas fuera de dominio deben redirigirse.
+- Ventana de contexto de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Los marcadores de rol del chat template (etiquetas de rol tipo im_start, im_end, user, system, assistant) son texto plano para el modelo, no tokens especiales; si no emite el token de fin de secuencia, continua inventando un turno siguiente, por lo que hay que detener la generacion en esos marcadores.
+- Las metricas de evaluacion son lexicas y automaticas; no garantizan correccion funcional del codigo.
+- Licencia Apache 2.0 con atribucion al modelo base Qwen2.5-Coder-1.5B-Instruct; el repositorio incluye un archivo NOTICE con los terminos de atribucion.
+- No se documentan sesgos especificos ni evaluaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/syed-waleed-ahmed/fastapi-assistant-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Demo en vivo: https://fastapi-assistant-edge.fastapi-assistant-edge.workers.dev
-- Codigo fuente y pipeline: https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model
+- Repositorio fuente (codigo, pipeline y servicio): https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model
 - Documentacion: https://syed-waleed-ahmed.github.io/Niche-Finetuned-Model/
 - Model card completa: https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model/blob/main/MODEL_CARD.md
 - Datos de entrenamiento: https://github.com/syed-waleed-ahmed/Niche-Finetuned-Model/tree/main/data
 - Documentacion de FastAPI: https://fastapi.tiangolo.com/
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

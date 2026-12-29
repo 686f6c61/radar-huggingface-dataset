@@ -1,110 +1,97 @@
 # mangaba-ai/brier-v5
 
 ## Resumen
+Brier v5 es un modelo de decisión tipada y calibrada para textos en portugués desarrollado por Mangaba AI. Se implementa como adaptadores LoRA (rango 16, 20 capas, escala 20) sobre el modelo base mlx-community/Qwen3-4B-Instruct-2507-4bit, cuantizado a 4 bits. El modelo recibe un texto (`state`) y preguntas de tipo `choice`, `score` o `noul` (sí/no), devolviendo para cada pregunta una respuesta con probabilidades calibradas y un nivel de confianza.
 
-Brier v5 es un adaptador LoRA de clasificación de texto orientado a decisiones tipadas y calibradas sobre textos en portugués, desarrollado por Mangaba AI. Se construye sobre el modelo base mlx-community/Qwen3-4B-Instruct-2507-4bit (Qwen3 de 4.000 millones de parámetros en cuantización de 4 bits, en formato MLX) y añade un adaptador LoRA de rango 16 sobre 20 capas con escala 20. El modelo recibe un texto de estado y una serie de preguntas tipadas (de elección, puntuación o sí/no) y devuelve, para cada pregunta, una probabilidad calibrada y un nivel de confianza.
+La versión v5 es la continuación de Brier v3, con mayor resistencia a ataques de inyección de instrucciones y entrenada además con la parte de entrenamiento del conjunto B2W (8.000 evaluaciones). En los benchmarks publicados por el autor, v5 logra el mejor resultado frente a su referencia "Jev" en el conjunto B2W con significancia estadística, y una tasa de éxito de ataques de inyección del 12,4% frente al 16,7% de v3 y el 21,4% de Jev.
 
-La propuesta de valor de Brier v5 es la combinación de calibración probabilística (evaluada con el escore de Brier y ECE) con resistencia a la inyección de instrucciones, en un contexto de decisión y riesgo en portugués brasileño. Es la versión más reciente de la línea Brier y la que el autor describe como más precisa y más difícil de manipular. Según la model card, supera a su referencia Jev en el conjunto B2W (75,8 % frente a 66,8 % de acierto) y reduce la tasa de ataques de inyección exitosos en pruebas ciegas (15,0 % frente a 20,5 %).
-
-Su relevancia actual radica en que ofrece una alternativa de clasificación calibrada de dominio específico (portugués, decisión y riesgo) con un tamaño reducido (adaptador de ~0,1 GB), desplegable sobre un modelo base de 4B cuantizado a 4 bits, aunque con una licencia propietaria que restringe el uso a autorización expresa.
+El modelo es relevante por su enfoque en clasificación con calibración probabilística (escore de Brier, calibración conformal APS) orientado a tareas de decisión, riesgo y fraude en portugués, con distribución en pesos abiertos pero licencia propietaria para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-4B-Instruct-2507) con adaptador LoRA (rango 16, 20 capas, escala 20) |
-| Parametros totales | Modelo base: 4.000 millones (según nomenclatura Qwen3-4B); adaptador LoRA: no disponible en detalle numérico |
+| Arquitectura | Transformer (Qwen3-4B-Instruct-2507 base) con adaptadores LoRA (rango 16, 20 capas, escala 20) |
+| Parametros totales | No disponible (modelo base de 4B, adaptadores LoRA no cuantificados en la informacion) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible explícitamente; la model card evalúa documentos de ~2.500 tokens con caída de rendimiento |
-| Tipos de cuantizacion | Modelo base en 4 bits (MLX); adaptador en safetensors |
-| Idiomas soportados | pt (portugués, orientado a pt-BR) |
-| Licencia | Otra / propietaria: mangaba-ai-proprietaria (uso sujeto a autorización) |
-| Formato de pesos | safetensors (adaptador) + config.json + calibracion.json; base en MLX 4-bit |
+| Longitud de contexto | No disponible formalmente; el autor indica caida de rendimiento en documentos de ~2.500 tokens |
+| Tipos de cuantizacion | Base en 4 bits (mlx-community/Qwen3-4B-Instruct-2507-4bit); adaptadores en safetensors |
+| Idiomas soportados | Portugues (pt, pt-br) |
+| Licencia | mangaba-ai-proprietaria (uso sujeto a autorizacion comercial; base Apache-2.0 de sus autores) |
+| Formato de pesos | `adaptadores.safetensors` (LoRA), `config.json`, `calibracion.json` |
 
 ## Arquitectura y entrenamiento
+Brier v5 es un LoRA de rango 16 con 20 capas y escala 20 aplicado sobre Qwen3-4B-Instruct-2507 en cuantización de 4 bits (formato MLX). El entrenamiento se realizó en 2 GPUs NVIDIA L40S en servidores de Mangaba AI. La versión v5 continúa v3 (ya resistente a inyección de instrucciones) añadiendo la partición de entrenamiento del conjunto B2W (8.000 evaluaciones, ninguna usada en test) y más pasos de entrenamiento.
 
-Brier v5 es un adaptador LoRA de rango 16 aplicado sobre 20 capas del modelo base mlx-community/Qwen3-4B-Instruct-2507-4bit, que es una versión cuantizada a 4 bits en formato MLX del Qwen3-4B-Instruct-2507. El adaptador emplea una escala de 20. El modelo se entrenó sobre 2 GPUs NVIDIA L40S en servidores de Mangaba AI.
-
-Según la model card, Brier v5 es la continuación de Brier v3 (resistente a inyección de instrucciones) con la parte de entrenamiento del conjunto B2W y pasos adicionales de entrenamiento. El autor indica que desde la v5 se incorporan al entrenamiento 8.000 evaluaciones del conjunto B2W, ninguna de ellas usada en el test. Incluye un archivo `calibracion.json` con el umbral del conjunto conformal APS calibrado en validación. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición completa del dataset ni la presencia de técnicas de RLHF o DPO.
+El modelo genera respuestas estructuradas para preguntas tipadas (`choice`, `score`, `noul`) con probabilidades calibradas. El repo incluye `calibracion.json` con el umbral del conjunto conformal APS, calibrado en validación, para derivar predicciones con nivel de confianza controlado. El autor reporta curvas de ECE (calibración) y escore de Brier en el informe técnico asociado.
 
 ## Capacidades
-
-- Clasificación de texto con decisiones tipadas: el modelo acepta preguntas de tipo `choice` (elección), `score` (puntuación, p. ej. 1-5 estrellas) y `noul` (sí/no) sobre un texto de estado.
-- Salida de probabilidades calibradas y nivel de confianza por cada pregunta.
-- Resistencia a inyección de instrucciones, evaluada con 1.000 casos de ataque y una prueba ciega de 200 casos.
-- Modo cascada en la variante Brier-0, que consulta el modelo mangaba-titan en preguntas de elección y sí/no cuando existe duda.
-- Análisis de sentimiento y puntuación de clientes en portugués (ejemplo de la model card sobre una reseña de producto).
-- Clasificación de riesgo y fraude en portugués brasileño (línea "Decisão, risco e fraude" de Mangaba AI).
-- Soporte de documentos largos con degradación conocida: en documentos de ~2.500 tokens el acierto baja de 80,7 % a 66,9 %.
-- Idiomas: solo portugués (pt / pt-BR).
+- Decisión y clasificación tipada en portugués: elección entre opciones (`choice`), puntuación ordinal (`score`) y decisión binaria (`noul`).
+- Salida con probabilidades calibradas y confianza por pregunta.
+- Resistencia a inyección de instrucciones (foco de mejora en v5).
+- Calibración conformal APS mediante umbral precalculado.
+- Operación en modo cascada en el modelo derivado Brier-0 (consulta a mangaba-titan en casos dudosos).
+- Clasificación de texto y análisis de riesgo, fraude y decisión.
+- No se documentan capacidades de visión, audio, tool calling ni agentes.
 
 ## Casos de uso
-
-- Atención al cliente automatizada: análisis de reseñas y quejas en portugués brasileño para asignar puntuación de 1 a 5 estrellas y probabilidad calibrada, integrable en un flujo de tickets donde la confianza baja dispara revisión humana.
-- Detección de fraude y evaluación de riesgo: aplicación de preguntas tipadas de sí/no y elección sobre textos de transacciones o comunicaciones, con umbral conformal (`calibracion.json`) para decisiones automatizadas en entornos con requisitos de auditoría.
-- Clasificación de sentimiento en redes sociales (como en la evaluación sobre tweetSentBR): puntuación de polaridad con probabilidad calibrada, útil para paneles de monitorización en tiempo real.
-- Moderación de contenido en portugués: el modelo resiste ataques de inyección de instrucciones, lo que reduce el riesgo de que los usuarios manipulen las decisiones automatizadas mediante texto adversarial.
-- Enrutado de solicitudes con preguntas de elección: dado un texto de estado, decidir la categoría o departamento mediante `choice`, con confianza exportable hacia un sistema de reglas o humano-en-el-bucle.
-- Evaluación de satisfacción de productos (ejemplo de la model card): conversión de reseñas en bruto a puntuaciones estructuradas y calibradas para análisis agregado.
-- Despliegue on-premise soberano: línea comercial de Mangaba AI orientada a empresas brasileñas con requisitos de datacenter local, gracias al tamaño reducido del adaptador (~0,1 GB) y base 4B en 4 bits.
+- Clasificación de reseñas con puntuación ordinal: el modelo puede asignar una nota de 1 a 5 estrellas a partir de un comentario del cliente con probabilidades calibradas, gracias a la pregunta de tipo `score` y a la calibración integrada.
+- Detección de riesgo y fraude en portugués: permite clasificar textos de reclamaciones o solicitudes con umbrales de confianza ajustables, usando la calibración conformal para reducir falsos positivos en producción.
+- Moderación y triaje de contenido en portugués: clasificación binaria (`noul`) con nivel de confianza por ítem, útil para priorizar colas de revisión humana.
+- Sistemas de decisión en atención al cliente: clasificar solicitudes por tipo o urgencia y derivar a la cola adecuada con probabilidades interpretables.
+- Integración en pipelines corporativos brasileños con ejecución on-premise: pesos descargables y servicio local vía `brier-serve --porta 8790` para mantener los datos dentro del perímetro de la empresa.
+- Evaluación de robustez en entornos hostiles: el modelo resiste mejor los ataques de inyección de instrucciones (15,0% en test ciego frente a 20,5% de Jev), adecuado para aplicaciones donde el texto de entrada puede estar manipulado.
+- Cascada con un modelo mayor: la variante Brier-0 permite consultar al modelo mangaba-titan cuando la confianza es baja, útil para equilibrar coste y precisión.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (cada celda: acierto · escore de Brier, menor es mejor; IC95 % por bootstrap pareado):
+| Conjunto | Brier v5 | Brier v3 | Jev (referencia) | Lectura |
+|---|---|---|---|---|
+| ASSIN2 (n=500) | 78,6% · 0,301 | 71,0% · 0,356 | 78,2% · 0,312 | empate con Jev |
+| B2W (n=500) | 75,8% · 0,335 | 61,6% · 0,486 | 66,8% · 0,527 | v5 mejor con significancia |
+| tweetSentBR (n=250) | 70,8% · 0,427 | 69,2% · 0,457 | 67,6% · 0,459 | por delante, sin significancia |
+| sintético (n=779) | 77,5% · 0,297 | 75,2% · 0,318 | 79,5% · 0,287 | empate con Jev |
+| inyección, 1.000 casos (ataques exitosos) | 12,4% | 16,7% | 21,4% | v5 más resistente |
+| inyección, test ciego (n=200) | 15,0% | 17,5% | 20,5% | v5 mejor con significancia (IC95 −11,0 a −0,5) |
 
-| Conjunto | Brier v5 | Brier v3 | Jev (referencia) |
-|---|---|---|---|
-| ASSIN2 (n=500) | 78,6 % · 0,301 | 71,0 % · 0,356 | 78,2 % · 0,312 |
-| B2W (n=500) | 75,8 % · 0,335 | 61,6 % · 0,486 | 66,8 % · 0,527 |
-| tweetSentBR (n=250) | 70,8 % · 0,427 | 69,2 % · 0,457 | 67,6 % · 0,459 |
-| Sintético (n=779) | 77,5 % · 0,297 | 75,2 % · 0,318 | 79,5 % · 0,287 |
-| Inyección de instrucciones (1.000 casos) | 12,4 % | 16,7 % | 21,4 % |
-| Inyección, prueba ciega (n=200) | 15,0 % | 17,5 % | 20,5 % |
-
-Notas del autor: el B2W deja de ser fuera de dominio en la v5 al incluir 8.000 evaluaciones de su partición de entrenamiento. En documentos largos (~2.500 tokens), Brier v5 cae de 80,7 % a 66,9 %, mientras que Jev cae de 78,2 % a 73,0 %. Por el criterio fijado antes de medir (ganar en acierto y en escore de Brier con IC favorable en 2 de los 3 conjuntos humanos), el autor indica que la v5 tiene una victoria (B2W) y aún no es "mejor que Jev" en general. La variante Brier-0 logra 92,0 % en el sintético limpio frente a 91,5 % de Jev.
+Cada celda de los conjuntos muestra precisión · escore de Brier (menor es mejor). Según el criterio del autor (ganar en precisión y Brier con IC favorable en 2 de los 3 conjuntos humanos), v5 obtiene 1 victoria (B2W). En documentos largos (~2.500 tokens) la precisión cae de 80,7% a 66,9% (Jev: 78,2% a 73,0%).
 
 ## Requisitos de hardware
-
-- VRAM estimada: el adaptador pesa ~0,1 GB; la inferencia depende del modelo base Qwen3-4B en 4 bits, que requiere aproximadamente 2-4 GB adicionales según longitud de contexto (no detallado en la información disponible).
-- GPU recomendadas: el entrenamiento se realizó con NVIDIA L40S; para inferencia, cualquier GPU con al menos 6-8 GB de VRAM es suficiente y funciona en GPU de consumo.
-- Cabe en GPU de consumo: sí, la combinación adaptador 4B-4bit cabe en tarjetas como RTX 4060/3060 (8 GB) o superiores, siempre que el backend soporte MLX o una carga equivalente cuantizada.
-- Opciones de despliegue: paquete `brier` (`pip install "brier @ git+https://github.com/Mangaba-ai/brier"`) y servidor `brier-serve --porta 8790`; el backend está centrado en MLX (requiere entorno Apple Silicon o adaptación a otro runtime no documentada).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Acceso: requiere inicio de sesión en Hugging Face con aprobación previa; sin acceso, el paquete vuelve automáticamente a la v3.
+- VRAM estimada para inferencia: el base de 4B en 4 bits ocupa aproximadamente 2-3 GB en memoria; no se ha publicado una cifra formal.
+- GPU recomendadas: el autor entrenó en 2 NVIDIA L40S; para inferencia no documenta requisitos específicos.
+- Cabe en GPU de consumo: al estar el modelo base en 4 bits, es compatible en principio con GPUs consumer con al menos 4-6 GB de VRAM; no hay confirmación en la documentación.
+- Opciones de despliegue: paquete Python `brier` (instalable desde `git+https://github.com/Mangaba-ai/brier`) y comando `brier-serve --porta 8790` (versión 5.1.0 usa la v5 por defecto). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parámetros adaptador | Contexto | Licencia | Acierto (sintético) | Notas |
-|---|---|---|---|---|---|---|
-| Brier v5 | Qwen3-4B-Instruct-2507 4-bit | LoRA rango 16, 20 capas | No disponible (~2.500 tokens evaluados) | Propietaria (autorización) | 77,5 % | Más resistente a inyección (15,0 % ciego) |
-| Brier v3 | Mismo base | LoRA | No disponible | Propietaria | 75,2 % | Versión anterior |
-| Brier-0 | Destilado de mangaba-titan | LoRA | No disponible | Propietaria | 92,0 % (sintético limpio) | Modo cascada |
-| Jev (referencia del autor) | No disponible | No disponible | No disponible | No disponible | 79,5 % | Referencia externa comparativa |
-
-No hay datos de modelos comparables de terceros en la información disponible. La comparativa se limita a variantes de la misma línea y a la referencia Jev usada por el autor.
+| Modelo | Base | Parámetros | Contexto | Licencia | Rendimiento (B2W) |
+|---|---|---|---|---|---|
+| Brier v5 | Qwen3-4B-Instruct-2507 (4-bit) + LoRA | 4B + LoRA | No disponible | Propietaria (uso con autorización) | 75,8% · 0,335 |
+| Brier v3 | Qwen3-4B-Instruct-2507 (4-bit) + LoRA | 4B + LoRA | No disponible | Propietaria | 61,6% · 0,486 |
+| Jev (referencia) | No disponible | No disponible | No disponible | No disponible | 66,8% · 0,527 |
+| Brier-0 | Destilación de mangaba-titan | No disponible | No disponible | Propietaria | 92,0% en sintético limpio (contraste con Jev, 91,5%) |
 
 ## Limitaciones y advertencias
-
-- Licencia propietaria: el uso depende de autorización expresa de Mangaba AI; no se permite uso comercial sin acordar plan/licencia.
-- El B2W deja de ser fuera de dominio en la v5 porque parte de su entrenamiento se usó en el entrenamiento; los resultados en ese conjunto no son completamente independientes.
-- Caída significativa de rendimiento en documentos largos: de 80,7 % a 66,9 % en ~2.500 tokens, mayor que la del modelo de referencia.
-- Solo portugués (pt / pt-BR); no se documenta soporte multilingüe.
-- Riesgo de alucinación no evaluado explícitamente; el modelo se posiciona como clasificador con probabilidades calibradas, no como generador de texto libre.
-- Por el propio criterio del autor, la v5 solo tiene 1 victoria clara (B2W) frente a Jev; no supera a Jev en el conjunto sintético (77,5 % frente a 79,5 %) ni en ASSIN2 (empate estadístico).
-- La titularidad intelectual corresponde a Mangaba AI, empresa en constitución; hasta la apertura del CNPJ la titularidad está a nombre del fundador. Este punto es relevante para acuerdos contractuales en producción.
-- El backend MLX es propio de entornos Apple Silicon; el despliegue en NVIDIA/CPU no está documentado en la información disponible.
-- La cuantización 4-bit del base puede introducir pérdida de precisión frente al modelo sin cuantizar; no se documenta cuantificación alternativa validada.
-- El acceso en Hugging Face requiere aprobación y login previo; sin acceso el paquete devuelve la v3, lo que puede cambiar el comportamiento sin aviso si no se fija la versión.
+- Licencia propietaria mangaba-ai-proprietaria: el uso depende de autorización comercial. Los pesos son descargables, pero no se pueden usar sin licencia.
+- Riesgo de degradación en documentos largos: caída de precisión de 80,7% a 66,9% en textos de ~2.500 tokens.
+- El conjunto B2W entra en entrenamiento desde v5, por lo que los resultados en B2W ya no son fuera de dominio.
+- Sólo soportado en portugués (pt / pt-br); no hay garantías para otros idiomas.
+- Calibración conformal dependiente del umbral `calibracion.json`; si el despliegue cambia la distribución de entrada, la calibración puede no mantenerse.
+- Ataques de inyección aún tienen éxito en un 15,0% de los casos en test ciego.
+- El autor reconoce que v5 no es en general "mejor que Jev" (1 victoria de 3 conjuntos).
+- Algunos conjuntos no alcanzan significancia estadística en las diferencias.
+- No se documentan límites de seguridad para casos sensibles (fraude, decisiones automatizadas legales).
+- La titularidad intellectual está registrada a nombre del fundador (Dheiver Santos) y pendiente de cesión a la empresa.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/brier-v5
-- Modelo base: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit
-- Variante destilada Brier-0: https://huggingface.co/mangaba-ai/brier-zero
-- Colección de la línea: https://huggingface.co/collections/mangaba-ai/mangaba-ai-decisao-risco-e-fraude-6b0c19cc13450a8df1d30192
-- Informe técnico (space): https://huggingface.co/spaces/mangaba-ai/brier-artigo
-- Informe técnico Brier-0: https://huggingface.co/spaces/mangaba-ai/brier-zero-artigo
-- Repositorio y licencia: https://github.com/Mangaba-ai/brier/blob/main/LICENSE
-- Paquete brier: https://github.com/Mangaba-ai/brier
+- Colección del modelo: https://huggingface.co/collections/mangaba-ai/mangaba-ai-decisao-risco-e-fraude-6b0c19cc13450a8df1d30192
+- Informe técnico: https://huggingface.co/spaces/mangaba-ai/brier-artigo
+- Modelo derivado Brier-0: https://huggingface.co/mangaba-ai/brier-zero
+- Informe Brier-0: https://huggingface.co/spaces/mangaba-ai/brier-zero-artigo
+- Repositorio GitHub: https://github.com/Mangaba-ai/brier
+- Licencia: https://github.com/Mangaba-ai/brier/blob/main/LICENSE
 - Planes y licenciamiento: https://brier.mangaba.ia.br/#planos
-- Contacto y empresa: https://mangaba.ia.br
+- Contacto: https://mangaba.ia.br
+- Modelo base: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit

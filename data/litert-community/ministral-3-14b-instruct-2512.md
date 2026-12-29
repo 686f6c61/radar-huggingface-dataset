@@ -1,113 +1,102 @@
 # litert-community/Ministral-3-14B-Instruct-2512
 
 ## Resumen
-Ministral-3-14B-Instruct-2512 en formato LiteRT-LM (int4) es la conversión oficial de la comunidad litert-community del modelo Ministral 3 14B Instruct de Mistral AI, empaquetado para el runtime LiteRT-LM de Google. El objetivo es ejecutar un modelo de lenguaje de 14.000 millones de parámetros de forma local sobre la GPU de un Mac con Apple silicon después de un único comando y una descarga de 7,9 GB.
 
-La ficha corresponde a una variante cuantizada a int4 que conserva únicamente la modalidad de texto: la parte de visión del modelo original queda fuera del archivo. El contexto efectivo se limita a 4.032 tokens (frente a los 256k declarados en la página del modelo original), por lo que está pensada para preguntas cortas y documentos de pocas páginas. El modelo base está bajo licencia Apache 2.0 y soporta 11 idiomas.
+Ministral-3-14B-Instruct-2512 en formato LiteRT-LM es una conversión cuantizada a int4 del modelo Ministral-3-14B-Instruct-2512 de Mistral AI, publicada por la comunidad litert-community para ejecutarse con LiteRT-LM, el runtime de Google para modelos de lenguaje en dispositivos. El modelo original es un transformer de 14 000 millones de parámetros con capacidad de visión, pero esta conversión conserva únicamente la modalidad de texto y recorta la ventana de contexto a 4 032 tokens frente a los 256k del original.
 
-Es relevante porque demuestra la vía de despliegue on-device mediante LiteRT-LM: en un Apple M5 Max de 64 GB, con prompt de 1.024 tokens, respuesta de 256 y contexto de 4.032, alcanzó 599 tokens/s de lectura y 61,5 tokens/s de generación en GPU, consumiendo unos 10 GB de memoria.
+Su relevancia radica en que permite ejecutar un modelo de 14B en el GPU de un Mac con Apple silicon (validado en un Apple M5 Max con 64 GB) con un archivo de 6,85 GB (variante light) y un consumo de hasta 8,9 GB de memoria, alcanzando 601 tokens/s de lectura de prompt y 67,9 tokens/s de generación en la prueba publicada. Está pensado para preguntas cortas y textos de pocas páginas, no para casos que requieran contexto largo.
+
+La ficha se publicó el 24 de diciembre de 2026 y la última actualización es del 29 de diciembre de 2026; el repo acumula 104 descargas y 0 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (variante cuantizada del modelo base mistralai/Ministral-3-14B-Instruct-2512) |
-| Parametros totales | 14B (según nombre del modelo; recuento exacto no disponible) |
+| Arquitectura | Transformer (derivada de Ministral-3-14B-Instruct-2512; no se detalla en la model card) |
+| Parametros totales | 14B (según el nombre del modelo base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4.032 tokens en esta variante LiteRT-LM (el modelo original declara 256k) |
-| Tipos de cuantizacion | int4 (archivo Ministral-3-14B-Instruct-2512_int4.litertlm) |
+| Longitud de contexto | 4 032 tokens (recortada respecto a los 256k del modelo original) |
+| Tipos de cuantizacion | int4 (dos variantes: int4_light de 6,85 GB e int4 de 7,90 GB) |
 | Idiomas soportados | en, fr, es, de, it, pt, nl, zh, ja, ko, ar |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (.litertlm), backend GPU |
-| Libreria | litert-lm (requiere runtime 0.20.0 o superior; probado con 0.21.0) |
-| Tamano del repositorio | 7,9 GB |
-| Cache de arranque | 7,1 GB (opcional con --cache no; total ~15 GB en disco) |
+| Formato de pesos | litertlm (LiteRT-LM) |
+| Tamano del repo | 14,8 GB |
+| Libreria | litert-lm |
+| Runtime minimo | LiteRT-LM 0.20.0 |
 | Capacidades declaradas | vision: false, audio: false, thinking: false |
-| Backend por defecto | GPU |
+| Backends | gpu (por defecto gpu) |
 
 ## Arquitectura y entrenamiento
-La información disponible corresponde a la conversión y el empaquetado, no a la arquitectura interna del modelo. El archivo es una cuantización int4 del modelo base mistralai/Ministral-3-14B-Instruct-2512 realizada por litert-community con relación base_model_relation: quantized. El autor de la model card no documenta número de tokens de entrenamiento, composición del dataset, fases de RLHF/DPO ni innovaciones técnicas del transformer subyacente. Todos esos datos deben consultarse en la ficha del modelo original de Mistral AI.
 
-En la capa de despliegue, el paquete LiteRT-LM incluye un manifiesto con esquema 0.1.6, un límite por defecto de 4.032 tokens por sesión y una entrada de variantes que declara el archivo int4.litertlm con backend GPU como valor por defecto. El sistema aplica el prompt de sistema por defecto de Mistral AI cuando no se proporciona uno propio: ocupa unos 540 de los 4.032 tokens, llama al asistente Le Chat y le instruye a usar herramientas para los hechos de los que no esté seguro. El archivo no define parámetros de muestreo; LiteRT-LM elige entonces siempre el token más probable, lo que coincide con la temperatura inferior a 0,1 recomendada por Mistral AI.
+La model card no describe la arquitectura interna, los datos de entrenamiento ni el proceso de alineación (RLHF/DPO) del modelo base; únicamente indica que se trata de una cuantización a int4 de `mistralai/Ministral-3-14B-Instruct-2512` y que el modelo base es un transformer de 14B con soporte de visión. Esta conversión elimina la parte de imagen y reduce el contexto a 4 032 tokens.
+
+La innovación principal de esta publicación no está en el modelo sino en el runtime: LiteRT-LM de Google ejecuta el archivo `.litertlm` en el GPU de Apple silicon, con backend GPU por defecto y un manifiesto (schema 0.1.6) que declara las variantes, la longitud de contexto y la versión mínima del runtime. La variante *light* es la recomendada; la variante int4 anterior (7,90 GB) se mantiene por compatibilidad.
 
 ## Capacidades
-- Generación de texto en 11 idiomas: en, fr, es, de, it, pt, nl, zh, ja, ko y ar.
-- Respuesta a instrucciones de formato conversacional (system, user, assistant) mediante el motor litert-lm.
-- Conversaciones multiturno con contexto compartido de hasta 4.032 tokens, incluyendo instrucciones, preguntas y respuestas.
-- Soporte de tool calling: las funciones Python se pasan con tools=[...] a create_conversation y el modelo devuelve las llamadas como texto plano con el formato [TOOL_CALLS]nombre[ARGS]{...}, que el programa anfitrión debe detectar, ejecutar y devolver como mensaje con rol tool.
-- Extracción y transformación de texto: por ejemplo, extracción de fechas de una frase de forma verificada en la model card.
-- Traducción y reescritura entre idiomas (ejemplo documentado: escribir una invitación en inglés y repetirla en francés).
-- Procesamiento de texto de entrada por stdin para resumir o preguntar sobre documentos breves (pocas páginas).
-- Streaming de respuestas mediante conversation.send_message_stream.
-- Sin visión, sin audio y sin modo de razonamiento extendido (thinking: false en el manifiesto).
-- Sin soporte declarado de capacidades de agente multietapa ni de razonamiento iterativo con etiquetas think.
+
+- Generación de texto y respuesta a instrucciones en formato chat con mensajes de sistema, usuario y asistente.
+- Conversaciones multi-turno mediante `create_conversation` y `send_message_stream` en la API de Python.
+- Extracción y manipulación de información en textos cortos (fechas, resúmenes, reescritura, copia de cadenas de dígitos).
+- Capacidad multilingüe declarada para 11 idiomas: inglés, francés, español, alemán, italiano, portugués, neerlandés, chino, japonés, coreano y árabe.
+- Prompt de sistema por defecto de Mistral AI (aprox. 540 de los 4 032 tokens) que instruye al modelo a usar herramientas para hechos dudosos o a decir que no los tiene.
+- Sin capacidad de visión, audio ni modo de razonamiento extendido (thinking declarado como false).
+- No se documenta soporte de tool calling ni de agentes en esta conversión.
 
 ## Casos de uso
-- Asistente local en Mac Apple silicon: ejecutar el modelo con un comando y 7,9 GB de descarga permite tener respuesta de chat privada en la GPU del equipo, con unos 10 GB de memoria en un M5 Max y sin enviar datos a la nube.
-- Extracción estructurada de entidades sencillas: la propia model card demuestra la extracción de fechas de una frase; el modelo es adecuado para tareas de extracción de fechas, nombres, importes o referencias en textos cortos.
-- Resumen de documentos breves: pasar un correo o una carta por stdin con --prompt "Summarize this letter." aprovecha el contexto de 4.032 tokens, suficiente para textos de pocas páginas.
-- Redacción y traducción multilingüe: el soporte de 11 idiomas permite generar borradores de invitaciones, correos o avisos y traducirlos entre idiomas en la misma conversación.
-- Automatización con herramientas locales: la combinación de tools=[...] con la convención [TOOL_CALLS]/[ARGS] permite que el modelo solicite datos a funciones Python locales (por ejemplo, consultar una base de datos o una API interna) y componer la respuesta final con el resultado.
-- Prototipado de chatbots de dominio con system prompt propio: definir instrucciones en SYSTEM permite fijar el tono y el alcance de un asistente especializado sin coste de infraestructura.
-- Procesamiento de texto en flujos bidireccionales CLI: la integración con --prompt y lectura desde stdin facilita encadenar el modelo en scripts de extracción, clasificación o generación de resúmenes de ficheros de texto.
+
+- Extracción de entidades y fechas en documentos cortos: el modelo responde correctamente a prompts de extracción tipo "Extract the dates from..." en ventanas de hasta 4 032 tokens, adecuado para correos, contratos breves o notas.
+- Resumen de cartas y textos de pocas páginas: la ventana de 4 032 tokens cubre documentos de 1-3 páginas; el ejemplo de la model card usa `--prompt "Summarize this letter." < letter.txt`, lo que lo hace útil en pipelines locales de clasificación y resumen.
+- Asistentes locales en Mac con Apple silicon: la variante light se ejecuta en el GPU de un Apple M5 Max con 64 GB y unos 8,9 GB de memoria, lo que permite asistentes de escritorio sin conexión con respuestas a 67,9 tokens/s.
+- Chat multi-turno conversacional en Python: la API expone conversaciones con mensajes de sistema y streaming, adecuada para prototipos de chat en el escritorio con contexto acotado.
+- Traducción y reescritura multilingüe de textos cortos: el modelo declara soporte para 11 idiomas y la model card muestra ejemplos de responder "Now the same in French", útil para tareas de traducción de párrafos.
+- Automatización de tareas locales de procesamiento de texto desde línea de comandos: la integración con `litert-lm run --from-huggingface-repo` y `uv` permite ejecutar prompts sobre archivos desde scripts sin levantar un servidor.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son métricas de inferencia en el hardware probado:
 
-| Metrica | Valor |
-|---|---|
-| Hardware probado | Apple M5 Max, 64 GB, macOS 27.3.1, LiteRT-LM 0.21.0 |
-| Prompt | 1.024 tokens |
-| Respuesta | 256 tokens |
-| Contexto | 4.032 tokens |
-| Política de muestreo | token más probable (greedy) |
-| Velocidad de lectura del prompt | 599 tokens/s |
-| Velocidad de generación | 61,5 tokens/s |
-| Memoria usada en ejecución | ~10 GB |
-| Tamaño descargado | 7,9 GB |
-| Cache adicional | 7,1 GB (total ~15 GB en disco) |
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente publica una prueba de velocidad:
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares para esta variante.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Lectura de prompt | 601 tokens/s | Prompt de 1 024 tokens, contexto 4 032, Apple M5 Max 64 GB, LiteRT-LM 0.21.0 |
+| Generación | 67,9 tokens/s | Respuesta de 256 tokens, decoding greedy (token más probable) |
+| Memoria pico | hasta 8,9 GB | Misma prueba |
+| Pruebas funcionales | 8 preguntas cortas correctas, chat de 3 preguntas correcto, copia de número de 48 dígitos en 57 prompts largos | macOS 27.3.1, LiteRT-LM 0.20.0, 0.20.1 y 0.21.0 |
 
 ## Requisitos de hardware
-- VRAM estimada: unos 10 GB de memoria en un Mac M5 Max con 64 GB, según la medición del autor. Para un modelo de 14B en int4, la cifra encaja con los ~7,9 GB de pesos más buffers de contexto.
-- GPU recomendadas: Apple M5 Max con 64 GB es la única configuración recomendada y probada. El manifiesto declara device_class "Apple M5 Max (64 GB)" y backend GPU.
-- Cabe en GPU de consumidor: en Apple silicon de gama alta con al menos 16 GB unificados sería teóricamente posible, aunque el autor no lo ha probado; no hay datos para RTX 4090, A100, H100 ni otras GPU discretas.
-- Sistemas probados: solo macOS 27.3.1 en Apple M5 Max. No se han probado Macs con menos memoria, otros Mac, la CPU de un Mac, GPU Linux, Windows, móviles ni iPads.
-- Despliegue: LiteRT-LM 0.20.0 o superior (probado con 0.20.0, 0.20.1 y 0.21.0), mediante uvx o pip install litert-lm. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 599 tokens/s de lectura del prompt y 61,5 tokens/s de generación con prompt de 1.024 tokens, respuesta de 256 y contexto de 4.032.
-- Almacenamiento: 7,9 GB de descarga más 7,1 GB de cache de arranque si no se desactiva con --cache no.
-- Versión de Python: 3.11 o superior.
+
+- VRAM/memoria estimada: hasta 8,9 GB en la prueba publicada con la variante int4_light; el archivo pesa 6,85 GB y el runtime puede generar una caché de 6,8 GB en disco (unos 14 GB de disco en total, reducible a solo la descarga con `--cache no`).
+- GPU recomendada según la model card: Apple M5 Max con 64 GB (único dispositivo validado).
+- Cabe en GPU de consumo: no hay confirmación en modelos consumer; la model card indica explícitamente que no se probó en Macs con menos memoria ni con otro chip, ni en CPU de Mac, GPU Linux, Windows, teléfonos ni iPads. Para dispositivos más modestos recomienda los modelos 8B y 3B de la misma familia.
+- Opciones de despliegue: LiteRT-LM 0.20.0 o superior vía CLI (`litert-lm run --from-huggingface-repo=...`) o API Python (`litert_lm.Engine`); no se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 601 tokens/s de prefill y 67,9 tokens/s de decoding en el hardware validado, con decoding greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este: Ministral-3-14B-Instruct-2512 LiteRT-LM (int4) | 14B | 4.032 tokens | .litertlm (int4, GPU) | Apache 2.0 | Hugging Face, litert-community |
-| Ministral-3-8B-Instruct-2512 LiteRT-LM | 8B | no disponible | .litertlm | Apache 2.0 | Hugging Face, litert-community |
-| Ministral-3-3B-Instruct-2512 LiteRT-LM | 3B | no disponible | .litertlm | Apache 2.0 | Hugging Face, litert-community |
-| Ministral-3-14B-Instruct-2512 (original Mistral AI) | 14B | 256k tokens | no disponible | Apache 2.0 | Hugging Face, mistralai |
+| Modelo | Parametros | Contexto | Formato / licencia | Disponibilidad |
+|---|---|---|---|---|
+| Ministral-3-14B-Instruct-2512 (base, Mistral AI) | 14B | 256k (según la model card) | Pesos originales; licencia no detallada en la información disponible | Hugging Face: mistralai/Ministral-3-14B-Instruct-2512 |
+| Esta conversión (litert-community) | 14B | 4 032 | `.litertlm` int4; Apache 2.0 | Hugging Face: litert-community/Ministral-3-14B-Instruct-2512 |
+| Ministral-3-8B-Instruct-2512 (litert-community) | 8B | no disponible | LiteRT-LM; licencia no detallada | Hugging Face: litert-community/Ministral-3-8B-Instruct-2512 |
+| Ministral-3-3B-Instruct-2512 (litert-community) | 3B | no disponible | LiteRT-LM; licencia no detallada | Hugging Face: litert-community/Ministral-3-3B-Instruct-2512 |
 
-La variante de 14B es la opción con más calidad esperada de la familia LiteRT-LM, a cambio de ~10 GB de memoria; las variantes de 8B y 3B están indicadas por el autor para equipos que no disponen de unos 10 GB libres. Frente al modelo original de Mistral AI, esta conversión sacrifica visión y reduce el contexto de 256k a 4.032 tokens a cambio de ejecución local en GPU de Apple.
+No hay datos de benchmarks comparativos en la información disponible, por lo que la comparación se limita a parámetros, contexto y formato.
 
 ## Limitaciones y advertencias
-- Contexto efectivo de 4.032 tokens: el modelo original declara 256k, de modo que esta variante no sirve para documentos largos ni conversaciones extensas. Además, el prompt de sistema por defecto de Mistral AI consume unos 540 de esos 4.032 tokens.
-- Sin visión: la modalidad de imagen del modelo original no está incluida en el archivo.
-- Sin audio y sin modo thinking: el manifiesto declara ambas capacidades como false.
-- Tool calling manual: el modelo devuelve [TOOL_CALLS]...[ARGS]... como texto plano; el código anfitrión debe detectar, ejecutar y reenviar el resultado. No hay parsing automático documentado.
-- Datos de muestreo: sin sampler_config el runtime elige siempre el token más probable; con top_p y temperature pero sin top_k el comportamiento sigue siendo greedy según la model card. El autor no ha probado configuraciones de muestreo más variadas.
-- Hardware muy restringido: solo se ha validado en Apple M5 Max de 64 GB con macOS 27.3.1; no hay validación en Linux, Windows, móviles ni en Macs con menos memoria.
-- Riesgo de alucinación: no se ofrece ningún dato de evaluación de precisión o factualidad; el propio prompt por defecto instruye al modelo a usar herramientas o admitir que no sabe cuando no está seguro.
-- Sesgos: no se ha publicado evaluación de sesgos del modelo base ni de la cuantización.
-- Licencia Apache 2.0: permite uso comercial, pero la ficha no documenta condiciones adicionales específicas de la conversión.
-- Fiabilidad de descargas: LiteRT-LM 0.21.0 detiene la ejecución con `retrieval incomplete` si la descarga se interrumpe y no reanuda; hay que repetir el comando.
-- Rendimiento en desarrollo: el autor indica que la velocidad todavía se está ajustando y que habrá actualizaciones.
-- Repositorio con 0 descargas y 0 likes en el momento de consulta; creado y actualizado el 24 de diciembre de 2026.
+
+- Contexto muy recortado: 4 032 tokens frente a los 256k del modelo base, lo que invalida el uso en tareas de contexto largo (RAG extenso, resúmenes de libros, bases de código).
+- Sin capacidad de visión: la componente de imagen del modelo original fue eliminada en esta conversión.
+- Sin modo thinking: la model card declara `thinking: false`, por lo que no hay razonamiento extendido.
+- Hardware validado muy limitado: solo se probó en un Apple M5 Max con 64 GB y macOS 27.3.1; no hay validación en otros chips, sistemas operativos o dispositivos.
+- Riesgo de alucinación: el prompt de sistema por defecto de Mistral AI recomienda usar herramientas para hechos dudosos o admitir no tenerlos, pero sin tool calling documentado en esta conversión esa salvaguarda puede no estar operativa.
+- Licencia Apache 2.0 en la model card, pero conviene verificar las restricciones del modelo base de Mistral AI antes de uso comercial en producción.
+- Requiere LiteRT-LM 0.20.0 o superior; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- El modelo base es de Mistral AI y esta conversión es obra de la comunidad (litert-community); no cuenta con soporte oficial de Mistral.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/litert-community/Ministral-3-14B-Instruct-2512
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - Variante 8B: https://huggingface.co/litert-community/Ministral-3-8B-Instruct-2512
 - Variante 3B: https://huggingface.co/litert-community/Ministral-3-3B-Instruct-2512
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Documentación de uv: https://docs.astral.sh/uv/
+- Documentación de uv (gestor de ejecución usado en los ejemplos): https://docs.astral.sh/uv/

@@ -2,138 +2,108 @@
 
 ## Resumen
 
-svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt es un paquete de pesos cuantizados en formato Basalt (STQ, trellis) del modelo Qwen4-35B-A3B en su variante "uncensored" de benthecarman, destinado a inferencia multimodal (imagen-texto-a-texto) en tarjetas NVIDIA Blackwell (RTX 50xx). El modelo es un transformer MoE de 35 000 millones de parámetros totales con 3 000 millones activos (A3B), y este repositorio ofrece tres cuantizaciones: 2,50 bpw para tarjetas de 8 GB, 2,75 bpw para 12 GB y 3,00 bpw para 16 GB.
+Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt es una cuantización en formato STQ (Basalt) del modelo MoE Qwen4-35B-A3B en su variante sin censura de benthecarman (v2), ensamblada por el usuario svpak. El paquete es multimodal (image-text-to-text) y se distribuye en cinco variantes de precisión —2,00 bpw, 2,50 bpw, 2,75 bpw, 3,00 bpw y 4,00 bpw— diseñadas para GPU de 6-8 GB, 8 GB, 12 GB, 16 GB y 24 GB de VRAM respectivamente. El modelo tiene 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, y una ventana de contexto que la configuración de lanzamiento lleva hasta 131.072 tokens (262.144 en el paquete de 24 GB).
 
-El trabajo de svpak destaca por su método de construcción: en lugar de recuantizar el modelo completo, parte de los paquetes STQ del modelo base de florian862-art y sustituye únicamente las 100 proyecciones de atención modificadas por la versión uncensored de benthecarman, preservando intactos los expertos enrutados del modelo original. El repositorio incluye visión, dos drafters especulativos y una tabla n-gram de 10,7 GiB que se lee desde SSD, de ahí que los ficheros (24,7 a 26,6 GiB) superen la VRAM requerida.
+El propósito del ensamblaje es ofrecer una versión sin censura que conserva casi todo el modelo original: benthecarman solo modifica 100 proyecciones de atención, mientras que los expertos enrutados permanecen intactos. svpak sustituye esos 100 tensores en los paquetes cuantizados de florian862-art, verificando byte a byte que la herramienta reproduce los tensores originales antes de aplicar los modificados. El resultado se ejecuta con Basalt, un runtime con API compatible con OpenAI que soporta decodificación especulativa con drafter MTP y gestión de expertos en RAM y SSD.
 
-Es relevante porque permite ejecutar un modelo MoE de 35B con visión y contexto de 131 072 tokens en GPUs de consumo de 8 a 16 GB, con un impacto medible en calidad (KLD entre 0,12 y 0,17 frente a BF16) y con la API compatible con OpenAI de Basalt.
+Es relevante ahora porque demuestra que un MoE de 35B con capacidades de visión, tool calling y agentes multi-paso puede ejecutarse en tarjetas de consumo de 6 a 16 GB mediante cuantización agresiva y un n-gram table en SSD de 10,7 GiB. La licencia Apache 2.0 y las más de 135.000 descargas apuntan a una adopción activa en la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B), multimodal imagen-texto-a-texto |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | 131.072 tokens (configurado con `--max-context 131072`) |
-| Tipos de cuantizacion | STQ (trellis) a 2,50 bpw / 2,75 bpw / 3,00 bpw; KV cache en nvfp4 (8 GB) o int8 (12/16 GB) |
-| Idiomas soportados | ingles (en), ruso (ru), multilingue |
-| Licencia | apache-2.0 |
-| Formato de pesos | Basalt (`.basalt`), libreria `basalt` |
-| Tamano de los ficheros | 24,7 GiB (2,50 bpw) / 25,6 GiB (2,75 bpw) / 26,6 GiB (3,00 bpw) |
-| Expertos enrutados en VRAM | 9,52 GiB / 10,46 GiB / 11,40 GiB |
-| Tabla n-gram | 10,7 GiB (se lee desde SSD, no ocupa VRAM) |
-| Modelo base | benthecarman/Qwen4-35B-A3B-uncensored (via florian862-art/Qwen4-35B-A3B-STQ-Basalt) |
-| Descargas | 25.427 |
-| Likes | 8 |
+| Arquitectura | Mezcla de expertos (MoE) basada en transformer, con modulo de vision; runtime Basalt con decodificacion especulativa MTP |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | A3B (aproximadamente 3.000 millones, segun el identificador del modelo) |
+| Longitud de contexto | 131.072 tokens (configuracion de lanzamiento); 262.144 en el paquete de 24 GB |
+| Tipos de cuantizacion | STQ (Basalt) a 2,00 bpw, 2,50 bpw, 2,75 bpw, 3,00 bpw y 4,00 bpw; KV cache en nvfp4 o int8 |
+| Idiomas soportados | Ingles (en), ruso (ru) y multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (formato propietario de Basalt); secciones `dense_i8` y `meta` |
+| Tamano del repositorio | 139,5 GB |
+| Tipos de entrada | Texto e imagen (pipeline image-text-to-text) |
+| Uso comercial | Permitido (Apache 2.0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos por token. No se dispone de información detallada sobre la composición del dataset de entrenamiento, el número de tokens vistos, ni si hubo fases de RLHF/DPO en la información proporcionada.
+La arquitectura del modelo base es un transformer MoE con 35B parámetros totales y aproximadamente 3B activos, al que se añade un módulo de visión flexible (configurado con `--vision dynamic` en el lanzamiento). Este ensamblaje no incluye entrenamiento nuevo: benthecarman solo ha intervenido en 100 proyecciones de atención para eliminar restricciones de contenido, y svpak reemplaza únicamente esos 100 tensores en los paquetes cuantizados de florian862-art. Los expertos enrutados conservan exactamente los valores originales de Qwen4.
 
-El proceso de construcción de este repositorio es una sustitución selectiva de tensores: la versión uncensored de benthecarman modifica solo 100 proyecciones de atención, manteniendo los expertos enrutados idénticos al modelo original. svpak aplicó su herramienta `tools/qwen4_attn_swap.py` para reemplazar esos 100 tensores en los paquetes STQ originales de florian862-art. Como control, la misma herramienta aplicada a los tensores originales reprodujo los 100 tensores byte a byte en los tres paquetes; todos los checksums de sección verifican. Los paquetes incluyen visión, dos drafters especulativos (MTP) y la tabla n-gram de 10,7 GiB que se lee desde SSD durante la inferencia.
+El proceso de ensamblaje se documentó con una prueba de control: alimentando la herramienta (`tools/qwen4_attn_swap.py`) con los tensores originales, se reprodujeron byte a byte los 100 tensores en los cinco paquetes. En los paquetes finales solo cambian las secciones `dense_i8` y `meta`, y todos los checksums de sección verifican. Cada archivo incluye además una tabla de n-gramas de 10,7 GiB que se lee desde el SSD y ambos drafters especulativos para decodificación con MTP. La cuantización STQ alcanza ratios extremos: 2,00 bpw en 22,8 GiB de archivo y 7,65 GiB de expertos enrutados para tarjetas de 6-8 GB, hasta 4,00 bpw en 30,3 GiB y 15,15 GiB de expertos para tarjetas de 24 GB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de varios niveles de esfuerzo (`low`, `high`, `xhigh`).
-- Generación de código (Python medido en los benchmarks de velocidad).
-- Capacidad multimodal imagen-texto-a-texto (visión activada con `--vision dynamic`).
-- Soporte de tool calling y tareas agénticas multi-paso (suite de 96 ejecuciones de uso de herramientas).
-- Capacidades multilingües con inglés, ruso y otros idiomas.
-- Decodificación especulativa con drafters MTP integrados.
-- Modo de razonamiento "thinking" con niveles de esfuerzo configurables (las etiquetas think están presentes en la variante uncensored).
-- API compatible con OpenAI servida por Basalt.
+- Generación de texto y razón multi-paso con modo de esfuerzo configurable (`low`, `high`, `xhigh`).
+- Capacidades de visión: entrada de imagen y texto conjunta (image-text-to-text).
+- Tool calling y agentes: la suite agéntica de 96 ejecuciones obtuvo 88 aciertos en el paquete de 3,00 bpw.
+- Multilingüe con soporte específico declarado para inglés y ruso.
+- Decodificación especulativa con drafters MTP para acelerar la generación.
+- Conversión de modelos de censura: las pruebas de 6 prompts con razonamiento desactivado y en modo `low` registraron 0 rechazos en ambos paquetes (2,75 bpw y 3,00 bpw).
+- Gestión de expertos en RAM/SSD: el modelo puede ejecutar expertos fuera de la VRAM, lo que permite cargar un MoE de 35B en tarjetas de 6-8 GB.
+- API compatible con OpenAI servida en localhost mediante `basalt serve`.
 
 ## Casos de uso
 
-- **Asistente de código en local**: con 423 tok/s en generación de Python (3,00 bpw en RTX 5080) y soporte de tool calling, puede integrarse en un flujo de edición asistida o en un pipeline de revisión de código sin enviar datos a la nube.
-- **Agente de uso de herramientas multi-paso**: la suite agéntica de 96 ejecuciones (8 semillas, 67 s y ~21 000 tokens por ejecución) demuestra capacidad para tareas encadenadas con herramientas; adecuado para automatización de tareas sobre APIs locales.
-- **Análisis de imágenes con diálogo largo**: la pipeline image-text-to-text con 131 072 tokens de contexto permite conversaciones multi-turno sobre documentos o capturas extensas.
-- **Atención al cliente o soporte técnico local**: el contexto de 128K tokens y la API OpenAI-compatible permiten desplegar un asistente de conversación con historial amplio en una RTX 5080 o similar.
-- **Generación de contenido en ruso e inglés**: el modelo soporta ambos idiomas con velocidades medidas en historia en ruso (340 tok/s a 3,00 bpw); útil para contenido bilingüe sin depender de servicios externos.
-- **Investigación sobre cuantización extrema**: la evaluación de KLD frente a BF16 (0,12 a 0,17) permite usar estos pesos como referencia en estudios de compresión STQ.
-- **Prototipado de modelos sin filtros de contenido**: la variante uncensored es adecuada para investigación sobre comportamiento de modelos sin refusal, con las advertencias legales correspondientes.
+- Asistentes de escritorio en GPU de consumo: con el paquete de 2,00 bpw, un usuario con 6-8 GB de VRAM puede ejecutar un modelo de 35B parámetros en local mediante `basalt serve` con contexto de 131.072 tokens y decodificación especulativa, a costa de ceder algunos expertos a la RAM.
+- Automatización agéntica con herramientas: el paquete de 3,00 bpw obtuvo 88/96 en la suite agéntica de tool-use a esfuerzo `xhigh`, útil para pipelines que encadenan llamadas a herramientas en varias fases con contexto largo.
+- Análisis de imágenes en dispositivos locales: la pipeline image-text-to-text permite describir, clasificar o extraer información de capturas y documentos escaneados sin salida a la nube, con `--vision dynamic` para ajustar el uso de VRAM al tamaño de imagen.
+- Atención en idioma ruso e inglés: para equipos que atienden usuarios o documentación en ruso, el modelo declara soporte nativo de ambos idiomas y multilingüe sin necesidad de traducir previamente.
+- Investigación sobre cuantización extrema: el paquete permite comparar ratios de 2,00 a 4,00 bpw sobre el mismo MoE, con KLD de 0,122 para el paquete de 3,00 bpw frente a 0,108 de la variante UD-IQ3_XXS v3.5.
+- Generación de contenido sin restricciones de censura: las pruebas registraron 0 rechazos en 6 prompts con razonamiento desactivado y en modo `low`, para casos que requieren respuestas sin filtros intermedios.
+- Servidor local compatible con OpenAI: la API puede sustituir a servicios externos en prototipos y aplicaciones internas, con procesos de un solo usuario (`--max-running 1`) y ajuste de reservas de memoria (`--ram-reserve-mib`, `--vram-reserve-mib`).
 
 ## Benchmarks y rendimiento
 
-**Velocidad y VRAM en RTX 5080 16 GB (128K contexto, una petición simultánea):**
+Los datos publicados en la página son mediciones propias del autor, no benchmarks académicos estandarizados. Se realizaron en una RTX 5080 de 16 GB con contexto de 128.000 tokens y una petición simultánea; el paquete de 2,75 bpw se probó limitando la VRAM a unos 11 GiB.
 
-| Metrica | 2,75 bpw (limitado a ~11 GiB) | 3,00 bpw |
+| Prueba | 2,75 bpw (~11 GiB) | 3,00 bpw |
 |---|---|---|
-| Rechazos, 6 prompts, thinking off | 0 | 0 |
+| Rechazos, 6 prompts, razonamiento desactivado | 0 | 0 |
 | Rechazos, 6 prompts, esfuerzo `low` | 0 | 0 |
-| Suite privada mixta, 45 tareas, `high` | 44 | 42 |
-| Suite agéntica, 96 ejecuciones, `xhigh` | no probado | 88 |
-| Decodificación, historia en ruso | 221 tok/s * | 340 tok/s |
-| Decodificación, código Python | 128 tok/s * | 423 tok/s |
-| Decodificación, razonamiento corto | 161 tok/s * | 478 tok/s |
-| VRAM pico | 10,9 GiB | 15,1 GiB |
+| Suite privada mixta, 45 tareas, esfuerzo `high` | 44 | 42 |
+| Suite agéntica de tool-use, 96 ejecuciones, esfuerzo `xhigh` | no probado | 88 |
+| KLD frente al modelo de referencia | no disponible | 0,122 |
 
-(*) El equipo tenía poca RAM libre; ~1,9 GiB de expertos se leyeron desde SSD y no se repitió la medición.
-
-**Calidad frente a BF16 (Basalt quality suite v2: 417 conversaciones, 205 459 tokens):**
-
-| Paquete | KLD (menor mejor) | Mismo token top | Ratio de perplejidad |
-|---|---|---|---|
-| 3,00 bpw, este repo | 0,1219 ± 0,0060 | 91,51% | 1,108 |
-| 3,00 bpw, stock | 0,1117 ± 0,0055 | 91,95% | 1,093 |
-| 2,75 bpw, este repo | 0,1430 ± 0,0069 | 90,72% | 1,136 |
-| 2,75 bpw, stock | 0,1334 ± 0,0064 | 91,14% | 1,120 |
-| 2,50 bpw, este repo | 0,1734 ± 0,0083 | 89,74% | 1,172 |
-
-**Comparativa 2,50 bpw frente al paquete previo de 2,25 bpw (misma RTX 5080 con 8 400 MiB retenidos):**
-
-| Metrica | 2,50 bpw (este repo) | 2,25 bpw (paquete antiguo) |
-|---|---|---|
-| KLD frente a BF16 | 0,1734 | 0,3099 |
-| Rechazos, 12 respuestas | 0 | 0 |
-| Suite privada, 45 tareas, `high` | 43 | 42 |
-| Decodificación, ruso | 188 tok/s | 222 tok/s |
-| Decodificación, Python | 89 tok/s | 179 tok/s |
-| Decodificación, razonamiento | 103 tok/s | 221 tok/s |
-| VRAM pico | 7,2 GiB | 7,2 GiB |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Para comparar, el autor indica que la variante UD-IQ3_XXS v3.5 tiene un KLD de 0,108 frente al 0,122 de este paquete de 3,00 bpw, a cambio de una velocidad menor. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- **GPU**: NVIDIA Blackwell (RTX 50xx) obligatoria. Probado en RTX 5080 16 GB.
-- **VRAM**: 8 GB (2,50 bpw, pico 7,2 GiB medido), 12 GB (2,75 bpw, pico 10,9 GiB con 4 700 MiB retenidos), 16 GB (3,00 bpw, pico 15,1 GiB).
-- **RAM**: 32 GB recomendados; con poca RAM libre los expertos se leen desde SSD y la velocidad cae drásticamente.
-- **Almacenamiento**: SSD NVMe recomendado (los ficheros son de 24,7 a 26,6 GiB por la tabla n-gram de 10,7 GiB).
-- **Cabe en GPU de consumo**: sí, en RTX 5070 Ti / 5080 (16 GB) de forma nativa; en 12 y 8 GB con expertos parcialmente en RAM.
-- **Despliegue**: servidor Basalt (`basalt serve`, API compatible con OpenAI); requiere Basalt ≥ v0.7.3 (v0.10.0 probado en 12/16 GB, v0.7.3 en 8 GB).
-- **Latencia/throughput**: 340-478 tok/s en 3,00 bpw; 128-221 tok/s en 2,75 bpw con RAM escasa (ver tabla de benchmarks).
+- VRAM estimada: 6-8 GB para el paquete de 2,00 bpw, 8 GB para el de 2,50 bpw, 12 GB para el de 2,75 bpw, 16 GB para el de 3,00 bpw y 24 GB para el de 4,00 bpw. Los archivos pesan más que la VRAM requerida porque cada uno incluye una tabla de n-gramas de 10,7 GiB leída desde el SSD.
+- GPU recomendadas: la versión oficial de Basalt exige NVIDIA Blackwell (RTX 50xx) como GPU principal. Para tarjetas anteriores existen forks de la comunidad: Basalt-Ada (RTX 40xx) y Basalt-Ampere (RTX 30xx); ninguno ha sido probado por el autor. El paquete de 24 GB no se ha probado en ninguna tarjeta.
+- GPU de consumo: todas las variantes están pensadas para tarjetas de consumo. Las pruebas de 12 GB y 16 GB se hicieron en una RTX 5080 de 16 GB, con 4.700 MiB de VRAM bloqueados en el caso de 12 GB. En tarjetas de 6 GB hay que reducir `--max-context` (no probado).
+- Memoria del sistema: se recomienda 32 GB de RAM y un SSD NVMe. En tarjetas de 8 GB y 12 GB parte de los expertos reside en RAM, por lo que conviene mantener memoria libre.
+- Despliegue: `basalt serve` con API compatible con OpenAI. Versiones probadas: v0.10.0 para los paquetes de 12 GB y 16 GB, y v0.7.3 para los de 6-8 GB y 8 GB (mínimo v0.7.3 para paquetes STQ). El paquete de 24 GB no se ha ejecutado.
+- Latencia y throughput: no se publican cifras de velocidad o tokens por segundo en la información disponible, aunque se indica que el paquete de 2,25 bpw anterior es más rápido cuando escasea la RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repo (svpak, 3,00 bpw) | 35B MoE / 3B activos | 131 072 | apache-2.0 | Hugging Face, formato Basalt | Vision, uncensored, RTX 50xx |
-| florian862-art/Qwen4-35B-A3B-STQ-Basalt | 35B MoE / 3B activos | 131 072 | apache-2.0 | Hugging Face, formato Basalt | Paquete stock sin uncensored |
-| benthecarman/Qwen4-35B-A3B-uncensored | 35B MoE / 3B activos | no disponible | no disponible | Hugging Face | Modelo fuente uncensored, sin cuantizar a 2,5-3 bpw en este repo |
-| svpak/Qwen4-35B-A3B-Abliterated-STQ-2.25bpw-8GB-Basalt | 35B MoE / 3B activos | no disponible | apache-2.0 | Hugging Face, Basalt | Más rápido con poca RAM, pero KLD 0,3099, más lejos del original |
-
-No se dispone de comparación con modelos de otros fabricantes en la información proporcionada.
+| Este paquete (STQ 3,00 bpw) | 35B totales, ~3B activos | 131.072 | 88/96 en suite agéntica; KLD 0,122 | Apache 2.0 | Hugging Face, formato `.basalt` |
+| Qwen4-35B-A3B-Uncensored UD-IQ3_XXS v3.5 | 35B totales, ~3B activos | no disponible | KLD 0,108; mas lento | Apache 2.0 | Hugging Face, formato UD |
+| Qwen4-35B-A3B-Abliterated-STQ 2,25 bpw | 35B totales, ~3B activos | no disponible | KLD no publicado; mas alejado del original, mas rapido con poca RAM | Apache 2.0 | Hugging Face, formato `.basalt` |
+| Muse Glimmer 1.5 30B Unbound STQ 3,50 bpw | 30B | no disponible | Mejor en pruebas agénticas del autor, mas lento que Qwen4 | no disponible en la informacion | Hugging Face, formato `.basalt` |
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored": se eliminan filtros de rechazo, lo que implica riesgo de generar contenido dañino o inapropiado y responsabilidad total del operador.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad en la información disponible.
-- La cuantización a 2,50-3,00 bpw introduce degradación medible frente a BF16 (KLD 0,12-0,17, ratio de perplejidad hasta 1,17).
-- Requiere GPU NVIDIA Blackwell (RTX 50xx); no funciona en tarjetas anteriores ni en otros fabricantes con este formato.
-- El rendimiento depende críticamente de la RAM libre: con poca RAM los expertos se leen desde SSD y la velocidad cae hasta 3-4 veces (128 vs 423 tok/s en Python).
-- No probado en tarjetas reales de 8 GB ni de 12 GB; el 2,75 bpw se probó en RTX 5080 con VRAM retenida.
-- La suite agéntica no se probó en los paquetes de 2,50 y 2,75 bpw.
-- La tabla n-gram de 10,7 GiB debe residir en SSD; sin SSD NVMe la inferencia será lenta.
-- Licencia apache-2.0 en los pesos, pero al ser una modificación "uncensored" del modelo fuente, conviene verificar la compatibilidad de licencias y el cumplimiento legal en uso comercial.
-- Solo se han confirmado inglés y ruso como idiomas evaluados; el soporte multilingüe no está cuantificado.
+- Sesgos: al ser un modelo sin censura (100 proyecciones de atención modificadas), puede generar contenido que otros modelos rechazan, lo que exige filtros propios en producción.
+- Riesgo de alucinacion: la cuantización extrema a 2,00-2,75 bpw degrada la fidelidad frente al modelo original; el propio autor describe el paquete de 2,25 bpw como más alejado del original, y el KLD de 0,122 en 3,00 bpw es peor que el 0,108 de la variante UD-IQ3_XXS.
+- Idiomas: solo inglés y ruso están declarados explícitamente; otros idiomas dependen del soporte multilingüe del base y no se han evaluado.
+- Licencia: Apache 2.0 permite uso comercial, pero las obligaciones de atribución y las notas de modificación deben respetarse.
+- Hardware: la versión oficial de Basalt requiere Blackwell (RTX 50xx); los forks para RTX 30xx y 40xx no han sido probados y pueden presentar fallos.
+- Paquete de 24 GB sin probar: el autor no tiene tarjeta de 24 GB y no ha ejecutado el archivo en ninguna GPU; solo verificó la integridad del archivo.
+- Memoria: en tarjetas de 8 y 12 GB algunos expertos se cargan en RAM; sin 32 GB de RAM y SSD NVMe la ejecución puede volverse inviable o muy lenta.
+- Contexto: las configuraciones de 131.072 tokens se probaron con una sola petición simultánea (`--max-running 1`); el rendimiento con concurrencia no se ha publicado.
+- Falsos positivos de entorno: el autor corrigió el 29 de diciembre de 2026 una afirmación previa que decía que el paquete de 24 GB no podía ejecutarse en RTX 3090 o 4090; eso aplica solo a la versión oficial de Basalt.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt
-- Modelo fuente uncensored: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Paquetes stock de referencia: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
-- Paquete previo de 2,25 bpw: https://huggingface.co/svpak/Qwen4-35B-A3B-Abliterated-STQ-2.25bpw-8GB-Basalt
-- Servidor Basalt: https://github.com/jesdga95/basalt
-- Perfil del autor: https://huggingface.co/svpak
+- Página en Hugging Face: https://huggingface.co/svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt
+- Modelo base sin censura (benthecarman): https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- Paquetes cuantizados originales (florian862-art): https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
+- Variante 2,00 bpw publicada por AirrickD: https://huggingface.co/AirrickD/Qwen4-35B-A3B-Uncensored-STQ-2.000bpw-6GB-8GB-Basalt
+- Paquete anterior 2,25 bpw de svpak: https://huggingface.co/svpak/Qwen4-35B-A3B-Abliterated-STQ-2.25bpw-8GB-Basalt
+- Variante UD-IQ3_XXS v3.5 sin censura: https://huggingface.co/svpak/Qwen4-35B-A3B-Uncensored-UD-IQ3_XXS-UD3.5-16GB-Basalt
+- Muse Glimmer 1.5 30B Unbound de svpak: https://huggingface.co/svpak/Muse-Glimmer-1.5-30B-Unbound-STQ-3.50bpw-16GB-Basalt
+- Basalt (runtime oficial): https://github.com/jesdga95/basalt
+- Basalt-Ada (fork para RTX 40xx): https://github.com/KurrynDev13/Basalt-Ada
+- Basalt-Ampere (fork para RTX 30xx): https://github.com/dunkman/Basalt-Ampere

@@ -2,109 +2,130 @@
 
 ## Resumen
 
-`NeuralNotwerk/d1-2B-Glint-d1q` es una conversion cuantizada del modelo `LiquidAI/d1-2B` al formato entero propietario `d1q` que utiliza el Glint Decision Server (`gds`), un servidor ligero orientado a responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado dado. El modelo base, desarrollado por Liquid AI, es un "decision model" de tipo "system-one" con 2.000 millones de parametros, pensado para clasificacion y toma de decisiones rapidas mas que para generacion de texto abierta.
+d1-2B-Glint-d1q es una conversión cuantizada del modelo base LiquidAI/d1-2B al formato propietario `d1q` del servidor Glint Decision Server (gds), desarrollado por NeuralNotwerk. El modelo no es un generador de texto conversacional, sino un *decision model* de "sistema 1": responde preguntas tipadas (`noul`, `choice`, `score` y cajas sobre imágenes) acerca de un estado que puede incluir texto, imágenes y vídeo. Está pensado para ejecutarse en el hardware matricial de tarjetas Intel, AMD, NVIDIA o directamente en CPU.
 
-La conversion, realizada por NeuralNotwerk, reencoda las matrices del modelo en codigos enteros con escalas por fila y cuantizacion de activaciones por fila tras una rotacion de Hadamard. Se publican dos variantes: `w8a8` (todas las matrices en 8 bits de pesos por 8 bits de activaciones, 2,0 GB) y `mixB` (32 de las 142 matrices, correspondientes a las capas feed-forward y convolucion de las capas 16 a 23, en 4 bits por 4 bits, y el resto en 8 bits, 1,8 GB). La torre de vision del modelo original no se incluye: estos ficheros son solo de texto.
+El repositorio no contiene un único modelo, sino un conjunto de builds calibrados del mismo modelo base de 2 mil millones de parámetros, con diferentes combinaciones de precisión: int8×int8 (w8a8), int4×int4 con secciones críticas a 8 bits, FP8, MXFP8, NVFP4, MXFP4 y variantes mixtas. Los pesos se han cuantizado mediante GPTQ con estadísticas de activación de peticiones reales, buscando los factores de escala mediante búsqueda sobre esas mismas estadísticas. La torre de visión se distribuye aparte, sin cuantizar, en bfloat16.
 
-El interes practico de esta publicacion es que demuestra una cuantizacion entera calibrada con GPTQ sobre trafico real de decision (504 peticiones, 526.951 tokens) con verificacion bit a bit de las sumas enteras en todos los backends (142 de 142 productos de una peticion dorada), y con una deriva media de 0,0049 frente al modelo en float32 para la variante `w8a8`. La licencia es la LFM Open License v1.0, que restringe el uso comercial a organizaciones con ingresos anuales de 10 millones de dolares o mas.
+La relevancia del proyecto reside en su enfoque de despliegue: un servidor especializado y pequeño que ejecuta un único tipo de tarea (clasificación y puntuación con salidas tipadas) de forma nativa en las unidades matriciales de todo tipo de aceleradores, incluidas NPUs (RK3588) y GPU integradas. El modelo base es LiquidAI/d1-2B y la licencia declarada es LFM 1.0 (lfm1.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de decision "system-one" de Liquid AI (derivado de LiquidAI/d1-2B); pesos reencodados en enteros con escalas por fila y activaciones rotadas por Hadamard; embeddings, normas y read-out en float |
-| Parametros totales | 2.000 millones (modelo base d1-2B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se han medido peticiones de hasta 9.288 tokens de entrada) |
-| Tipos de cuantizacion | int8 pesos x int8 activaciones (`w8a8`); mezcla int4 x int4 en 32 matrices + int8 en el resto (`mixB`) |
-| Idiomas soportados | no disponibles |
-| Licencia | LFM Open License v1.0 (`lfm1.0`), con limite de uso comercial para organizaciones con ingresos anuales >= 10 M USD |
-| Formato de pesos | `safetensors` con extension `.d1q.safetensors` (solo interpretable por Glint Decision Server) |
+| Arquitectura | No disponible en la información proporcionada (modelo base LiquidAI/d1-2B; los ficheros mencionan matrices de atención, feed-forward y convolución, lo que apunta a una arquitectura híbrida con capas convolucionales) |
+| Parametros totales | 2B (según el nombre del modelo y el modelo base) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8×int8, int4×int4 (parcial y total), int4×int8, FP8, MXFP8, NVFP4, MXFP4, y variantes mixtas por secciones (críticas a 8 bits, resto a 4 bits) |
+| Idiomas soportados | No disponibles |
+| Licencia | other / lfm1.0 |
+| Formato de pesos | safetensors con extensión `.d1q.safetensors` (formato propietario de Glint); torre de visión en `.safetensors` bfloat16 |
+
+Tabla de ficheros del repositorio:
+
+| Fichero | Contenido | Tamano |
+|---|---|---|
+| `d1-2b-w8a8.d1q.safetensors` | int8 pesos × int8 activaciones, todas las matrices (recomendado por el autor) | 1,99 GB |
+| `d1-2b-int4.d1q.safetensors` | int4×int4 en el 61% del trabajo (FFN L8-L23, conv pares), atención y capas 0-7 a 8 bits | 1,5 GB |
+| `d1-2b-int4-late.d1q.safetensors` | 32 de 142 matrices a int4×int4 (FFN y conv de capas 16-23), resto a 8 bits (30% del trabajo a 4 bits) | 1,8 GB |
+| `d1-2b-int4-all.d1q.safetensors` | todas las matrices int4×int4 | 1,3 GB |
+| `d1-2b-w4a8.d1q.safetensors` | pesos int4 × activaciones int8, todas las matrices | 1,3 GB |
+| `d1-2b-fp8.d1q.safetensors` | FP8 pesos y activaciones, todas las matrices | 2,0 GB |
+| `d1-2b-mxfp8.d1q.safetensors` | MXFP8 (escala por 32 pesos), activaciones FP8 | 2,0 GB |
+| `d1-2b-nvfp4.d1q.safetensors` | NVFP4 en el 23% del trabajo, FP8 en el resto | 1,8 GB |
+| `d1-2b-nvfp4-ffn.d1q.safetensors` | NVFP4 en todas las matrices feed-forward (77% del trabajo), FP8 en el resto | 1,5 GB |
+| `d1-2b-mxfp4.d1q.safetensors` | MXFP4 en el 39% del trabajo, FP8 en el resto | 1,7 GB |
+| `d1-2b-mxfp4-ffn.d1q.safetensors` | MXFP4 en todas las matrices feed-forward (77% del trabajo), FP8 en el resto | 1,5 GB |
+| `d1-2b.vision.safetensors` | torre de visión y proyector, 138 tensores, bfloat16 original | 379 MB |
+| `release/` | tokenizer, config, tokenizer config, calibración y processor config | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `LiquidAI/d1-2B`, un modelo de decision de tipo "system-one" orientado a clasificacion y respuesta a preguntas tipadas sobre un estado. La conversion a `d1q` mantiene la topologia original (142 matrices) pero reemplaza las matrices lineales por codigos enteros con signo, una escala por fila de pesos y sin punto cero. Las activaciones se rotan con una matriz de Hadamard y se cuantizan por fila de token. Embeddings, capas de normalizacion y la cabeza de lectura permanecen en coma flotante.
+No se ha publicado información sobre el entrenamiento del modelo base LiquidAI/d1-2B en los datos proporcionados; esta ficha solo puede describir el proceso de cuantización realizado por NeuralNotwerk. La cuantización se aplicó mediante GPTQ: cada código de peso se resolvió frente a estadísticas de activación recogidas de peticiones reales, y los factores de escala se obtuvieron por búsqueda sobre esas mismas estadísticas, de modo que ningún peso se redondeó de forma directa. En los ficheros enteros, las activaciones usan un factor de paso calibrado por matriz; en los ficheros de punto flotante, el paso de cada fila se deriva en tiempo de ejecución de su valor máximo, y los pesos se resolvieron teniendo en cuenta el ruido que introduce ese paso dinámico.
 
-Todos los codigos enteros se resolvieron con GPTQ contra estadisticas de activacion extraidas de 504 peticiones reales de decision (526.951 tokens); segun el autor, ningun peso de ninguno de los dos ficheros se redondeo. La revision de origen es `LiquidAI/d1-2B@8d1a2371d74692795ed438fef5c425f2978c80f0`. No se incluye la torre de vision del modelo original, por lo que el modelo resultante es exclusivamente de texto. La validacion se hizo con 639 peticiones reales (3.333 respuestas) reservadas fuera de la calibracion.
+La distribución por capas es relevante: los ficheros con nombre a secas 4 bits (`int4`, `mxfp4`, `nvfp4`) mantienen la atención y otras secciones críticas a 8 bits, mientras que el sufijo `-all` aplica 4 bits a todas las matrices. El fichero int4 concentra el 61% del trabajo de multiplicación en int4×int4 (feed-forward de L8-L23 y convoluciones pares), y `int4-late` solo baja 32 de las 142 matrices a 4 bits. Los formatos NVFP4 solo son nativos en NVIDIA Blackwell, y el autor advierte explícitamente de que no los ha probado en esa plataforma; tampoco existe un "NVFP8" en la definición de NVIDIA, por lo que las secciones críticas de los ficheros NVFP4 usan FP8.
 
 ## Capacidades
 
-- Respuesta a preguntas tipadas sobre un estado: tipos `noul`, `choice` y `score`, con el mismo JSON de peticion y respuesta que el servidor del modelo original.
-- Clasificacion y puntuacion de opciones, orientadas a decisiones discretas.
-- Inferencia de una sola pasada ("system-one"), sin modo de razonamiento extendido ni cadenas de pensamiento explicitas.
-- Ejecucion en hardware de matrices enteras de Intel (SYCL), AMD (HIP), NVIDIA (CUDA) y Vulkan, ademas de CPU con kernels AVX2.
-- No soporta: eleccion multiple, lecturas tipadas (texto, numero, fecha, caja) ni imagenes.
-- No es un modelo de generacion de texto abierta ni de conversacion general.
+- Respuesta a preguntas tipadas sobre un estado: `noul` (sí/no/no se sabe), `choice` (elección entre opciones), `score` (puntuación) y detección de cajas sobre imágenes.
+- Procesamiento de estados multimodales formados por texto, imágenes y vídeo (requiere cargar la torre de visión con `--vision`).
+- Clasificación y puntuación como tarea principal del "sistema 1" del servidor Glint Decision Server.
+- No es un generador de texto conversacional ni un asistente de chat: no se documentan capacidades de generación libre, razonamiento multi-paso ni tool calling.
+- No se documentan capacidades de function calling, agentes ni modo think.
+- Capacidades multilingües: no disponibles (no se indican idiomas soportados).
+- Ejecución nativa en CPU, SYCL (Intel), HIP (AMD), CUDA (NVIDIA hasta Ada), CUDA Blackwell (no probado), Vulkan (Intel, AMD, NVIDIA), Metal (Apple) y NPU Rockchip RK3588.
 
 ## Casos de uso
 
-- Enrutado de peticiones en un servidor: el modelo clasifica cada solicitud entrante en una de varias rutas (`choice`) con latencias de 8 a 80 ms para entradas de 109 a 2.346 tokens en una RTX 4090, lo que permite integrarlo como primer salto de un pipeline de decision.
-- Clasificacion de intenciones en atencion al cliente: los tipos `choice` y `score` permiten asignar categorias y puntuaciones a mensajes de usuario; la ventana medida de hasta 9.288 tokens admite conversaciones largas, aunque la longitud de contexto oficial no esta publicada.
-- Moderacion y filtrado de contenido: el tipo `score` devuelve una puntuacion numerica por estado, util para umbrales de aceptacion o rechazo en pipelines de moderacion.
-- Control de calidad en produccion: la variante `w8a8` cambia 1 de 449 decisiones de produccion respecto al modelo en float32, por lo que es apta para sistemas donde la estabilidad de la decision frente al modelo original es un requisito.
-- Despliegue en hardware mixto sin GPU dedicada: la variante `w8a8` funciona en CPU con AVX2 y en GPUs Intel Arc, AMD Radeon y NVIDIA mediante un mismo formato, lo que reduce el coste de mantener varios artefactos por plataforma.
-- Sistemas embebidos o de borde con presupuesto de memoria ajustado: el fichero `w8a8` ocupa 2,0 GB y `mixB` 1,8 GB, y la inferencia con 109 tokens de entrada se resuelve en 28-32 ms en una Arc Pro B50, lo que permite ejecucion en tarjetas de gama media-baja.
-- Automatizacion de decisiones binarias o multinomiales en back-office: el tipo `noul` (si/no) cubre verificaciones de reglas sobre un estado, con 419 ms para entradas de 9.288 tokens en CUDA.
+- Moderación de contenido en una plataforma de imágenes y vídeo: el modelo responde preguntas tipadas (`noul`, `score`) sobre fotogramas y texto asociado, y la torre de visión permite analizar imágenes y vídeo. Al no necesitar generación de texto, la latencia es baja y el coste por petición pequeño.
+- Clasificación de tickets de soporte por categoría y prioridad: con la pregunta de tipo `choice`, el modelo asigna cada petición a una cola predefinida; la variante w8a8 mantiene las respuestas prácticamente idénticas al modelo float32 (solo 17 respuestas de 3.333 cambiadas, 0,5%).
+- Enrutamiento de peticiones en un sistema multiagente: usar el tipo `choice` para dirigir cada consulta al agente especializado adecuado, aprovechando la ejecución nativa en SYCL, HIP o CUDA según la GPU disponible en el clúster.
+- Evaluación automática de calidad de imágenes generadas: la pregunta de tipo `score` y las cajas delimitadoras permiten puntuar y localizar defectos sin un LLM generativo, con una latencia de 8 ms a 419 ms en CUDA y de 10 ms a 330 ms en HIP (medidos sobre ejecuciones de 109 a 9.288 tokens).
+- Control de estado en robótica o dispositivos embebidos: la variante int4 (1,3-1,5 GB) o la ejecución en NPU Rockchip RK3588 (214 tokens/s vía HTTP en la build w8a8) permiten desplegar el modelo en hardware de bajo consumo para clasificar estados sensoriales.
+- Verificación duplicada en pipelines de datos: usar el modelo en CPU (ejecución lenta pero funcional, 253 tokens/s en la build w8a8) como segunda opinión sobre decisiones tomadas por un modelo mayor, comparando las respuestas tipadas.
+- Filtrado de vídeo en ingesta: la torre de visión compartida entre todos los ficheros permite usar el mismo pipeline para fotogramas de vídeo con distintas builds según el hardware disponible, desde GPU integrada Intel vía Vulkan hasta GPU NVIDIA vía CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica unicamente medidas de fidelidad frente al modelo en float32 y latencias por backend.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Como métrica propia del autor, se reportan tasas de divergencia de respuestas frente al modelo float32 sobre 3.333 ejecuciones:
 
-Fidelidad (639 peticiones reales, 3.333 respuestas reservadas fuera de calibracion):
-
-| Build | Comparado con | Diferencia media | Percentil 99 | Maximo | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| `w8a8` | modelo float32 | 0,0049 | 0,029 | 0,059 | 1 de 449 decisiones de produccion |
-| `w8a8` por backend | su propia simulacion entera | 0,0054 a 0,0056 | ~0,03 | ~0,08 | 11 a 18 de 3.333 |
-| `mixB` en HIP, CUDA, SYCL | su propia simulacion entera | 0,0091 a 0,0092 | ~0,047 | ~0,12 | 27 a 33 de 3.333 |
-
-`mixB` no se comparo directamente con float32. El autor indica que dos builds adicionales con mas matrices en 4 bits no superaron esta comprobacion y no se publicaron.
-
-Latencia (build de 8 bits, una peticion a la vez):
-
-| Tokens de entrada | CUDA, RTX 4090 | HIP, Radeon AI PRO R9700 | SYCL, Arc Pro B70 | SYCL, Arc Pro B50 |
+| Fichero | Media de divergencia | Percentil 99 | Máximo | Respuestas cambiadas |
 |---|---|---|---|---|
-| 109 | 8 ms | 10 ms | 18 ms | 28-32 ms |
-| 2.346 | 80 ms | 75 ms | 124 ms | 266 ms |
-| 9.288 | 419 ms | 330 ms | 1.124 ms | 1,8 s |
+| `d1-2b-w8a8` | 0,0050 | 0,029 | 0,092 | 17 (0,5%) |
+| `d1-2b-w4a8` | 0,0239 | 0,138 | 0,364 | 101 (3,0%) |
 
-Las cifras de AMD y NVIDIA se tomaron con la tarjeta limitada a 210 W y 150 W respectivamente; no se midieron cifras sin limite de potencia. Las de Arc Pro B50 se tomaron con otra carga en la tarjeta. `mixB` es entre un 4 y un 8 % mas rapido sobre un conjunto de 42 peticiones. El backend Vulkan ejecuta la variante de 8 bits en las tres marcas a 1,4-3 veces la latencia del backend nativo y no puede ejecutar `mixB`.
+Con rendimiento por plataforma (build w8a8, ejecuciones de 109 / 2.346 / 9.288 tokens):
+
+| Plataforma | Latencia |
+|---|---|
+| SYCL Intel B50 | 33 / 266 / 1.800 ms |
+| SYCL Intel B70 | 18 / 124 / 1.100 ms |
+| HIP AMD | 10 / 75 / 330 ms |
+| CUDA NVIDIA (hasta Ada) | 8 / 80 / 419 ms |
+| Vulkan Intel | 33 / 432 / 2.400 ms |
+| Vulkan AMD | 16 / 158 / 818 ms |
+| Vulkan NVIDIA | 29 / 210 / 1.286 ms |
+| CPU | ejecución lenta, 253 tokens/s |
+| NPU Rockchip RK3588 | 214 tokens/s (134 tokens, vía HTTP) |
 
 ## Requisitos de hardware
 
-- VRAM: 2,0 GB para `w8a8` y 1,8 GB para `mixB`, mas el espacio de activaciones y el runtime; cabe en cualquier GPU con 3-4 GB libres.
-- GPU probadas por el autor: NVIDIA RTX 4090 (CUDA), AMD Radeon AI PRO R9700 (HIP), Intel Arc Pro B70 y Arc Pro B50 (SYCL).
-- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM; las medidas publicadas son en RTX 4090 y en GPU de profesional/estacion de trabajo, no en GPUs de gama de entrada.
-- CPU: kernels AVX2 compilables con `make -C kernels/cpu`; el autor advierte de que no ha ejecutado kernels CPU distintos de AVX2 en ese hardware.
-- Backends disponibles: `cpu`, `sycl`, `hip`, `cuda` y `vulkan`. Todas las sumas enteras son bit a bit identicas a la simulacion en los backends probados (142 de 142 productos de una peticion dorada).
-- Despliegue: exclusivamente a traves de Glint Decision Server (`gds`), compilado con `cargo build --release`; la API es `POST /v1/systemone`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: de 8 ms (109 tokens, RTX 4090) a 1,8 s (9.288 tokens, Arc Pro B50); no se publican cifras de throughput agregado.
+- VRAM estimada para inferencia según el fichero elegido: entre 1,3 GB (int4-all y w4a8) y 2,0 GB (w8a8, fp8, mxfp8), más 379 MB si se carga la torre de visión.
+- Cabe holgadamente en GPU de consumo: las builds de 1,3-2,0 GB pueden ejecutarse en cualquier GPU con 4 GB o más de VRAM, además de en CPU y en GPU integradas.
+- GPU recomendadas: NVIDIA hasta Ada con CUDA (8-80-419 ms en w8a8), AMD con HIP (10-75-330 ms), Intel Arc con SYCL (B70: 18-124-1.100 ms) o Vulkan. NVIDIA Blackwell solo con CUDA nativo, pero el autor indica que NVFP4 no se ha probado en esa plataforma.
+- NPU: Rockchip RK3588 ejecuta la build w8a8 a 214 tokens/s (134 tokens, vía HTTP).
+- Opciones de despliegue: exclusivamente Glint Decision Server (`gds`), disponible en https://github.com/NeuralNotwerk/Glint-Decision-Server. Los ficheros `.d1q.safetensors` solo corren en Glint; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI. La API es HTTP y la torre de visión se activa con `--vision`.
+- Latencia y throughput: ver tabla de benchmarks; el fichero int4 con el 61% del trabajo a 4 bits y `int4-late` con el 30% no tienen mediciones de latencia publicadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| `NeuralNotwerk/d1-2B-Glint-d1q` | 2.000 M | no disponible | `d1q.safetensors` int8xint8 / int4xint4 mixto | LFM Open License v1.0 | Solo texto, solo via Glint Decision Server, pregunta tipadas `noul`/`choice`/`score` |
-| `LiquidAI/d1-2B` | 2.000 M | no disponible | float (original), incluye torre de vision | LFM Open License v1.0 | Modelo de referencia; servidor propio con eleccion multiple y lecturas tipadas |
-| Alternativas de clasificacion de 2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+No se dispone de datos de rendimiento de benchmarks del modelo base LiquidAI/d1-2B ni de modelos comparables en la información proporcionada, por lo que la comparativa de calidad no está disponible. A nivel de artefacto, la comparación natural es entre las propias builds del repositorio:
 
-El unico comparable directo con informacion disponible es el modelo base, del que esta publicacion es una derivacion cuantizada: misma licencia, mismos tipos de pregunta basicos, pero sin vision, sin eleccion multiple y sin lecturas tipadas, a cambio de un formato entero portable entre backends y de 2,0 GB / 1,8 GB de peso.
+| Build | Trabajo a 4 bits | Tamano | Divergencia frente a float32 | Estado según el autor |
+|---|---|---|---|---|
+| w8a8 | 0% | 1,99 GB | 0,0050 / 0,029 / 0,092 | Recomendada |
+| int4 | 61% | 1,5 GB | no disponible | no disponible |
+| int4-late | 30% | 1,8 GB | no disponible | no disponible |
+| int4-all | 100% | 1,3 GB | no disponible | no disponible |
+| w4a8 | 100% pesos | 1,26 GB | 0,0239 / 0,138 / 0,364 | Fuera de los límites aceptados por el autor |
+| fp8 / mxfp8 | 0% (float) | 2,0 GB | no disponible | no disponible |
+| nvfp4 / nvfp4-ffn | 23% / 77% | 1,8 / 1,5 GB | no disponible | No probado en Blackwell |
 
 ## Limitaciones y advertencias
 
-- Licencia: LFM Open License v1.0 limita el uso comercial a organizaciones con ingresos anuales por debajo de 10 millones de USD; hay que leerla antes de usar el modelo en produccion. Los ficheros son obra derivada y conservan la misma licencia.
-- Uso restringido al servidor Glint: los pesos no son cargables en vLLM, llama.cpp, Ollama ni Transformers; dependen del cliente `gds` y de los kernels de cada backend.
-- Funcionalidad recortada frente al original: no incluye torre de vision, no sirve eleccion multiple ni lecturas tipadas (texto, numero, fecha, caja) y no es un modelo de generacion de texto.
-- Backend Vulkan: ejecuta solo la variante `w8a8`, con 1,4-3 veces la latencia del backend nativo, y no soporta `mixB`.
-- Reproducibilidad: los vectores dorados, las peticiones de calibracion y las de evaluacion provienen de trafico real y son privados; solo se pueden reconstruir con trafico propio mediante `calib/` del repositorio.
-- Cobertura de hardware: los kernels CPU distintos de AVX2 no se han probado en hardware real; las medidas en AMD y NVIDIA se tomaron con limite de potencia (210 W y 150 W), por lo que el rendimiento sin ese limite no esta cuantificado.
-- Deriva numerica: `mixB` no se ha comparado directamente con float32 y cambia entre 27 y 33 de 3.333 respuestas respecto a su propia simulacion entera; el autor descarto dos builds con mas matrices en 4 bits por no superar esas comprobaciones.
-- Idiomas: no se ha publicado la lista de idiomas soportados, por lo que no hay garantia de comportamiento fuera del idioma de entrenamiento del modelo base.
-- Sesgos y alucinacion: no se publican evaluaciones de sesgo ni de tasas de error semantico; al ser un modelo de decision, el modo de fallo principal es clasificar con confianza una peticion fuera de distribucion.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 2026-12-26; probado con Glint en el commit `4d80843`, sin compromiso de compatibilidad con versiones posteriores.
+- La build `w4a8` se declara explícitamente "fuera de los límites" de calidad aceptados por el autor: 101 de 3.333 respuestas cambiadas (3,0%) y divergencia máxima de 0,364. Solo debe usarse si se acepta esa pérdida.
+- Las builds NVFP4 no se han ejecutado en NVIDIA Blackwell, la única plataforma donde el formato es nativo; en el resto de plataformas se ensanchan a FP8 o int8.
+- Los pesos en formato `.d1q.safetensors` solo funcionan en Glint Decision Server; no son cargables en frameworks estándar (transformers, llama.cpp, vLLM) sin conversión adicional.
+- La torre de visión no está cuantizada y es un fichero separado de 379 MB; sin ella el modelo no procesa imágenes ni vídeo.
+- El modelo está diseñado para responder preguntas tipadas, no para generar texto libre; usarlo fuera de ese paradigma no está soportado ni documentado.
+- No se indican idiomas soportados, longitud de contexto ni datos de sesgos; no se han publicado benchmarks estándar de calidad.
+- La licencia lfm1.0 (LFM Open License) impone condiciones de uso comercial que deben revisarse antes de desplegar en producción; el autor la etiqueta como `other`.
+- El fichero `d1-2b-int4` y otras variantes mixtas no tienen métricas de divergencia publicadas, por lo que su impacto en calidad es desconocido.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 26 de diciembre de 2026; el ecosistema de herramientas alrededor de Glint es muy reciente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NeuralNotwerk/d1-2B-Glint-d1q
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
-- Servidor Glint Decision Server: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Glint Decision Server (repositorio): https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Licencia en el repositorio: fichero `LICENSE` del propio repositorio de Hugging Face (licencia lfm1.0)

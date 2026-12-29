@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "eddiegulay/era-swahili-tts",
+  "slug": "eddiegulay-era-swahili-tts",
+  "author": "eddiegulay",
+  "url": "https://huggingface.co/eddiegulay/era-swahili-tts",
+  "created_at": "2026-12-29T14:29:16.000Z",
+  "updated_at": "2026-12-29T14:29:22.000Z",
+  "license": "neutts-open-license-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "sw"
+  ],
+  "tags": [
+    "gguf",
+    "text-to-speech",
+    "swahili",
+    "tanzania",
+    "neutts",
+    "sw",
+    "dataset:sartifyllc/kiswahili-asr-challenge-eval",
+    "dataset:geraldamasi/common-voice-27-swahili",
+    "base_model:neuphonic/neutts-mini-1",
+    "base_model:finetune:neuphonic/neutts-mini-1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37043921,
+  "parameters_human": "37.0M",
+  "storage_bytes": 493159395,
+  "storage_human": "493 MB",
+  "context_length": null,
+  "base_model": "neuphonic/neutts-mini-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

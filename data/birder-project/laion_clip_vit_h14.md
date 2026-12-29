@@ -2,89 +2,89 @@
 
 ## Resumen
 
-birder-project/laion_clip_vit_h14 es un modelo de vision-lenguaje de la familia CLIP (Contrastive Language-Image Pre-training) basado en el backbone ViT-H/14 (Vision Transformer Huge con parches de 14x14), publicado por el proyecto Birder en Hugging Face. El modelo se deriva de los pesos LAION CLIP ViT-H/14, que se entrenaron mediante aprendizaje contrastivo sobre pares imagen-texto a gran escala procedentes del conjunto de datos LAION.
+`birder-project/laion_clip_vit_h14` es una conversión al formato Birder CLIP del modelo LAION `CLIP-ViT-H-14-laion2B-s32B-b79K`, un codificador dual imagen-texto de 986,1 millones de parámetros entrenado por LAION con OpenCLIP sobre el subconjunto en inglés de LAION-2B. El modelo procede de un reentrenamiento abierto de CLIP con arquitectura Vision Transformer H/14 (parches de 14x14 píxeles, resolución de entrada 224x224) y 32 épocas sobre 32B muestras vistas.
 
-La arquitectura CLIP permite proyectar imagenes y texto a un espacio compartido, lo que habilita tareas de clasificacion zero-shot, recuperacion imagen-texto y texto-imagen, y generacion de embeddings multimodales utiles como caracteristicas para sistemas de vision. Su relevancia practica radica en que es un encoder grande (variante H/14) con licencia MIT, lo que facilita su integracion en pipelines de investigacion y productos comerciales sin las restricciones de otras variantes de CLIP.
+Su función es doble: clasificación de imágenes zero-shot (comparando la incrustación de la imagen con las incrustaciones de las etiquetas textuales) y recuperación imagen-texto. La conversión a Birder CLIP permite cargarlo con la librería `birder-clip` en PyTorch sin depender del repositorio original de OpenCLIP, manteniendo el tokenizador y las estadísticas RGB de normalización empaquetados junto a los pesos.
 
-La informacion publicada por el autor en la model card es minima: solo consta la licencia MIT. Los datos de arquitectura, entrenamiento y rendimiento que se recogen a continuacion se basan en lo que se conoce de la familia LAION CLIP ViT-H/14; los campos no documentados por el autor se marcan como no disponibles.
+Es relevante porque ofrece una alternativa abierta a CLIP de OpenAI con un checkpoint de mayor capacidad que ViT-L/14, publicada con licencia MIT, lo que simplifica su integración en pipelines de etiquetado automático, filtrado de datasets y búsqueda multimodal. El repositorio ocupa 3,9 GB y se publicó el 26 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-H/14) con torre de texto emparejada para aprendizaje contrastivo (CLIP) |
-| Parametros totales | No disponible en la model card (la variante ViT-H/14 de CLIP suele rondar los 630 M en el encoder visual mas el encoder de texto) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (CLIP suele limitarse a 77 tokens de texto en la implementacion de referencia) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el entrenamiento multimodal de LAION es mayoritariamente en ingles) |
+| Arquitectura | CLIP dual encoder (ViT H/14 para imagen + transformer de texto) |
+| Parametros totales | 986,1 M |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 77 tokens de texto |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en PyTorch/safetensors sin cuantizar) |
+| Idiomas soportados | No disponibles (texto del encoder entrenado sobre el subconjunto en inglés de LAION-2B) |
 | Licencia | MIT |
-| Formato de pesos | No disponible en la model card (repo de 3,9 GB; habitualmente safetensors o PyTorch) |
+| Formato de pesos | No especificado en la informacion disponible; paquete de la libreria `birder-clip` en PyTorch con peso total de 3,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un CLIP de dos torres: un encoder visual ViT-H/14, que divide la imagen en parches de 14x14 pixeles y los procesa con un transformer grande, y un encoder de texto de tipo transformer que genera embeddings de frases. Ambas torres se entrenan de forma conjunta con una perdida contrastiva de tipo InfoNCE, de modo que las representaciones de imagenes y textos alineados quedan proximas en un espacio comun.
+El modelo es un codificador dual de tipo CLIP: una torre de imagen ViT H/14 de 224x224 píxeles con parches de 14x14 y una torre de texto, ambas proyectadas a un espacio común de incrustaciones de 1024 dimensiones. La torre de imagen sigue el diseño Vision Transformer descrito en el paper de Dosovitskiy et al. (arXiv:2010.11929) y la formulación general del entrenamiento contrastivo imagen-texto proviene de CLIP (arXiv:2103.00020).
 
-El entrenamiento de origen es el de LAION CLIP, realizado sobre pares imagen-texto filtrados de LAION-5B. La model card del repositorio no especifica el numero de tokens, la composicion del dataset, ni si hubo fases adicionales de ajuste (RLHF, DPO, fine-tuning supervisado); esos datos son no disponibles. Tampoco se documentan innovaciones tecnicas especificas mas alla de las propias del enfoque CLIP.
+El entrenamiento original lo realizó LAION con OpenCLIP sobre el subconjunto en inglés de LAION-5B (LAION-2B, arXiv:2210.08402): 32 épocas sobre 32B muestras vistas, con una longitud máxima de 77 tokens en la torre de texto. Esta ficha corresponde a la conversión de esos pesos al formato `birder-clip`, que expone `encode_image` y `encode_text` con normalización opcional, el tokenizador y las estadísticas RGB. No se indica en la información disponible si hubo etapas adicionales de ajuste fino, RLHF/DPO o decodificación especulativa.
 
 ## Capacidades
 
-- Clasificacion de imagenes zero-shot mediante prompts de texto.
-- Extraccion de embeddings de imagen y de texto en un espacio compartido.
-- Recuperacion imagen-texto (busqueda de imagenes por descripcion) y texto-imagen.
-- Calculo de similitud semantica imagen-texto.
-- Uso como backbone visual para tareas aguas abajo (deteccion, segmentacion, clasificacion con fine-tuning).
-- Generacion de texto libre: no es su funcion; el modelo no es un LLM generativo.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponibles.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales (modo thinking, vision, audio): vision si; audio y thinking no disponibles.
+- Clasificación de imágenes zero-shot mediante prompts textuales en inglés (por ejemplo, "a photo of a {clase}").
+- Generación de incrustaciones de imagen y de texto de 1024 dimensiones para recuperación imagen-texto y similitud coseno.
+- Medición de alineamiento imagen-texto para filtrado y curación de datasets.
+- Carga directa en PyTorch con la librería `birder-clip`, con preprocesado y tokenizador incluidos.
+- Inferencia en modo sin gradientes (`torch.inference_mode()`), apta para lotes razonables en GPU.
+- No soporta tool calling, agentes, razonamiento multi-paso ni ventanas de contexto extendidas: es un modelo discriminativo de doble torre, no un modelo generativo.
 
 ## Casos de uso
 
-- Clasificacion zero-shot de imagenes en catalogos: definir etiquetas en lenguaje natural ("zapato", "bolso de cuero") y clasificar imagenes sin reentrenar, usando la similitud entre el embedding de imagen y el de cada prompt.
-- Busqueda semantica en bibliotecas de imagenes: indexar embeddings de imagen y recuperar las mas cercanas a una consulta textual para motores de busqueda interna o archivos fotograficos.
-- Moderacion y filtrado de contenido visual: comparar embeddings de imagenes entrantes contra prompts de categorias sensibles para prefiltrar o clasificar de forma automatica.
-- Sistemas de recomendacion visual: generar embeddings de imagen y texto de forma consistente para calcular afinidad entre articulos y descripciones de usuario.
-- Anotacion automatica de datasets: etiquetar grandes volumenes de imagenes con prompts candidatos y usar las puntuaciones de similitud como etiquetas debiles para entrenamiento posterior.
-- Extraccion de caracteristicas para modelos aguas abajo: usar el encoder visual como backbone congelado o sometido a fine-tuning en tareas de clasificacion o segmentacion especificas.
-- Accesibilidad: generar descripciones breves de imagenes eligiendo la mejor candadita de un conjunto de frases o sirviendo como base para sistemas de subtitulado.
+- **Etiquetado automático de datasets de imágenes**: usar la clasificación zero-shot para asignar categorías a imágenes nuevas sin entrenamiento supervisado, pasando listas de nombres de clase en inglés y quedándose con las probabilidades más altas.
+- **Filtrado de datos de entrenamiento para otros modelos**: construir el ranking de imágenes más similares a una consulta textual de interés (por ejemplo, "a European robin") mediante similitud coseno entre incrustaciones de 1024 dimensiones.
+- **Búsqueda multimodal en catálogos**: indexar las incrustaciones de imagen de un catálogo y consultar con texto, aprovechando la alineación del espacio común para recuperar las entradas más parecidas.
+- **Moderación y curaduría visual**: detección zero-shot de categorías de contenido definidas por el operador con prompts en inglés, aunque conviene validar el umbral porque el modelo no tiene calibración específica para esta tarea.
+- **Organización de archivos fotográficos**: clasificar carpetas de imágenes con etiquetas libres y agruparlas por similitud coseno para detectar duplicados o series relacionadas.
+- **Prototipado en investigación**: punto de partida para comparar CLIP H/14 con modelos más pequeños o para servir de torre de imagen en arquitecturas que necesiten un codificador visual congelado.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+No se aportan cifras de ImageNet zero-shot, MS-COCO, Flickr30K ni de ningún otro benchmark en la model card ni en la información de la búsqueda web.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Con un encoder visual de la variante H/14, la inferencia en precision completa suele requerir del orden de 2 a 3 GB de VRAM para una imagen, y menos en fp16 o cuantizado; no hay cifras oficiales publicadas para este repositorio.
-- GPU recomendadas: no disponibles. Por tamano del repo (3,9 GB), encaja en GPU de consumo como RTX 3090, RTX 4090 o superior en fp16; para lotes grandes conviene A100 o H100.
-- Cabe en GPU de consumo: si, previsiblemente, con la precaucion anterior; sin datos oficiales de consumo de VRAM.
-- Opciones de despliegue: al ser un modelo CLIP, puede servirse con la libreria transformers, torch, o convertirse a ONNX / TensorRT; no hay documentacion especifica de vLLM, llama.cpp, Ollama o TGI para este repo.
-- Latencia y throughput estimados: no disponibles.
+- El modelo tiene 986,1 M de parámetros y el repositorio pesa 3,9 GB, por lo que en FP32 (≈3,9 GB de pesos) necesita al menos unos 6 GB de VRAM para inferencia con margen, y en FP16/BF16 (≈2 GB) baja a unos 4 GB.
+- GPU de datacenter recomendadas: A100, H100 y similares, aunque el modelo es lo bastante pequeño como para que una sola GPU de 16 GB sea suficiente.
+- En GPU de consumo: RTX 4090 (24 GB), RTX 3090 (24 GB) y RTX 4080 (16 GB) caben sin problema en FP16; con 8 GB (RTX 3070, RTX 4060 Ti) también es viable si se procesan imágenes de 224x224 en lotes moderados.
+- Opciones de despliegue: no se documentan en la información disponible integraciones con vLLM, TGI, llama.cpp u Ollama; la vía prevista por el autor es PyTorch con la librería `birder-clip` y un `inference_transform` que normaliza con las estadísticas RGB del modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de texto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| birder-project/laion_clip_vit_h14 | No disponible (ViT-H/14) | No disponible | MIT | Hugging Face |
-| openai/clip-vit-large-patch14 | ~430 M | 77 tokens | MIT (pesos OpenAI) | Hugging Face |
-| laion/CLIP-ViT-H-14-laion2B-s32B-b79K | ~630 M (visual) + texto | 77 tokens | MIT | Hugging Face |
-| google/siglip-so400m-patch14-384 | ~400 M+ | 64 tokens | Apache 2.0 | Hugging Face |
+| birder-project/laion_clip_vit_h14 | 986,1 M | 77 tokens | MIT | Hugging Face, libreria `birder-clip` |
+| laion/CLIP-ViT-H-14-laion2B-s32B-b79K | No disponible | 77 tokens | No disponible | Hugging Face, OpenCLIP |
+| CLIP ViT-L/14 (OpenAI) | No disponible | 77 tokens | No disponible | Peso distribuido por OpenAI, OpenCLIP |
+| SigLIP (Google) | No disponible | No disponible | No disponible | Hugging Face, OpenCLIP |
 
-La comparativa detallada de rendimiento no esta disponible porque el repositorio no publica metricas propias.
+La información disponible solo permite comparar con el checkpoint base de LAION y con los modelos citados en los papers de referencia. No hay datos de rendimiento que permitan comparar capacidades.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos; al entrenarse sobre datos web de LAION, son previsibles sesgos de genero, raza, cultura y estereotipos.
-- Riesgo de alucinacion en la descripcion de imagenes: el modelo puntua similitudes, no genera texto verificado; usarlo como generador de descripciones puede producir etiquetas erroneas.
-- Limitacion de idioma: los pesos LAION CLIP estan entrenados mayoritariamente en ingles; su uso con prompts en castellano puede degradar la precision.
-- Limitacion de contexto: las implementaciones de CLIP suelen truncar el texto a 77 tokens; no sirve para prompts o documentos largos.
-- Restricciones de licencia: la licencia MIT permite uso comercial siempre que se conserve el aviso de copyright y permiso; conviene verificar la procedencia exacta de los pesos de LAION por si el autor original impone condiciones adicionales.
-- En produccion, revisar el formato de pesos y los requisitos de dependencias, ya que la model card no los especifica.
-- No es un modelo generativo de texto ni un asistente conversacional: no admite tool calling ni razonamiento multi-paso.
+- El texto del modelo se entrenó sobre el subconjunto en inglés de LAION-2B; los prompts deben redactarse en inglés y el soporte multilingüe no está garantizado ni documentado.
+- Es un modelo no generativo: no escribe texto, no razona ni mantiene conversaciones; solo produce incrustaciones y probabilidades de clasificación.
+- Riesgo de sesgos heredados de LAION-2B, un dataset web con contenido sin filtrar del todo y con cobertura desigual por demografía y geografía.
+- La clasificación zero-shot depende críticamente de los prompts; sin evaluar el formato de prompt y el umbral, las probabilidades pueden estar mal calibradas.
+- La licencia del repositorio es MIT, pero no se aclaran en la información disponible las condiciones del peso base de LAION; conviene revisar la licencia del checkpoint original antes de un uso comercial.
+- El repositorio no registra descargas ni likes, y se publicó hace pocos días, por lo que no hay evidencia comunitaria de estabilidad ni de reproducción de resultados.
+- La ventana de texto está limitada a 77 tokens, suficiente para etiquetas y descripciones cortas, pero no para consultas largas.
 
 ## Enlaces
 
-- [Hugging Face: birder-project/laion_clip_vit_h14](https://huggingface.co/birder-project/laion_clip_vit_h14)
-- Model card: contenido minimo, solo la licencia MIT (sin README adicional documentado)
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos oficiales para este repositorio concreto.
+- Hugging Face: https://huggingface.co/birder-project/laion_clip_vit_h14
+- Modelo base: https://huggingface.co/laion/CLIP-ViT-H-14-laion2B-s32B-b79K
+- Repositorio OpenCLIP: https://github.com/mlfoundations/open_clip
+- Paper ViT H/14 (arXiv:2010.11929): https://arxiv.org/abs/2010.11929
+- Paper CLIP (arXiv:2103.00020): https://arxiv.org/abs/2103.00020
+- Paper LAION-5B (arXiv:2210.08402): https://arxiv.org/abs/2210.08402

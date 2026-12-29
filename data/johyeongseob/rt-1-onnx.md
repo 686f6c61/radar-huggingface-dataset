@@ -2,100 +2,106 @@
 
 ## Resumen
 
-RT-1 ONNX es una conversión a formato ONNX del modelo RT-1 (Robotics Transformer) de Google, una política viso-lenguaje-acción (VLA) entrenada para control robótico de manipulación real. El modelo original fue presentado en el artículo "RT-1: Robotics Transformer for Real-World Control at Scale" (Brohan et al., 2022) y esta conversión comunitaria, publicada por el usuario johyeongseob, fragmenta la política en tres módulos ONNX independientes (codificador de imagen condicionado por lenguaje, token learner y transformer) junto con el codificador de instrucciones USE Large /5.
+RT-1 ONNX es una conversion a formato ONNX del checkpoint oficial `rt1main` de RT-1 (Robotics Transformer), el modelo vision-language-action desarrollado por Google Research para el control de robots manipuladores moviles. El modelo original fue presentado en el articulo "RT-1: Robotics Transformer for Real-World Control at Scale" (arXiv:2212.06817) y entrenado sobre el dataset Fractal (Everyday Robots / Google Robot). Esta conversion la mantiene el usuario de Hugging Face `johyeongseob` como proyecto independiente de la comunidad, sin respaldo oficial de Google.
 
-El paquete permite ejecutar la política RT-1 en ONNX Runtime y OpenVINO sin depender de TensorFlow, con una mejora de latencia medida de 5,4x en CPU (ONNX Runtime) y 19,2x en CPU (OpenVINO) respecto a la implementación oficial de TensorFlow. El modelo está verificado contra la política oficial sobre 100 episodios grabados del dataset Fractal (4.183 fotogramas, 46.013 tokens de acción) con cero discrepancias en CPU FP32.
+El repositorio descompone la politica en cuatro modulos ONNX (`film_efficientnet.onnx`, `token_learner.onnx`, `transformer.onnx` y `use_large_v5.onnx`) que cubren la extraccion de caracteristicas visuales condicionada por lenguaje, la tokenizacion de imagenes, la prediccion de logits de accion a partir de un historial de seis fotogramas y la codificacion de instrucciones mediante Universal Sentence Encoder Large `/5`. El interes practico es que permite ejecutar RT-1 con ONNX Runtime u OpenVINO en CPU y GPU integrada, con 0 tokens de accion distintos frente a la referencia de TensorFlow en 46.013 tokens evaluados sobre 100 episodios de Fractal.
 
-Es relevante para desarrolladores de robótica que necesiten desplegar políticas VLA en hardware de borde o entornos sin TensorFlow, aunque el modelo no es utilizable de forma autónoma: requiere código auxiliar Python/NumPy del repositorio GitHub para el tokenizador USE, el preprocesado de imagen, el historial de seis fotogramas y la decodificación de acciones.
+El repo ocupa unos 0,8 GB y se distribuye bajo licencia Apache 2.0. No es un modelo autonomo: requiere codigo auxiliar en Python y NumPy del repositorio GitHub del autor para el tokenizador USE, el preprocesado de imagen, el historial de seis fotogramas, la mascara de atencion y la decodificacion de acciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA): FiLM EfficientNet + Token Learner + Transformer sobre historial de 6 fotogramas; instrucción codificada con Universal Sentence Encoder Large /5 |
-| Parametros totales | No disponible (repo de 0,8 GB; el checkpoint oficial `rt1main` es de ~35M, dato no confirmado en la información proporcionada) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (historial fijo de 6 fotogramas; secuencia de entrada al transformer `[B, 114, 512]`) |
-| Tipos de cuantizacion | No disponible (los ONNX se distribuyen en FP32; se menciona ejecución FP16 en GPU integrada como modo de ejecución, no como cuantización publicada) |
-| Idiomas soportados | No disponible (las instrucciones se codifican con USE Large /5, multilingüe en origen, pero la información disponible no detalla idiomas) |
+| Arquitectura | Vision-language-action: FiLM EfficientNet (vision) + Token Learner + Transformer (politica de acciones), con encoder de instrucciones Universal Sentence Encoder Large `/5` |
+| Parametros totales | No disponible (no se detalla en la informacion proporcionada) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible como ventana de tokens; la politica procesa un historial de 6 fotogramas y una secuencia de 114 posiciones (`sequence` `[B, 114, 512]`), mas una instruccion codificada en un vector de 512 dimensiones |
+| Tipos de cuantizacion | FP32 (recomendado). FP16 desaconsejado por el autor: altera 231 de 46.013 tokens de accion |
+| Idiomas soportados | No disponible (las instrucciones se codifican con USE Large `/5`; el autor no documenta cobertura linguistica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`film_efficientnet.onnx`, `token_learner.onnx`, `transformer.onnx`, `use_large_v5.onnx`) + `vocab.txt` |
+| Formato de pesos | ONNX (cuatro ficheros: `film_efficientnet.onnx`, `token_learner.onnx`, `transformer.onnx`, `use_large_v5.onnx`) y `vocab.txt` para el tokenizador USE |
 
 ## Arquitectura y entrenamiento
 
-La política RT-1 original combina un codificador de imagen EfficientNet con modulación FiLM condicionada por la instrucción en lenguaje, un módulo Token Learner que reduce cada mapa de características `[9, 9, 512]` a 8 tokens de 512 dimensiones, y un Transformer que procesa un historial móvil de 6 fotogramas (secuencia de 114 tokens de 512 dimensiones) para emitir 256 logits de acción por paso. Las instrucciones se codifican con el Universal Sentence Encoder Large /5 en un vector de 512 dimensiones.
+La politica sigue el diseno original de RT-1: un backbone EfficientNet con modulacion FiLM condicionada por el embedding de la instruccion (`film_efficientnet.onnx`, entrada `image` `[N, 300, 300, 3]` float32 y `context` `[N, 512]` float32, salida `features` `[N, 9, 9, 512]`), seguido de un Token Learner que comprime cada mapa de caracteristicas en 8 tokens de 512 dimensiones (`token_learner.onnx`, salida `tokens` `[N, 8, 512]`). El Transformer (`transformer.onnx`) recibe una secuencia de `[B, 114, 512]` con una mascara de atencion `[114, 114]` y produce logits `[B, 114, 256]`, es decir, 256 bins discretos por dimension de accion. La instruccion en lenguaje natural se codifica con Universal Sentence Encoder Large `/5` en un vector de 512 dimensiones (`use_large_v5.onnx`, entrada `token_ids` int64, salida `embedding` `[1, 512]`).
 
-Esta conversión divide la política en tres grafos ONNX y añade un cuarto para el codificador de instrucciones. El pipeline ejecuta el Transformer una sola vez por paso, mientras que la política oficial de TensorFlow lo ejecuta 11 veces, lo que explica parte de la aceleración reportada. Los parámetros proceden del checkpoint oficial `rt1main` de `google-research/robotics_transformer` (Apache 2.0). La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset más allá de las referencias al dataset Fractal/Everyday Robots, ni si se empleó RLHF o DPO.
+Los parametros proceden del checkpoint `rt1main` publicado por Google en `google-research/robotics_transformer` (Apache 2.0); la conversion no modifica su procedencia. El modelo original se entreno sobre el dataset Fractal (Everyday Robots / Google Robot), con acciones expresadas como deltas del efector final en el marco de ese robot. El autor de la conversion no documenta cifras de tokens de entrenamiento, composicion del dataset, ni etapas de RLHF o DPO; la informacion disponible se limita al proceso de conversion, la verificacion de equivalencia numerica y el pipeline de inferencia.
 
 ## Capacidades
 
-- Generación de acciones robóticas de efector final (deltas en el marco del robot Everyday Robots) condicionadas por una instrucción en lenguaje natural.
-- Procesamiento viso-lenguaje-acción: combina 6 fotogramas RGB de 300x300 con una instrucción textual codificada (512 dimensiones).
-- Codificación de instrucciones con USE Large /5, incluyendo palabras fuera del vocabulario según la model card.
-- Ejecución en ONNX Runtime (CPU FP32) y OpenVINO (CPU FP32, GPU integrada FP16).
-- Verificación numérica frente a la política oficial de TensorFlow con 0 tokens diferentes sobre 46.013 en CPU FP32.
-- No dispone de tool calling, function calling, modo thinking, visión general más allá de la entrada robótica, audio ni razonamiento multilingüe documentado en la información disponible.
+- Generacion de acciones discretizadas de robot a partir de observaciones visuales y una instruccion en lenguaje natural: produce logits de 256 bins por dimension de accion.
+- Control condicionado por lenguaje natural: la instruccion se inyecta como embedding USE Large `/5` en el bloque FiLM de la vision y en la politica.
+- Razonamiento a partir de un historial corto: el Transformer consume un historial de 6 fotogramas (secuencia de 114 posiciones).
+- Vision: procesa imagenes RGB de 300x300 y extrae mapas de caracteristicas de 9x9x512, reducidos a 8 tokens por fotograma mediante Token Learner.
+- Ejecucion multiplataforma: los mismos ficheros ONNX se ejecutan con ONNX Runtime y OpenVINO, en CPU y en GPU integrada.
+- No soporta tool calling, function calling, modo agente ni dialogos multi-turno; es una politica de control, no un asistente conversacional.
+- Capacidades multilingues: no disponibles; no se documenta el conjunto de idiomas cubiertos por el tokenizador USE.
+- Capacidad especial: la conversion permite reproducir la politica oficial de TensorFlow en entornos sin TensorFlow, con verificacion de equivalencia frente a las acciones de referencia.
 
 ## Casos de uso
 
-- Replay cinemático de episodios grabados: el paquete incluye `test_data/episode_00001/` con 66 fotogramas RGB y las acciones de referencia de TensorFlow, lo que permite validar la conversión y reproducir trayectorias sin robot físico, tal como ilustra el GIF de demostración sobre el episodio 3 ("move coke can near water bottle").
-- Despliegue en hardware de borde sin TensorFlow: al ejecutarse en OpenVINO con 29,3 ms de mediana en CPU (Intel Core Ultra X7 358H), el modelo es apto para control de bucle cerrado en plataformas donde instalar TensorFlow 2.14 no es viable.
-- Integración en pipelines de robótica existentes basados en ONNX Runtime: el formato ONNX permite cargar los cuatro grafos en cualquier runtime compatible, evitando la dependencia de la librería oficial `robotics_transformer`.
-- Investigación sobre políticas VLA: el paquete expone los módulos por separado (`film_efficientnet`, `token_learner`, `transformer`), lo que facilita experimentar con componentes individuales (por ejemplo, sustituir el codificador de instrucciones).
-- Benchmarking de runtimes de inferencia: la model card proporciona una comparativa reproducible (TensorFlow CPU vs ONNX Runtime CPU vs OpenVINO CPU/GPU) con latencias medianas y p95, útil como referencia para evaluar otros runtimes.
-- Prototipado de control por instrucciones en laboratorio: permite probar comandos textuales del estilo "move X near Y" sobre un robot Everyday Robots o en simulación MuJoCo (el GIF usa el modelo MuJoCo Menagerie Google robot), siempre con controles de seguridad independientes.
-- Verificación de integridad y reproducibilidad: el repositorio incluye `SHA256SUMS`, scripts de descarga y tests `pytest` que comparan cada fotograma del episodio 1 frente a la referencia oficial, útil en auditorías de conversiones de modelos.
+- Replicacion de experimentos de RT-1 sin TensorFlow: investigadoras e investigadores pueden ejecutar la politica `rt1main` con ONNX Runtime en CPU y comparar acciones contra la referencia oficial almacenada en `test_data/episode_00001/tensorflow_reference.json`, util para auditar la conversion o como base de experimentos de reproduccion.
+- Inferencia en hardware de bajo consumo: con OpenVINO en GPU integrada se obtiene una mediana de 15,0 ms por paso de politica (p95 15,9 ms), 5,7 veces mas rapido que ONNX Runtime en CPU, lo que permite prototipado en portatiles con grafica integrada Intel Arc.
+- Control en bucle cerrado de un robot movil en laboratorio: el pipeline de seis fotogramas mas instruccion en lenguaje natural permite generar deltas del efector final sobre el robot Google Robot o sobre un gemelo cinematico, siempre con controles de seguridad independientes y limites de espacio de trabajo.
+- Simulacion y replay cinematico: el repositorio incluye una reproduccion sin objetos ni contactos de un episodio de Fractal; la misma tuberia sirve para validar integraciones de control antes de pasar a robot fisico.
+- Integracion en un stack de robotica basado en ONNX: al exponer los cuatro modulos como grafos ONNX separados, se pueden insertar en runtimes propios (ONNX Runtime, OpenVINO) y comparar latencias o precisiones sin reentrenar el modelo.
+- Investigacion sobre Vision-Language-Action: sirve como referencia de comparacion para nuevos modelos VLA que se evalues frente a RT-1 en episodios de Fractal, usando las 46.013 salidas de la verificacion como base de reproducibilidad.
+- Educacion y formacion en robotica: el pipeline en Python/NumPy del repositorio permite explicar paso a paso el preprocesado de imagen, el tokenizador USE, la mascara de atencion y la decodificacion de acciones sin depender de TensorFlow.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.), pero sí una tabla de verificación y rendimiento de inferencia sobre 100 episodios Fractal (4.183 fotogramas, 46.013 tokens de acción):
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas de exito de tarea). Lo que si se publica es la verificacion de equivalencia frente a la politica oficial de TensorFlow sobre 100 episodios de Fractal (4.183 fotogramas y 46.013 tokens de accion):
 
-| Runtime | Dispositivo | Precisión | Mediana (ms) | p95 (ms) | Aceleración | Tokens diferentes (de 46.013) |
+| Runtime | Dispositivo | Precision | Mediana (ms) | p95 (ms) | Aceleracion vs ONNX Runtime | Tokens distintos (de 46.013) |
 |---|---|---|---|---|---|---|
-| TensorFlow 2.14.0 (referencia) | CPU | FP32 | 562,2 | 601,9 | 1,0x | – |
-| ONNX Runtime 1.18.1 | CPU | FP32 | 103,8 | 139,5 | 5,4x | 0 |
-| OpenVINO 2026.4.1 | CPU | FP32 | 29,3 | 44,1 | 19,2x | 0 |
-| OpenVINO 2026.4.1 | GPU integrada | FP16 | 14,1 | 15,6 | 39,9x | 231 (0,50%) |
+| TensorFlow 2.14.0 (referencia) | CPU | FP32 | 562,2 | 601,9 | – | – |
+| ONNX Runtime 1.32.0 | CPU | FP32 | 86,2 | 124,6 | 1,0x | 0 |
+| OpenVINO 2026.5.1 | CPU | FP32 | 28,6 | 38,8 | 3,0x | 0 |
+| OpenVINO 2026.5.1 | GPU integrada | FP32 | 15,0 | 15,9 | 5,7x | 1 (0,002 %) |
 
-Notas de la model card: los tiempos cubren un paso de política sin carga de modelo ni codificación de instrucción, medidos en Intel Core Ultra X7 358H con gráficos Arc B390. En GPU integrada, 223 fotogramas (5,3%) contienen al menos un token distinto y en dos fotogramas el comando de pinza cambió de casi estático a completamente abierto.
+Los tiempos cubren un paso de politica sin carga de modelo ni codificacion de la instruccion, medidos sobre un Intel Core Ultra X7 358H con graficos Arc B390. La aceleracion se calcula respecto a la mediana de ONNX Runtime, ya que ambos runtimes ejecutan los mismos modelos ONNX. El tiempo de TensorFlow no es directamente comparable: su politica ejecuta el Transformer 11 veces por paso, mientras que el pipeline ONNX lo ejecuta una sola vez. En GPU integrada, un unico token difiere en 2 de los 256 bins de accion. Con FP16 cambian 231 tokens, por lo que el autor no lo recomienda.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño total del repositorio es de 0,8 GB, lo que da una cota superior aproximada del peso en memoria en FP32.
-- GPU recomendadas: no se especifican GPU discretas; las mediciones se hicieron en CPU Intel Core Ultra X7 358H y GPU integrada Arc B390 con OpenVINO.
-- Compatibilidad con GPU de consumo: el modelo cabe con holgura en cualquier GPU de consumo por el tamaño del repositorio (0,8 GB), pero la información disponible no documenta resultados en RTX 4090 u otras.
-- Opciones de despliegue: ONNX Runtime 1.18.1 y OpenVINO 2026.4.1 están verificados; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
-- Latencia y throughput: mediana de 103,8 ms (ONNX Runtime CPU FP32), 29,3 ms (OpenVINO CPU FP32) y 14,1 ms (OpenVINO GPU integrada FP16); p95 correspondientes de 139,5 ms, 44,1 ms y 15,6 ms.
-- Requiere código auxiliar en Python y NumPy del repositorio GitHub (`onnx/rt1_pipeline.py`) para tokenizador, preprocesado, historial de 6 fotogramas, máscara de atención y decodificación; los modelos no son utilizables por sí solos.
+- VRAM estimada: no disponible de forma explicita; el repo ocupa 0,8 GB en total, por lo que los cuatro grafos ONNX en FP32 caben en memoria de forma holgada en cualquier GPU de consumo actual.
+- GPU recomendadas: no se publican recomendaciones por modelo; las mediciones del autor se hicieron en CPU (Intel Core Ultra X7 358H) y en GPU integrada Intel Arc B390.
+- Cabe en GPU de consumo: si, por tamano de ficheros; no hay datos de rendimiento en GPU dedicadas como RTX 4090 o A100.
+- Opciones de despliegue: ONNX Runtime (CPU y GPU) y OpenVINO 2026.5.1 (CPU y GPU integrada), segun las cifras publicadas. No se documenta soporte con vLLM, llama.cpp, Ollama ni TGI, que no aplican a una politica de robot de este tipo.
+- Latencia y throughput: mediana de 15,0 ms por paso de politica en OpenVINO sobre GPU integrada; 28,6 ms en OpenVINO sobre CPU; 86,2 ms en ONNX Runtime sobre CPU. El throughput no se publica.
+- Notas de despliegue: se requiere Python 3.11 o superior y el codigo auxiliar de `onnx/rt1_pipeline.py`; los modelos ONNX no son usables por si solos. Las instrucciones se codifican con USE Large `/5`, incluida la reimplementacion en Python del procesado de texto, que tambien maneja palabras fuera del vocabulario.
+- Integridad: el repositorio incluye `SHA256SUMS` y un script `scripts/checksums.py` para verificar los ficheros tras la descarga.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / historial | Licencia | Disponibilidad |
+| Modelo | Formato | Contexto / historial | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RT-1 ONNX (esta ficha) | VLA robótico en ONNX | No disponible | Historial fijo de 6 fotogramas | Apache 2.0 | Hugging Face (johyeongseob/rt-1-onnx) |
-| RT-1 oficial (TensorFlow) | VLA robótico | No disponible | Historial fijo de 6 fotogramas | Apache 2.0 | google-research/robotics_transformer |
-| USE Large /5 | Codificador de texto | No disponible | No aplica | Apache 2.0 | Kaggle Models / TF Hub |
+| RT-1 ONNX (`johyeongseob`) | ONNX (4 modulos) | Historial de 6 fotogramas, secuencia de 114 posiciones | 0 tokens distintos en ONNX Runtime CPU y OpenVINO CPU; 1 de 46.013 en GPU integrada | Apache 2.0 | Hugging Face y GitHub |
+| RT-1 oficial (`google-research/robotics_transformer`, checkpoint `rt1main`) | TensorFlow | Misma politica; ejecuta el Transformer 11 veces por paso | Referencia: mediana de 562,2 ms por paso en CPU | Apache 2.0 | GitHub de Google Research |
+| RT-2 (mencionado en la literatura de VLA) | No disponible | No disponible | No disponible en la informacion proporcionada | No disponible | No disponible |
 
-La información disponible no incluye datos comparativos frente a otros modelos VLA (por ejemplo, RT-2, Octo o OpenVLA), por lo que no se dispone de una comparativa de rendimiento con alternativas de la misma categoría.
+La unica alternativa directamente comparable en la informacion disponible es el checkpoint original de TensorFlow del que derivan estos pesos; no se incluido detalles en la ficha para otros modelos VLA porque la fuente no los aporta.
 
 ## Limitaciones y advertencias
 
-- La equivalencia con la política oficial se midió sobre episodios grabados; no certifica el éxito en tareas ni la seguridad física del robot.
-- El despliegue en robot real requiere controles de seguridad independientes, límites de espacio de trabajo, prevención de colisiones y sistemas de parada de emergencia.
-- La política fue entrenada para el manipulador móvil Everyday Robots; las acciones son deltas de efector final en el marco de ese robot y no son directamente transferibles a otras cinemáticas.
-- En GPU integrada con FP16 aparecieron 231 tokens diferentes de 46.013 (0,50%) y en dos fotogramas el comando de pinza cambió de casi estático a completamente abierto, lo que desaconseja FP16 en GPU integrada para control crítico.
-- El modelo no es utilizable de forma autónoma: depende de código Python y NumPy del repositorio GitHub para tokenizador, preprocesado, gestión del historial, máscara de atención y decodificación de acciones.
-- La información disponible no documenta sesgos conocidos, riesgos de alucinación específicos ni cobertura idiomática de las instrucciones.
-- Es una conversión comunitaria independiente, no un producto oficial de Google ni avalado por Google.
-- Riesgo adicional no evaluado: al ser un modelo de política robótica, errores en los tokens de acción tienen consecuencias físicas directas.
+- La equivalencia numerica se midio sobre episodios grabados; no certifica exito de tarea ni seguridad fisica del robot.
+- El despliegue en robot real exige controles de seguridad independientes, limites de espacio de trabajo, prevencion de colisiones y sistemas de parada de emergencia.
+- La politica se entreno sobre el manipulador movil Everyday Robots; las acciones son deltas del efector final en el marco de ese robot, por lo que no son transferibles sin adaptacion a otra cinematica.
+- Las predicciones de accion son una reproduccion cinematica sin objetos ni contactos; no modela dinamica fisica ni friccion.
+- Es una conversion independiente de la comunidad: no es un producto oficial de Google y no cuenta con su respaldo.
+- No usa FP16: altera 231 de 46.013 tokens de accion; hay que ejecutar en FP32.
+- No es un modelo autonomo: sin el codigo de pegamento en Python y NumPy del repositorio GitHub, los ficheros ONNX no producen acciones utiles.
+- No constan sesgos conocidos especificos en la informacion disponible, pero el dataset de origen (Fractal) esta limitado a un unico robot y a tareas de manipulacion de laboratorio, lo que restringe la generalizacion fuera de ese dominio.
+- No se documenta cobertura linguistica del tokenizador USE ni el comportamiento con instrucciones fuera de distribucion.
+- Restricciones de licencia: Apache 2.0 para los pesos ONNX y el vocabulario USE; los datos de `test_data/` provienen de Fractal RT-1 bajo CC BY 4.0; el GIF de demostracion usa el modelo MuJoCo Menagerie Google Robot (Apache 2.0) y imagenes del mismo dataset (CC BY). Es necesario mantener la atribucion en `LICENSE` y `NOTICE`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/johyeongseob/rt-1-onnx
-- Repositorio GitHub (código, scripts de conversión y documentación): https://github.com/johyeongseob/rt-1-onnx
-- Paper RT-1: https://arxiv.org/abs/2212.06817
-- Implementación oficial de Google: https://github.com/google-research/robotics_transformer
-- Universal Sentence Encoder Large /5 en Kaggle Models: https://www.kaggle.com/models/google/universal-sentence-encoder/tensorFlow2/large/2
-- Dataset Fractal RT-1: https://www.tensorflow.org/datasets/catalog/fractal20220817_data
-- MuJoCo Menagerie (robot Google): https://github.com/google-deepmind/mujoco_menagerie/tree/main/google_robot
-- GIF de demostración: https://raw.githubusercontent.com/johyeongseob/rt-1-onnx/main/assets/google_robot_demo.gif
+- [Hugging Face: johyeongseob/rt-1-onnx](https://huggingface.co/johyeongseob/rt-1-onnx)
+- [Repositorio GitHub: johyeongseob/rt-1-onnx](https://github.com/johyeongseob/rt-1-onnx)
+- [Documentacion de validacion](https://github.com/johyeongseob/rt-1-onnx/blob/main/docs/validation.md)
+- [Paper RT-1: Robotics Transformer for Real-World Control at Scale](https://arxiv.org/abs/2212.06817)
+- [Implementacion oficial: google-research/robotics_transformer](https://github.com/google-research/robotics_transformer)
+- [Universal Sentence Encoder Large `/5` (Kaggle Models)](https://www.kaggle.com/models/google/universal-sentence-encoder/tensorFlow2/large/2)
+- [Dataset Fractal RT-1 (TensorFlow Datasets)](https://www.tensorflow.org/datasets/catalog/fractal20220817_data)
+- [MuJoCo Menagerie: Google Robot](https://github.com/google-deepmind/mujoco_menagerie/tree/main/google_robot)
+- [Demo GIF de la conversion](https://raw.githubusercontent.com/johyeongseob/rt-1-onnx/main/assets/google_robot_demo.gif)

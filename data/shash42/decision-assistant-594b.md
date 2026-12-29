@@ -2,53 +2,46 @@
 
 ## Resumen
 
-`shash42/decision-assistant-594b` es un adaptador LoRA de rango 64 entrenado mediante aprendizaje por refuerzo (RL) sobre el modelo base `thinkingmachines/Inkling-2-Small`. Su objetivo declarado es la prediccion calibrada de probabilidades en dominios como noticias, Reddit y ciencia, es decir, un asistente de decisiones orientado a forecasting. Lo publica el usuario `shash42` en Hugging Face con fecha de creacion el 18 de diciembre de 2026.
+`decision-assistant-594b` es un adaptador LoRA de rango 64 publicado por el usuario shash42 sobre el modelo base `thinkingmachines/Inkling-2-Small`. No es un modelo completo: el repositorio solo contiene los factores LoRA (`adapter_model.safetensors` y `adapter_config.json`), sin pesos base, tokenizador ni estado del optimizador, aunque el paquete ocupa 33,4 GB. El adaptador fue entrenado para forecasting calibrado (prediccion probabilistica) en dominios de noticias, Reddit y ciencia, y exportado desde Tinker en el paso 600 de un ciclo de aprendizaje por refuerzo.
 
-El adaptador se exporto desde la plataforma Tinker en el paso 600 de RL y actualiza las proyecciones de atencion, los expertos enrutados y la cabeza de salida. El repositorio pesa 33,4 GB, pero no incluye los pesos del modelo base ni el tokenizador: es exclusivamente un adaptador. La model card advierte de que el nombre del repositorio hace referencia al tamano del modelo base, no al del adaptador.
+El modelo esta asociado al articulo "Decision Assistants" (Goel et al., 2026, arXiv:2612.37771) y se etiqueta con los tags `lora`, `forecasting` y `reinforcement-learning`. Su relevancia practica radica en que demuestra un flujo de ajuste por RL sobre un modelo base grande (Inkling-2-Small, con mas de 1,19 TB en BF16) y en que los pesos resultantes se pueden ejecutar de dos formas: en la infraestructura gestionada Tinker o, de forma experimental, fusionando el adaptador en local con Transformers 5.27.1.
 
-Su relevancia radica en que ilustra una tecnica de ajuste fino con RL sobre un modelo grande con arquitectura Mixture-of-Experts, y en que documenta de forma explicita las dificultades de exportar adaptadores LoRA con factores compartidos entre expertos fuera del entorno de entrenamiento (Tinker). No obstante, la informacion disponible sobre el modelo base es muy limitada y el propio autor califica la ruta de inferencia local como experimental.
+Al tratarse de un adaptador, todas las capacidades heredadas (contexto, idiomas, arquitectura) dependen del modelo base `thinkingmachines/Inkling-2-Small`, cuyos detalles completos no aparecen en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 64) sobre modelo base Mixture-of-Experts; actualiza atencion, expertos enrutados y cabeza de salida |
-| Parametros totales | No disponible (el adaptador ocupa 33,4 GB; el modelo base no se detalla) |
+| Arquitectura | Adaptador LoRA (rango 64) sobre transformer con expertos enrutados (MoE); actualiza atencion, expertos enrutados y cabeza de salida |
+| Parametros totales | No disponible (adaptador LoRA rango 64; el modelo base no reporta conteo) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El checkpoint nativo del modelo base mezcla NVFP4 y MXFP8; el adaptador se distribuye en safetensors |
+| Tipos de cuantizacion | No disponible para el adaptador; el checkpoint nativo de Small mezcla NVFP4 y MXFP8 |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json`) |
-| Libreria | PEFT (formato Tinker, no compatible con auto-load estandar de PEFT) |
-| Modelo base | thinkingmachines/Inkling-2-Small |
-| Etapa de entrenamiento | RL step 600, exportado desde Tinker |
+| Formato de pesos | safetensors (PEFT/LoRA); el paquete completo ocupa 33,4 GB en el repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 (`lora_alpha` y `r` definidos en `adapter_config.json`) aplicado sobre `thinkingmachines/Inkling-2-Small`, un modelo base con arquitectura Mixture-of-Experts segun se deduce de las referencias a "routed experts" y a factores LoRA compartidos entre expertos. El adaptador modifica las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, el sesgo de posicion relativa (`relative_position_bias.linear`), la compuerta de atencion (`o_proj.gate_proj`) y la cabeza de salida (`language_model.lm_head`).
+El adaptador es un LoRA de rango 64 (`r=64`) que modifica las proyecciones de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `relative_position_bias_linear`), la compuerta de atencion, los expertos enrutados y la cabeza de salida (`lm_head`). Segun la model card, Tinker comparte algunos factores LoRA entre expertos, de modo que el cargador estandar de PEFT no reconstruye correctamente el layout; el ejemplo local incluido en la ficha del autor expande esos factores compartidos en lotes y fusiona la actualizacion sobre los pesos base en memoria. El adaptador se exporto desde Tinker en el paso 600 de un proceso de aprendizaje por refuerzo, orientado a forecasting calibrado en tres dominios (News, Reddit y Science).
 
-El entrenamiento se realizo con aprendizaje por refuerzo orientado a forecasting calibrado sobre datos de noticias, Reddit y ciencia, y se exporto en el paso 600. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas como DPO o RLHF clasico. La model card indica que el adaptador usa nombres de tensor propios de Tinker y comparte algunos factores LoRA entre expertos, lo que impide cargarlo con el auto-load estandar de PEFT: es necesario mapear las proyecciones, expandir los factores compartidos por lotes y fusionar la actualizacion en los pesos base en memoria. El checkpoint nativo del modelo base mezcla precisiones NVFP4 y MXFP8, y la ruta local propuesta reutiliza el desempaquetador de precision mixta de la variante Mini para los expertos de Small, lo que constituye una ruta de carga personalizada y no probada en generacion completa.
+El modelo base Inkling-2-Small utiliza un checkpoint nativo con precision mixta NVFP4/MXFP8, y en BF16 ocuparia aproximadamente 1,19 TB, lo que indica un modelo de gran escala. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, las tecnicas de alineamiento (RLHF/DPO) del modelo base, ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento configurable mediante el parametro `reasoning_effort` (valor de ejemplo 0.5 en la documentacion).
-- Forecasting calibrado: estimacion de efectos y probabilidades en escenarios como cambios de frecuencia de autobuses, con explicacion de la incertidumbre.
-- Razonamiento multi-paso orientado a decisiones y analisis de escenarios.
-- Capacidad de procesamiento de contexto conversacional multi-turno a traves de la API compatible con OpenAI de Tinker (`/oai/api/v1/chat/completions`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponible.
+- Forecasting calibrado: previsiones probabilisticas con explicacion de la incertidumbre en dominios de noticias, Reddit y ciencia.
+- Razonamiento multi-paso: el protocolo de Tinker acepta `reasoning_effort` (por ejemplo, 0.5), lo que sugiere control del esfuerzo de razonamiento; la implementacion concreta (etiquetas think u otro mecanismo) no se detalla.
+- Generacion de texto con explicacion de incertidumbre: el ejemplo de la model card pide al modelo prever efectos y justificar su grado de confianza.
+- Capacidades heredadas del modelo base (codigo, matematicas, vision, tool calling, agentes): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prediccion calibrada de eventos en noticias: el modelo puede recibir un titular o un resumen de articulo y devolver una distribucion de probabilidad sobre el resultado esperado, junto con una explicacion de la incertidumbre, gracias a su entrenamiento especifico en forecasting sobre datos de News.
-- Analisis de sentimiento y tendencias en Reddit: permite estimar la evolucion de la opinion en comunidades concretas a partir de hilos y comentarios, aprovechando el dominio Reddit presente en el entrenamiento.
-- Asistencia a la decision en contextos cientificos: estimacion de probabilidades de resultados experimentales o de replicacion a partir de literatura, dado que el adaptador se entreno tambien sobre datos de Science.
-- Simulacion de escenarios de politica publica: la model card incluye un ejemplo explicito de prevision del efecto de duplicar la frecuencia de autobuses sobre el numero de pasajeros a lo largo de seis meses, con explicacion de la incertidumbre.
-- Sistema de soporte a la decision en entornos de investigacion: generacion de previsiones estructuradas con niveles de confianza para equipos que necesitan cuantificar riesgo antes de tomar decisiones.
-- Evaluacion de riesgos en pipelines de analisis: integracion via la API compatible con OpenAI de Tinker para obtener estimaciones calibradas dentro de un flujo automatizado de monitorizacion de noticias o senales sociales.
-- Prototipado de agentes de razonamiento con esfuerzo de razonamiento ajustable: el parametro `reasoning_effort` permite equilibrar coste y profundidad de analisis segun la tarea.
+- Analisis de politicas publicas: el modelo esta ajustado con RL para forecasting; se puede usar para estimar el impacto a seis meses de una medida (por ejemplo, duplicar la frecuencia de autobuses) y obtener no solo la prediccion sino la justificacion de la incertidumbre, como muestra el ejemplo oficial de la model card.
+- Monitorizacion de senales en Reddit: al haber sido entrenado explicitamente sobre datos de Reddit, el adaptador es adecuado para estimar tendencias de opinion o probabilidades de eventos a partir de conversaciones y publicaciones de esta plataforma.
+- Apoyo a redaccion cientifica: el dominio Science del entrenamiento permite usarlo para prever resultados de experimentos o validar hipotesis con rangos de confianza en revisiones de literatura.
+- Anticipacion de noticias economicas o geopoliticas: el dominio News del dataset de RL facilita escenarios probabilisticos sobre eventos de actualidad, siempre que la salida se trate como estimacion calibrada y no como hecho.
+- Evaluacion de decisiones en entornos simulados: el flujo de Tinker permite crear un sampler sin reentrenar y enviar peticiones de chat con `reasoning_effort` configurable, util para generar escenarios contrafactuales de forma repetible.
+- Investigacion en forecasting calibrado: el adaptador es un artefacto reproducible (paso 600 del RL, rango 64) para comparar tecnicas de calibracion en benchmarks de prediccion probabilistica.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +49,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador por si solo ocupa 33,4 GB en disco, pero requiere descargar el modelo base `thinkingmachines/Inkling-2-Small` de forma separada.
-- Inferencia local en BF16: la model card estima aproximadamente 1,19 TB solo para los pesos en BF16, mas espacio para carga, tensores temporales y cache de generacion.
-- Se necesita suficiente memoria de acelerador para mantener los pesos residentes; el offload a disco no esta soportado en el ejemplo local.
-- GPU recomendadas: no disponible de forma explicita; por el volumen de memoria requerido (mas de 1 TB en BF16) no cabe en GPUs de consumo como RTX 4090 ni en A100 de 80 GB individuales.
-- Opciones de despliegue: Tinker (entorno original de servicio, con API compatible con OpenAI) o Transformers 5.27.1 con una ruta de carga personalizada y experimental.
-- Latencia y throughput: no disponible.
-- El ejemplo local no ha sido probado en generacion completa, segun la propia model card.
+- Inferencia local en BF16: aproximadamente 1,19 TB solo para los pesos del modelo base, mas espacio para carga, tensores temporales y cache de generacion; requiere acelerador con memoria suficiente para mantener los pesos residentes (descarga a disco no soportada en el ejemplo experimental).
+- Inferencia via Tinker: el modelo base se aloja en la infraestructura de Thinking Machines; localmente solo se descarga el adaptador (33,4 GB). Se necesita `TINKER_API_KEY`, `tinker==0.43.0` y creditos, ya que subir el adaptador, crear un sampler y generar texto pueden tener coste.
+- Inferencia local con Transformers: `transformers==5.27.1`, `torch`, `accelerate`, `safetensors`, `pillow` y `torchvision`; el checkpoint nativo de Small mezcla NVFP4 y MXFP8 y Transformers 5.27.1 soporta normalmente la variante MXFP8, pero el ejemplo reutiliza el desempaquetador mixto de Mini, una ruta de carga personalizada y experimental.
+- GPU consumer: no disponible la recomendacion de GPU concretas (A100, H100, RTX 4090); dado el tamano en BF16 el modelo no cabe en GPU consumer sin cuantizacion, y no se documenta una ruta de cuantizacion para este adaptador.
+- Despliegue: Tinker (recomendado por el autor) o Transformers con fusion manual en memoria. No se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La generacion local completa no ha sido probada por el autor.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria ni resultados de benchmarks que permitan establecer una comparacion cuantitativa.
+No disponible. La informacion proporcionada no incluye otros modelos de la misma categoria ni resultados comparativos.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA exclusivamente: no contiene pesos base, tokenizador ni estado del optimizador; sin el modelo base no es funcional.
-- El adaptador usa nombres de tensor de Tinker y factores LoRA compartidos entre expertos, por lo que el auto-load estandar de PEFT falla; se requiere una ruta de carga personalizada.
-- La ruta de inferencia local es experimental y no se ha probado en generacion completa; la fusion en BF16 y las diferencias de servicio pueden alterar las salidas.
-- El checkpoint nativo del modelo base mezcla NVFP4 y MXFP8; el ejemplo local reutiliza el desempaquetador de precision mixta de la variante Mini, lo que es una solucion no oficial.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- Idiomas soportados no disponibles.
-- Longitud de contexto no disponible, lo que impide evaluar su idoneidad para conversaciones o documentos extensos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; al tratarse de un modelo de forecasting, las previsiones deben tratarse como estimaciones probabilisticas y no como hechos.
-- El uso de Tinker puede conllevar cargos por subir el adaptador, crear un sampler y generar texto.
-- Sesgos conocidos: no disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- Solo es un adaptador: requiere descargar el modelo base `thinkingmachines/Inkling-2-Small` por separado; no es utilizable de forma autonoma.
+- Licencia no disponible: la ausencia de licencia publicada impide confirmar el uso comercial o la redistribucion.
+- Ruta local experimental: el autor declara que la generacion local no se ha probado por completo, que la fusion en BF16 y las diferencias de servido pueden alterar las salidas, y que el cargador estandar de PEFT no funciona por los factores compartidos entre expertos.
+- Riesgo de alucinacion: es un modelo de forecasting; las predicciones y sus intervalos de confianza no estan verificados estadisticamente en la ficha y no deben tratarse como hechos.
+- Sesgos: el entrenamiento se restringe a News, Reddit y Science, dominios con sesgos propios; no hay evaluacion documentada de sesgos ni de idiomas.
+- Contexto e idiomas: no disponibles; cualquier afirmacion sobre ventana o multilinguesmo del modelo base queda fuera de la informacion.
+- Costes en Tinker: importar los pesos, crear sampler y generar texto pueden generar cargos.
+- Idiomas generales no documentados.
 
 ## Enlaces
 
-- Repositorio del adaptador en Hugging Face: https://huggingface.co/shash42/decision-assistant-594b
+- Modelo en Hugging Face: https://huggingface.co/shash42/decision-assistant-594b
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Small
-- Documentacion de Tinker sobre checkpoints: https://tinker-docs.thinkingmachines.ai/tinker/howto/checkpoints/
+- Paper: https://arxiv.org/abs/2612.37771 ("Decision Assistants", Goel et al., 2026)
+- Documentacion de Tinker sobre carga de checkpoints: https://tinker-docs.thinkingmachines.ai/tinker/howto/checkpoints/
 - Endpoint de chat de Tinker: https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions

@@ -62,6 +62,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (3 Devanagari langs)",
+      "metric": "Overall (Devanagari)",
+      "value": 48.52
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (3 Devanagari langs)",
+      "metric": "Text Edit Distance",
+      "value": 0.254
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (3 Devanagari langs)",
+      "metric": "Reading Order Edit",
+      "value": 0.016
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (3 Devanagari langs)",
+      "metric": "Table TEDS",
+      "value": 22.44
+    }
+  ],
   "sources": []
 }

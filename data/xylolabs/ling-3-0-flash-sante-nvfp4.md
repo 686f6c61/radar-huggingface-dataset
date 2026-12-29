@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Ling-3.0-flash-Sante-NVFP4 es la version cuantizada en NVFP4 (`W4A16_NVFP4`, formato `modelopt_fp4`) del modelo inclusionAI/Ling-3.0-flash-Sante, un modelo MoE híbrido especializado en salud. La cuantizacion la ha realizado Xylolabs sobre el checkpoint upstream `f74bd27bd26f` y el resultado se distribuye bajo licencia MIT. El modelo original procede de inclusionAI y esta orientado a razonamiento médico, investigacion sanitaria y flujos asistidos por herramientas.
+Ling-3.0-flash-Sante-NVFP4 es una version cuantizada a FP4 (formato `modelopt_fp4`, esquema `W4A16_NVFP4`) del modelo inclusionAI/Ling-3.0-flash-Sante, realizada por Xylolabs. El modelo base es un MoE hibrido de 124.000 millones de parametros totales con 5,1B activos por token, especializado en razonamiento medico, investigacion sanitaria, deep research y flujos asistidos por herramientas, manteniendo las capacidades generales de Ling-3.0-flash.
 
-El modelo base es un MoE de arquitectura hibrida con atencion lineal (Kimi Delta Attention), MLA con compuertas y capas MoE dispersas: 124.000 millones de parametros totales con 5.100 millones activos por token. Su entrenamiento se extiende hasta 256K tokens de contexto, lo que lo hace util para analisis de documentos largos, sintesis de evidencia y razonamiento multi-paso.
+La cuantizacion reduce el checkpoint a 77,02 GB (71,73 GiB), de modo que cabe en una sola NVIDIA H200 (141 GB), una RTX PRO 6000 (96 GB) o un DGX Spark de 128 GB. Solo se cuantizan a FP4 los expertos enrutados de las capas 2 a 41 y la capa MTP 42; el resto de componentes (capas densas 0 y 1, atencion, expertos compartidos, routers, normas, embeddings y `lm_head`) permanecen en BF16/F32, lo que limita la perdida de precision.
 
-La relevancia de esta build concreta es de despliegue: los pesos ocupan 77,02 GB (71,73 GiB) y caben en una sola GPU H200, RTX PRO 6000 o DGX Spark de 128 GB, con perdida de calidad medida frente al BF16 upstream mediante divergencia KL (KL media de 0,0244 y 97,04 % de acuerdo top-1 en WikiText-2). Esto convierte un modelo de 124B en una alternativa desplegable en un nodo unico.
+Es relevante ahora porque permite desplegar un modelo de 124B con contexto de hasta 256K en hardware unico de gama alta para centros de datos o estaciones de trabajo, con una degradacion medida frente al BF16 original de 0,0244 de KL medio en WikiText-2, chat y texto reservado. La licencia MIT del modelo base se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido de transformer con atencion lineal Kimi Delta Attention (KDA), MLA con compuertas y capas MoE dispersas; codigo personalizado (`bailing_hybrid`) |
-| Parametros totales | 124B |
-| Parametros activos | 5.1B por token |
-| Longitud de contexto | 256K tokens (entrenamiento) |
-| Tipos de cuantizacion | NVFP4 `W4A16_NVFP4` (`modelopt_fp4`); expertos ruteados en FP4, resto en BF16/F32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE hibrido lineal: Kimi Delta Attention (KDA) + gated MLA + capas MoE dispersas, con capa MTP (multi-token prediction); `bailing_hybrid` |
+| Parametros totales | 124B (modelo base) |
+| Parametros activos | 5,1B por token |
+| Longitud de contexto | 256K tokens (entrenamiento extendido) |
+| Tipos de cuantizacion | NVFP4 `W4A16_NVFP4` (`modelopt_fp4`); componentes no cuantizados en BF16/F32 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors, repositorio de 77,1 GB (pesos de 77,02 GB / 71,73 GiB) |
-
-Detalle de la cuantizacion: los expertos MoE ruteados de las capas 2 a 41 y la capa MTP 42 se cuantizan a FP4; las capas densas 0 y 1, atencion, expertos compartidos, routers, normas, embeddings y `lm_head` permanecen en BF16/F32.
+| Formato de pesos | safetensors (repo de 77,1 GB) |
+| Tamano de pesos | 77,02 GB (71,73 GiB) |
+| Libreria | transformers (requiere `trust-remote-code`) |
+| Backend recomendado | vLLM con `--quantization modelopt_fp4` y `--moe-backend marlin` en Hopper/Blackwell |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina tres mecanismos en una arquitectura hibrida de tipo MoE disperso: atencion lineal Kimi Delta Attention (KDA), atencion MLA con compuertas y capas de mezcla de expertos (MoE) con direccionamiento disperso. Con 124B de parametros totales y 5,1B activos por token, el coste de inferencia se aproxima al de un modelo denso de ~5B manteniendo la capacidad representacional de uno de 124B. Incorpora una capa MTP (multi-token prediction), que en esta build se cuantiza tambien a FP4 y puede usarse como decodificacion especulativa en vLLM (`method: mtp`, 1 token especulativo).
+El modelo base Ling-3.0-flash-Sante emplea una arquitectura híbrida que combina atencion lineal Kimi Delta Attention (KDA), atencion gated MLA y capas MoE dispersas. Con 124B parametros totales y 5,1B activos por token, busca un equilibrio entre capacidad de razonamiento y coste de inferencia. El entrenamiento se extendio hasta 256K tokens de contexto para analisis de documentos largos, sintesis de evidencia e investigacion multi-paso. El modo de razonamiento (thinking) esta activado por defecto y el modelo soporta tool calling a traves de frameworks de servicio compatibles.
 
-El modelo se entrena para contextos de hasta 256K tokens. La model card upstream cita evaluaciones en tareas sanitarias profesionales, conocimiento y seguridad médica, razonamiento complejo, deep research, colaboracion multi-agente y agentes asistidos por herramientas, pero no detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF/DPO. Respecto a la cuantizacion, Xylolabs publica que las capas ruteadas 35 a 41 llevan clamps SwiGLU de 4, las compartidas 34 a 39 de 5 y las compartidas 40 y 41 de 7; se requieren para replicar la calibracion al usar el backend `marlin` en Hopper y Blackwell.
+La version NVFP4 de Xylolabs aplica cuantizacion W4A16 solo a los expertos enrutados de las capas 2 a 41 y a la capa MTP 42. Las capas densas 0 y 1, la atencion, los expertos compartidos, los routers, las normas, los embeddings y el `lm_head` se mantienen en BF16/F32. En el despliegue con vLLM se recomienda `--moe-backend marlin` en Hopper y Blackwell para aplicar los clamps SwiGLU por capa (4 en capas enrutadas 35-41; 5 en capas compartidas 34-39; 7 en capas compartidas 40-41). Se admite decodificacion especulativa mediante MTP con `num_speculative_tokens: 1`. No se dispone de datos sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional con modo de razonamiento (thinking mode) activado por defecto, con etiquetas think.
-- Razonamiento médico complejo, conocimiento sanitario profesional y evaluacion de seguridad clínica.
-- Deep research: analisis de documentos largos de hasta 256K tokens y sintesis de evidencia.
-- Tool calling / function calling mediante frameworks de serving compatibles (vLLM con `--reasoning-parser ling3`).
-- Flujos de agente multi-paso y colaboracion multi-agente.
-- Decodificacion especulativa integrada via capa MTP (`num_speculative_tokens: 1`).
-- Conserva las capacidades generales de Ling-3.0-flash fuera del dominio sanitario.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Razonamiento medico y conocimiento sanitario en tareas profesionales, razonamiento clinico complejo y seguridad sanitaria.
+- Modo de razonamiento (thinking) activado por defecto; el parser de razonamiento de vLLM se invoca como `ling3`.
+- Tool calling y function calling mediante frameworks de servicio compatibles.
+- Flujos de deep research, sintesis de evidencia y analisis de documentos largos gracias a contexto de 256K tokens.
+- Colaboracion multi-agente y razonamiento multi-paso.
+- Capacidades generales heredadas de Ling-3.0-flash (generacion de texto conversacional, codigo, matematicas) segun declara el autor, sin benchmarks especificos aportados.
+- Decodificacion especulativa nativa mediante capa MTP (multi-token prediction).
+- Capacidades multilingues: no disponible (idiomas soportados no publicados).
 
 ## Casos de uso
 
-- Analisis de historia clinica y documentacion médica extensa: con 256K tokens de contexto, el modelo puede ingerir un dossier completo de un paciente o un protocolo y responder preguntas sobre el, siempre con revision humana obligatoria.
-- Sintesis de evidencia para investigacion: procesar articulos, guias y revisiones sistematicas en una sola ventana de contexto y producir resumenes estructurados con trazabilidad de fuente.
-- Asistencia a la codificacion clínica: generar sugerencias de codigos y terminos estandar (por ejemplo, terminologia oncológica) en pipelines de revision, con validacion posterior por codificadores humanos.
-- Chatbot interno de soporte a personal sanitario: conversaciones multi-turno con tool calling para consultar bases de conocimiento internas o APIs de protocolos, desplegado en vLLM con un solo H200 o RTX PRO 6000.
-- Agente de deep research sanitario: orquestacion multi-paso con llamadas a herramientas de busqueda y lectura de documentos, usando el modo thinking para planificar y verificar.
-- Generacion asistida de resumenes de alta y notas clinicas: transformacion de notas escuetas en borradores estructurados que el profesional revisa antes de firmar.
-- Evaluacion de seguridad en contenido médico: clasificacion de respuestas ante consultas sensibles como capa adicional en un sistema de moderacion sanitaria.
+- Analisis de historiales clinicos extensos: el contexto de 256K tokens permite ingerir notas clinicas, informes y articulos completos en una sola pasada para resumir y sintetizar evidencia antes de una revision humana.
+- Investigacion medica asistida (deep research): combinar tool calling con razonamiento multi-paso para consultar bases bibliograficas, comparar estudios y elaborar sintesis de evidencia con trazabilidad de fuentes.
+- Asistentes de soporte a profesionales sanitarios: respuestas con modo de razonamiento para consultas de farmacologia o guias clinicas, siempre con revision cualificada y sin sustituir el juicio medico.
+- Extraccion estructurada de informes: procesar lotes de documentos medicos y devolver campos estructurados mediante function calling, integrable en pipelines de datos hospitalarios bajo cumplimiento normativo.
+- Sistemas multi-agente de triaje documental: un agente orquestador delega en instancias del modelo tareas de clasificacion, resumen y verificacion cruzada, aprovechando la capa MTP para reducir latencia en generaciones largas.
+- Despliegue de investigacion en una sola GPU: el checkpoint NVFP4 de 77 GB cabe en una H200 o RTX PRO 6000, lo que permite servir el modelo en un nodo unico para prototipos de investigacion sin infraestructura multi-GPU.
+- Evaluacion comparativa de calidad tras cuantizacion: los scripts y CSVs de precision permiten reproducir la comparacion frente al BF16 original (KL y top-1) en WikiText-2, chat y texto reservado.
 
 ## Benchmarks y rendimiento
 
-La model card de la build cuantizada publica unicamente metricas de fidelidad frente al checkpoint BF16 upstream, medidas en NVIDIA H200 sobre WikiText-2, chat y texto retenido:
+Precision de la cuantizacion NVFP4 (W4A16) medida en NVIDIA H200 frente al checkpoint BF16 original:
 
-| Build | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Retenido KL | Top-1 | KL media |
+| Build | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Mean KL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 77,02 GB | 0,0086 | 97,04 % | 0,0551 | 94,48 % | 0,0093 | 96,09 % | 0,0244 |
+| Xylolabs NVFP4 (W4A16) | 77,02 GB | 0,0086 | 97,04% | 0,0551 | 94,48% | 0,0093 | 96,09% | 0,0244 |
 
-La model card upstream cita evaluaciones en benchmarks de salud profesional, conocimiento y seguridad médica, razonamiento complejo, deep research y agentes, pero los valores numericos no estan disponibles en la informacion proporcionada. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) con cifras en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card del modelo base menciona buen rendimiento en benchmarks sanitarios profesionales sin cifras concretas en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 77,02 GB (71,73 GiB) de pesos, segun la propia model card. La VRAM adicional para KV cache, activaciones y grafo de ejecucion depende del contexto configurado y no esta cuantificada en la informacion disponible.
-- GPU validadas por el autor: 1x NVIDIA H200 (141 GB), 1x NVIDIA RTX PRO 6000 (96 GB) o un DGX Spark de 128 GB.
-- En GPU de consumo: no disponible; la build NVFP4 requiere cuantizacion nativa FP4 y un backend compatible, por lo que no cabe en RTX 4090 (24 GB) tal cual.
-- Despliegue: vLLM con `--quantization modelopt_fp4 --moe-backend marlin --trust-remote-code --reasoning-parser ling3` y, opcionalmente, `--speculative-config '{"method":"mtp","num_speculative_tokens":1}'`. Se recomienda `--moe-backend marlin` en Hopper y Blackwell para aplicar los clamps SwiGLU por capa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 77,02 GB (71,73 GiB) de pesos; con overhead de contexto KV y activaciones, se recomienda un minimo de ~80-96 GB segun longitud de contexto.
+- GPU recomendadas: 1x NVIDIA H200 (141 GB), 1x NVIDIA RTX PRO 6000 (96 GB) o un NVIDIA DGX Spark de 128 GB, segun la model card.
+- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en configuraciones por debajo de 96 GB en una sola tarjeta.
+- Despliegue: vLLM con `--quantization modelopt_fp4`, `--moe-backend marlin` (Hopper/Blackwell), `--trust-remote-code`, `--reasoning-parser ling3` y configuracion especulativa MTP (`num_speculative_tokens: 1`). No se documentan otros backends (llama.cpp, Ollama, TGI) para este formato NVFP4.
+- Latencia y throughput: no disponibles (no se publican cifras).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ling-3.0-flash-Sante-NVFP4 (esta ficha) | 124B | 5.1B | 256K | NVFP4 W4A16 | MIT | Hugging Face |
-| Ling-3.0-flash-Sante (upstream) | 124B | 5.1B | 256K | BF16 | MIT | Hugging Face, ModelScope, Vercel AI Gateway |
-| Ling-3.0-flash (generalista) | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-
-La comparativa directa es con el checkpoint upstream BF16, que es la referencia de calidad: la build NVFP4 reduce el tamano a 77,02 GB con una KL media de 0,0244 frente a el. No se dispone de datos de otros modelos MoE sanitarios comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
+|---|---|---|---|---|---|
+| Ling-3.0-flash-Sante-NVFP4 (Xylolabs) | 124B totales / 5,1B activos | 256K | MIT | Hugging Face | KL frente a BF16: 0,0244 medio |
+| Ling-3.0-flash-Sante (inclusionAI) | 124B totales / 5,1B activos | 256K | MIT | Hugging Face, ModelScope | Referencia BF16 sin cuantizar |
+| Ling-3.0-flash (inclusionAI) | No disponible | No disponible | No disponible | Hugging Face | No disponible |
+| Alternativas sanitarias del mismo tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que Ling-3.0-flash-Sante es un modelo de investigacion, no un dispositivo medico; sus salidas pueden ser incompletas o incorrectas y no sustituyen el consejo, diagnostico o tratamiento profesional.
-- Todo uso de alto riesgo exige revision humana cualificada, verificacion independiente y cumplimiento de la normativa aplicable de privacidad, seguridad y salud.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; en dominio clinico debe tratarse como riesgo critico.
-- La cuantizacion introduce degradacion medible: la KL en chat es 0,0551 (el peor de los tres conjuntos) y el acuerdo top-1 baja al 94,48 %, frente al 97,04 % en WikiText-2.
-- La ejecucion correcta depende de usar el backend `marlin` y de codigo remoto (`--trust-remote-code`); sin los clamps SwiGLU por capa la fidelidad numerica puede desviarse de la calibracion publicada.
-- La model card upstream recomienda habilitar el modo thinking por defecto; la paridad de esa configuracion en tool calling depende del framework de serving.
-- Licencia MIT tanto del upstream como de la build, sin restricciones de uso comercial explicitas, pero la advertencia sanitaria del autor se mantiene.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue.
-- Sesgos conocidos no disponibles en la informacion proporcionada.
+- Es un modelo de investigacion, no un dispositivo medico: las salidas pueden ser incompletas o incorrectas y no deben usarse como sustituto de consejo, diagnostico o tratamiento profesional.
+- El uso en entornos de alto riesgo exige revision humana cualificada, verificacion independiente y cumplimiento de normativa de privacidad, seguridad y sanidad.
+- La cuantizacion FP4 introduce degradacion frente al BF16 (KL medio de 0,0244; top-1 del 94,48% en chat), aceptable para prototipos pero evaluable caso a caso en produccion.
+- Riesgo de alucinacion propio de modelos de lenguaje; no se documenta mitigacion especifica en la informacion disponible.
+- El modelo requiere codigo remoto (`--trust-remote-code`) y un backend especifico (`modelopt_fp4` con backend marlin en Hopper/Blackwell); el despliegue fuera de vLLM no esta verificado en la documentacion.
+- Los clamps SwiGLU por capa (4, 5 y 7 segun capa) deben aplicarse correctamente; omitirlos puede alterar la fidelidad numerica.
+- Los idiomas soportados no estan publicados, por lo que el rendimiento fuera del ingles o chino no se puede garantizar.
+- Licencia MIT del modelo base: permite uso comercial, pero el aviso sanitario y la responsabilidad de validacion recaen en el desplegador.
+- El repo ocupa 77,1 GB y la descarga e inferencia exigen hardware de gama alta (H200, RTX PRO 6000 o DGX Spark).
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/Xylolabs/Ling-3.0-flash-Sante-NVFP4
+- Modelo cuantizado: https://huggingface.co/Xylolabs/Ling-3.0-flash-Sante-NVFP4
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-flash-Sante
-- Checkpoint upstream (commit): https://huggingface.co/inclusionAI/Ling-3.0-flash-Sante/tree/f74bd27bd26ffc71a50dd847805f8f7666ff0b43
-- Ling-3.0-flash: https://huggingface.co/inclusionAI/Ling-3.0-flash
+- Revision base: https://huggingface.co/inclusionAI/Ling-3.0-flash-Sante/tree/f74bd27bd26ffc71a50dd847805f8f7666ff0b43
 - ModelScope: https://www.modelscope.cn/models/inclusionAI/Ling-3.0-flash-Sante
+- Guia de ejecucion Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/ling-3.0-flash-sante-nvfp4/
+- Repo de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Vercel AI Gateway: https://vercel.com/ai-gateway/models/ling-3.0-flash-sante
-- Organizacion inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
-- Repositorio del toolkit de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- InclusionAI en Hugging Face: https://huggingface.co/inclusionAI
+- Documentacion de benchmarks y CSVs: https://huggingface.co/Xylolabs/Ling-3.0-flash-Sante-NVFP4/blob/main/BENCHMARKS.md y https://huggingface.co/Xylolabs/Ling-3.0-flash-Sante-NVFP4/blob/main/accuracy-by-size.csv

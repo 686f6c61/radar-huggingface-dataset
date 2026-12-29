@@ -2,106 +2,108 @@
 
 ## Resumen
 
-VX-P6-Uncensored-T5-Q5K-Q51 es una cuantización GGUF de clase Q5 (5,72 bits por peso en la parte no PLE) del modelo orcarouter/Qwen3.8-Flash-Next-Uncensored, que a su vez deriva de Qwen/Qwen3.8-Flash-Next. Lo publica el usuario karwin7664 dentro de su ecosistema de motores de inferencia Xceed (CUDAXceed, VoltaXceed, TuringXceed, etc.) y está pensado para ejecutarse en GPUs NVIDIA de distintos niveles de arquitectura, con especial atención a Volta (V100).
+VX-P6-Uncensored-T5-Q5K-Q51 es una cuantizacion GGUF de clase Q5 (5,72 bits por peso) del modelo Qwen3.8-Flash-Next en su variante sin censura, publicada por el usuario karwin7664. El modelo base es una arquitectura MoE (mixture of experts) de Qwen con 176.943.899.520 parametros totales, y esta cuantizacion concreta ocupa 121,5 GB en el repositorio, repartidos en seis shards de GPU (90,76 GB) mas 28,80 GB de PLE residente en RAM cuantizado en IQ4_NL.
 
-El modelo es un MoE de 176.943.899.520 parámetros totales según los metadatos del Hub, con pesos organizados en shards GPU (90,76 GB) más una parte PLE residente en RAM cuantizada en IQ4_NL (28,80 GB), para un total de 119,56 GB. Incorpora un borrador especulativo de una capa (`mtp.vxd`, 1,89 GB) que acelera la decodificación y destaca por una ventana de contexto larga verificada hasta 32K tokens en prefill.
+La ficha destaca por estar disenada especificamente para GPUs Volta (V100 de 16 GB) mediante el motor VoltaXceed, un fork de llama.cpp orientado a Tensor Cores de Volta, e incluye un borrador especulativo `mtp.vxd` de una capa (1,89 GB) que acelera la decodificacion. Segun el autor, el modelo entra al 99,1 % en VRAM en configuraciones de 6x V100-16GB (96 GB) y alcanza 151,89 tok/s en decodificacion con el borrador especulativo, lo que lo hace relevante para quienes despliegan modelos MoE grandes sobre hardware Volta de segunda mano en lugar de Ampere o Hopper.
 
-Su relevancia actual radica en que permite desplegar un MoE de gran tamaño con cuantización estándar GGUF (compatible con llama.cpp) en configuraciones de 96–128 GB de VRAM, con tasas de decodificación de hasta 151,89 tok/s en 6× V100-16GB, y en que ofrece una variante "uncensored" para casos donde se requiere menor rechazo de peticiones.
+El modelo soporta ingles, coreano y chino, usa la licencia qwen-community-1.0 y esta etiquetado como `uncensored`, lo que implica que se ha reducido o eliminado el filtrado de contenido del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) basada en transformer, tipo `qwen4exp`; incluye borrador especulativo `mtp.vxd` de 1 capa |
-| Parametros totales | 176.943.899.520 (según metadatos del Hub) |
+| Arquitectura | MoE (mixture of experts) basada en Qwen4exp; transformer con expertos dispersos |
+| Parametros totales | 176.943.899.520 (~176,9 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible de forma explícita; se reportan benchmarks de prefill a 4K, 16K y 32K tokens |
-| Tipos de cuantizacion | Q5_K (gate/up), Q5_1 (down), IQ4_NL para PLE; 5,72 bpw en pesos no PLE; 2D F32 promovidos a BF16 |
+| Longitud de contexto | no disponible (el autor reporta prefill medido hasta 32K tokens) |
+| Tipos de cuantizacion | Q5_K (gate/up), Q5_1 (down), F32 2D elevado a BF16, PLE en IQ4_NL; 5,72 bpw |
 | Idiomas soportados | en, ko, zh |
-| Licencia | qwen-community-1.0 (license_name: qwen-community-1.0, license: other) |
-| Formato de pesos | GGUF (shards `-00001-of-00006.gguf`) más archivo `mtp.vxd` |
+| Licencia | qwen-community-1.0 (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (6 shards) + borrador especulativo `mtp.vxd` (1,89 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de tipo transformer con arquitectura experimental `qwen4exp`. Esta ficha corresponde a una cuantización, no a un entrenamiento desde cero: los pesos se cuantizaron recientemente con tipos GGUF estándar (Q5_K para gate y up, Q5_1 para down) y una calibración de imatrix "Uncensored" de 300.000 tokens. La capa PLE (parte del modelo) se mantiene en RAM cuantizada en IQ4_NL (28,80 GB), lo que reduce la presión sobre la VRAM.
+El modelo base Qwen3.8-Flash-Next emplea una arquitectura MoE con atencion transformer y un componente PLE (probablemente un modulo de embeddings o proyeccion de capa con parametros propios) que en esta cuantizacion se mantiene en RAM a precision IQ4_NL. La cuantizacion se realizo con una imatrix de calibracion de 300K tokens sobre la version sin censura (orcarouter/Qwen3.8-Flash-Next-Uncensored), afinando los tipos Q5_K para las proyecciones gate/up y Q5_1 para las proyecciones down, y elevando todos los tensores 2D en F32 a BF16.
 
-Se incluye un borrador especulativo universal (`mtp.vxd`, huella 5a393b88a1ee86be) para decodificación especulativa. No se dispone de información sobre la composición del dataset de entrenamiento original, el número de tokens de preentrenamiento ni si hubo etapas de RLHF/DPO.
+Incluye soporte de decodificacion especulativa mediante un borrador de una capa (`mtp.vxd`, fingerprint `5a393b88a1ee86be`) que el autor reporta con cero discrepancias respecto a la salida del modelo principal. La model card menciona tambien tecnicas de "speculative decoding" y "mtp" (multi-token prediction), orientadas a mejorar el throughput en GPUs Volta donde el prefill y el decode estan limitados por ancho de banda de memoria. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens vistos ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, tag `conversational`).
-- Razonamiento y generación multi-turno, apoyado en la ventana de contexto larga (prefill verificado hasta 32K tokens).
-- Decodificación especulativa mediante `mtp.vxd` para acelerar la generación.
-- Soporte multilingüe limitado a inglés, coreano y chino.
-- Variante sin censura: el modelo base es la versión `Uncensored` de Qwen3.8-Flash-Next, orientada a reducir rechazos.
-- Compatibilidad con endpoints y despliegue en motores de inferencia con API (tag `endpoints_compatible`).
-- No se documentan capacidades de visión, audio, tool calling o razonamiento agéntico en la información disponible.
+- Generacion de texto conversacional multi-turno en ingles, coreano y chino.
+- Razonamiento y generacion de codigo (heredados del modelo base Qwen, aunque sin benchmarks publicados en esta ficha).
+- Modo sin censura: el autor elimina o reduce el filtrado de contenido del modelo original, permitiendo respuestas sobre temas restringidos.
+- Decodificacion especulativa con borrador `mtp.vxd` para acelerar la inferencia.
+- Compatibilidad con endpoints y servidores estilo OpenAI (`vx serve` con `--host` y `--port`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Atención al cliente en inglés, coreano o chino: el modelo puede gestionar conversaciones multi-turno con prompts largos gracias al prefill verificado a 32K tokens, con un rendimiento de 1.185,5 tok/s en prefill sobre 6× V100-16GB.
-- Generación de texto de gran calidad en entornos con GPUs de 96 GB (por ejemplo, 6× V100-16GB o 4× 32 GB): la cuantización Q5_K mantiene calidad cercana a Q5 completa con el 99,1 % de los pesos residentes en VRAM.
-- Evaluación de modelos MoE de gran escala en investigación: permite reproducir experimentos con pesos GGUF estándar y un borrador especulativo, sin depender de formatos propietarios.
-- Despliegue en clústeres con V100 o generaciones posteriores (Turing, Ampere, Ada, Blackwell) a través de los motores Xceed: el ecosistema soporta desde `sm_61` hasta `sm_121a`, lo que facilita reutilizar hardware antiguo.
-- Servicio de API de generación de texto: el tag `endpoints_compatible` y el binario `vx serve` permiten exponer el modelo en un endpoint HTTP (por ejemplo, `--host 0.0.0.0 --port 8080`).
-- Aplicaciones que requieren menor censura de contenido: al derivar de la versión Uncensored, es adecuado para prototipos de escritura creativa o investigación en los que los filtros del modelo base resultarían restrictivos.
-- Benchmarking de decodificación especulativa: el archivo `mtp.vxd` incluido permite comparar rendimiento con y sin borrador especulativo sobre el mismo checkpoint.
+- Despliegue en granjas de V100: el modelo cabe al 99,1 % en 6x V100-16GB (96 GB) y ofrece 151,89 tok/s en decodificacion, lo que permite reutilizar hardware Volta de segunda mano para servir un MoE de ~177B parametros sin migrar a Ampere o Hopper.
+- Investigacion sobre modelos sin censura: util para estudiar comportamientos de modelos sin filtrado en tareas de red teaming, evaluacion de sesgos y analisis de seguridad de LLM.
+- Generacion de texto en coreano y chino: el soporte nativo de ko y zh lo hace adecuado para aplicaciones de contenido o asistencia en esos idiomas, aunque sin benchmarks publicados que cuantifiquen la calidad.
+- Servidor local compatible con API OpenAI: el comando `vx serve` expone un endpoint HTTP que puede integrarse en aplicaciones existentes que ya consumen la API de OpenAI.
+- Decodificacion especulativa en produccion: el borrador `mtp.vxd` de una capa permite acelerar la generacion en escenarios de baja concurrencia, con cero discrepancias reportadas.
+- Experimentacion con cuantizacion GGUF de alta calidad: la combinacion Q5_K/Q5_1 con PLE en IQ4_NL sirve de referencia para quienes cuantizan MoE grandes preservando precision.
+- Fine-tuning o destilacion sobre el modelo cuantizado: el formato GGUF y la licencia comunitaria Qwen permiten derivados, sujeto a los terminos de la licencia.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son medidas de decodificación y prefill sobre V100-SXM2-16GB a 1.053 MHz, con un prompt de 12 entradas y 512 tokens, KV en f16 y relax 0.30:
+El autor publica mediciones de rendimiento en V100-SXM2-16GB a 1.053 MHz con un conjunto de 12 prompts y 512 tokens, KV en f16 y relajacion 0,30:
 
-| Hardware y modo | Residencia en VRAM | Decodificación (con `mtp.vxd`) | Prefill S4 4K / 16K / 32K |
+| Hardware y modo | Residencia en VRAM | Decodificacion (+ mtp.vxd) | Prefill S4 4K / 16K / 32K |
 |---|---:|---:|---:|
-| 6× V100-16GB (96 GB, 2 PIX x8 + 4 NV2, PP-6) | 99,1 % | 151,89 tok/s (2,32×) | 481,4 / 986,3 / 1.185,5 tok/s (27,7 s) |
-| 4× V100-16GB NVLink (64 GB, PP-4 con offload a RAM) | ~66 % | 65,50 tok/s | 380,0 / 719,9 / 829,6 tok/s (39,5 s) |
+| 6x V100-16GB (96 GB, 2 PIX x8 + 4 NV2, PP-6) | 99,1 % | 151,89 tok/s (2,32x) | 481,4 / 986,3 / 1.185,5 tok/s (27,7 s) |
+| 4x V100-16GB NVLink (64 GB, PP-4, offload a RAM) | ~66 % | 65,50 tok/s | 380,0 / 719,9 / 829,6 tok/s (39,5 s) |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo ocupa 119,56 GB (90,76 GB de shards GPU + 28,80 GB de PLE en RAM con IQ4_NL). Con 6× V100-16GB (96 GB) se alcanza el 99,1 % de residencia en VRAM; con 4× V100-16GB (64 GB) se requiere offload parcial a RAM (~66 % de residencia en VRAM).
-- GPUs recomendadas: 6× V100-16GB con NVLink (2 PIX x8 + 4 NV2) o 4× GPU de 32 GB (128 GB totales). El ecosistema Xceed cubre desde `sm_61` hasta `sm_121a`, incluyendo Volta, Turing, Ampere, Ada y Blackwell.
-- GPUs de consumo: no cabe en GPUs de consumo individuales (RTX 4090 con 24 GB o similares) en cuantización Q5; el propio autor recomienda configuraciones de 96–128 GB. Para 48 GB existe la variante `VX-P6-NL3-XXS` (2,96 bpw) del mismo autor.
-- Opciones de despliegue: VoltaXceed (`vx chat`, `vx serve`), llama.cpp estándar y los forks de arquitectura Xceed (TuringXceed, AmpereXceed, AdaXceed, BlackwellXceed).
-- Latencia y throughput: 151,89 tok/s de decodificación y hasta 1.185,5 tok/s de prefill a 32K en 6× V100-16GB; 65,50 tok/s de decodificación y 829,6 tok/s de prefill a 32K en 4× V100-16GB con offload a RAM.
+- VRAM estimada: 96 GB minimo para residencia casi total (99,1 % en 6x V100-16GB); 64 GB funciona con ~66 % en VRAM y offload a RAM (decodificacion cae a 65,50 tok/s).
+- Reparto de memoria: 90,76 GB en shards de GPU mas 28,80 GB de PLE en RAM cuantizado en IQ4_NL (total 119,56 GB).
+- GPUs recomendadas: 6x V100-SXM2-16GB con 2 enlaces PIX x8 y 4 NVLink 2, o 4x V100-16GB NVLink; tambien compatible con arquitecturas Turing, Ampere, Ada, Hopper y Blackwell mediante los forks de VoltaXceed (TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed) y con llama.cpp estandar.
+- Cabe en GPU consumer: no. Incluso en RTX 4090 (24 GB) o RTX 5090 no entra; se requiere hardware de centro de datos o multiples GPUs.
+- Opciones de despliegue: VoltaXceed (>= v0.1.3, con AVX2 inline Q5_K y prefill en Tensor Cores Volta), CUDAXceed como hub unificado, y llama.cpp estandar para compatibilidad GGUF.
+- Latencia y throughput: 151,89 tok/s en decodificacion con 6x V100 y borrador mtp; 27,7 s para prefill de 32K; 65,50 tok/s con 4x V100 y offload.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Tamaño en disco | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-P6-Uncensored-T5-Q5K-Q51 | 176.943.899.520 totales | Prefill verificado hasta 32K | qwen-community-1.0 | 121,5 GB | Q5_K/Q5_1, 5,72 bpw no PLE, con `mtp.vxd` |
-| VX-P6-Uncensored-NL3-XXS (mismo autor) | no disponible | no disponible | no disponible | 46,5 GB GPU + 28,8 GB PLE | 2,96 bpw, 187–272 tok/s en 3×/4× |
-| VX-P6-Uncensored-NL3-CNY256 (mismo autor) | no disponible | no disponible | no disponible | 55,5 GB GPU + 28,8 GB PLE | 3,55 bpw, 295–318 tok/s |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | no disponible | no disponible | no disponible | no disponible | Referencia original; esta ficha es su cuantización |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored | no disponible | no disponible | no disponible | no disponible | Base inmediata de la cuantización (versión Uncensored) |
+| VX-P6-Uncensored-T5-Q5K-Q51 | 176,9B (MoE) | no disponible | 151,89 tok/s (6x V100, decodificacion) | qwen-community-1.0 | Hugging Face, GGUF |
+| karwin7664/VX-P6-NL3-XXS | no disponible | no disponible | no disponible | no disponible | Hugging Face (46,5 GB GPU + 28,8 GB PLE) |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored | misma base | no disponible | no disponible | no disponible | Hugging Face |
+| mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF | misma base | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (MoE de ~177 mil millones de parámetros) en la documentación proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de otros autores de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinaciones: no se documentan análisis de sesgo ni tasas de alucinación; la versión "Uncensored" puede producir contenido sensible en producción y requiere moderación en aplicaciones públicas.
-- Idiomas: solo inglés, coreano y chino; no hay soporte declarado para castellano ni otros idiomas.
-- Licencia: qwen-community-1.0; es necesario revisar el archivo LICENSE del repositorio para conocer los términos de uso comercial antes de desplegar en producción.
-- Cuantización: 5,72 bpw (Q5_K/Q5_1) introduce degradación de calidad respecto a los pesos originales; la parte PLE en IQ4_NL (28,80 GB) reside en RAM y puede afectar a la latencia si la memoria no es rápida.
-- Hardware: no cabe en GPUs de consumo; requiere 96–128 GB de VRAM o configuraciones multi-GPU con NVLink, lo cual limita su despliegue a servidores o estaciones de trabajo.
-- Compatibilidad: los benchmarks se han medido en VoltaXceed con V100; el rendimiento en otros motores (llama.cpp estándar) puede variar.
-- No se dispone de información sobre el dataset de entrenamiento, el número de parámetros activos, la longitud máxima de contexto oficial ni los resultados de benchmarks académicos.
-- El nombre "Uncensored" no implica que el modelo sea seguro para todos los públicos; se recomienda supervisión y filtros adicionales en producción.
+- Version sin censura: se ha eliminado o reducido el filtrado del modelo base, por lo que puede generar contenido sensible, ofensivo o no seguro; no es adecuado para aplicaciones orientadas al publico sin capas de moderacion adicionales.
+- Riesgo de alucinacion: no hay benchmarks publicados sobre fidelidad o tasa de alucinacion; al ser una cuantizacion Q5 con PLE en IQ4_NL, puede haber degradacion de calidad respecto al modelo original.
+- Limitaciones de contexto: la longitud de contexto oficial no esta documentada; las mediciones de prefill llegan a 32K, pero no se garantiza un rendimiento uniforme por encima de esa longitud.
+- Idiomas: solo ingles, coreano y chino; no se declara soporte de espanol ni de otros idiomas.
+- Licencia: qwen-community-1.0 impone condiciones comunitarias; el uso comercial puede estar restringido segun los terminos de dicha licencia (consultar LICENSE del repositorio).
+- Hardware: requiere 96 GB de VRAM para rendimiento optimo; la configuracion de 64 GB con offload pierde mas del 55 % de throughput.
+- Dependencia de herramientas: el rendimiento maximo reportado depende de VoltaXceed >= v0.1.3 y del borrador `mtp.vxd`; con llama.cpp estandar no se garantizan las cifras publicadas.
+- Mantenimiento: repositorio de autor independiente (karwin7664), con 0 likes y 1.260 descargas; la cadena de custodia del modelo base y del proceso de cuantizacion no es verificable publicamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/VX-P6-Uncensored-T5-Q5K-Q51
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Base Uncensored: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
-- GGUF intermedio: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
-- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Repositorio VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (Twitter): https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
-- Variante 48 GB: https://huggingface.co/karwin7664/VX-P6-NL3-XXS
-- Variante 48 GB Uncensored: https://huggingface.co/karwin7664/VX-P6-Uncensored-NL3-XXS
-- Variante 64 GB Flagship: https://huggingface.co/karwin7664/VX-P6-NL3-CNY256
-- Variante 64 GB Uncensored: https://huggingface.co/karwin7664/VX-P6-Uncensored-NL3-CNY256
+- Hugging Face del modelo: https://huggingface.co/karwin7664/VX-P6-Uncensored-T5-Q5K-Q51
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Variante sin censura: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored
+- Cuantizacion GGUF previa: https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Motor VoltaXceed (V100): https://github.com/wjsghk7664/VoltaXceed
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Discussions y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Setup interactivo de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Perfil del autor en X: https://x.com/CudaXceed
+- Variante compacta 48 GB VRAM: https://huggingface.co/karwin7664/VX-P6-NL3-XXS

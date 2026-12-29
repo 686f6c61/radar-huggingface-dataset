@@ -2,50 +2,49 @@
 
 ## Resumen
 
-`birder-project/laion_clip_convnext_v1_base` es un checkpoint multimodal publicado por el proyecto birder-project en Hugging Face, con licencia MIT. Por la nomenclatura del identificador, corresponde a una variante del modelo CLIP de LAION (LAION-CLIP) que emplea un backbone ConvNeXt en su torre de vision, en configuracion "base", es decir, un codificador de imagen convolucional moderno acoplado a un codificador de texto entrenados de forma contrastiva sobre pares imagen-texto.
+`laion_clip_convnext_v1_base` es un modelo vision-lenguaje de doble codificador (CLIP) con backbone ConvNeXt v1 Base, entrenado por LAION con OpenCLIP sobre el subconjunto LAION-Aesthetic (unos 900 millones de pares imagen-texto derivados de LAION-2B, con deduplicacion y filtrado por puntuacion estetica). La ficha corresponde a la conversion de esos pesos al formato de la libreria Birder CLIP, publicada por el proyecto birder-project el 26 de diciembre de 2026.
 
-El modelo resuelve tareas de representacion multimodal: embeddings de imagen y de texto en un espacio compartido, lo que habilita clasificacion zero-shot, recuperacion de imagenes por texto (image-text retrieval), similitud imagen-texto y filtrado o indexado semantico de imagenes. Es relevante para desarrolladores que necesitan un encoder visual ligero y con licencia permisiva (MIT) como alternativa a los ViT de CLIP original, especialmente en pipelines de vision-lenguaje donde un backbone convolucional ConvNeXt ofrece menor coste de atencion cuadratica y buena precision en resoluciones moderadas.
+El modelo resuelve dos tareas principales: clasificacion de imagenes zero-shot (emparejando la imagen con descripciones textuales de clases) y recuperacion imagen-texto mediante embeddings en un espacio comun de 640 dimensiones. Frente a los CLIP de backbone ViT, la variante ConvNeXt ofrece una alternativa convolucional moderna que suele serializar y desplegar con mas facilidad en entornos con restricciones de memoria o requisitos de latencia estables.
 
-La informacion publicada es minima: el repositorio ocupa 0,7 GB y la model card no incluye datos de arquitectura, entrenamiento ni metodos de evaluacion. Los detalles tecnicos no documentados se indican como "no disponible".
+Es relevante por su licencia MIT, su reducido tamano (unos 179,4 millones de parametros y un repositorio de 0,7 GB) y porque permite clasificacion abierta sin reentrenamiento. La resolucion de entrada es de 320 x 320 y la longitud de contexto textual es de 77 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual encoder multimodal contrastivo (CLIP): torre de vision ConvNeXt y torre de texto transformer; inferido del identificador, no documentado en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (segun la metainformacion de la ficha; la model card no los declara) |
+| Arquitectura | CLIP de doble codificador: codificador de imagen ConvNeXt v1 Base y codificador de texto transformer; embedding de 640 dimensiones |
+| Parametros totales | 179,4 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 77 tokens de texto; entrada de imagen de 320 x 320 |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch; el autor no documenta cuantizaciones) |
+| Idiomas soportados | no disponible (el campo de idiomas de la ficha esta vacio) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 0,7 GB; formato no explicito) |
+| Formato de pesos | PyTorch (repositorio de 0,7 GB, libreria `birder-clip`) |
 
 ## Arquitectura y entrenamiento
 
-La model card publicada no describe la arquitectura ni el procedimiento de entrenamiento. Por el nombre (`laion_clip_convnext_v1_base`) se infiere un esquema CLIP de dos torres entrenadas con objetivo contrastivo imagen-texto: un encoder visual ConvNeXt y un encoder de texto (habitualmente un transformer de lazy/normalizacion tipo BERT-like o un transformer ligero), con proyecciones lineales a un espacio comun normalizado. ConvNeXt es una red convolucional pura disenada para competir con ViT, con bloques invertidos, convoluciones depthwise de kernel grande y normalizacion LayerNorm.
+El modelo sigue el esquema de dos torres de CLIP: una torre de vision basada en ConvNeXt v1 Base, que procesa imagenes de 320 x 320 pixeles, y una torre de texto tipo transformer con ventana de 77 tokens. Ambas proyectan a un espacio comun de 640 dimensiones, de modo que la similitud coseno entre el embedding de imagen y el del texto actua como puntuacion de alineamiento. La salida para clasificacion zero-shot es un `softmax` sobre los logits imagen-texto de las descripciones de clase.
 
-No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas adicionales. Tampoco se documenta el preprocesado de imagen (resolucion, recorte, normalizacion) ni la tokenizacion de texto.
+El entrenamiento original lo realizo LAION con OpenCLIP sobre LAION-Aesthetic, un subconjunto de aproximadamente 900 millones de muestras de LAION-2B con deduplicacion y filtrado por puntuacion estetica. El modelo base es `laion/CLIP-convnext_base_w_320-laion_aesthetic-s13B-b82K`; esta publicacion es una conversion de esos pesos al formato Birder CLIP, no un reentrenamiento. No se documentan en la informacion disponible detalles de RLHF, DPO, numero exacto de tokens vistos ni composicion fina del dataset mas alla de lo citado.
 
 ## Capacidades
 
-- Embeddings de imagen: extraccion de features visuales a partir de un encoder ConvNeXt.
-- Embeddings de texto: codificacion de prompts y frases en el mismo espacio semantico.
-- Clasificacion zero-shot de imagenes: comparacion de la imagen con prompts textuales con etiquetas candidatas.
-- Recuperacion imagen-texto y texto-imagen (retrieval) mediante similitud coseno.
-- Similitud y deduplicacion imagen-texto para filtrado de datasets.
-- Extraccion de caracteristicas para tareas downstream con cabezales ligeros (clasificacion, deteccion de near-duplicates).
-- No se documenta soporte de tool calling, agentes, modo de razonamiento, vision generativa, audio ni capacidades multilingues verificadas.
+- Clasificacion de imagenes zero-shot: asigna probabilidades a clases descritas en lenguaje natural sin entrenamiento adicional.
+- Recuperacion imagen-texto y texto-imagen mediante embeddings normalizados de 640 dimensiones.
+- Generacion de embeddings de imagen y de texto por separado, utiles para indexacion y busqueda semantica.
+- Calculo de similitud coseno entre modalidades para ranking de candidatos.
+- Etiquetado abierto de imagenes y filtrado por conceptos definidos en texto.
+- Sin soporte documentado de tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni modo de pensamiento: es un modelo discriminativo de alineamiento, no generativo.
 
 ## Casos de uso
 
-- Clasificacion zero-shot de imagenes sin reentrenamiento: construir prompts con las clases objetivo, calcular el embedding de cada prompt y asignar la clase con mayor similitud coseno frente al embedding de la imagen. Es adecuado porque el modelo esta disenado para alinear imagen y texto en un mismo espacio.
-- Recuperacion de imagenes por descripcion textual: indexar los embeddings de un catalogo de imagenes en una base vectorial y consultar con el embedding de una frase del usuario. Encaja en buscadores visuales y catalogos de producto.
-- Filtrado de datasets de cara al entrenamiento: puntuar pares imagen-texto por similitud para descartar muestras mal emparejadas o duplicadas antes de entrenar modelos generativos.
-- Moderacion o taxonomia automatica de contenido visual: asignar categorias amplias a imagenes mediante prompts y umbrales de similitud para triaje previo.
-- Generacion de descripciones candidatas en pipelines de etiquetado asistido: ordenar un conjunto de descripciones generadas por otro modelo segun su alineamiento con la imagen.
-- Extraccion de features para busqueda y recomendacion visual: usar el encoder de imagen como servicio de embeddings en sistemas de recomendacion por contenido.
-- Evaluacion de modelos generativos de imagen: medir la alineacion texto-imagen de las muestras generadas con el score de similitud CLIP (evaluacion tipo CLIP-score).
+- Organizacion de bibliotecas fotograficas: generar embeddings de imagen y recuperar fotos por consultas textuales mediante similitud coseno, sin etiquetas previas.
+- Moderacion y clasificacion de contenido: definir taxonomias de categorias en texto y obtener probabilidades por clase para triage automatico.
+- Catalogacion de productos en comercio electronico: clasificar imagenes de articulos en categorias descritas textualmente y enlazarlas con descripciones de catalogo.
+- Deteccion de fauna y flora en proyectos de ciencia ciudadana: el modelo base y su ejemplo de model card con clases como "European robin" o "red fox" lo hacen adecuado para clasificacion rapida de avistamientos.
+- Busqueda visual en archivos internos: indexar imagenes con el codificador ConvNeXt y responder consultas en lenguaje natural con el codificador de texto.
+- Filtrado de datasets para entrenamiento: puntuar pares imagen-texto por alineamiento y descartar muestras mal emparejadas antes de entrenar otros modelos.
+- Clasificacion de bajo coste en el borde: con 179,4 M de parametros y entrada de 320 x 320, es viable en GPU de consumo para lotes pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. El repositorio ocupa 0,7 GB, lo que sugiere un checkpoint en precision de 16 o 32 bits con un tamano de parametros del orden de cientos de millones; no se confirma.
-- GPU recomendadas: no disponibles; por el tamano del repositorio, el modelo deberia ejecutarse en GPU consumer de gama media con holgura.
-- Cabe en GPU consumer: no confirmado, pero por el tamano del checkpoint (0,7 GB) es razonable esperar que quepa en tarjetas con 4-8 GB de VRAM, tanto en inferencia como para extraer embeddings en lote.
-- Opciones de despliegue: no se documentan. Los formatos habituales para este tipo de encoder (safetensors/PyTorch, ONNX o GGUF) no estan confirmados en la model card; habria que verificar los archivos del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,7 GB de pesos mas activaciones; en fp16/bf16 alrededor de 0,35 GB de pesos, con margen para lotes de imagen de 320 x 320.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM efectiva para inferencia en precision reducida; A100, H100 o L4 para servicio por lotes.
+- GPU de consumo: cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y similares; tambien es ejecutable en CPU con latencias mayores.
+- Opciones de despliegue: la libreria `birder-clip` con PyTorch es la via documentada; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| birder-project/laion_clip_convnext_v1_base | no disponible | no disponible | MIT | Hugging Face (0 descargas, 0 likes) | Backbone ConvNeXt inferido del identificador |
-| CLIP (OpenAI, ViT-B/32) | ~151 M (ViT-B/32) | texto ~77 tokens | MIT | Ampliamente disponible | Referencia habitual con backbone ViT |
-| OpenCLIP ViT-B/32 (LAION) | ~151 M | texto ~77 tokens | MIT (segun variante) | Ampliamente disponible | Entrenado sobre LAION, backbone ViT |
-| SigLIP base | ~200 M | texto limitado | Apache 2.0 (segun variante) | Ampliamente disponible | Objetivo sigmoide en lugar de softmax contrastivo |
+| `birder-project/laion_clip_convnext_v1_base` | 179,4 M | 77 tokens de texto; imagen 320 x 320 | Sin benchmarks publicados en la ficha | MIT | Hugging Face, libreria `birder-clip` |
+| `laion/CLIP-convnext_base_w_320-laion_aesthetic-s13B-b82K` | No disponible en la informacion | Imagen 320 x 320 | No disponible | No disponible en la informacion | Hugging Face, OpenCLIP |
+| CLIP ViT-B/32 original (Radford et al., 2021) | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Disponible via OpenCLIP |
+| Otros modelos Birder CLIP | No disponible | No disponible | No disponible | No disponible | Hugging Face, organizacion birder-project |
 
-Los datos de los modelos de referencia son orientativos y no proceden de la model card del modelo evaluado; para este ultimo no hay parametros, contexto ni metricas publicadas.
+Datos comparativos adicionales: no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, datos de entrenamiento ni evaluacion; cualquier afirmacion sobre rendimiento requiere validacion propia.
-- Sin resultados de benchmarks publicados, no hay evidencia de que el checkpoint supere o iguale a CLIP ViT-B/32 u OpenCLIP en tareas concretas.
-- Los modelos CLIP heredan sesgos de sus datasets de imagen-texto (estereotipos de genero, raza, profesion y sesgos culturales); no se documenta ninguna mitigacion.
-- Riesgo de alucinacion: al ser un encoder contrastivo, no genera texto libre, pero la asignacion de etiquetas por similitud puede producir respuestas incorrectas con alta confianza si los prompts estan mal formulados.
-- No se declaran idiomas soportados; el rendimiento en espanol u otros idiomas distintos del ingles no esta verificado.
-- Licencia MIT: permisiva para uso comercial, pero conviene revisar las condiciones de los datos de entrenamiento subyacentes (LAION) si el uso es critico.
-- Repositorio con 0 descargas y 0 likes y actualizado el mismo dia de su publicacion: indica un checkpoint recien subido, sin validacion por la comunidad; no recomendado como dependencia de produccion sin pruebas previas.
-- La resolucion de entrada, el preprocesado y la tokenizacion no estan documentados, lo que dificulta reproducir resultados de forma fiable.
+- El filtrado por puntuacion estetica de LAION-Aesthetic introduce sesgo hacia imagenes consideradas atractivas y puede penalizar contenido tecnico, documental o de baja calidad visual.
+- Los modelos CLIP presentan sesgos conocidos por el sesgo de los datos web de LAION; no se documenta una evaluacion de sesgos para esta conversion.
+- Riesgo de alucinacion en el sentido de asignar alta probabilidad a clases incorrectas cuando la imagen no pertenece a ninguna categoria candidata: no hay clase de rechazo explicita.
+- La ventana de texto es de 77 tokens; descripciones de clase largas se truncan.
+- Los idiomas soportados no estan documentados en la ficha; el rendimiento multilingue no esta garantizado.
+- Es un modelo de alineamiento y clasificacion, no un generador de texto ni un asistente conversacional.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene revisar las condiciones de los datos de entrenamiento de origen (LAION-2B) antes de despliegues de produccion.
+- Conversión de terceros: esta publicacion es una conversion al formato Birder CLIP de pesos de LAION/OpenCLIP; no se documenta validacion numérica frente al modelo original.
+- Repositorio recien creado (26 de diciembre de 2026) con 0 descargas y 0 likes: sin evidencia de uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/birder-project/laion_clip_convnext_v1_base
-- Repositorio del proyecto birder-project (organizacion en Hugging Face): https://huggingface.co/birder-project
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/birder-project/laion_clip_convnext_v1_base
+- Modelo base: https://huggingface.co/laion/CLIP-convnext_base_w_320-laion_aesthetic-s13B-b82K
+- OpenCLIP: https://github.com/mlfoundations/open_clip
+- Paper ConvNeXt (A ConvNet for the 2020s): https://arxiv.org/abs/2201.03545
+- Paper CLIP (Learning Transferable Visual Models From Natural Language Supervision): https://arxiv.org/abs/2103.00020
+- Paper LAION-5B: https://arxiv.org/abs/2210.08402

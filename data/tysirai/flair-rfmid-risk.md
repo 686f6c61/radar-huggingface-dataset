@@ -1,100 +1,102 @@
 # tysirai/FLAIR-RFMiD-Risk
 
 ## Resumen
-FLAIR-RFMiD-Risk es un modelo de clasificacion multiclase para imagenes de fondo de ojo (retinografia) publicado por TysirAI bajo el identificador `tysirai/FLAIR-RFMiD-Risk`. No es un modelo entrenado desde cero: es un `rebuild` que reutiliza como codificador congelado el backbone de FLAIR (Foundation Language-Image Model of the Retina, Silva-Rodriguez et al., Medical Image Analysis 2025) y le anade una cabeza lineal de regresion logistica para estimar el riesgo de enfermedad en la cohorte RFMiD (normal frente a anormal).
 
-La receta es un probe lineal sobre caracteristicas estandarizadas (la estandarizacion queda plegada dentro de la cabeza), con regularizacion C = 1e-05 elegida por AUROC en el split de validacion oficial, entrenada sobre las 1.920 imagenes del split de entrenamiento de RFMiD. El repo ocupa 0,1 GB y la version v2 no duplica los pesos del codificador: descarga el `model.safetensors` original de Hugging Face en el primer uso y almacena solo los tensores adicionales de la cabeza en `head.safetensors`.
+tysirai/FLAIR-RFMiD-Risk v2 es un modelo de clasificacion multiclase de imagenes de fondo de ojo para evaluar el riesgo de enfermedad (normal o anormal) en el conjunto de datos RFMiD. Lo publica TysirAI como un "rebuild" reproducible: reutiliza el codificador congelado FLAIR (Foundation Language-Image Model of the Retina) de jusiro2 y le anade una cabeza lineal de regresion logistica ajustada sobre caracteristicas estandarizadas.
 
-Es relevante ahora porque ilustra el patron de reutilizacion de encoders fundacionales medicos con cabezas ligeras y bajo coste de computo, pero tambien por sus advertencias explicitas de fuga de datos: el codificador se preentreno con imagenes de RFMiD, incluido el split de test, por lo que las metricas publicadas estan sobreestimadas respecto a un modelo que nunca vio esas imagenes.
+Tecnicamente no es un modelo entrenado de cero, sino una sonda lineal (linear probe) sobre un encoder de vision-lenguaje para retina. El ajuste se hizo con 1.920 imagenes del split de entrenamiento oficial de RFMiD, con regularizacion C = 1e-05 seleccionada por AUROC en el split de validacion (640 imagenes, AUROC 0.9654). El modelo se distribuye bajo licencia Apache-2.0 y esta orientado exclusivamente a investigacion.
+
+Su relevancia actual es de tipo metodologico: muestra un flujo reproducible de reentrenamiento y evaluacion de un encoder medico publico con una interfaz estandarizada en la libreria `tysirai`. Debe interpretarse con cautela porque el codificador FLAIR fue preentrenado con imagenes de RFMiD, incluido el split de test, por lo que las metricas reportadas estan contaminadas por solapamiento de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder FLAIR congelado (backbone de imagen) mas cabeza lineal de regresion logistica multiclase sobre caracteristicas estandarizadas |
+| Arquitectura | Encoder FLAIR (vision-lenguaje para retina) congelado mas cabeza lineal de regresion logistica (scikit-learn) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de imagen, no texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision por imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: varios segun el paper FLAIR, CC-BY-4.0 para RFMiD |
-| Formato de pesos | safetensors (`model.safetensors` heredado del repo original y `head.safetensors` para la cabeza) |
-
-Interfaz declarada (`library_name: tysirai`):
-
-| Slot | Nombre | Tipo |
-|---|---|---|
-| Entrada | `images` | `image` |
-| Salida | `cls:logits` | `Tensor(B, C)` |
-| Salida | `cls:probs` | `Tensor(B, C)` (opcional) |
-| Salida | `cls:label` | `Tensor(B) int64` (opcional) |
+| Idiomas soportados | no disponible (entrada de imagen; no hay datos de idioma) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento varios, RFMiD bajo CC-BY-4.0 |
+| Formato de pesos | safetensors (`model.safetensors` del encoder original y `head.safetensors` con los tensores de la cabeza) |
+| Entrada | `images` (tipo `image`) |
+| Salidas | `cls:logits` Tensor(B, C), `cls:probs` Tensor(B, C) opcional, `cls:label` Tensor(B) int64 opcional |
+| Tamano del repositorio | 0,1 GB |
+| Libreria | `tysirai` (requiere una release posterior a v0.1.6) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue un esquema de evaluacion lineal (linear probing): el encoder FLAIR se mantiene congelado y sobre sus caracteristicas se ajusta una regresion logistica multiclase implementada con scikit-learn, con normalizacion de caracteristicas plegada dentro de la cabeza. El ajuste se hizo con C = 1e-05 y la seleccion de hiperparametro se realizo maximizando AUROC sobre el split de validacion oficial de RFMiD.
 
-Los datos de entrenamiento de la cabeza son las 1.920 imagenes del split oficial de entrenamiento de RFMiD. El encoder, en cambio, procede de los pesos originales de FLAIR (Apache-2.0), preentrenados por sus autores con los datasets publicos de fondo de ojo del paper FLAIR, ademas de `tysirai/RFMiD-Cls@v1` e `tysirai/IDRiD-Cls@v1` en etapas de preentrenamiento. No hay informacion sobre RLHF, DPO ni tecnicas de alineacion, que no resultan aplicables a un clasificador de imagen.
+El modelo combina dos componentes. El primero es el codificador FLAIR v1 (`tysirai/FLAIR@v1`), un modelo de fundacion de vision-lenguaje para retina descrito en Silva-Rodriguez et al., "A Foundation Language-Image Model of the Retina (FLAIR): encoding expert knowledge in text supervision" (Medical Image Analysis 99, 103357, 2025). El segundo es una cabeza de clasificacion binaria implementada como regresion logistica de scikit-learn sobre caracteristicas estandarizadas, con la estandarizacion integrada en los pesos de la cabeza. Durante el ajuste el codificador permanece congelado y se extraen las caracteristicas `enc:features`.
 
-Un detalle tecnico relevante es la gestion de ficheros en v2: el `model.safetensors` se descarga en el primer uso del mismo fichero del repositorio original (mismo SHA-256) y solo los tensores no presentes en el original se guardan en `head.safetensors`. El conjunto de fidelidad declara tolerancias de `atol = 0,01` para `cls:logits` y `atol = 0,001` para `cls:probs`, con `rtol = 0` en ambos casos.
+El ajuste se realizo con la receta `probe/1` (`flair-rfmid-risk-v1.yaml`) sobre 1.920 imagenes del split de entrenamiento oficial de RFMiD. Se exploraron valores de regularizacion C en {1e-05, 0.0001, 0.001, 0.01, 0.1, 1, 10} y se selecciono el mejor por AUROC en validacion (640 filas, AUROC 0.9654); el valor elegido fue C = 1e-05. Semilla 0, `batch_size` 32, `max_iter` 1000, `holdout` 0.1, entrenamiento en una GPU NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16.
+
+En la version v2 desaparece la copia duplicada de pesos: la primera carga descarga el archivo original de Hugging Face y regenera el mismo `model.safetensors` (mismo SHA-256), mientras que `head.safetensors` contiene solo los tensores que no estan en el archivo original. Existe ademas un conjunto de fidelidad con tolerancias declaradas: `cls:logits` con atol 0.01 y rtol 0, y `cls:probs` con atol 0.001 y rtol 0.
 
 ## Capacidades
-- Clasificacion multiclase de imagenes de fondo de ojo para evaluacion de riesgo de enfermedad en el marco de RFMiD (normal frente a anormal y categorias derivadas del protocolo).
-- Salida de logits, probabilidades y etiqueta predicha a partir de un lote de imagenes (`images` de tipo `image`).
-- Inferencia por lotes: las salidas son tensores con dimension de batch `B`.
-- Integracion mediante la libreria `tysirai` (`tysirai.load("hf://tysirai/FLAIR-RFMiD-Risk@v2")`).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de imagen, no un modelo generativo de texto.
-- No dispone de modo de razonamiento explicito ni de etiquetas think.
-- No se declaran capacidades multilingues porque no procesa texto.
+
+- Clasificacion multiclase (en la practica, dos clases: normal o anormal) de imagenes de fondo de ojo para el riesgo de enfermedad de RFMiD.
+- Extraccion de caracteristicas de retina mediante el codificador FLAIR congelado.
+- Salida de logits, probabilidades opcionales y etiqueta predicha en formato tensor.
+- Procesamiento por lotes por imagen (`Tensor(B, C)`).
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso, capacidades de agentes, audio, vision general fuera de retina ni modo de pensamiento.
 
 ## Casos de uso
-- Triage en cribado de retinopatia: el modelo puntua retinografias y las ordena por probabilidad de anomalia, lo que permite priorizar la revision por oftalmologos en programas de cribado masivo. Es adecuado porque la salida `cls:probs` es directamente utilizable como score para umbralizar.
-- Clasificador binario normal/anormal en pipelines de investigacion: integrado como etapa previa que descarta imagenes sin hallazgos antes de analisis mas costosos (segmentacion de vasos, lesion detection).
-- Evaluacion comparativa de encoders medicos: sirve como referencia de linear probing sobre FLAIR para medir cuanto aporta un encoder frente a otro en la tarea RFMiD con un protocolo reproducible (`retina/rfmid-risk@v1`).
-- Etiquetado asistido para construccion de datasets: usar las probabilidades como preetiquetas en un flujo de anotacion activa, con revision humana de los casos cercanos al umbral.
-- Benchmark de reproducibilidad: el repositorio incluye conjunto de fidelidad y tolerancias, lo que permite comprobar que la implementacion `tysirai` reproduce los logits esperados en entornos de investigacion.
-- Validacion de tuberias de despliegue de modelos medicos: por su licencia Apache-2.0 y su reducido tamano de repo (0,1 GB sin contar los pesos descargados en el primer uso), es util para probar servidores de inferencia y monitorizacion de metricas de clasificacion.
+
+- Triaje preliminar en investigacion oftalmologica: el modelo ordena imagenes de fondo de ojo segun probabilidad de riesgo y permite priorizar casos en estudios retrospectivos, siempre que las metricas se revaliden en un conjunto sin solapamiento con el preentrenamiento.
+- Experimentacion reproducible en pipelines de investigacion: la receta `probe/1` y las tolerancias de fidelidad permiten verificar que una reproduccion entrega los mismos logits y probabilidades.
+- Evaluacion de encoders medicos: sirve como punto de comparacion de sondas lineales sobre FLAIR frente a otros encoders de retina (por ejemplo, imagenes de fondo de ojo con cabezas nuevas).
+- Prototipado de clasificadores con interfaz estandarizada: integrable en scripts Python con `tysirai.load("hf://tysirai/FLAIR-RFMiD-Risk@v2")` y salida uniforme para clasificacion.
+- Auditoria de contaminacion de datos: el propio modelo documenta el solapamiento entre RFMiD y el preentrenamiento de FLAIR, lo que lo convierte en caso de estudio para analizar metricas infladas.
+- Base para investigacion sobre probes: permite reproducir barridos de C y estudiar la sensibilidad del AUROC con regularizacion muy alta (C = 1e-05) sobre caracteristicas estandarizadas.
 
 ## Benchmarks y rendimiento
-Resultados declarados en la model card para el split de test de RFMiD bajo el protocolo `retina/rfmid-risk@v1`:
+
+Metricas declaradas en el split de test de RFMiD con el protocolo `retina/rfmid-risk@v1`:
 
 | Metrica | Valor |
 |---|---|
-| AUROC | 0,980 (intervalo de confianza al 95 %: 0,971 a 0,988) |
-| Accuracy | 0,792 |
-| Balanced accuracy | 0,504 |
-| Macro F1 | 0,449 |
+| AUROC | 0.980 (intervalo del 95 %: 0.971 a 0.988) |
+| Accuracy | 0.792 |
+| Balanced accuracy | 0.504 |
+| Macro F1 | 0.449 |
+| AUROC en validacion (seleccion de C) | 0.9654 |
 
-No se han publicado en la informacion disponible resultados frente a modelos de referencia comparables. Hay que interpretar estas cifras con la advertencia de solapamiento de test que se detalla en la seccion de limitaciones: el encoder fue preentrenado con imagenes de RFMiD, incluido el split de test.
+Advertencia declarada por el autor: el codificador FLAIR fue preentrenado con imagenes de RFMiD, incluido el split de test, por lo que estos resultados no corresponden a un modelo que nunca haya visto esas imagenes. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible. El recuento de parametros no esta verificado y la indicacion del autor advierte de no inferir tamano de pesos ni VRAM a partir de el. El repositorio ocupa 0,1 GB sin contar los pesos del encoder, que se descargan en el primer uso.
-- GPU recomendadas: no disponibles; al ser un encoder congelado mas una cabeza logistica, la inferencia es de las mas ligeras de un modelo de vision, pero no hay datos publicados de consumo.
-- Encaje en GPU consumer: no disponible de forma concreta por falta de datos de tamano de pesos.
-- Opciones de despliegue: la ruta documentada es la libreria `tysirai` (requiere una release posterior a v0.1.6 para cargar v2; las versiones anteriores cargan v1). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+
+- VRAM estimada para inferencia: no disponible (tamano del repo 0,1 GB; no se especifica el numero de parametros).
+- GPU recomendadas: el ajuste se realizo en una NVIDIA L4 con CUDA 13.0; no hay datos de inferencia para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no disponible; solo se constata un repositorio de 0,1 GB, insuficiente para estimar con rigor.
+- Opciones de despliegue: libreria `tysirai` (release posterior a v0.1.6); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de imagen).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| tysirai/FLAIR-RFMiD-Risk v2 | Clasificacion multiclase en retinografia (RFMiD) | no disponible | no aplica | AUROC 0,980; accuracy 0,792; balanced accuracy 0,504; macro F1 0,449 | Apache-2.0 | Hugging Face (`tysirai/FLAIR-RFMiD-Risk`) |
-| FLAIR (jusiro2/FLAIR) | Encoder fundacional de retina con supervision en lenguaje | no disponible | no aplica | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face (`jusiro2/FLAIR`) |
-| tysirai/RFMiD-Cls@v1 | Clasificacion sobre RFMiD | no disponible | no aplica | no disponible en la informacion proporcionada | no disponible | Hugging Face (cita en la card del autor) |
-| tysirai/IDRiD-Cls@v1 | Clasificacion sobre IDRiD | no disponible | no aplica | no disponible en la informacion proporcionada | no disponible | Hugging Face (cita en la card del autor) |
+| Modelo | Que hace | Parametros | Licencia | Disponibilidad | Comparativa |
+|---|---|---|---|---|---|
+| tysirai/FLAIR-RFMiD-Risk v2 | Sonda lineal sobre FLAIR para riesgo RFMiD | no disponible | Apache-2.0 | Hugging Face (355 descargas) | Modelo de referencia de esta ficha; AUROC 0.980 bajo contaminacion conocida |
+| jusiro2/FLAIR | Encoder de fundacion de retina | no disponible | Apache-2.0 | Hugging Face | Mismo codificador subyacente; sin cabeza para RFMiD |
+| Otros clasificadores locales de RFMiD | Clasificacion binaria normal/anormal | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos publicados para comparar cifras de rendimiento frente a alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Solapamiento con el test: el encoder se preentreno con imagenes de RFMiD, incluido el split de test, por lo que las metricas de AUROC 0,980 y accuracy 0,792 no corresponden a un modelo que nunca haya visto esas imagenes. Cualquier comparacion con modelos entrenados sin fuga debe hacerse con cautela.
-- Solo uso en investigacion: la model card indica explicitamente que no es apto para diagnostico.
-- Desbalanceo de clases: un AUROC alto convive con balanced accuracy de 0,504 y macro F1 de 0,449, valores que indican un rendimiento debil en clases minoritarias. El umbral por defecto puede no ser adecuado para decisiones sensibles.
-- Reconstruccion, no entrenamiento: la cabeza es una regresion logistica sobre caracteristicas estandarizadas; no se documenta calibracion de probabilidades ni validacion externa en cohortes distintas de RFMiD.
-- Dependencia de version de libreria: v2 requiere una release de `tysirai` posterior a v0.1.6; con versiones anteriores se carga v1, que incluye una copia de los pesos.
-- Sin datos de sesgo demografico, subgrupos de edad, etnia o tipo de camara, no es posible evaluar equidad de las predicciones.
-- Idiomas no aplicables (modelo de imagen); no hay soporte de texto ni de interaccion conversacional.
-- Licencia: Apache-2.0 para codigo y pesos, pero los datos de entrenamiento tienen condiciones propias (varios segun el paper FLAIR y CC-BY-4.0 para RFMiD), lo que conviene revisar antes de un uso comercial.
+
+- Contaminacion de datos: FLAIR fue preentrenado con imagenes de RFMiD, incluido el split de test, de modo que el AUROC 0.980 no es extrapolable a datos nuevos.
+- Balanced accuracy 0.504 y macro F1 0.449 indican un rendimiento pobre en la clase minoritaria pese a un AUROC alto; comportamiento tipico de umbral mal calibrado con regularizacion extrema.
+- Uso exclusivamente para investigacion; no apto para diagnostico clinico ni para toma de decisiones medicas.
+- No hay informacion disponible sobre sesgos poblacionales, de etnia ni de caracteristicas de imagen en los datos usados.
+- No hay datos de idiomas, cuantizacion ni despliegue en entornos de produccion.
+- La receta registrada no referencia un commit con el codigo del ajuste, lo que limita la reproducibilidad exacta.
+- Requiere una version de `tysirai` posterior a v0.1.6; en v2 la primera carga descarga el archivo original del encoder desde Hugging Face (dependencia de red y de la disponibilidad del repositorio de origen).
+- La cabeza es una regresion logistica de scikit-learn con caracteristicas estandarizadas; no se documenta calibracion de probabilidades.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/tysirai/FLAIR-RFMiD-Risk
-- Paper FLAIR (Medical Image Analysis 99, 103357, 2025): Silva-Rodriguez et al., "A Foundation Language-Image Model of the Retina (FLAIR): encoding expert knowledge in text supervision"
+
+- Modelo: https://huggingface.co/tysirai/FLAIR-RFMiD-Risk
 - Codigo original de FLAIR: https://github.com/jusiro/FLAIR
-- Pesos originales del encoder: https://huggingface.co/jusiro2/FLAIR/resolve/5f6bdd0a068353dc41a896ba3abdd7c0f6d35938/model.safetensors
-- Receta citada en la card: `src/tysirai/packs/retina/recipes/flair-rfmid-risk-v1.yaml` (sin URL publica disponible)
-- Resultado de busqueda web proporcionado (sin relacion tematica con el modelo): https://flourishingplants.com/using-coffee-grounds-on-plants/
+- Pesos originales de FLAIR: https://huggingface.co/jusiro2/FLAIR/resolve/5f6bdd0a068353dc41a896ba3abdd7c0f6d35938/model.safetensors
+- Receta de entrenamiento: https://github.com/tysirai/tysirai/blob/3597db0bee40d5711dae50bff8b0a9d1a791afef/src/tysirai/packs/retina/recipes/flair-rfmid-risk-v1.yaml
+- Paper de FLAIR: Silva-Rodriguez et al., A Foundation Language-Image Model of the Retina (FLAIR): encoding expert knowledge in text supervision, Medical Image Analysis 99, 103357, 2025 (no se proporciona URL directa).

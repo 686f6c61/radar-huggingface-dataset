@@ -54,6 +54,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Baseer CER",
+      "value": 0.159
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Plain Exact-Letter CER",
+      "value": 0.135
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Plain Median CER",
+      "value": 0.052
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "chrF",
+      "value": 86.18
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "TEDS (tables)",
+      "value": 43.1
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "MARS",
+      "value": 64.64
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Token-Multiset F1",
+      "value": 86.95
+    }
+  ],
   "sources": []
 }

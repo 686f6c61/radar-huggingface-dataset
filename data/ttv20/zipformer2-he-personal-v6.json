@@ -5,7 +5,7 @@
   "author": "ttv20",
   "url": "https://huggingface.co/ttv20/zipformer2-he-personal-v6",
   "created_at": "2026-12-20T18:24:11.000Z",
-  "updated_at": "2026-12-20T20:16:50.000Z",
+  "updated_at": "2026-12-28T20:09:54.000Z",
   "license": "zipformer-v6-source-notices",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
@@ -17,6 +17,7 @@
   "tags": [
     "onnx",
     "zipformer",
+    "zipformer-rattle",
     "sherpa-onnx",
     "int8",
     "streaming",

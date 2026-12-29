@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Rashik24/OpenZero-SFT-Epoch3",
+  "slug": "rashik24-openzero-sft-epoch3",
+  "author": "Rashik24",
+  "url": "https://huggingface.co/Rashik24/OpenZero-SFT-Epoch3",
+  "created_at": "2026-12-24T05:49:35.000Z",
+  "updated_at": "2026-12-29T20:31:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "openzero",
+    "olmicro",
+    "conversational",
+    "lora",
+    "roleplay",
+    "text-generation",
+    "en",
+    "dataset:Rashik24/OpenZero-SFT-6K",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3080118096,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

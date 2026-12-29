@@ -2,89 +2,92 @@
 
 ## Resumen
 
-tysirai/ResNet18-CIFAR-10 v1 es un modelo de clasificacion de imagenes publicado por TysirAI en formato "hosted" dentro de su libreria propietaria. Se trata de una implementacion de ResNet-18 adaptada a imagenes de 32 x 32 pixeles y entrenada sobre el dataset CIFAR-10 (10 clases), reproducible mediante la llamada `tysirai.load("hf://tysirai/ResNet18-CIFAR-10@v1")`. Los pesos no residen en este repositorio: el grafo descarga `pytorch_model.bin` del repositorio `edadaltocg/resnet18_cifar10` en un commit fijado y verifica su SHA-256.
+`tysirai/ResNet18-CIFAR-10` es una publicación alojada (*hosted*) de un clasificador de imágenes ResNet-18 adaptado a CIFAR-10 (imágenes de 32 x 32 píxeles) y empaquetado por la plataforma TysirAI bajo el identificador `tysirai/ResNet18-CIFAR-10`, versión v1. Los pesos originales no se copian en el repositorio: el grafo de la plataforma carga `pytorch_model.bin` del repositorio `edadaltocg/resnet18_cifar10`, en el commit `ccacbae365101b9bfa45e1f17f4acac30c2601b2`, y verifica su SHA-256. El modelo original fue entrenado y publicado por Eduardo Dadalto (edadaltocg en Hugging Face).
 
-La relevancia del modelo es acotada: no es un modelo fundacional ni multimodal, sino un clasificador convolucional pequeno (ResNet-18 clasico, del orden de 11 millones de parametros) pensado para la tarea concreta de clasificar imagenes de 32 x 32 en las 10 categorias de CIFAR-10. Su interes practico reside en servir como ejemplo de empaquetado reproducible en TysirAI, con interfaz tipada (entrada `images`, salidas `cls:logits`, `cls:probs` y `cls:label`) y verificacion de fidelidad numerica frente al codigo original.
+Resuelve el problema de clasificación de imágenes en 10 clases (avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco y camión) sobre el conjunto de evaluación CIFAR-10 de 10.000 imágenes, con una precisión declarada de 0,9498 según la model card del modelo original. Su relevancia es de infraestructura: sirve como referencia reproducible y verificable de inferencia de clasificación de imágenes dentro del ecosistema TysirAI, con una interfaz tipada (`images` de entrada; `cls:logits`, `cls:probs` y `cls:label` de salida) y una comprobación de fidelidad de logits con tolerancia `atol = 0,001` frente a una red construida según el código original.
 
-El modelo reporta una precision de 0,9498 en el conjunto de test de CIFAR-10 (10.000 imagenes), si bien el propio autor advierte que esa cifra es optimista porque el checkpoint se selecciono validando sobre el split de test. El repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta.
+La arquitectura es una CNN residual ResNet-18 adaptada a entradas de 32 x 32 (primera convolución de 3 x 3, stride 1 y sin *max pooling*), con pesos en formato safetensors y licencia MIT. El repositorio ocupa 0,0 GB porque únicamente contiene el grafo y los metadatos, no los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (CNN con conexiones residuales; primera convolucion 3 x 3, stride 1, sin max pooling, adaptada a 32 x 32) |
-| Parametros totales | no disponible (ResNet-18 estandar: del orden de 11 millones) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 32 x 32) |
+| Arquitectura | ResNet-18 (CNN residual), adaptada a entradas de 32 x 32: primera convolucion de 3 x 3 con stride 1 y sin max pooling |
+| Parametros totales | no disponible (no se indica en la informacion proporcionada) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (clasificador de imagenes); la model card indica redimensionado bilineal a 32, recorte central a 32 y normalizacion |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento: no especificada |
-| Formato de pesos | safetensors en el repo (0.0 GB); los pesos reales se cargan externamente desde `pytorch_model.bin` de `edadaltocg/resnet18_cifar10` |
+| Idiomas soportados | no aplica (tarea de vision); la informacion de idiomas no esta disponible |
+| Licencia | MIT (pesos); Apache-2.0 (codigo); datos de entrenamiento: no especificada |
+| Formato de pesos | safetensors en el repositorio; los pesos externos de `edadaltocg/resnet18_cifar10` se cargan como `pytorch_model.bin` |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una ResNet-18 clasica (He et al., CVPR 2016, arXiv:1512.03385) modificada para imagenes de baja resolucion: la primera convolucion es de 3 x 3 con stride 1 y no hay capa de max pooling, de modo que la red preserva la resolucion de 32 x 32 durante las primeras etapas. El preprocesado descrito en el `config.json` del repositorio original consiste en redimensionar a 32 con interpolacion bilineal, recorte central a 32 y normalizacion.
+ResNet-18 es una red neuronal convolucional residual introducida en He et al., *Deep Residual Learning for Image Recognition* (CVPR 2016, arXiv:1512.03385), con bloques residuales de identidad y proyecciones para el cambio de dimensión entre etapas. En esta variante para CIFAR-10 se sustituye la primera capa habitual de 7 x 7 con stride 2 y el *max pooling* por una convolución de 3 x 3 con stride 1, de modo que la red opera sobre imágenes de 32 x 32 píxeles sin reducción inicial de resolución. El preprocesado, según el `config.json` del repositorio original, consiste en redimensionado bilineal a 32, recorte central a 32 y normalización.
 
-El entrenamiento se realizo sobre CIFAR-10 (train y validacion referenciados como `tysirai/CIFAR-10@v1`) por Eduardo Dadalto (usuario `edadaltocg`). No se indica el numero de tokens ni de pasos, ni si hubo tecnicas de aumento de datos o regularizacion adicionales. Un detalle metodologico relevante: el script de entrenamiento del autor original valida sobre el split de test de CIFAR-10 y guarda los pesos con mejor precision en ese split, por lo que la metrica reportada esta sesgada al alza. La fidelidad numerica se verifico sobre 8 imagenes sinteticas de 32 x 32, con una diferencia maxima en logits de 0,0e+00 y tolerancias de 0,001 en `atol` para logits y probabilidades.
+El modelo se entrenó sobre CIFAR-10, referencia en la model card como `tysirai/CIFAR-10@v1` para entrenamiento y validación. La model card no proporciona el número de tokens, la composición detallada del *dataset* ni si se aplicaron técnicas de ajuste por refuerzo o preferencias; tampoco disponible el detalle de aumentos de datos o hiperparámetros. Se documenta una innovación de trazabilidad, no de arquitectura: el grafo verifica el SHA-256 de los pesos externos y la fidelidad numérica, declarando que las logits coinciden con una red construida según el código original con una diferencia de 0,0e+00 sobre 8 imágenes sintéticas de 32 x 32. El nodo `cls.HubTimmClassifier@1` está en TysirAI a partir de v0.1.6, por lo que la model card recomienda instalar la rama principal hasta la siguiente versión.
 
 ## Capacidades
 
-- Clasificacion de imagenes de 32 x 32 pixeles en las 10 clases de CIFAR-10 (avion, automovil, ave, gato, ciervo, perro, rana, caballo, barco, camion).
-- Salida de logits (`cls:logits`, tensor B x C), probabilidades opcionales (`cls:probs`) y etiqueta predicha opcional (`cls:label`, int64).
-- Procesamiento por lotes (eje B en las salidas).
-- Interfaz programatica mediante la libreria `tysirai` y carga remota verificada por SHA-256.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, capacidades de agente ni soporte multilingue.
+- Clasificación de imágenes en 10 clases de CIFAR-10, con etiqueta textual, *logits* y probabilidades (`cls:label`, `cls:logits`, `cls:probs`).
+- Entrada tipada de tipo `image` y salida tensorial por lotes (`Tensor(B, C)` para logits y probabilidades, `Tensor(B) int64` para etiquetas), de modo que admite inferencia en *batch*.
+- Ejecución en CPU: la model card muestra una ejecución completa con tysirai 0.1.8 en CPU.
+- Verificación de integridad de pesos externos mediante SHA-256.
+- No dispone de soporte de *tool calling*, capacidades de agentes, razonamiento multipaso, generación de texto, código, matemáticas, audio ni visión general más allá de la clasificación de imágenes de 32 x 32.
+- Capacidades multilingües: no aplica (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Prototipado de pipelines de clasificacion de imagenes de baja resolucion: sirve como baseline rapido para comparar experimentos propios sobre CIFAR-10 sin reentrenar desde cero.
-- Docencia y formacion en aprendizaje profundo: ejemplo minimo y reproducible de una CNN residual con interfaz tipada, util para explicar conexiones residuales y preprocesado de imagenes.
-- Verificacion de fidelidad de infraestructura de inferencia: al incluir tolerancias numericas y hash de pesos, permite comprobar que un runtime (por ejemplo, un motor propio) reproduce los logits del codigo de referencia.
-- Clasificacion de recortes pequenos en aplicaciones embebidas: al ser una ResNet-18 de baja resolucion, el coste computacional es bajo y cabe en CPU o en GPU de gama baja para tareas de demo.
-- Filtrado o etiquetado previo en conjuntos de imagenes de 32 x 32: por ejemplo, separar categorias generales antes de aplicar un modelo mayor o un clasificador especifico.
-- Pruebas de integracion en CI: el modelo puede usarse en tests de regresion de una plataforma de modelos para validar carga remota, verificacion de hash y forma de las salidas.
+- Clasificación de imágenes de 32 x 32 en *pipelines* de investigación: reproducción de experimentos sobre CIFAR-10 como línea base de referencia, aprovechando que los *logits* coinciden con la implementación original dentro de la tolerancia declarada.
+- Validación de infraestructuras de inferencia: el modelo sirve como caso de prueba de extremo a extremo para comprobar la corrección de una plataforma de despliegue, incluida la carga y verificación de pesos externos.
+- Clasificación por lotes en CPU: al estar soportada la ejecución en CPU con salida en *batches*, puede usarse para etiquetar lotes de imágenes de bajo tamaño en entornos sin GPU.
+- Educación y demostraciones de visión por computador: su tamaño reducido y su 95 % de precisión declarada lo hacen adecuado para ilustrar conceptos de CNNs residuales y residual learning en talleres y cuadernos reproducibles.
+- Preetiquetado rápido en prototipos de clasificación: sobre imágenes pequeñas y de dominio cercano a CIFAR-10 puede servir para generar etiquetas iniciales que luego se revisen manualmente.
+- *Benchmarking* de plataformas de modelos: comparar latencia y resultados con `cls:probs` frente a otras implementaciones (PyTorch nativa, torchvision) usando como referencia la salida publicada en la model card (`cat` con probabilidad 0,7080 en el ejemplo).
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Metrica | Valor | Nota |
+| Dataset | Metrica | Valor | Observacion |
 |---|---|---|---|
-| CIFAR-10 test (10.000 imagenes, protocolo cls/cifar-10@v1) | Accuracy | 0,9498 | Valor de la model card original; optimista porque el checkpoint se selecciono sobre el split de test |
+| CIFAR-10 test (10.000 imagenes, protocolo `cls/cifar-10@v1`) | Accuracy | 0,9498 | Valor de la model card del modelo original; declarado optimista porque el checkpoint se selecciono sobre el propio conjunto de test |
 
-No se han publicado mas resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que el modelo no es un modelo de lenguaje ni de proposito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por tamano de una ResNet-18 (del orden de 11 millones de parametros, ~45 MB en fp32) la inferencia cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con al menos unos pocos GB de VRAM es suficiente, y en la practica el modelo puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en cualquier modelo actual (GTX 16xx, RTX 20xx/30xx/40xx) e incluso en hardware integrado.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` con `tysirai.load("hf://tysirai/ResNet18-CIFAR-10@v1")`; el nodo `cls.HubTimmClassifier@1` requiere instalar la rama principal de TysirAI hasta la siguiente release (posterior a v0.1.6). No se documentan vLLM, llama.cpp, Ollama ni TGI porque no aplican a un clasificador de vision.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no se indica en la informacion proporcionada; por el tipo de arquitectura (ResNet-18 para 32 x 32) el modelo es de tamano reducido y cabe con holgura en cualquier GPU *consumer*, si bien no se publica una cifra concreta.
+- GPU recomendadas: no se publican recomendaciones; la model card documenta ejecucion en CPU, por lo que el modelo es funcional sin GPU.
+- GPU *consumer*: cabe previsiblemente en todas, pero el dato concreto no esta disponible.
+- Opciones de despliegue: el ejemplo oficial usa la libreria `tysirai` (`tysirai.load("hf://tysirai/ResNet18-CIFAR-10@v1")`) y requiere la rama principal de la libreria hasta la version siguiente a v0.1.6 por el nodo `cls.HubTimmClassifier@1`. No se mencionan `vLLM`, `llama.cpp`, `Ollama` ni `TGI`, y no aplican a este tipo de modelo.
+- Latencia y *throughput*: no disponibles. La model card solo muestra una ejecucion de ejemplo en CPU con tysirai 0.1.8 fechada el 2026-12-29, sin tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Disponibilidad | Accuracy CIFAR-10 |
-|---|---|---|---|---|---|
-| tysirai/ResNet18-CIFAR-10 | no disponible (~11 M) | 32 x 32, 10 clases | MIT (pesos) | Hugging Face, via libreria tysirai | 0,9498 (optimista) |
-| edadaltocg/resnet18_cifar10 (origen) | no disponible (~11 M) | 32 x 32, 10 clases | MIT | Hugging Face, PyTorch | 0,9498 (misma procedencia) |
-| Otras ResNet-18 para CIFAR-10 | no disponible | 32 x 32, 10 clases | variable | Hugging Face | no disponible |
-| Modelos mas grandes tipo WRN o ResNet-50 para CIFAR-10 | no disponible | 32 x 32, 10 clases | variable | Hugging Face | no disponible |
+| Modelo | Arquitectura | Parametros | Tarea / contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tysirai/ResNet18-CIFAR-10 | ResNet-18 para 32 x 32 | no disponible | Clasificacion CIFAR-10 | 0,9498 accuracy en test (optimista) | MIT (pesos), Apache-2.0 (codigo) | Hugging Face, hosted en TysirAI |
+| edadaltocg/resnet18_cifar10 | ResNet-18 para 32 x 32 | no disponible | Clasificacion CIFAR-10 | misma fuente de pesos; accuracy 0,9498 | MIT | Hugging Face (pesos externos) |
+| Otras CNN clasicas (p. ej. VGG o MobileNet) | CNN | no disponible | Clasificacion de imagenes | no disponible en la informacion proporcionada | no disponible | no disponible |
 
-No se dispone de datos verificados de benchmarks para los modelos alternativos en la informacion proporcionada.
+Los datos de otros modelos comparables no estan disponibles en la informacion proporcionada; la unica comparacion documentada es con el repositorio de origen `edadaltocg/resnet18_cifar10`, del que este modelo carga los pesos.
 
 ## Limitaciones y advertencias
 
-- La precision reportada (0,9498) es optimista: el checkpoint se selecciono sobre el split de test de CIFAR-10, por lo que la evaluacion no es limpia y no sirve como referencia comparable con protocolos estandar.
-- El modelo solo clasifica imagenes de 32 x 32 en las 10 clases de CIFAR-10; no generaliza a otras resoluciones, dominios ni etiquetas.
-- Los pesos no se alojan en el repositorio del modelo: se descargan de `edadaltocg/resnet18_cifar10` en un commit concreto y se comprueba su SHA-256. Si el repositorio externo desaparece o cambia, la carga puede fallar.
-- Dependencia de la libreria `tysirai`, poco extendida; el nodo `cls.HubTimmClassifier@1` requiere instalar la rama principal hasta la siguiente release (posterior a v0.1.6), lo que implica riesgo para produccion.
-- Licencias: pesos bajo MIT y codigo bajo Apache-2.0; la licencia de los datos de entrenamiento (CIFAR-10) no esta declarada en la ficha. Conviene revisar la licencia de CIFAR-10 antes de usos comerciales.
-- El repositorio reporta 0.0 GB y 0 descargas; la ficha es de reciente creacion (creada y actualizada el 2026-12-26), por lo que no hay evidencia de uso real.
-- No hay informacion sobre cuantizacion, despliegue en formatos alternativos (ONNX, GGUF) ni rendimiento en produccion.
+- La accuracy de 0,9498 es optimista: el script de entrenamiento del autor (`scripts/train.py` de `detectors`) valida sobre el conjunto de test de CIFAR-10 y conserva los pesos con mejor accuracy en ese mismo conjunto, por lo que el valor no es una estimacion imparcial de generalizacion.
+- Sesgos conocidos: no se documentan, pero el entrenamiento con CIFAR-10 hereda las limitaciones de dominio y desbalances de ese conjunto (10 clases, 32 x 32 píxeles).
+- Riesgo de alucinacion en el sentido de clasificacion erronea con confianza alta: el modelo siempre devuelve una de las 10 clases, incluso para imagenes fuera de dominio o de resolucion mayor; no dispone de rechazo ni puntuacion de abstencion.
+- Limitaciones de entrada: el modelo espera imagenes de 32 x 32 tras redimensionado bilineal, recorte central y normalizacion; imagenes grandes o dominios alejados de CIFAR-10 degradaran el resultado.
+- Restricciones de licencia: pesos bajo MIT y codigo bajo Apache-2.0, ambos permisivos y aptos para uso comercial; la licencia de los datos de entrenamiento no se especifica en la model card.
+- Caveats de produccion: el repositorio no aloja los pesos (depende de un repositorio externo en un commit concreto y de la verificacion SHA-256), el repositorio ocupa 0,0 GB y el nodo `cls.HubTimmClassifier@1` solo esta en la rama principal de tysirai tras v0.1.6, lo que exige vigilar los cambios de version.
+- El modelo no tiene capacidades de lenguaje, agentes ni generacion; no es adecuado para tareas fuera de clasificacion de imagenes.
+- No se publican idiomas soportados ni cuantizaciones disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/ResNet18-CIFAR-10
-- Repositorio de pesos originales: https://huggingface.co/edadaltocg/resnet18_cifar10
+- Repositorio de pesos externos: https://huggingface.co/edadaltocg/resnet18_cifar10
+- Pesos externos en el commit fijado: https://huggingface.co/edadaltocg/resnet18_cifar10/resolve/ccacbae365101b9bfa45e1f17f4acac30c2601b2/pytorch_model.bin
 - Codigo original: https://github.com/edadaltocg/detectors
 - Paper: He et al., Deep Residual Learning for Image Recognition, CVPR 2016: https://arxiv.org/abs/1512.03385
-- Pesos (referencia directa en commit fijado): https://huggingface.co/edadaltocg/resnet18_cifar10/resolve/ccacbae365101b9bfa45e1f17f4acac30c2601b2/pytorch_model.bin
+- Ejemplo de entrada (cifar/cat.jpg): https://github.com/tysirai/examples/blob/samples-v1/samples/cifar/cat.jpg
+- README y licencias de los ejemplos: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

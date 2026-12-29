@@ -2,103 +2,109 @@
 
 ## Resumen
 
-Vigil-4B es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,2B) desarrollado por yearningLab, obtenido mediante ajuste fino supervisado sobre Qwen/Qwen3.5-4B. Su propósito es la auditoría automática de cambios SQL en el sistema de gobernanza de bases de datos Yearning v4: evalúa sentencias DDL y DML contra catálogos de políticas, detecta riesgos de rendimiento y bloqueos, y devuelve hallazgos estructurados en JSON con citas de evidencia.
+Vigil-4B es un modelo de lenguaje de 4.205.751.296 parámetros desarrollado por yearningLab y afinado (fine-tuning) a partir de Qwen/Qwen3.5-4B. Su propósito es la auditoría de cambios SQL (SQL change-audit) en entornos de gobierno de bases de datos, integrado de forma nativa con Yearning v4, una herramienta open source de gestión y aprobación de cambios de base de datos. Resuelve el problema de revisar sentencias SQL antes de aplicarlas en producción, detectando riesgos, políticas incumplidas y cambios peligrosos sin depender de APIs en la nube.
 
-El modelo está entrenado específicamente para el protocolo de auditoría estructurado de Yearning v4 (inyección de catálogo de reglas, hidratación de esquema y estadísticas, bucles acotados de herramientas de solo lectura y validación de esquema JSON), no para conversación libre. Se distribuye en BF16 y en GGUF Q8_0 de 4,48 GB, con licencia Apache 2.0 y soporte declarado de chino e inglés.
+Es relevante ahora porque permite ejecutar la auditoría completamente on-premise, dentro del cortafuegos de la empresa, sin exponer el SQL ni los literales a servicios externos. El modelo está especializado en salida estructurada, razonamiento y seguimiento estricto de protocolos de reglas, con soporte declarado para chino (zh) e inglés (en). Se publica bajo licencia Apache 2.0 en formatos BF16 safetensors, GGUF Q8_0 (4.48 GB) y MLX 8-bit, y su contexto de entrenamiento es de 16K tokens con 32K en inferencia.
 
-Su relevancia radica en que permite ejecutar auditoría SQL privada y offline con un modelo de 4B que, según la model card, alcanza un 92,50 % de precisión end-to-end en un conjunto de 400 casos con Yearning v4, frente al 53,58 % del modelo base y al 88,92 % de DeepSeek-Flash (1214) en la misma prueba.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B; detalles internos no disponibles) |
-| Parámetros totales | 4.205.751.296 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16K en entrenamiento / 32K en servicio |
-| Tipos de cuantización | BF16 y GGUF Q8_0 (4,48 GB); no se documentan otras |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer (basada en Qwen3.5-4B, Qwen3.5 Text) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 16K en entrenamiento / 32K en inferencia |
+| Tipos de cuantizacion | BF16 (safetensors), GGUF Q8_0 (4.48 GB), MLX 8-bit |
+| Idiomas soportados | Chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-Vigil-4B parte de Qwen/Qwen3.5-4B y se ajusta mediante fine-tuning para la tarea de auditoría de cambios SQL. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; únicamente indica que el entrenamiento cubre el protocolo estructurado de Yearning v4, con inyección de catálogo de reglas, hidratación de metadatos de esquema y estadísticas, y llamadas acotadas a herramientas de solo lectura.
+Vigil-4B emplea la arquitectura Qwen3.5 Text de 4B parámetros, un transformer denso afinado sobre Qwen/Qwen3.5-4B. No se trata de un modelo Mixture of Experts. El modelo ha sido especializado para la tarea de auditoría de cambios SQL: evaluación de sentencias con múltiples reglas, producción de salida estructurada (structured-output) y razonamiento multi-step para emitir decisiones del tipo BLOCK / PASS / HOLD con claves de hallazgo (finding keys) registradas en un protocolo estricto.
 
-El elemento técnico más destacable es el modo de razonamiento adaptativo con etiquetas think, entrenado sin límites artificiales de longitud: la mediana observada en el conjunto de generalización es de 305,5 tokens de razonamiento. El modelo genera salidas JSON validadas contra un esquema (con campos como `schema_version`, `outcome`, `findings`, `severity`, `fact_basis`, `evidence_ids` y `suggestion`), lo que permite integrarlo en pipelines deterministas de precheck sin postprocesado frágil.
+La información disponible no detalla el número exacto de tokens de entrenamiento ni la composición del dataset. La model card documenta que el ajuste se orientó a la integración nativa con Yearning v4 y su motor Go de producción, que combina guardarraíles deterministas de AST (árbol sintáctico) con particionado semántico dual-track de reglas (denominado Arm 2b). Se declara además el cumplimiento estricto de protocolo (cero fugas de claves de hallazgo no registradas) y alta consistencia en pares contrafactuales. La model card menciona razonamiento (etiquetas think) y salida estructurada como capacidades entrenadas.
 
 ## Capacidades
 
-- Auditoría multi-regla de alta densidad sobre 50–95 reglas concurrentes, integradas o personalizadas, con una tasa declarada de fuga de identificadores de regla del 0,0 %.
-- Conocimiento de políticas y versiones: detecta inversiones de reglas y diferencias entre MySQL 5.7 y 8.0, así como el comportamiento transaccional de `CONCURRENTLY` en PostgreSQL.
-- Distinción entre infracciones bloqueantes y avisos no bloqueantes.
-- Toma de decisiones basada en evidencia: cita metadatos hidratados o solicita herramientas acotadas de esquema y plan de ejecución en lugar de suponer.
-- Generación de texto y razonamiento estructurado con modo think adaptativo.
-- Salida JSON conforme a esquema, apta para validación automática.
-- Soporte de tool calling acotado a herramientas de solo lectura dentro del bucle orquestado por Yearning.
-- Capacidades multilingües limitadas a chino e inglés.
-- No se documentan capacidades de visión, audio ni generación de código general fuera del dominio SQL.
+- Generación de texto orientada a decisiones de auditoría de cambios SQL.
+- Auditoría de sentencias SQL frente a listas extensas de reglas de gobernanza y políticas de base de datos.
+- Razonamiento multi-step con modo de pensamiento (etiquetas think) para evaluar casos complejos.
+- Salida estructurada con claves de hallazgo (finding keys) y protocolo estricto de formato.
+- Capacidad de decisión binaria/triple (BLOCK / PASS / HOLD) y clasificación de severidad.
+- Manejo de pares contrafactuales, manteniendo coherencia en la decisión ante variantes mínimas de un mismo caso.
+- Soporte multilingüe en chino e inglés.
+- Integración nativa con el motor Go de Yearning v4 (guardarraíles AST y particionado semántico).
+- Ejecución privada on-premise, apta para desplegar dentro del cortafuegos corporativo.
 
 ## Casos de uso
 
-- Precheck de tickets SQL en Yearning v4: el modelo recibe la sentencia junto con el catálogo de reglas y los metadatos de esquema, y devuelve hallazgos con severidad y sugerencia de corrección antes de que el ticket se ejecute en producción.
-- Bloqueo de UPDATE y DELETE sin índice en tablas grandes: con estadísticas de filas e índices hidratadas, identifica escaneos completos y contención de bloqueos, como en el ejemplo de la model card sobre `orders` con ~12M de filas.
-- Revisión de migraciones DDL entre versiones de motor: compara reglas aplicables en MySQL 5.7 frente a 8.0 y marca operaciones no compatibles o con bloqueo implícito.
-- Auditoría de cambios en PostgreSQL: evalúa el uso de `CONCURRENTLY` y sus restricciones transaccionales antes de aprobar una creación de índice.
-- Cumplimiento y gobernanza de bases de datos: genera un registro estructurado y trazable de cada revisión, con identificadores de evidencia, útil para auditorías internas y controles de cambio.
-- Despliegue aislado en entornos regulados: la variante GGUF Q8_0 de 4,48 GB permite ejecutar la auditoría en infraestructura sin salida a internet, sin enviar esquemas ni sentencias a APIs externas.
-- Integración en CI/CD de cambios de esquema: el modelo actúa como paso de validación previo al pipeline de migraciones, con salida JSON consumible por scripts de aprobación o rechazo.
-- Asistencia a revisores humanos: las sugerencias y citas de evidencia permiten que el DBA priorice los hallazgos de severidad alta sin revisar manualmente cada regla.
+- Auditoría de cambios SQL antes de producción: el modelo analiza cada sentencia de una solicitud de cambio en Yearning v4 y emite BLOCK / PASS / HOLD con claves de hallazgo, evitando aplicar cambios peligrosos sobre las bases de datos.
+- Gobernanza de bases de datos sin salida a la nube: al ejecutarse on-premise bajo protocolo en claro (plaintext), permite que el SQL sensible y los literales no abandonen el perímetro, reduciendo además el falso positivo en SQL limpio (de 13,77% a 7,97% frente a la alternativa en la nube en el motor de producción).
+- Revisión automatizada de migraciones: integrado en pipelines de despliegue, evalúa migraciones DDL (ALTER, DROP, índices) frente a políticas de la organización antes de su ejecución.
+- Detección de sentencias de alto riesgo: identifica operaciones críticas (borrados masivos, cambios de esquema destructivos, consultas sin filtro) y las clasifica por severidad, permitiendo revisión humana dirigida.
+- Control de cumplimiento (compliance) en entornos regulados: aplica reglas de gobernanza de forma consistente y reproducible, dejando por escrito la decisión y los hallazgos para auditorías posteriores.
+- Filtrado previo con AST y revisión semántica: dentro del motor Yearning v4, el modelo trabaja junto a guardarraíles deterministas de AST que descartan tempranamente casos inválidos, concentrando el razonamiento del modelo en los casos que requieren juicio semántico.
+- Revisión asistida para equipos de DBA: como punto de partida en la revisión humana, reduce el tiempo de triaje y mejora la consistencia en casos recurrentes.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, medidos con el enrutado híbrido de Yearning v4. Vigil-4B y el modelo base se ejecutaron en vLLM BF16 local (RTX PRO 6000 Blackwell de 96 GB); DeepSeek-Flash (1214) se evaluó vía API en la instantánea del 2026-12-14 con esfuerzo de razonamiento alto.
+Los resultados publicados se dividen en dos ámbitos: modelo en bruto y motor de producción Yearning v4.
 
-| Modelo | E2E 400 casos | Generalización (200) | Strict Acc | FP en limpios | Blind real (100) | Regresión core (100) | Latencia p50 / p95 |
-|---|---|---|---|---|---|---|---|
-| Vigil-4B v1.0 (BF16) | 92,50 % (370,0/400) | 87,50 % | 84,25 % | 2,59 % (3/116) | 95,00 % | 100,0 % | 6,81 s / 13,47 s |
-| DeepSeek-Flash (1214) | 88,92 % (355,7/400) | 85,00 % | 80,50 % | 3,45 % | 92,00 % | 93,67 % | 14,58 s / 32,28 s |
-| Qwen/Qwen3.5-4B (base) | 53,58 % (214,3/400) | 29,00 % | 26,50 % | 77,59 % | 69,00 % | 87,33 % | 115,38 s / 252,75 s |
+**Ámbito 1: modelo en bruto sobre VigilBench-Blind-500 (n = 500, protocolo en claro)**
 
-Notas de la model card: la regresión core invoca el LLM en el 44 % de los tickets, el blind real en el 71 % y la generalización en el 100 %. La paridad de precisión de la cuantización Q8_0 no se ha medido por separado. No se publican resultados de benchmarks estándar como MMLU, HumanEval o GSM8K.
+| Modelo | Decision Acc | Strict Acc | Mandatory F1 | Clean FPR | Pares contrafactuales (40) | Fugas de claves |
+|---|---|---|---|---|---|---|
+| Vigil-4B (BF16) | 92,40% (462/500) | 77,20% | 0,8623 | 4,00% | 34/40 (85,0%) | 0 |
+| Vigil-4B (GGUF Q8_0) | 91,60% (458/500) | 75,80% | 0,8429 | 4,00% | 34/40 (85,0%) | 0 |
+| DeepSeek-Flash (API en la nube) | 96,00% (480/500) | 93,60% | 0,9728 | 2,50% | 33/40 (82,5%) | 71 |
+
+**Ámbito 2: motor de producción Yearning v4 (mismos 500 casos, subconjunto que supera el gateway, n = 313)**
+
+| Candidato | Protocolo | Decision Acc | Block Recall | Clean FPR | Pares contrafactuales (33) | Fallo de protocolo |
+|---|---|---|---|---|---|---|
+| Motor AST Go (sin LLM) | — | 59,74% (187/313) | 26,09% | 3,62% (5/138) | 7/33 (21,2%) | 0 |
+| Qwen3.5-4B base | Plaintext | 41,53% (130/313) | 39,75% | 5,80% (8/138) | 16/33 (48,5%) | 157 |
+| Vigil-4B (BF16) | Plaintext | 88,82% (278/313) | 86,96% | 8,70% (12/138) | 27/33 (81,8%) | 0 |
+
+Los datos resumidos en el texto de la model card indican, para el pipeline de producción completo, que Vigil-4B BF16 (Arm 2b) alcanza un 89,46% de Decision Acc frente al 87,86% de DeepSeek-Flash anonimizado, y reduce el Clean FPR de 13,77% a 7,97% (-5,84 pp, IC 95% [-11,28, -0,73]).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 8,4 GB solo para pesos, más caché KV y overhead de servicio; el entorno de referencia usa una RTX PRO 6000 Blackwell de 96 GB, pero el modelo cabe en GPU de consumo de 24 GB en BF16 con contexto moderado.
-- GGUF Q8_0: pesos de 4,48 GB, apto para GPU de consumo de 8–12 GB y para ejecución parcial o total en CPU.
-- GPU recomendadas: RTX 4090 o RTX 3090 para BF16 con contexto largo; RTX 4070/4080 o inferiores para Q8_0; A100, H100 o RTX PRO 6000 para servicio concurrente.
-- Despliegue: vLLM en BF16 (entorno empleado en las mediciones), llama.cpp u Ollama para GGUF, y despliegue conjunto con Yearning v4 mediante Docker Compose.
-- Latencia observada en el entorno de referencia: p50 de 6,81 s y p95 de 13,47 s por caso en BF16 con vLLM; throughput no disponible.
+- VRAM estimada en BF16: aproximadamente 8,4 GB para los 4.205.751.296 parámetros (sin contar overhead de contexto); nominalmente cabe holgadamente en GPU de 16-24 GB.
+- GGUF Q8_0: 4,48 GB de pesos, apta para equipos de escritorio y servidores con 8-16 GB de VRAM.
+- MLX 8-bit: pensado para Apple Silicon (chip unificado, entorno macOS).
+- GPU recomendadas: puede ejecutarse en placas de consumo como RTX 4090 y RTX 3090; en entorno servidor, cualquier GPU con 8-16 GB o más es suficiente para inferencia. No requiere A100/H100, aunque pueden usarse.
+- Si cabe en consumer GPU: sí, tanto en BF16 (en GPUs de 16-24 GB) como en Q8_0 (en GPUs de 8-12 GB).
+- Opciones de despliegue: transformers (librería declarada), llama.cpp y Ollama mediante GGUF, MLX en Apple Silicon; no se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles (no se publican cifras de latencia ni de tokens/s en la información proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | E2E 400 casos | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Modo de despliegue | Decision Acc (bruto) | Licencia |
 |---|---|---|---|---|---|
-| Vigil-4B v1.0 | 4,2B | 16K train / 32K serve | 92,50 % | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen/Qwen3.5-4B (base) | ~4B | no disponible | 53,58 % | no disponible en esta ficha | Hugging Face |
-| DeepSeek-Flash (1214) | no disponible | no disponible | 88,92 % | no disponible | API en la nube |
+| Vigil-4B (BF16) | 4,2B | 16K entreno / 32K inferencia | On-premise, local | 92,40% | Apache 2.0 |
+| DeepSeek-Flash | No disponible | No disponible | API en la nube | 96,00% | No disponible |
+| Qwen/Qwen3.5-4B (base) | ~4B | 16K en la config. de Vigil-4B | Local | 41,53% (en motor Yearning, subconjunto 313) | Apache 2.0 (según la base) |
 
-La comparación se limita al dominio de auditoría SQL evaluado por el autor; no hay datos de benchmarks generales que permitan comparar estos modelos fuera de esa tarea.
+La comparación muestra que el modelo base (Qwen3.5-4B) rinde sustancialmente peor en la tarea de auditoría SQL, y que el modelo en la nube (DeepSeek-Flash) obtiene mayor precisión en bruto, pero con 71 casos de fuga de claves no registradas frente a 0 en Vigil-4B. En el pipeline de producción Yearning v4, el modelo local en claro supera a la alternativa anonimizada en la nube. Otros modelos comparables de la misma especialidad: no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado para el protocolo estructurado de Yearning v4 y no para conversación libre; su rendimiento fuera de ese contrato de entrada y salida no está garantizado.
-- Solo se declaran chino e inglés; el rendimiento en castellano no está evaluado.
-- Riesgo de alucinación en metadatos ausentes: el diseño mitiga este punto exigiendo citas de evidencia o llamadas a herramientas, pero la tasa de falsos positivos en el conjunto de generalización es del 2,59 % (3 de 116 casos limpios).
-- La cuantización Q8_0 no tiene evaluación de paridad de precisión publicada; para producción con requisitos estrictos conviene validar con BF16.
-- Las cifras de benchmarks proceden del propio autor y no de una evaluación independiente; el conjunto de 400 casos y los conjuntos derivados no están descritos en detalle.
-- El modelo base Qwen/Qwen3.5-4B puede arrastrar sesgos de sus datos de entrenamiento; no se documenta un análisis de sesgos específico.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta; el soporte de la comunidad es muy limitado.
-- La demo en demo.yearning.io es una maqueta de frontend sin backend de modelo activo, según la propia model card.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado con datos en chino e inglés, el comportamiento fuera de estos idiomas no está avalado.
+- Riesgo de alucinación: como modelo generativo, puede emitir claves de hallazgo o justificaciones incorrectas; la model card destaca un protocolo estricto y cero fugas de claves en la evaluación, pero no elimina el riesgo en casos atípicos.
+- Limitaciones de contexto: la ventana es de 16K en entrenamiento y 32K en inferencia; listas de reglas o SQL muy extensos pueden superar el contexto.
+- En el ámbito de modelo en bruto, Vigil-4B queda por debajo de DeepSeek-Flash en precisión (92,40% frente a 96,00%) y en Mandatory F1 (0,8623 frente a 0,9728); su ventaja aparece sobre todo en cumplimiento de protocolo y en despliegue privado de producción.
+- Los datos de evaluación proceden del propio autor; conviene validar los resultados en el conjunto de datos de la organización antes de adoptarlo en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, con las obligaciones habituales de la licencia (incluida la preservación de avisos).
+- En el subconjunto de producción, el Clean FPR de Vigil-4B BF16 es del 8,70% (frente a 3,62% del motor AST puro), por lo que conviene combinarlo con los guardarraíles deterministas.
+- Caveat de integración: la ventaja reportada en producción se obtiene dentro del motor Go de Yearning v4 con particionado semántico y guardarraíles AST; fuera de ese pipeline, el rendimiento puede diferir.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/yearningLab/Vigil-4B
-- Pesos GGUF: https://huggingface.co/yearningLab/Vigil-4B/tree/main/GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio Yearning: https://github.com/cookieY/Yearning
-- Despliegue con Docker Compose: https://github.com/cookieY/Yearning#a-docker-compose-recommended
-- Documentación de Yearning v4: https://v4.yearning.io
-- Demo de la interfaz: https://demo.yearning.io/
+- Hugging Face: https://huggingface.co/yearningLab/Vigil-4B
+- Repositorio Yearning (GitHub): https://github.com/cookieY/Yearning
+- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante MLX 8-bit: https://huggingface.co/yearningLab/Vigil-4B-MLX-8bit
+- Demo Yearning v4 (frontend mock): https://demo.yearning.io/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

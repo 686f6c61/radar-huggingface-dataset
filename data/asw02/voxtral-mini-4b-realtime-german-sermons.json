@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Asw02/voxtral-mini-4b-realtime-german-sermons",
+  "slug": "asw02-voxtral-mini-4b-realtime-german-sermons",
+  "author": "Asw02",
+  "url": "https://huggingface.co/Asw02/voxtral-mini-4b-realtime-german-sermons",
+  "created_at": "2026-12-29T12:21:19.000Z",
+  "updated_at": "2026-12-29T12:22:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "de"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "german",
+    "voxtral_realtime",
+    "speech-recognition",
+    "transformers",
+    "automatic-speech-recognition",
+    "de",
+    "base_model:mistralai/Voxtral-Mini-4B-Realtime-2602",
+    "base_model:adapter:mistralai/Voxtral-Mini-4B-Realtime-2602",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 21318032,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": "mistralai/Voxtral-Mini-4B-Realtime-2602",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

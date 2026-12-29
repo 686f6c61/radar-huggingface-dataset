@@ -2,136 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-shifter-gfx11 es una compilacion de checkpoints cuantizados en EXL3 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario off-engineering y optimizada para el runtime pure-Vulkan shifter-gfx11 (fork de busterwood/shifter-780m). El objetivo no es otro que ejecutar un modelo MoE de 35.000 millones de parametros en APUs AMD RDNA3/3.5 con 24-32 GB de memoria unificada, donde la limitacion real es el ancho de banda de memoria compartida, no la velocidad de computo de la GPU.
+Qwen4-35B-A3B-shifter-gfx11 es una compilación cuantizada en EXL3 del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario off-engineering. Se trata de una arquitectura MoE (Mixture of Experts) de la familia Qwen4 con etiquetas que indican un enfoque "agentic" (agentes de código y tool-calling) y una orientación explícita a hardware AMD con gráficos integrados RDNA3/RDNA3.5 (gfx11), en particular Ryzen AI 9 HX 370 (Radeon 890M, gfx1150) y Ryzen AI Max+ 395 (Radeon 8060S, gfx1151).
 
-El checkpoint principal es Q2-PRO, con un presupuesto medio de 2,0-3,0 bits por peso (2,50 bpw de media en expertos, 12,72 GiB residentes en el motor), que permite 4 slots de 192K tokens en 32 GB o 4 slots de 128K con un tope simulado de 17,5 GiB. El autor documenta cifras verificadas en un Ryzen AI 9 HX 370 con Radeon 890M a 35 W: 62,9 tok/s en decodificacion de un slot, 1.067 tok/s de prefill en frio, y 77,33 % en MMLU-300 junto a 97,0 % en GSM8K-100.
+El checkpoint empaquetado en `q2pro-2bpw/` aplica cuantización Q2-PRO de 2,0 bpw con tasas por capa sensibles (12 capas a 3,0 bpw, 16 a 2,5 bpw, 12 a 2,0 bpw; media de expertos 2,50 bpw) e incluye overlays propios (tablas LUT3-G64, routers destilados top-6 y un proyector de visión en GGUF BF16). Su tamaño residente es de 12,88 GiB en safetensors y ~12,72 GiB en memoria del motor, lo que permite ejecutar un modelo MoE de la clase 35B-A3B en APUs con 24-32 GB de memoria unificada.
 
-La relevancia immediata reside en el hardware asequible: estos checkpoints no cargan en llama.cpp estandar (no son GGUF) ni ExLlamaV3 aprovecha la ruta LUT3/router/KV-Q4 del fork, por lo que el modelo solo es util en ese runtime especifico. El resto de tags (agentic, tool calling, vision via mmproj) indican el foco en agentes de codigo locales sobre GPU integrada.
+Es relevante porque demuestra que es viable servir un MoE grande con contexto largo (ventanas de hasta 260K por slot en 32 GB) en GPUs integradas de consumo, con decodificación especulativa mediante una capa MTP re-destilada y ~65 tok/s de decodificación en solitario (HX 370 a 35 W). No obstante, la propia model card advierte de que la evidencia de calidad es limitada (MMLU-300, GSM8K-100 y una prueba agéntica de 22 casos) y de que el runtime estándar `llama.cpp` no puede cargar este checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe), formato EXL3 con overlay |
-| Parametros totales | 35B (segun nombre del repositorio y base Qwen4-35B-A3B; no verificado) |
-| Parametros activos | 3B (segun sufijo A3B del nombre; no verificado) |
-| Longitud de contexto | Hasta 256K por slot (verificado en 32 GB; 260K en pruebas de aguja); 4 x 192K en 32 GB; 4 x 128K en 24 GB simulado |
-| Tipos de cuantizacion | EXL3: Q2-PRO (top-12 capas 3,0 bpw, mid-16 2,5 bpw, bottom-12 2,0 bpw; expertos 2,50 bpw media, dense/attention/shared 7 bpw, head 4, MTP 3, vision 6, embedding 6). Legacy: hybrid 3,0/2,5 bpw (28x3,0 + 12x2,5) |
-| Idiomas soportados | Ingles (en), espanol (es) segun la model card |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | Safetensors (.safetensors) + binarios overlay (lut3g64-v2.bin, e5_routers_top6_z8.bin) + mmproj GGUF (mmproj-Qwen4-35B-A3B-BF16.gguf) |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Tamano total del repo | 30,8 GB |
-| Checkpoint principal (q2pro-2bpw) | 12,88 GiB safetensors (12,54 GiB shards + 0,34 GiB MTP); 12,72 GiB residentes |
-| Checkpoint legacy (raiz) | 14,03 GiB residentes |
-| Shards principales | model-00001-of-00002.safetensors (8.519.397.251 B), model-00002-of-00002.safetensors (4.944.104.007 B), mtp3.safetensors (365.765.744 B) |
-| Overlay LUT3 | lut3g64-v2.bin (557 MiB) |
-| Overlay routers | e5_routers_top6_z8.bin (40 MiB) |
-| Descargas / likes | 1.458 descargas, 0 likes |
-| Fecha de creacion | 22 de diciembre de 2026 |
+| Arquitectura | Transformer MoE (Qwen4 MoE; 40 capas, hidden 2048, 16 cabezas de atención / 2 KV, head dim 256, 256 expertos con top-8, experto compartido de 512, vocab 248.320, 1 capa MTP) |
+| Parametros totales | No disponible (el identificador indica 35B-A3B; el recuento de parámetros está sin verificar) |
+| Parametros activos | No disponible (etiqueta A3B sugiere ~3B activos, sin confirmar en la información proporcionada) |
+| Longitud de contexto | Hasta 260K por slot en perfiles de 32 GB; múltiples slots (4×192K en 32 GB, 4×128K en presupuesto de 24 GB) |
+| Tipos de cuantizacion | EXL3 Q2-PRO (2,0/2,5/3,0 bpw por capa; expertos 2,50 bpw de media; densos/compartidos 7 bpw; cabeza 4 bpw; MTP 3 bpw; visión 6 bpw; embedding 6 bpw); KV/QSA paged en Q4 |
+| Idiomas soportados | Inglés (en) y español (es) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (12,88 GiB, incluido 0,34 GiB de MTP) y GGUF (proyector de visión `mmproj-Qwen4-35B-A3B-BF16.gguf` de 861 MiB); etiquetas adicionales exl3 y quantized |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) de 35B parametros totales con 3B activos por token (inferido del identificador; no hay model card detallada de Qwen4-35B-A3B en la informacion proporcionada). La cuantizacion aplica EXL3 sobre el maestro BF16 con tasas sensibles por capa: las 12 capas superiores de mayor sensibilidad se mantienen a 3,0 bpw, las 16 intermedias a 2,5 bpw y las 12 inferiores a 2,0 bpw, mientras que atencion, expertos compartidos y capas densas permanecen a 7 bpw.
+El modelo base es un MoE de la familia Qwen4 con 40 capas, dimensión oculta 2048, 16 cabezas de atención con solo 2 cabezas KV (atención con compartición de KV, head dim 256), 256 expertos con enrutamiento top-8 y un experto compartido de tamaño 512. El vocabulario es de 248.320 tokens y se incluye una capa MTP (multi-token prediction) para decodificación especulativa. Aunque el nombre del repositorio sugiere "35B-A3B" (presumiblemente 35 mil millones de parámetros totales y ~3B activos), la información proporcionada no detalla el número exacto de parámetros, ni el volumen de tokens de entrenamiento, ni la composición del dataset, ni si hubo ajuste por RLHF/DPO en el modelo base.
 
-Sobre esa base se anaden dos overlays: lut3g64-v2.bin (copias densas en LUT3-G64 para decodificacion) y e5_routers_top6_z8.bin (routers destilados top-6 que preservan la masa original top-8). El checkpoint MTP (mtp3-q2pro-ft) es una re-destilacion en warm-start de 17 tensores F16/BF16 contra los hidden states generados por el motor real de HX 370, manteniendo verificacion exacta en decodificacion especulativa.
-
-El runtime shifter-gfx11 aporta rutas especificas: KV/QSA paginado disperso en Q4 (7.040 B por token, 256K ~ 1,72 GiB), tope de pool QSA top-128, ruta ascendente HC en INT4, vision INT8 bajo demanda, reutilizacion de prefijos y sesiones por bloque, guardia en vivo de heap/host y batching continuo multi-slot con maximo 4 slots activos. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO sobre el modelo base.
+La contribución propia de off-engineering es una cuantización EXL3 denominada Q2-PRO con tasas sensibles por capa: 12 capas a 3,0 bpw, 16 a 2,5 bpw y 12 a 2,0 bpw, con expertos densos y compartidos a 7 bpw para preservar precisión. Se incluyen overlays que forman parte del motor de ejecución: `lut3g64-v2.bin` (557 MiB, copias densas para decodificación), `e5_routers_top6_z8.bin` (40 MiB, routers destilados a top-6 preservando la masa original top-8) y un proyector de visión BF16 en GGUF. El drafter especulativo es `mtp3-q2pro-ft`, re-destilado frente a los estados ocultos de Q2-PRO, con verificación especulativa exacta. El runtime soporta KV/QSA en Q4 paginado (7.040 B/token; 256K ≈ 1,72 GiB), ventana top-K opcional con selección bit-exacta (`QWEN4_QSA_WINDOW=1`), caché y reutilización de prefijos por bloques, y batch continuo multislot con hasta 4 slots activos.
 
 ## Capacidades
 
-- Generacion de texto en ingles y espanol (unico par de idiomas declarado en la model card).
-- Razonamiento y matematicas: 97,0 % en GSM8K-100 y 77,33 % en MMLU-300 en la configuracion Q2-PRO.
-- Soporte de tool calling y function calling: 45/45 casos de formato y malformidad a 16K, y 22/22 en suite agentica; probado con tool XML sin procesar, con una derivacion de etiqueta documentada a 260K.
-- Agentes multi-paso: suite agentica de 22 casos superada al 100 %; foco declarado en agentes locales de codigo y tool-calling.
-- Decodificacion especulativa con MTP3 (mtp3-q2pro-ft) con verificacion exacta; verificacion multi-slot medida a 100 % de aceptacion condicional.
-- Ventana de contexto larga: 7/7 needles con multi-hop a 32K, 64K, 98K, 130K y 260K.
-- Capacidad de vision: el repositorio incluye mmproj-Qwen4-35B-A3B-BF16.gguf (vision a 6 bpw en el cuantizado, INT8 bajo demanda en runtime).
-- Multi-sesion y reutilizacion de cache: aislamiento de cache 2/2 y aislamiento concurrente 2/2; perfiles simultaneos de 4 x 192K en 32 GB.
-- No consta thinking mode explicito ni capacidades de audio en la informacion proporcionada.
+- Generación de texto en inglés y español, con especial énfasis declarado en decodificación de código y prosa (se miden velocidades separadas para código, prosa y copia).
+- Tool calling / function calling, validado en la prueba agéntica de 22 casos con 22/22 de éxito.
+- Razonamiento multi-paso y flujos agénticos, con pruebas específicas de formato y llamadas a herramientas en contexto largo.
+- Capacidades multimodales vía un proyector de visión BF16 (`mmproj`) con cuantización INT8 bajo demanda; los tags del repositorio incluyen una capa de visión pero no se detallan tareas concretas de visión.
+- Contexto largo con recuperación tipo needle-in-a-haystack (7/7 needles y multi-hop) verificado a 32K, 64K, 98K, 130K y 260K.
+- Decodificación especulativa con una capa MTP re-destilada (`mtp3-q2pro-ft`), con tasas declaradas superiores a 100 tok/s en verificación especulativa de múltiples slots bajo condiciones de aceptación del 100 %.
+- Comparación de estimación de consumo nooce el razonamiento extendido o "thinking mode": no disponible.
 
 ## Casos de uso
 
-- Agente de codigo local en portatil con APU AMD: el checkpoint Q2-PRO ocupa 12,72 GiB residentes y cabe en 32 GB de memoria unificada, permitiendo un bucle de tool-calling con 192K de contexto por slot, adecuado para edicion asistida en un Ryzen AI 9 HX 370 a 35 W sin GPU dedicada.
-- Tool calling en pipelines de automatizacion: la suite de 45/45 en formatos y 22/22 agentica valida el modelo para orquestar llamadas a funciones (leer archivos, ejecutar comandos, llamar APIs) desde un runtime Vulkan local.
-- Razonamiento matematico y QA supervisado: 82,25 % combinado en MMLU-300 + GSM8K-100 (329/400) en un modelo de 12,72 GiB, suficiente para asistentes tecnicos que necesitan resolver problemas aritmeticos de varios pasos con trazabilidad de formato.
-- Servir varios usuarios concurrentes en una APU: el batching continuo multi-slot (hasta 4 slots) con 4 x 192K en 32 GB o 4 x 128K con cap de 17,5 GiB eleva la decodificacion agregada a 88,7 tok/s, idoneo para un equipo pequeno compartiendo un mismo host.
-- Analisis de documentos largos (hasta 260K tokens verificados en needles): util para revision de contratos, resumen de repositorios o extraccion de informacion de manuales tecnicos con contexto multi-hop.
-- Evaluacion de cuantizaciones extremas en investigacion: Q2-PRO demuestra un esquema de tasas sensibles por capa (3,0/2,5/2,0 bpw) que mantiene paridad de calidad con el legacy 3,0/2,5 bpw a menor huella (12,72 vs 14,03 GiB), util como referencia metodologica.
-- Despliegue en 24 GB simulando 17,5 GiB: los perfiles 1 x 256K y 4 x 128K permiten planificar servidores modestos de memoria antes de disponer de hardware real, ya que el autor no ha validado 16 GB mas alla de una simulacion experimental de 12 GiB con un unico slot de 8K.
+- Agentes de código locales en portátiles con APU: el modelo se ha ajustado para tool-calling y edición de código en equipos con 24-32 GB de memoria unificada (Ryzen AI 9 HX 370, Ryzen AI Max+ 395), donde un modelo 35B-A3B convencional no cabría en VRAM/plataforma.
+- Atención al cliente y asistentes conversacionales en contexto largo: la ventana efectiva de hasta 260K por slot en 32 GB permite mantener sesiones extensas o bases de conocimiento inyectadas en el prompt sin truncar historiales.
+- Procesado de documentos largos y preguntas sobre múltiples documentos: la verificación de needles a 130K y 260K (7/7) indica que recupera información a lo largo de contextos muy extensos, útil para análisis de contratos, informes o registros.
+- Despliegue multiusuario en un solo equipo: el batching continuo con 4 slots (perfiles 4×128K/4×192K) permite atender a varios usuarios/agentes concurrentes en un único APU con budget de 32 GB.
+- Prototipado y evaluación de agentes sin GPU dedicada: el checkpoint y los overlays son autocontenidos, de modo que un investigador puede probar rutas de tool-calling en un equipo AMD sin adquirir una GPU de centro de datos.
+- Copia y reformateo de grandes cantidades de texto: la velocidad de decodificación en modo copia (104,5 tok/s en HX 370 y 187,7 tok/s en Strix Halo) lo hace viable para tareas de transformación y transcripción estructural de documentos largos.
+- Servir contexto extremo en 1×256K sobre 24 GB simulados (17,5 GiB de presupuesto): útil cuando el requisito es mantener una única sesión de más de 250K tokens con memoria ajustada.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en Ryzen AI 9 HX 370 / Radeon 890M (gfx1150), 32 GB, 35 W, con Q2-PRO + mtp3-q2pro-ft:
+Benchmarks declarados en la model card (evaluaciones reducidas: MMLU-300, GSM8K-100 y prueba agéntica de 22 casos). El autor advierte de que "la evidencia de calidad es pequeña" y que se trata de paridad dentro del ruido, no de una afirmación amplia de rendimiento.
 
 | Metrica | Resultado |
-|---|---|
-| Decodificacion 1 slot (codigo / prosa / copia) | 62,9 / 54,8 / 104,8 tok/s |
-| Prefill en frio (4K / 16K / 32K) | 986 / 1.067 / 1.065 tok/s |
-| Decodificacion agregada multislot (B=2/3/4) | 63,8 / 78,6 / 88,7 tok/s |
-| Verificacion especulativa multislot (100 % aceptacion) | 104,0 / 109,6 / 112,4 tok/s (B2K2 / B2K3 / B4K1; condicional) |
-| MMLU-300 | 77,33 % (232/300) |
-| GSM8K-100 | 97,0 % (97/100) |
-| Combinado MMLU+GSM8K | 82,25 % (329/400) |
-| Suite agentica | 22/22 |
-| Agujas de contexto largo | 7/7 needles + multi-hop a 32K, 64K, 98K, 130K, 260K |
-| Formatos / malformidad a 16K | 45/45 (9 casos x 5 profundidades) |
-| Sesion profunda / cache / concurrencia | 5/5 checkpoints, aislamiento de cache 2/2, aislamiento concurrente 2/2 |
+|---|---:|
+| MMLU (300 preguntas) | 77,33 % (232/300) |
+| GSM8K (100 preguntas) | 97,0 % (97/100) |
+| Conjunto combinado | 82,25 % (329/400) |
+| Agéntica (smoke, 22 casos) | 22/22 |
+| Long context (needles + multi-hop) | 7/7 a 32K, 64K, 98K, 130K y 260K |
+| Formatos / malformaciones a 16K | 45/45 (9 casos × 5 profundidades) |
+| Sesiones profundas / caché / concurrencia | 5/5 puntos de control, 2/2 aislamiento de caché, 2/2 aislamiento concurrente |
 
-Checkpoint legacy qwen4-e1-smooth12 (raiz, 14,03 GiB residentes):
+Rendimiento de decodificación y prefill declarados en hardware AMD:
 
-| Metrica | Resultado |
-|---|---|
-| Decodificacion 1 slot (codigo / prosa / copia) | 63,8 / 56,3 / 107,8 tok/s |
-| Prefill en frio (4K / 16K / 32K) | 960 / 1.060 / 1.059 tok/s |
-| MMLU-300 | 78,0 % (234/300) |
-| GSM8K-100 | 96,0 % (96/100) |
+| Metrica | HX 370 / Radeon 890M (32 GB, 35 W) | Strix Halo (gfx1151, 26 GiB budget, 80 W) |
+|---|---:|---:|
+| Decode single-slot (código / prosa / copia) | 64,6 / 55,3 / 104,5 tok/s | 117,6 / 99,5 / 187,7 tok/s |
+| Prefill en frío 4K / 16K / 32K | 975 / 1.062 / 1.061 tok/s | 2.241 / 2.412 / 2.413 tok/s |
+| Decode agregado multislot B=2 / 3 / 4 | 63,7 / 79,6 / 90,2 tok/s | no disponible |
+| Verificación especulativa multislot (@100 % aceptación) | 101,9 / 108,3 / 110,9 tok/s (B2K2, B2K3, B4K1) | no disponible |
+| Memoria residente del motor / arenas / KV+QSA a 256K | 12,72 GiB / 11,07 GiB / 1,72 GiB | no disponible |
 
-Caveat del autor: la evidencia de calidad es una muestra pequena (300 preguntas MMLU, 100 de GSM8K, masa agentica de 22 casos); los intervalos de confianza al 95 % se solapan con shifter-780m original y con llama.cpp. No se han publicado resultados de benchmarks de Qwen4-35B-A3B original en la informacion proporcionada.
+No hay resultados comparativos con otros modelos publicados en la información disponible. No se han proporcionado tampoco medidas de HumanEval u otros benchmarks de código.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: 12,72 GiB residentes para Q2-PRO; 14,03 GiB para el legacy; 1,72 GiB adicionales de KV+QSA a 256K; heap device-local de 20,67 GiB en los tests de 32 GB.
-- GPU objetivo: APUs AMD RDNA3/RDNA3.5 con memoria unificada de 24-32 GB. Verificado en Radeon 890M (gfx1150).
-- Pendiente de validar por el autor: Radeon 780M (gfx1103), Strix Halo / 8060S (gfx1151), hardware real de 24 GB y 16 GB.
-- 16 GB: solo simulacion experimental con tope de 12 GiB, chunk=512 y un unico slot de 8K; el autor indica que 24 GB es el suelo practico.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles en la informacion proporcionada; el checkpoint no es compatible con llama.cpp estandar ni aprovechable por ExLlamaV3, por lo que el unico runtime documentado es shifter-gfx11.
-- Opciones de despliegue: shifter-gfx11 (fork pure-Vulkan de busterwood/shifter-780m) es el unico runtime compatible documentado. No se indica soporte en vLLM, TGI, Ollama ni llama.cpp.
-- Latencia y throughput: 62,9 tok/s de decodificacion para un slot en codigo (HX 370 a 35 W); 986-1.067 tok/s de prefill en frio entre 4K y 32K; 63,8-88,7 tok/s agregados con 2-4 slots.
+- VRAM/memoria: checkpoint de 12,88 GiB en safetensors; ~12,72 GiB residentes del motor; arenas 11,07 GiB; KV+QSA a 256K añade ~1,72 GiB. Presupuesto práctico de 24 GB de memoria unificada como mínimo; 16 GB es experimental (simulación de límite de 12 GiB, `chunk=512`, 1 slot de 8K).
+- GPU/APU verificadas: Ryzen AI 9 HX 370 / Radeon 890M (gfx1150), 32 GB, 35 W; Ryzen AI Max+ 395 / Radeon 8060S (gfx1151), presupuesto cgroup de 26 GiB (equivalente a 32 GB), 80 W. Pendientes de verificar: Radeon 780M (gfx1103) y hardware real de 24 GB y 16 GB.
+- En GPU de consumo: el objetivo son APUs AMD RDNA3/RDNA3.5 con 24-32 GB de memoria unificada; no se reportan pruebas en NVIDIA (RTX 4090, A100, H100) ni en tarjetas AMD discretas.
+- Opciones de despliegue: motor/fork `shifter-gfx11` (fork puro-Vulkan de `busterwood/shifter-780m`); el runtime estándar `llama.cpp` no puede cargar este checkpoint; ExLlamaV3 no utiliza las rutas LUT3/router/KV-Q4 del fork.
+- Latencia y throughput: ver tabla de benchmarks (decodificación hasta 64,6 tok/s en HX 370 y 117,6 tok/s en Strix Halo con un slot; prefill de ~1.061 tok/s y ~2.413 tok/s respectivamente a 32K; multi-slot agregado hasta 90,2 tok/s en HX 370).
+- Perfiles de memoria declarados: 32 GB → 4×192K (768K tokens), 1×256K, 2×128K, 4×64K/70K, 4×128K; 24 GB (límite simulado 17,5 GiB) → 4×128K (512K tokens), 1×256K, 2×128K, 1×128K, 2×64K; 16 GB experimental → 1×8K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-shifter-gfx11 (Q2-PRO) | 35B totales / 3B activos (no verificado) | Hasta 256K por slot; 4 x 192K en 32 GB | MMLU-300 77,33 %; GSM8K-100 97,0 %; 62,9 tok/s single-slot en 890M | Apache 2.0 | Hugging Face, EXL3, requiere shifter-gfx11 |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos (no verificado) | No disponible | No disponible | Apache 2.0 | Hugging Face, pesos BF16 |
-| busterwood/shifter-780m (runtime/base) | No aplica (es el runtime base) | No disponible | Paridad de calidad dentro del ruido con Q2-PRO | No disponible | GitHub |
-| llama.cpp (runtime generico) | No aplica | No disponible | No soporta este checkpoint (no es GGUF) | No disponible | GitHub |
+No se han proporcionado resultados de comparación ni referencias a modelos alternativos con los que contrastar este checkpoint.
 
-No hay modelos comparables adicionales en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento (MMLU / GSM8K) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-shifter-gfx11 (este) | No disponible (etiqueta 35B-A3B) | hasta 260K por slot; 4×192K en 32 GB | 77,33 % / 97,0 % (evaluaciones reducidas) | Apache 2.0 | Hugging Face (1558 descargas), 30,8 GB de repositorio |
+| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | No disponible en la información proporcionada | No indicada en la información disponible | Hugging Face (referenciado como `base_model`) |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime: shifter-gfx11 es un fork pure-Vulkan; llama.cpp estandar no puede cargar el checkpoint (no es GGUF) y ExLlamaV3 no usa las rutas LUT3, router ni KV-Q4 del fork. No hay fallback documentado.
-- Tamano real no verificado: el recuento de parametros de Hugging Face esta sin verificar y no debe inferirse el tamano de pesos ni la VRAM a partir de el; las cifras de 35B/3B provienen del identificador y del nombre del modelo base.
-- Evidencia de calidad limitada: 300 preguntas MMLU, 100 de GSM8K, 22 casos agenticos y suites de contexto/formato/sesion; los IC al 95 % solapan con el baseline legacy y con llama.cpp segun el propio autor.
-- Cobertura de hardware incompleta: solo validado en Radeon 890M (gfx1150). Radeon 780M (gfx1103), Strix Halo (gfx1151), 24 GB reales y 16 GB no estan validados; 16 GB es solo simulacion con 12 GiB, chunk=512 y un slot de 8K.
-- Deriva de formato: el autor documenta una derivacion de etiqueta en tool XML sin procesar a 260K en el slot completo; en 16K el pasa 45/45.
-- Riesgo de alucinacion y sesgos: no hay informacion sobre sesgos, filtros de seguridad ni evaluacion de alucinaciones en la model card.
-- Idiomas: solo ingles y espanol declarados; no se documenta rendimiento en catalan, gallego, euskera u otros idiomas.
-- Licencia Apache 2.0 heredada del modelo base; no se anaden restricciones adicionales en la model card, pero el uso comercial depende tambien de las condiciones del modelo Qwen4-35B-A3B original.
-- Validez temporal: el repositorio se creo el 22 de diciembre de 2026 y se actualizo el 24; el modelo base Qwen4-35B-A3B es reciente y su documentacion completa no aparece en la informacion proporcionada.
+- Evidencia de calidad limitada: MMLU-300, GSM8K-100 y una prueba agéntica de 22 casos; los propios autores indican que la paridad es "dentro del ruido" y no debe interpretarse como un rendimiento general.
+- Cuantización agresiva: 2,50 bpw de media en expertos (algunas capas a 2,0 bpw) introducen degradación no cuantificada en tareas fuera de las evaluaciones realizadas; el router destilado a top-6 (en lugar de top-8) puede alterar el comportamiento en dominios no probados.
+- Dependencia dura del runtime: `llama.cpp` estándar no puede cargar el checkpoint y ExLlamaV3 no aprovecha las rutas LUT3/router/KV-Q4; el despliegue exige el fork `shifter-gfx11`.
+- Hardware real no verificado: los resultados en Radeon 780M (`gfx1103`), 24 GB y 16 GB proceden de simulaciones de límite de memoria; el caso de 16 GB es experimental con un único slot de 8K.
+- Contexto y longitud de sesión variables: el máximo de 260K por slot solo es viable en perfiles de 32 GB; con 24 GB y 4 slots el máximo baja a 128K por slot, y la concurrencia degrada el contexto disponible.
+- Idiomas: solo inglés y español están declarados; el soporte multilingüe más allá de esos dos no está documentado.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinación en la información proporcionada; el carácter agéntico (tool-calling) hace recomendable validar salidas estructuradas antes de ejecutar acciones en producción.
+- Formato de herramientas: la model card declara un caso de deriva en una etiqueta XML de herramientas en slots completos de 260K, documentado en `evals/README.md`.
+- Licencia: Apache 2.0, sin restricciones adicionales documentadas en la información disponible, aunque debe confirmarse la licencia del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/off-engineering/Qwen4-35B-A3B-shifter-gfx11
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime shifter-gfx11: https://github.com/noguerol/shifter-gfx11
-- Runtime base shifter-780m: https://github.com/busterwood/shifter-780m
-- Benchmarks del runtime: https://github.com/noguerol/shifter-gfx11/blob/main/docs/BENCHMARKS.md
+- Repositorio del motor: https://github.com/noguerol/shifter-gfx11
+- Fork original: https://github.com/busterwood/shifter-780m
+- Benchmarks metodología: https://github.com/noguerol/shifter-gfx11/blob/main/docs/BENCHMARKS.md
 - Evaluaciones: https://huggingface.co/off-engineering/Qwen4-35B-A3B-shifter-gfx11/blob/main/evals/README.md
-- Banner del repositorio: https://huggingface.co/off-engineering/Qwen4-35B-A3B-shifter-gfx11/resolve/main/off-shifter-gfx11-banner-1200.png
+- Banner: https://huggingface.co/off-engineering/Qwen4-35B-A3B-shifter-gfx11/resolve/main/off-shifter-gfx11-banner-1200.png

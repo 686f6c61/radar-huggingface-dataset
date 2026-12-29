@@ -2,86 +2,91 @@
 
 ## Resumen
 
-`tysirai/ViT-L-IN21k` es un modelo de extracción de características visuales publicado por TysirAI en Hugging Face, empaquetado como modelo "hosted" bajo la librería `tysirai` con la tarea declarada `medical/retina/embedding`. No es un modelo entrenado desde cero: es un envoltorio (wrapper) sobre el checkpoint supervisado de Vision Transformer ViT-L/16 de `timm` (`vit_large_patch16_224.augreg_in21k_ft_in1k`), entrenado con AugReg sobre ImageNet-21k y afinado después en ImageNet-1k, al que se le ha eliminado la cabeza clasificadora para exponer únicamente el vector de características de 1.024 dimensiones (token de clase tras la última normalización).
+ViT-L-IN21k es un modelo de extracción de características visuales publicado por TysirAI dentro de su plataforma de modelos "hosted". Se trata de un Vision Transformer grande (ViT-L/16, parches de 16x16) con 1.024 dimensiones de embedding, derivado del checkpoint AugReg de timm entrenado primero en ImageNet-21k y luego ajustado en ImageNet-1k. En esta versión se elimina la cabeza clasificadora de ImageNet y se expone directamente el token de clase tras la última normalización como vector de características.
 
-Su relevancia es metodológica: el autor lo presenta explícitamente como línea base ("baseline") que no ha visto ninguna imagen de retina, pensada para medir cuánto aporta el preentrenamiento específico en retina de otros encoders del mismo catálogo. La inferencia se realiza cargando los pesos externos desde el repositorio de `timm` en el commit `0930ab3308b84cb2ae091a4a80703c459412a4c7`, sin copiar los pesos al repositorio propio (tamaño del repo: 0,0 GB).
+El modelo está etiquetado para la tarea `medical/retina/embedding`, pero su propósito real dentro del catálogo de TysirAI es servir como línea base (baseline) para encoders de retina: es un ViT que nunca ha visto imágenes de retina, por lo que permite medir cuánto aporta el preentrenamiento específico de retina de otros encoders comparándolo con este. Es relevante para desarrolladores que necesitan un extractor de features genérico, reproducible y con licencia permisiva para construir pipelines de búsqueda, clustering o clasificación de imágenes médicas por transferencia.
+
+La ficha técnica es breve: el repositorio pesa 0,0 GB porque no copia los pesos, sino que referencia el checkpoint de timm en un commit concreto. La licencia es Apache-2.0 para código y pesos, con la salvedad de que los datos de entrenamiento (ImageNet) quedan sujetos a sus términos de acceso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-L/16, patch 16, resolución 224) |
-| Parametros totales | no disponible (el checkpoint de referencia ViT-L/16 de timm ronda los 300 M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Vision Transformer (ViT-L/16, parches 16x16) |
+| Parametros totales | no disponible (el checkpoint de referencia ViT-L/16 de timm ronda los 300 M, dato no confirmado en la ficha) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen, sin ventana de texto) |
+| Longitud de contexto | no disponible (modelo de imagen; la model card no indica resolución de entrada) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento sujetos a los terminos de acceso de ImageNet |
-| Formato de pesos | safetensors (referenciados externamente desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k`) |
+| Idiomas soportados | no aplica / no disponible |
+| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: ImageNet terms of access |
+| Formato de pesos | safetensors (referenciado externamente; el repo no los copia) |
+
+Interfaz declarada: entrada `images` de tipo `image`; salida `features` con forma `Tensor(B, F)`, donde F = 1.024.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Vision Transformer grande con parches de 16x16 y resolución de entrada de 224x224 (ViT-L/16). La arquitectura sigue el diseño original de ViT: división de la imagen en parches, proyección lineal, encoder de transformer con atención completa y token de clase `[CLS]` como agregador global. En esta ficha se elimina la cabeza de clasificación de ImageNet y se devuelve el token de clase tras la última capa de normalización, un tensor de forma `(B, 1024)`.
+El modelo es un ViT-L/16 supervisado procedente del ecosistema timm, concretamente el checkpoint `vit_large_patch16_224.augreg_in21k_ft_in1k`. La arquitectura sigue el diseño estándar de Vision Transformer: división de la imagen en parches de 16x16, proyección lineal, codificación posicional y pila de bloques de atención multicabeza. El entrenamiento siguió el esquema AugReg descrito por Steiner et al. (TMLR 2022): preentrenamiento en ImageNet-21k con aumento de datos y regularización agresivas, seguido de ajuste fino en ImageNet-1k. En esta versión se descarta la cabeza de clasificación y se devuelve el token de clase tras la última capa de normalización, con 1.024 dimensiones.
 
-El entrenamiento corresponde al pipeline de AugReg descrito por Steiner et al. ("How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022): preentrenamiento supervisado en ImageNet-21k con aumentos de datos y regularización, seguido de ajuste fino en ImageNet-1k. No hay información sobre RLHF, DPO ni entrenamiento adicional en imágenes de retina. La fidelidad declarada frente al checkpoint original de `timm` (con `pretrained=True` y la misma transformación) es de 0,0e+00 sobre 8 imágenes sintéticas de 256x320, con tolerancias de comparación `atol=0.001` y `rtol=0` para la salida `features`.
+No hay RLHF, DPO ni entrenamiento específico de retina. La model card indica una fidelidad numérica respecto al checkpoint original de timm: sobre 8 imágenes sintéticas de 256x320, las features coinciden con el original (cargando el mismo fichero con `pretrained=True` y la misma transformación) dentro de 0.0e+00, con tolerancias declaradas de atol 0.001 y rtol 0 en el conjunto de fidelidad.
 
 ## Capacidades
 
-- Extracción de embeddings visuales de 1.024 dimensiones por imagen (token de clase tras la última normalización).
-- Procesamiento de imágenes naturales en color, con la transformación estándar de ViT-L/16 a 224x224.
-- Uso como backbone congelado para tareas descendentes: clasificación, recuperación por similitud, clustering y búsqueda de imágenes.
-- Interfaz mínima: entrada `images` de tipo imagen, salida `features` de tipo `Tensor(B, F)`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No incluye cabeza de clasificación ni etiquetas de salida: solo características.
-- Carga mediante `tysirai.load("hf://tysirai/ViT-L-IN21k@v1")`.
+- Extracción de embeddings de imagen: devuelve un vector de 1.024 dimensiones por imagen (token de clase tras la normalización final).
+- Representación genérica de imágenes naturales aprendida sobre ImageNet-21k + ImageNet-1k.
+- Uso como encoder congelado para transferencia: clasificación lineal, búsqueda por similitud, clustering o detección de anomalías sobre características precalculadas.
+- Línea base de comparación contra encoders preentrenados en retina (su función declarada dentro del catálogo TysirAI).
+- No incluye cabeza de clasificación, por lo que no produce etiquetas directamente.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Línea base en investigación de retina: el modelo permite cuantificar el delta de rendimiento que aportan encoders preentrenados específicamente en imágenes de fondo de ojo, al no haber visto nunca una imagen de retina.
-- Recuperación de imágenes por similitud: los embeddings de 1.024 dimensiones sirven para construir índices vectoriales (FAISS, Milvus) y buscar imágenes visualmente parecidas en un corpus, por ejemplo para duplicados o curaduría de datasets.
-- Clustering no supervisado de imágenes: agrupar un conjunto de imágenes naturales o clínicas por similitud de características antes de etiquetarlas manualmente.
-- Extracción de características para clasificadores lineales: entrenar una regresión logística o un MLP ligero sobre los embeddings congelados para tareas de clasificación con pocas etiquetas.
-- Evaluación de pipelines de embeddings: servir como referencia reproducible (fidelidad 0,0e+00 frente a `timm`) para validar que una infraestructura de extracción de características produce salidas correctas.
-- Detección de deriva o calidad de datos: comparar la distribución de embeddings de un lote nuevo frente a la de referencia para detectar imágenes fuera de dominio.
-- Prototipado rápido de búsqueda visual: integrar el modelo en una demo que indexe un catálogo de imágenes y devuelva los vecinos más cercanos en tiempo de consulta.
+- Línea base para evaluar preentrenamiento en retina: extraer features con este ViT y compararlas frente a encoders específicos de retina para cuantificar la ganancia del dominio médico en tareas de clasificación o recuperación.
+- Búsqueda de imágenes por similitud: indexar un corpus de imágenes con los embeddings de 1.024 dimensiones y construir un motor de recuperación vectorial (FAISS, Milvus) usando distancia coseno.
+- Clasificación por transferencia con pocas etiquetas: entrenar un clasificador lineal o una regresión logística sobre los embeddings extraídos para tareas de imagen natural o médica con dataset pequeño.
+- Clustering y exploración de datasets: agrupar imágenes no etiquetadas para detectar duplicados, subconjuntos o anomalías antes de entrenar otros modelos.
+- Detección de anomalías visuales: comparar la distancia de un embedding nuevo a la distribución de referencia para señalar imágenes fuera de distribución.
+- Prototipado rápido de pipelines de visión: sustituir el encoder en una canalización de extracción de características sin reentrenar, usando la API `tysirai.load("hf://tysirai/ViT-L-IN21k@v1")`.
+- Verificación de fidelidad y reproducibilidad: usar el conjunto `fidelity` declarado para comprobar que la integración reproduce el checkpoint original de timm.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la fidelidad numérica frente al checkpoint original de `timm` (diferencia 0,0e+00 sobre 8 imágenes sintéticas de 256x320, con `atol=0.001` y `rtol=0`).
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo reporta una comparación de fidelidad numérica frente al checkpoint de timm (coincidencia dentro de 0.0e+00 en 8 imágenes sintéticas de 256x320), no métricas de precisión en tareas aguas abajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Para un ViT-L/16 en fp32 se puede esperar del orden de 1,2 GB de pesos más activaciones; en fp16/bf16 aproximadamente la mitad. Estas cifras son estimaciones generales de la arquitectura, no datos publicados por el autor.
-- GPU recomendadas: no disponible. Por tamaño, el modelo es apto para GPU de consumo con al menos 4-8 GB de VRAM en precisión reducida, y para A100/H100 en despliegues por lotes.
-- Cabe en GPU de consumo: previsiblemente sí (gama RTX 3060 en adelante), aunque el dato no está confirmado en la información disponible.
-- Opciones de despliegue: la interfaz documentada es la librería `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k@v1")`). Al cargar pesos externos de `timm`, también sería posible usar `timm` directamente con `vit_large_patch16_224.augreg_in21k_ft_in1k` y descartar la cabeza; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de visión).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible en la ficha; para un ViT-L/16 de referencia se sitúa en el orden de 4-8 GB en fp32 con lotes pequeños, pero es una estimación no confirmada por el autor.
+- GPU recomendadas: no disponibles.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: la única ruta documentada es la librería `tysirai` con carga desde `hf://tysirai/ViT-L-IN21k@v1`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (modelos de imagen, fuera de esos motores).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/ViT-L-IN21k | no disponible (ViT-L/16) | imagen 224x224, salida 1.024 dims | sin benchmarks publicados; fidelidad 0,0e+00 frente a timm | Apache-2.0 | Hugging Face (wrapper sobre timm) |
-| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | no disponible (ViT-L/16) | imagen 224x224, clasificación ImageNet-1k | checkpoint original de referencia | Apache-2.0 | Hugging Face (timm) |
-| Otros encoders de retina del catálogo TysirAI | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Modelo | Parámetros | Contexto / salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tysirai/ViT-L-IN21k | no disponible (ViT-L/16 de timm) | embedding de 1.024 dims | Apache-2.0 | HF (referencia al checkpoint de timm) |
+| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | ViT-L/16 | embedding de 1.024 dims + cabeza ImageNet-1k | Apache-2.0 | HF (pesos completos) |
+| Encoders preentrenados en retina del catálogo TysirAI | no disponible | no disponible | no disponible | HF |
 
-La comparación directa más relevante es con el checkpoint original de `timm`: este modelo es funcionalmente idéntico salvo por la eliminación de la cabeza clasificadora y la exposición del token de clase como vector de características.
+La diferencia principal frente al checkpoint original de timm es que aquí se elimina la cabeza de clasificación y se expone solo el vector de características, y que los pesos se referencian en un commit concreto en lugar de copiarse al repositorio.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación; el autor indica explícitamente que no es apto para diagnóstico.
-- Sesgos conocidos: no disponible. Al estar entrenado en ImageNet-21k/1k (imágenes naturales), hereda los sesgos de dominio de ese dataset y no está adaptado a imágenes médicas.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden no ser informativos para dominios muy alejados de ImageNet (por ejemplo, retina), que es precisamente el propósito de esta línea base.
-- Limitaciones de contexto o idioma: no aplica; es un modelo de visión sin entrada de texto.
-- Restricciones de licencia: código y pesos bajo Apache-2.0, pero los datos de entrenamiento están sujetos a los términos de acceso de ImageNet, lo que puede condicionar el uso comercial derivado.
-- Los pesos no se copian en el repositorio: la carga depende de la disponibilidad del repositorio externo de `timm` en el commit `0930ab3308b84cb2ae091a4a80703c459412a4c7`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
-- La salida es un vector de características sin normalización L2 documentada; para búsqueda por similitud conviene normalizar explícitamente.
+- El modelo no ha visto ninguna imagen de retina; su uso en el dominio médico es únicamente como línea base, no como solución entrenada.
+- Restricción explícita de la model card: uso solo para investigación, no para diagnóstico.
+- Los datos de entrenamiento (ImageNet) están sujetos a sus términos de acceso, lo que puede condicionar derivados comerciales.
+- Riesgo de sesgo heredado de ImageNet-21k/1k (sesgos de representación, categorías de objetos occidentales), no documentado por el autor.
+- No se indican resolución de entrada, normalización ni transformaciones obligatorias en la model card (solo se menciona que la fidelidad se comprobó con "la misma transformación" que timm), lo que exige consultar el pipeline de referencia.
+- El repositorio pesa 0,0 GB y depende de pesos externos; un cambio o eliminación del commit referenciado (`0930ab3...`) rompería la carga.
+- No hay datos de benchmarks, latencia, memoria ni cuantizaciones, por lo que la planificación de infraestructura requiere medición propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k
-- Checkpoint original de timm: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
-- Pesos originales (safetensors): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k/resolve/0930ab3308b84cb2ae091a4a80703c459412a4c7/model.safetensors
+- Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k
+- Checkpoint de referencia en timm: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
+- Paper de AugReg: Steiner et al., How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers, TMLR 2022
 - Código original de Vision Transformer: https://github.com/google-research/vision_transformer
-- Paper de referencia: Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022
+- Ejemplos de TysirAI: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/retina/normal.jpg

@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Nemotron-3-Nano-30B-A3B-256Aligned-16GB-GGUF es una cuantización GGUF comunitaria del modelo NVIDIA Nemotron-3-Nano-30B-A3B, publicada por el usuario 7m8ly. El modelo base es un híbrido Mamba-2 con Mixture-of-Experts de 128 expertos y 3,5B parámetros activos, diseñado para inferencia de texto con razonamiento y código. El autor redistribuye una versión Q8_0 de unsloth y la transforma mediante un "zero-padding" dimensional a múltiplos de 256 para que las cuantizaciones de 2 bits de llama.cpp no caigan en el fallback IQ4_NL.
+Nemotron-3-Nano-30B-A3B-256Aligned-16GB-GGUF es una cuantizacion GGUF del modelo NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 de NVIDIA, publicada por el usuario 7m8ly. Se trata de un modelo MoE hibrido Mamba-2 + atención con 128 expertos y aproximadamente 3,5 mil millones de parametros activos sobre un total de en torno a 30-36 mil millones, pensado para ejecutarse en portatiles de 16 GB de RAM con llama.cpp, LM Studio u Ollama. El problema que aborda esta version concreta es que las cuantizaciones 2-bit y 3-bit estandar de llama.cpp no podian reducir el modelo por debajo de unos 16,85 GiB porque las dimensiones internas (embedding 2688, expert FFN 1856, shared FFN 3712) no eran multiplos de 256, provocando que el 96 % de los parametros cayera en el fallback IQ4_NL de 4,5 bits.
 
-El resultado es un GGUF IQ2_XS de 10,68 GiB (11,47 GB) con 2,53 BPW medios, frente a los ~16,85 GiB de las cuantizaciones estándar IQ2_XXS/Q2_K sin alinear. Esto permite ejecutarlo en portátiles con 16 GB de RAM usando llama.cpp, LM Studio u Ollama sin forks personalizados. El modelo está etiquetado para inglés y árabe, y se distribuye con un imatrix multilingüe (árabe, inglés, código y matemáticas) calibrado sobre la arquitectura alineada.
+La solucion del autor es un relleno de ceros (padding) matematicamente exacto sobre los bloques Q8_0 para alinear todas las dimensiones a multiplos de 256, junto con un reescalado exacto de RMSNorm (factor sqrt(2688/2816) ≈ 0,977) que preserva las activaciones antes de cuantizar. Con ello logra variantes entre 8,50 y 11,79 GiB con cero fallbacks a IQ4_NL, acompanadas de una importance matrix multilingue (arabe, ingles, codigo y matematicas) y un script abierto MIT para replicar el proceso.
 
-Es relevante porque demuestra una técnica práctica de cirugía de pesos sobre bloques Q8_0 que evita el fallback silencioso a IQ4_NL en arquitecturas MoE con dimensiones no múltiplos de 256, un problema común en modelos híbridos como los de la familia Nemotron.
+La relevancia es practica: permite desplegar un modelo MoE de escala 30B con 128 expertos en hardware de consumo de 16 GB sin forkear llama.cpp, manteniendo compatibilidad con el ecosistema upstream. El repo fue creado el 26 de diciembre de 2026 y acumula cerca de 5000 descargas y 3 likes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrido Mamba-2 + transformer con MoE de 128 expertos |
-| Parámetros totales | 29,55B (en metadatos del Hub: 29.551.671; 30,306B según el desglose de tensores del autor) |
-| Parámetros activos | 3,5B |
-| Longitud de contexto | no disponible (el autor sugiere usar 4096–16384 en portátiles) |
-| Tipos de cuantización | IQ2_XS (principal), Q2_K (capas iniciales ffn_down_exps), Q4_K (embeddings, SSM Mamba-2, expertos compartidos), Q6_K (proyecciones Q/K/V/O y output.weight), F32 (normas, biases, routers, conv1d) |
-| Idiomas soportados | inglés (en) y árabe (ar) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp, LM Studio, Ollama) |
+| Arquitectura | Hibrida Mamba-2 + atencion, MoE con 128 expertos (transformer/MoE/SSM hibrido) |
+| Parametros totales | 36.281.670.592 segun metadatos del Hub (modelo base etiquetado como 30B; metrica interna de ~30,3B de parametros de expertos) |
+| Parametros activos | ~3,5B activos (indicado en la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF: Dynamic-IQ1_M (avg 2,01 bpw), Dynamic-IQ2_XXS (2,31 bpw), IQ2_XS (2,53 bpw), Dynamic-IQ2_M (2,79 bpw); mezcla por tensor con Q2_K, IQ2_XXS/XS/S, IQ3_XXS, Q4_K, Q6_K; imatrix multilingue |
+| Idiomas soportados | Ingles (en) y arabe (ar) |
+| Licencia | No disponible (la model card del cuantizador no la especifica; el script `gguf_align256.py` se declara MIT, pero la licencia del modelo base NVIDIA no aparece en los datos) |
+| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
+| Tamano de archivos | 8,50 GiB / 9,78 GiB / 10,68 GiB / 11,79 GiB segun variante |
+| Libreria | gguf / llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nemotron-3-Nano-30B-A3B emplea una arquitectura híbrida que combina capas Mamba-2 (SSM) con capas de atención y un bloque MoE de 128 expertos. Según los metadatos de la model card, las dimensiones originales son embedding_length = 2688, expert_feed_forward_length = 1856 y expert_shared_feed_forward_length = 3712, ninguna de las cuales es múltiplo de 256. Esta condición provoca que los K-quants e IQ-quants de 2 y 3 bits de llama.cpp (que exigen ne0 % 256 == 0) realicen un fallback silencioso a IQ4_NL sobre 30,306B parámetros, aproximadamente el 96% del modelo (todos los expertos MoE).
+El modelo base NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 combina capas Mamba-2 con atencion y un bloque MoE de 128 expertos; segun los datos de la model card, las dimensiones clave son `embedding_length = 2688`, `expert_feed_forward_length = 1856` y `expert_shared_feed_forward_length = 3712`, y el modelo cuenta con 52 capas con `attn_norm`. Aproximadamente el 96 % de los parametros (unos 30,306B) corresponden a las matrices de los 128 expertos. No se proporcionan detalles sobre el corpus de entrenamiento del modelo base, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion suministrada.
 
-La cuantización comunitaria aplica un padding de dimensiones directamente sobre bloques Q8_0 sin de-cuantización: 2688→2816, 1856→2048 y 3712→3840. Para preservar la equivalencia matemática del forward pass, reescala los pesos RMSNorm por sqrt(2688/2816) ≈ 0,9770084209, de modo que los canales rellenados con 0.0 mantienen las activaciones. Después calibra el imatrix sobre el modelo alineado en Q8_0 (PPL = 6,5474 ± 0,2629) con un dataset balanceado en árabe, inglés, código Python/C++ y matemáticas. El autor no detalles el entrenamiento del modelo base original (tokens, composición del dataset, RLHF/DPO), por lo que esa información se considera no disponible en la ficha.
+La innovacion tecnica de esta publicacion no esta en el entrenamiento, sino en el proceso de cuantizacion. El autor aplica un relleno de ceros directamente sobre los bytes de los bloques Q8_0 (sin descompresion), pasando `embedding_length` de 2688 a 2816, `expert_feed_forward_length` de 1856 a 2048 y `expert_shared_feed_forward_length` de 3712 a 3840, todas ellas multiplos exactos de 256. Como el relleno altera la dimension `d` de la formula de RMSNorm, se reescala cada `attn_norm.weight` y `output_norm.weight` por `sqrt(2688/2816) ≈ 0,9770084209`, de modo que las activaciones resultan matematicamente identicas antes de cuantizar. La cuantizacion final se calibra con una importance matrix propia (PPL de 6,5474 ± 0,2629 sobre el modelo Q8_0 alineado) construida con un conjunto balanceado de arabe, ingles, codigo Python/C++ y matematicas, y las variantes Dynamic se generan con el optimizador por tensor Pareto-Optimal de llama.cpp (`--target-size`) protegiendo con Q6_K las capas `attn_q`, `attn_k`, `attn_v`, `attn_output` y `output.weight`, con Q4_K `token_embd`, `ssm_in`, `ssm_out` y las capas compartidas del FFN, y con Q2_K el primer octavo de `ffn_down_exps`.
 
 ## Capacidades
 
-- Generación de texto en inglés y árabe, con razonamiento y explicaciones estructuradas.
-- Generación de código Python: el autor verifica funciones tipadas con docstrings y gestión de casos límite (p. ej. `is_prime(n: int) -> bool`).
-- Razonamiento matemático paso a paso (por ejemplo, resolución de sistemas cuadráticos).
-- Arquitectura MoE con 3,5B parámetros activos, lo que reduce el coste de cómputo por token frente a un denso de 30B.
-- Arquitectura híbrida Mamba-2 + atención: el autor indica que el uso de KV cache es bajo, lo que permite contextos moderados (4096–16384) en máquinas con poca memoria.
-- No se documentan tool calling, function calling, capacidades de agente, visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles y arabe.
+- Razonamiento y matematicas: la imatrix se calibro con datos de matematicas, lo que sugiere soporte en esa area, aunque no se publican benchmarks especificos.
+- Generacion y comprension de codigo, respaldada por la calibracion con codigo Python/C++.
+- Soporte multilingue limitado a en y ar segun los metadatos.
+- Ejecucion local mediante llama.cpp, LM Studio y Ollama, con compatibilidad con endpoints estandar.
+- Capacidad de ejecucion en hardware de consumo con 16 GB de RAM o GPU unica de 16 GB gracias al diseno de pesos mixto.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia en portátiles de 16 GB de RAM: el GGUF IQ2_XS de 10,68 GiB cabe con ~5,3 GB de margen y se ejecuta en llama.cpp stock, LM Studio (Vulkan/CPU) u Ollama, lo que permite tener un MoE de 30B en equipos de consumo.
-- Asistente de razonamiento en árabe: el imatrix y las pruebas verificadas muestran respuestas estructuradas en árabe sobre conceptos técnicos (por ejemplo, por qué los MoE son más rápidos que los densos), útil para entornos multilingües with árabe e inglés.
-- Generación y revisión de código en editors locales: los tests del autor demuestran utilidad en funciones Python con tipado; puede integrarse en flujos de autocompletado o refactorización sin depender de una GPU dedicada.
-- Resolución paso a paso de problemas matemáticos: el ejemplo verificado de sistema cuadrático ($x+y=12$, $xy=35$) muestra capacidad de descomposición algebraica, aplicable a tutores educativos o validación de ejercicios.
-- Prototipado de pipelines de texto en CI sin acelerador: al correr en CPU con 4 hilos a ~5,2 t/s, permite tareas de generación ligera en runners sin GPU (informes, resúmenes, etiquetado auxiliar).
-- Evaluación comparativa de cuantizaciones comunitarias: el repositorio incluye el imatrix (`nemotron_256aligned_ar_en_code_imatrix.gguf`, 118 MB), lo que facilita al equipo construir IQ2_XXS, Q2_K_S o IQ3_XXS alternativos sobre la arquitectura alineada.
-- Despliegue en iGPU o Apple Silicon: el autor recomienda usar offload Metal/Vulkan y contextos 4096–16384, escenario donde el menor consumo de KV cache de la arquitectura híbrida aporta ventajas de memoria.
+- Asistentes conversacionales locales en ingles o arabe: el modelo puede ejecutarse integramente en un portatil de 16 GB mediante llama.cpp o LM Studio, sin depender de la nube, adecuado para prototipos de atencion al cliente en entornos con requisitos de privacidad.
+- Generacion de codigo asistida en el editor: con las variantes de 10,68 o 11,79 GiB es posible integrarlo en flujos de autocompletado o revision de codigo Python/C++ en maquinas de desarrollo con 16 GB de RAM.
+- Investigacion sobre cuantizacion MoE: el repositorio incluye la imatrix multilingue y el script `gguf_align256.py` bajo licencia MIT, lo que permite reproducir el alineado 256 y generar nuevas cuantizaciones (IQ2_XXS, Q2_K_S, IQ3_XXS) para estudiar el efecto del padding en la perplejidad.
+- Despliegue en portatiles Windows de 16 GB: la variante Dynamic-IQ2_XXS (9,78 GiB) deja en torno a 6,2 GB de margen para el sistema operativo y el resto de aplicaciones, util para demos en ferias o entornos de campo sin GPU dedicada.
+- Servicio de traduccion o asistencia bilingue arabe-ingles: la calibracion con datos en ambos idiomas permite obtener calidad razonable en tareas de parafraseo o resumen en esas dos lenguas, aunque la evaluacion cuantitativa no esta documentada.
+- Evaluacion comparativa de cuantizaciones en entornos academicos: las cuatro variantes con distintos BPW (de 2,01 a 2,79) permiten medir el compromiso entre tamano y calidad en un mismo modelo de referencia.
+- Inferencia en GPU de 16 GB (por ejemplo, una T4 o una GPU consumer con 16 GB): las variantes caben en VRAM con cuantizaciones mixtas y permiten servir peticiones concurrentes con llama.cpp u Ollama en laboratorios con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval, GSM8K ni comparativas numéricas). Los únicos datos medidos por el autor son:
-
-| Datos de rendimiento autor | Valor |
-|---|---:|
-| Perplejidad del modelo alineado (Q8_0, pre-cuantización) | 6,5474 ± 0,2629 |
-| Velocidad verificada en llama.cpp CPU (4 hilos) | 5,2 t/s |
-| BPW medio del IQ2_XS publicado | 2,53 |
-| Tamaño del GGUF IQ2_XS | 10,68 GiB (11,47 GB) |
-| Fallback IQ4_NL en parámetros | 0 (frente a ~30,3B en cuants estándar) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una metrica interna de perplejidad del modelo Q8_0 alineado antes de cuantizar: PPL = 6,5474 ± 0,2629 con la imatrix multilingue. No se reportan cifras de MMLU, HumanEval, GSM8K ni comparaciones con modelos equivalentes.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: ~11,47 GB para el GGUF IQ2_XS (10,68 GiB) más overhead de contexto y runtime. En portátil con 16 GB de RAM el autor indica ~5,3 GB de margen.
-- GPU recomendadas: no se especifican modelos concretos; el autor cita Apple Silicon, Intel Arc iGPU (Vulkan) y GPU discretas.
-- Compatibilidad con GPU de consumo: sí, en equipos de 16 GB de RAM; el autor confirma funcionamiento en LM Studio con offload Vulkan/CPU y llama.cpp stock. No se detalla si cabe en GPUs de 12 GB o 8 GB con cuantizaciones más agresivas.
-- Opciones de despliegue: llama.cpp (`llama-cli -ngl 99 -c 8192 --temp 0.6 --top-p 0.95`), LM Studio y Ollama; el autor no menciona vLLM ni TGI para este formato GGUF.
-- Latencia y throughput: 5,2 t/s en CPU con 4 hilos; el autor indica que será significativamente mayor en Apple Silicon, iGPU con Vulkan o GPU discreta, sin cifras concretas.
+- VRAM o RAM estimada para inferencia: 9,13 GB con Dynamic-IQ1_M, 10,50 GB con Dynamic-IQ2_XXS, 11,47 GB con IQ2_XS y 12,66 GB con Dynamic-IQ2_M; hay que anadir memoria para el contexto y el runtime.
+- Objetivo principal: portatiles con 16 GB de RAM, con margen de unos 3,4 a 6,9 GB segun la variante.
+- GPUs recomendadas: T4 de 16 GB (la variante IQ2_XS se describe como la mas rapida en T4), GPUs consumer de 16 GB, y en principio cualquier GPU con 16 GB o mas de VRAM; no se mencionan A100 ni H100 porque el objetivo es hardware de consumo.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB con las variantes compactas; en tarjetas de 12 GB solo con Dynamic-IQ1_M y presupuesto de contexto reducido.
+- Opciones de despliegue: llama.cpp upstream, LM Studio y Ollama; el autor subraya que el alineado 256 es nativo y no requiere forks.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo / cuantización | Parámetros | Contexto | Tamaño | Licencia | Notas |
-|---|---:|---:|---:|---|---|
-| 7m8ly Nemotron-3-Nano-30B-A3B-256Aligned IQ2_XS | 29,55B (3,5B activos) | no disponible | 10,68 GiB (11,47 GB) | no disponible | Alignment exacto, 0 fallback IQ4_NL, imatrix incluido |
-| Cuantizaciones estándar IQ2_XXS / IQ2_XS / Q2_K de Nemotron-3-Nano-30B-A3B | 29,55B (3,5B activos) | no disponible | 16,77–16,87 GiB (18,1 GB) | no disponible | Fallback a IQ4_NL sobre ~30,3B parámetros; no cabe en 16 GB |
-| NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 (modelo base) | 29,55B (3,5B activos) | no disponible | no disponible | no disponible | Pesos BF16 originales; fuera del alcance de portátiles de 16 GB |
+| Modelo / cuantizacion | Parametros | Contexto | Rendimiento | Licencia | Tamano en disco |
+|---|---|---|---|---|---|
+| 256Aligned-Dynamic-IQ1_M | 30B aprox. (3,5B activos) | No disponible | 2,01 bpw, sin fallback IQ4_NL | No disponible | 8,50 GiB |
+| 256Aligned-Dynamic-IQ2_XXS | 30B aprox. (3,5B activos) | No disponible | 2,31 bpw, sin fallback IQ4_NL | No disponible | 9,78 GiB |
+| 256Aligned-IQ2_XS | 30B aprox. (3,5B activos) | No disponible | 2,53 bpw, sin fallback IQ4_NL | No disponible | 10,68 GiB |
+| 256Aligned-Dynamic-IQ2_M | 30B aprox. (3,5B activos) | No disponible | 2,79 bpw, 11,07B a 3 bits | No disponible | 11,79 GiB |
+| Cuantizaciones IQ2_XXS / IQ2_XS / Q2_K sin alinear | 30B aprox. (3,5B activos) | No disponible | 30,3B parametros en fallback IQ4_NL | No disponible | 16,77–16,87 GiB |
+
+La comparativa se limita a las variantes publicadas y a las cuantizaciones estandar de la misma familia, porque no hay datos de modelos externos equivalentes en la informacion suministrada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible en el Hub ni en la model card: no se puede confirmar si el uso comercial está permitido; conviene consultar la licencia del modelo base NVIDIA antes de desplegarlo en producción.
-- Arquitectura modificada (padding 256): aunque el autor demuestra equivalencia matemática antes de la cuantización, el modelo resultante no es bit-exacto respecto al base BF16 ni está validado formalmente en benchmarks estándar.
-- Riesgo de alucinación: como LLM generativo de 2 bits, sin benchmarks publicados, el riesgo de errores factuales no está cuantificado.
-- Idiomas soportados limitados a inglés y árabe; no hay evidencia de buen comportamiento en castellano ni en otros idiomas.
-- Longitud de contexto no documentada: el autor recomienda 4096–16384 en equipos de 16 GB; rendimientos por encima no están verificados.
-- Inferencia lenta en CPU: 5,2 t/s con 4 hilos es limitado para producción interactiva; se necesita GPU/iGPU para usos en tiempo real.
-- Modelo comunitario con 0 descargas y 0 likes en el momento de crear la ficha: no existe validación externa de la comunidad.
-- Las pruebas del autor se basan en unos pocos ejemplos cualitativos (árabe, Python, matemáticas); no hay evaluación sistemática de calidad.
+- Licencia no disponible: debe verificarse la licencia del modelo base NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 antes de cualquier uso comercial, ya que el cuantizador no la declara y el script auxiliar se libera bajo MIT por separado.
+- La cuantizacion a 1 y 2 bits implica perdida sustancial de calidad; aunque el alineado evita el fallback IQ4_NL, las variantes de 2,01 bpw y 2,31 bpw degradaran tareas sensibles como razonamiento matematico o generacion de codigo complejo.
+- El idioma soportado se limita a ingles y arabe segun los metadatos; el rendimiento en castellano no esta documentado y no deberia asumirse.
+- No hay benchmarks publicados, por lo que no puede cuantificarse la perdida real de precision frente al modelo BF16 original.
+- El relleno de dimensiones cambia la forma de los tensores respecto al modelo original, lo que puede afectar a herramientas que esperen las dimensiones canonicas (2688/1856/3712) o que reutilicen adaptadores entrenados para el BF16.
+- Riesgo de alucinacion y sesgos no evaluados: no se aporta informacion sobre sesgos conocidos ni metricas de fidelidad.
+- Uso en produccion: no se han publicado estimaciones de latencia ni throughput; conviene medir el rendimiento en el hardware objetivo antes de desplegar.
+- El repositorio es de terceros (autor 7m8ly), no de NVIDIA; la trazabilidad respecto al modelo original depende de los metadatos `base_model` declarados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/7m8ly/Nemotron-3-Nano-30B-A3B-256Aligned-16GB-GGUF
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- GGUF Q8_0 origen (unsloth): https://huggingface.co/unsloth/Nemotron-3-Nano-30B-A3B-GGUF
-- Motor de inferencia/quantización (referencia truncada en la model card): https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/7m8ly/Nemotron-3-Nano-30B-A3B-256Aligned-16GB-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16

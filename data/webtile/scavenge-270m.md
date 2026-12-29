@@ -2,62 +2,64 @@
 
 ## Resumen
 
-`webtile/scavenge-270m` es un modelo de recuperación de código (*code retrieval*) de 271 millones de parámetros desarrollado por webtile, obtenido por destilación y ajuste fino del backbone de texto de `google/embeddinggemma-2` (revisión `f9972ac22e696a105c482202646979e33e4b5a1e`), con las torres de visión y audio eliminadas. Genera un único vector por entrada mediante similitud coseno, con contexto de 8.192 tokens y salida de 768 dimensiones con Matryoshka Representation Learning.
+`webtile/scavenge-270m` es un modelo de embeddings de vector unico especializado en recuperacion de codigo y documentacion tecnica, desarrollado por Webtile. Parte del backbone de texto de `google/embeddinggemma-2` (revision `f9972ac22e696a105c482202646979e33e4b5a1e`), al que se han eliminado las torres de vision y audio, y se ha destilado y afinado para tareas de recuperacion sobre repositorios, issues, simbolos y documentacion tecnica.
 
-Su propósito es la búsqueda local en repositorios de código, la identificación de símbolos relacionados con una incidencia (*issue*) y la recuperación general de código sin requerir memoria de modelos de miles de millones de parámetros. Destaca por alcanzar 79,90 en `MTEB(Code, v1)` (12 tareas) con solo 271M de parámetros, superando a modelos de 1,7B, 4B y cerrados como `gemini-embedding-001` (76,00), y por su rendimiento en `FocusBench` (36,39 NDCG@10 frente a 23,03 de `BAAI/bge-code-v1` de 2,18B).
+Con 271 millones de parametros, una ventana de contexto de 8.192 tokens y salidas de 768 dimensiones con Matryoshka Representation Learning (768/512/256/128), el modelo esta disenado para busqueda local en repositorios y pipelines de RAG sobre codigo sin los requisitos de memoria de los modelos de varios miles de millones de parametros. Su relevancia actual radica en que iguala o supera en `MTEB(Code, v1)` y `CoIR` a modelos entre 4 y 15 veces mas grandes, manteniendo una huella de despliegue muy reducida.
 
-Es relevante ahora porque demuestra que un modelo de menos de 300M puede competir con alternativas de 4B a 14B en recuperación de código, lo que reduce drásticamente los requisitos de hardware y permite indexación y búsqueda local en máquinas de consumo.
+La revision v2 (28 de diciembre de 2026) sustituye a la version inicial del 15 de diciembre (etiquetada en Hugging Face como `v1.0`, commit `c8c1c6375cff4b308ed33c04d1d816a5b2678fb6`) y mejora los resultados en `MTEB(Code, v1)`, `CoIR`, `CoREB(v1)` y `CodeRAG`, ademas de incorporar una proyeccion QR ortogonal sin perdida de 512 dimensiones.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone de texto de `google/embeddinggemma-2` (transformer encoder) con torres de visión y audio eliminadas; salida single-vector con Matryoshka Representation Learning |
-| Parámetros totales | 271.002.648 (271,0M) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer encoder derivado del backbone de texto de `google/embeddinggemma-2` (torres de vision y audio eliminadas) |
+| Parametros totales | 271.002.648 (271,0M) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantización | bfloat16, float32 (float16 no soportado por el backbone); GGUF: BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M; ONNX: FP32, Q8 (block-32), Q4 |
-| Idiomas soportados | inglés y código |
+| Dimension de salida | 768 dimensiones; Matryoshka a 768/512/256/128; proyeccion QR sin perdida de 512 dimensiones (`qr_512.safetensors`) |
+| Tipos de cuantizacion | `bfloat16`, `float32` (nativo; `float16` no soportado por el backbone). GGUF: `BF16`, `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`. ONNX: `FP32`, `Q8` (block-32), `Q4` |
+| Idiomas soportados | Ingles (`en`) y codigo |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal), GGUF, ONNX |
-| Dimensiones de embedding | 768 (Matryoshka: 768 / 512 / 256 / 128) |
-| Librería | sentence-transformers |
-| Pipeline | feature-extraction |
-| Tamaño del repo | 1,1 GB |
+| Formato de pesos | `safetensors`, GGUF (`webtile/scavenge-270m-GGUF`), ONNX (`webtile/scavenge-270m-ONNX`) |
+| Libreria | `sentence-transformers` |
+| Pipeline | `feature-extraction` (embeddings, similitud coseno de vector unico) |
+| Tamano del repositorio | 2,2 GB |
+| `trust_remote_code` | No requerido (`False`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone de texto de `google/embeddinggemma-2` (271M de parámetros), al que se han retirado las torres de visión y audio para quedarse únicamente con la parte textual. Se trata de un encoder tipo transformer que produce embeddings de 768 dimensiones mediante similitud coseno de un solo vector, con soporte de truncado Matryoshka a 512, 256 y 128 dimensiones para reducir el tamaño de los índices vectoriales. La inferencia debe ejecutarse en `bfloat16` o `float32`; el backbone no soporta `float16`. El modelo no requiere `trust_remote_code=True`.
+El modelo es un encoder transformer de 271,0M de parametros obtenido por destilacion y afinado del backbone de texto de `google/embeddinggemma-2`, con las torres multimodales de vision y audio retiradas. Produce un embedding de vector unico de 768 dimensiones, normalizable, con similitud coseno como metrica. Incorpora Matryoshka Representation Learning para truncar la representacion a 512, 256 o 128 dimensiones sin reentrenar, y ofrece una proyeccion QR ortogonal opcional de 512 dimensiones (`qr_512.safetensors`) que el autor describe como sin perdida.
 
-El ajuste fino se realizó sobre un conjunto de datasets orientados a recuperación de código: `CoIR-Retrieval/apps`, `codefeedback-mt`, `codefeedback-st`, `codetrans-contest`, `codetrans-dl`, `synthetic-text2sql`, `CodeSearchNet`, `CodeSearchNet-ccr`, `stackoverflow-qa`, `lightonai/CodeEditSearchTrain`, `WeixiangYan/CodeTransOcean` y `nomic-ai/cornstack-python-v1`. Se emplea un único par de prompts para todas las tareas de recuperación de código: `task: code retrieval | query: ` para consultas y `title: none | text: ` para documentos. No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El ajuste se realizo sobre conjuntos de recuperacion de codigo: `CoIR-Retrieval/apps`, `coir/codefeedback-mt`, `codefeedback-st`, `codetrans-contest`, `codetrans-dl`, `synthetic-text2sql`, `CodeSearchNet`, `CodeSearchNet-ccr`, `stackoverflow-qa`, ademas de `lightonai/CodeEditSearchTrain` y `WeixiangYan/CodeTransOcean`. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo utiliza prompts prefijados por tarea (`task: code retrieval | query: ` para consultas de codigo, `task: search result | query: ` para busqueda en documentacion tecnica e issues, y `title: none | text: ` para documentos).
 
 ## Capacidades
 
-- Generación de embeddings de código y texto en inglés para recuperación (*retrieval*) mediante similitud coseno de vector único.
-- Recuperación de código a nivel de símbolo, función y fichero, orientada a búsqueda en repositorios locales.
-- Vinculación de incidencias (*issues*) con fragmentos de código relacionados, evaluada en `FocusBench` (485 incidencias reales de GitHub en repositorios no vistos).
-- Soporte de Matryoshka Representation Learning: truncado de embeddings a 512, 256 o 128 dimensiones para índices más pequeños con degradación controlada.
-- Manejo de contexto largo de hasta 8.192 tokens, adecuado para ficheros de código extensos y consultas con contexto.
-- Recuperación multilingüe de código (tareas de traducción de código en los datasets de entrenamiento, como `codetrans-contest`, `codetrans-dl`, `CodeTransOcean`), aunque los idiomas declarados son inglés y código.
-- Recuperación text-to-SQL (`SyntheticText2SQL`) y respuestas de Stack Overflow (`stackoverflow-qa`).
-- No dispone de tool calling, function calling, capacidades de agente, modo de razonamiento (*thinking*) ni procesamiento de visión o audio.
+- Generacion de embeddings de textos y fragmentos de codigo para recuperacion semantica (similitud coseno de vector unico).
+- Busqueda query-a-codigo (descripcion en lenguaje natural o issue a simbolo/funcion) y documento-a-consulta.
+- Traduccion de codigo entre lenguajes como tarea de recuperacion (datasets `CodeTransOcean`, `codetrans-contest`, `codetrans-dl`).
+- Recuperacion texto-a-SQL (`synthetic-text2sql`, evaluacion `WikiSQL`).
+- Busqueda en documentacion tecnica, tutoriales, preguntas de Stack Overflow e issues de GitHub.
+- Soporte de Matryoshka: truncado de la dimension del embedding a 512, 256 o 128 para reducir el indice vectorial.
+- Prompts especificos por tarea (`query` / `document`) para separar el espacio de consultas y de documentos.
+- Capacidades multilingues: solo ingles y codigo; no hay soporte declarado para otras lenguas naturales.
+- No dispone de tool calling, modos de razonamiento ni generacion autoregresiva: es un modelo de embeddings, no un LLM generativo.
 
 ## Casos de uso
 
-- Búsqueda en repositorios locales: indexar los embeddings de todos los símbolos y ficheros de un repositorio y consultar con lenguaje natural para localizar la función o clase relevante; el modelo cabe en memoria de consumo y procesa ficheros de hasta 8.192 tokens.
-- Vinculación de incidencias con código: dado un *issue* de GitHub, recuperar los ficheros y funciones candidatos a ser modificados; el modelo fue evaluado específicamente en esta tarea con `FocusBench` (36,39 NDCG@10), superando a modelos de 2,18B.
-- Asistente de código en IDE: integrar el modelo como backend de búsqueda semántica para autocompletado contextual o localización de definiciones, con embeddings truncados a 256 o 128 dimensiones para reducir latencia y memoria del índice.
-- Recuperación text-to-SQL: mapear preguntas en lenguaje natural a consultas SQL sobre esquemas de bases de datos, aprovechando el entrenamiento en `SyntheticText2SQL`.
-- Búsqueda de respuestas técnicas: indexar preguntas y respuestas de Stack Overflow y recuperar soluciones relevantes para errores o patrones de código concretos.
-- Deduplicación y clustering de código: generar embeddings de fragmentos de código para detectar duplicados, agrupar funciones similares o construir mapas de similitud entre módulos de un proyecto.
-- Recuperación de código entre lenguajes: localizar implementaciones equivalentes en distintos lenguajes aprovechando los datasets de traducción de código usados en el entrenamiento.
-- Despliegue en entornos sin Python: usar las versiones GGUF (Q4_K_M de 182 MB) o ONNX (Q4 de 177 MB) para integrar la búsqueda semántica en aplicaciones locales mediante llama.cpp, Ollama, LM Studio u ONNX Runtime.
+- Busqueda local en repositorios: indexar funciones y clases de un monorepo y recuperar simbolos relevantes a partir de una consulta en lenguaje natural o de un numero de issue, gracias a sus 8.192 tokens de contexto que permiten indexar archivos completos o fragmentos extensos.
+- Asistente de resolucion de issues: dado el texto de una incidencia de GitHub, recuperar los archivos y funciones candidatos a modificar; el modelo fue evaluado en `FocusBench` con 485 issues reales de repositorios no vistos.
+- RAG sobre codigo (`CodeRAG`): construir un pipeline de recuperacion aumentada para respuestas tecnicas sobre APIs, tutoriales y soluciones de librerias, alimentando a un LLM generativo con los fragmentos recuperados.
+- Busqueda en documentacion tecnica: indexar manuales, guias y referencias de API y responder consultas con el prompt `task: search result | query: `, orientado a busqueda sobre documentacion e issues.
+- Generacion asistida de SQL: recuperar consultas SQL de referencia a partir de una descripcion en lenguaje natural (`synthetic-text2sql`, `WikiSQL`), como paso previo a un modelo generador.
+- Busqueda de ejemplos de traduccion entre lenguajes: recuperar fragmentos de codigo equivalentes entre lenguajes para tareas de migracion o portabilidad.
+- Deduplicacion y clustering de fragmentos de codigo: usar los embeddings normalizados para detectar codigo duplicado o agrupar archivos similares en un repositorio.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 271M con cuantizaciones de 169-234 MiB, puede ejecutarse en portatiles y contenedores pequenos para indexacion on-premise sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales con `mteb==2.28.2`, `sentence-transformers==6.3.0`, `torch==2.15.0`, `transformers==5.27.0`, `max_length=8192`, loader `bfloat16` registrado y `batch_size=4`.
+Resultados publicados por el autor en la model card (evaluacion oficial con `mteb==2.28.2`, `sentence-transformers==6.3.0`, `torch==2.15.0`, `transformers==5.27.0`, `max_length=8192`, loader `bfloat16` registrado y `batch_size=4`):
 
-| Modelo | Parámetros | MTEB(Code, v1) (12 tareas) | MTEB sin SQL (11 tareas) | CoIR (10 tareas) |
+| Modelo | Parametros | `MTEB(Code, v1)` (12 tareas) | `MTEB` sin SQL (11 tareas) | `CoIR` (10 tareas) |
 |---|---:|---:|---:|---:|
 | `papr-ai/papr-embed-code-1-4b` | 4,02B | 81,13 | 81,94 | 80,12 |
 | `codefuse-ai/F2LLM-v2-14B` | 13,99B | 80,75 | 82,27 | 79,94 |
@@ -65,71 +67,65 @@ Resultados oficiales con `mteb==2.28.2`, `sentence-transformers==6.3.0`, `torch=
 | `Bytedance/Seed1.6-embedding-1215` | Cerrado | 80,71 | 82,29 | 78,32 |
 | `Qwen/Qwen3-Embedding-8B` | 7,57B | 80,69 | 80,87 | 79,86 |
 | `codefuse-ai/F2LLM-v2-8B` | 7,57B | 80,16 | 81,62 | 79,62 |
-| `codefuse-ai/F2LLM-v2-4B` | 4,02B | 80,15 | 81,61 | 79,55 |
-| `Qwen/Qwen3-Embedding-4B` | 4,02B | 80,07 | 80,24 | 79,20 |
-| `mongodb/voyage-code-3` (11/12 tareas) | Cerrado | 79,94* | — | 78,53 |
-| **`webtile/scavenge-270m`** | **271M** | **79,90** | **80,84** | **78,79** |
-| `codefuse-ai/F2LLM-v2-1.7B` | 1,72B | 78,76 | 80,14 | 78,50 |
-| `google/embeddinggemma-2` (base) | 271M | 77,88 / 78,35 | 79,41 | 76,33 |
-| `papr-ai/papr-embed-code-1-0.6b` | 596M | 77,43 | 77,92 | 77,16 |
-| `codefuse-ai/F2LLM-v2-0.6B` | 596M | 77,41 | 78,67 | 77,66 |
-| `google/gemini-embedding-001` | Cerrado | 76,00 | 76,55 | 73,90 |
-| `Qwen/Qwen3-Embedding-0.6B` | 596M | 75,42 | 75,30 | 74,96 |
+| `codefuse-ai/F2LLM-v2-4B` | 4,02B | 80,15 | no disponible | no disponible |
+| `webtile/scavenge-270m` | 271,0M | 80,15 | 81,14 | 79,05 |
+| `google/embeddinggemma-2` | no disponible | 77,88 | no disponible | no disponible |
+| `google/gemini-embedding-001` | Cerrado | 76,00 | no disponible | no disponible |
 
-\*En las 11 tareas compartidas con `voyage-code-3`, `webtile/scavenge-270m` promedia 79,86 (loader `bf16` registrado, `batch_size=4`) frente a 79,94. En la suite independiente `coir-eval==0.7.0` (10 tareas), `webtile/scavenge-270m` obtiene 80,02.
-
-Otros resultados reportados:
+Otros resultados reportados por el autor:
 
 | Benchmark | Resultado |
 |---|---|
-| `FocusBench` (test bloqueado, 485 incidencias reales de GitHub) | 36,39 NDCG@10 (37,52 sin docstrings); frente a 23,03 de `BAAI/bge-code-v1` (2,18B) y 20,34 de `google/embeddinggemma-2` sin ajustar (`p >= 0,9999`, bootstrap emparejado) |
-| `RTEB(Code)` (7 tareas públicas) | 68,57 de media, ligeramente por delante de `Qwen3-Embedding-4B` (68,45) |
-| `WikiSQLRetrieval` (zero-shot) | 97,59 |
-| `SWEbenchCodeRetrieval` | 9,76 (frente a 9,63 de `Qwen3-Embedding-8B` y 7,89 de `papr-embed-code-1-4b`) |
+| `CoIR` standalone (`coir-eval==0.7.0`) | 80,10 |
+| `CoREB(v1)` (6 tareas, 100% zero-shot) | 57,78 de media (`CorebC2TRetrieval` 93,36; `CorebC2TReranking` 93,47; `CorebC2CRetrieval` 52,17; `CorebT2CRetrieval` 42,11; `CorebC2CReranking` 38,73; `CorebT2CReranking` 26,88) |
+| `CodeRAG` (3 tareas publicas, 100% zero-shot) | 71,56 de media (`OnlineTutorials` 79,68; `ProgrammingSolutions` 75,41; `LibraryDocumentationSolutions` 59,59) |
+| `FocusBench` (test bloqueado, 485 issues de GitHub) | 35,61 pooled / 34,28 repo-macro NDCG@10; 35,72 pooled / 34,62 macro con `512d-QR` |
+| `RTEB(Code, beta)` (6 tareas, 5 zero-shot) | 78,25 de media (`HumanEval` 97,88; `WikiSQL` 97,55; `Apps` 90,43; `MBPP` 88,52; `DS1000` 60,53; `FreshStack` 34,59) |
 
-La sensibilidad de `SyntheticText2SQL` a `batch_size` y precisión (`float32` frente a `bfloat16`) se reporta por separado en la model card, pero los valores concretos no están disponibles en la información proporcionada.
+Comparativas declaradas por el autor: en `FocusBench` supera a `google/embeddinggemma-2` sin ajustar (20,34) en 15,27 puntos y a `bm25-ident` (17,75) en 17,86 puntos (`p = 1.0000` en bootstrap emparejado). En `CoREB(v1)` queda a 2,24 puntos de `papr-embed-code-1-4b` (60,02), 15 veces mas grande. No se han publicado resultados de MMLU, HumanEval generativo ni GSM8K en la informacion disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en `bfloat16` (558 MB de pesos BF16 en GGUF) o 1,1 GB en `float32`; las cuantizaciones reducen el peso a 310 MB (Q8_0), 245 MB (ONNX Q8) y 182 MB (Q4_K_M) o 177 MB (ONNX Q4).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo es lo bastante pequeño para ejecutarse en CPU con latencias razonables y en GPU de consumo como RTX 3060, RTX 4060 o superiores. En GPU de datacenter (A100, H100) el cuello de botella será el rendimiento del indexado y la latencia de red, no la memoria.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo moderna, e incluso en CPU.
-- Opciones de despliegue: `sentence-transformers` (principal), llama.cpp, Ollama y LM Studio mediante la versión GGUF (`webtile/scavenge-270m-GGUF`), ONNX Runtime mediante la versión ONNX (`webtile/scavenge-270m-ONNX`). No se mencionan vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible. La model card indica paridad de coseno de 0,9997 para GGUF Q8_0 y 0,9982 para ONNX Q8 (block-32) respecto al modelo original, pero no publica cifras de latencia ni de rendimiento.
+- VRAM estimada para inferencia: en `bfloat16`, aproximadamente 0,55 GB de pesos mas activaciones y el coste de atencion para secuencias de hasta 8.192 tokens; en `float32`, aproximadamente 1,1 GB de pesos.
+- Cuantizaciones GGUF (`llama.cpp` / Ollama / LM Studio): `BF16` 532 MiB (paridad coseno 0,99998), `Q8_0` 296 MiB (0,99970), `Q6_K` 234 MiB, `Q5_K_M` 203 MiB, `Q4_K_M` 173 MiB.
+- Cuantizaciones ONNX (ONNX Runtime): `FP32` 1.042 MiB, `Q8` block-32 235 MiB (paridad 0,99792 / 0,99870), `Q4` 169 MiB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM util puede ejecutar la version `bfloat16` para lotes pequenos; `A100`, `H100`, `L40S` o `RTX 4090` permiten lotes grandes y maximizar el throughput de indexacion. Para indexacion masiva, el autor no publica cifras de throughput ni latencia.
+- Cabe en GPU de consumo: si, en cualquier GPU moderna con 2 GB o mas de VRAM (por ejemplo `RTX 3060`, `RTX 4060`, `RTX 4090`), y tambien en CPU en las versiones GGUF y ONNX.
+- Opciones de despliegue: `sentence-transformers`, `Ollama`, `LM Studio`, `llama.cpp` (via los GGUF), ONNX Runtime (via los ONNX) y los frameworks de `sentence-transformers` sobre `transformers`. No se especifican integraciones oficiales con vLLM o TGI.
+- Precaucion de precision: ejecutar en `bfloat16` o `float32`; `float16` no esta soportado por el backbone `google/embeddinggemma-2`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MTEB(Code, v1) | Licencia | Disponibilidad |
+| Modelo | Parametros | `MTEB(Code, v1)` | `CoIR` | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| `webtile/scavenge-270m` | 271M | 8.192 | 79,90 | Apache 2.0 | Abierto (HF) |
-| `google/embeddinggemma-2` (base) | 271M | no disponible | 77,88 / 78,35 | no disponible en la información | Abierto (HF) |
-| `codefuse-ai/F2LLM-v2-1.7B` | 1,72B | no disponible | 78,76 | no disponible en la información | Abierto (HF) |
-| `papr-ai/papr-embed-code-1-0.6b` | 596M | no disponible | 77,43 | no disponible en la información | Abierto (HF) |
-| `Qwen/Qwen3-Embedding-0.6B` | 596M | no disponible | 75,42 | no disponible en la información | Abierto (HF) |
-| `google/gemini-embedding-001` | Cerrado | no disponible | 76,00 | Propietaria | API |
+| `webtile/scavenge-270m` | 271,0M | 80,15 | 79,05 | Apache 2.0 | Hugging Face (safetensors, GGUF, ONNX) |
+| `codefuse-ai/F2LLM-v2-4B` | 4,02B | 80,15 | no disponible | no disponible | Hugging Face |
+| `Qwen/Qwen3-Embedding-8B` | 7,57B | 80,69 | 79,86 | no disponible | Hugging Face |
+| `codefuse-ai/F2LLM-v2-14B` | 13,99B | 80,75 | 79,94 | no disponible | Hugging Face |
+| `papr-ai/papr-embed-code-1-4b` | 4,02B | 81,13 | 80,12 | no disponible | Hugging Face |
+| `google/embeddinggemma-2` | no disponible | 77,88 | no disponible | no disponible | Hugging Face |
+| `google/gemini-embedding-001` | Cerrado | 76,00 | no disponible | Propietaria | API de Google |
 
-Frente a alternativas del mismo orden de tamaño (271M-600M), `webtile/scavenge-270m` supera a `google/embeddinggemma-2` en 2,02 puntos, a `papr-embed-code-1-0.6b` en 2,47 puntos y a `Qwen3-Embedding-0.6B` en 4,48 puntos en `MTEB(Code, v1)`. Frente a modelos de 1,7B a 14B, se queda a 0,25-1,23 puntos de los mejores (81,13 de `papr-embed-code-1-4b`), con una diferencia de parámetros de 15 a 50 veces.
+La ventaja competitiva del modelo es la relacion rendimiento/parametros: con 271M iguala a `F2LLM-v2-4B` (4,02B) en `MTEB(Code, v1)` y supera a `Qwen3-Embedding-8B` en `CoIR`, con una huella de repositorio de 2,2 GB y cuantizaciones por debajo de 300 MiB. Las licencias y disponibilidad de los modelos comparados no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo declara soporte de inglés y código; no se garantiza un rendimiento equivalente en consultas en castellano u otros idiomas naturales.
-- `float16` no está soportado por el backbone `google/embeddinggemma-2`; debe usarse `bfloat16` o `float32`, lo que puede limitar el despliegue en hardware sin soporte nativo de `bfloat16`.
-- El modelo es un encoder de embeddings: no genera texto, no hace razonamiento multi-paso, no soporta tool calling ni agentes, y no procesa visión ni audio (esas torres fueron eliminadas).
-- La evaluación se centra en recuperación de código; el comportamiento en tareas de recuperación de texto general no está documentado en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la recuperación puede devolver fragmentos semánticamente próximos que no sean la respuesta correcta; conviene validar los resultados en pipelines de producción.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base `google/embeddinggemma-2` puede tener condiciones adicionales que no se detallan en la información proporcionada; conviene revisar la licencia del modelo base antes de desplegar en producción.
-- El rendimiento en `SWEbenchCodeRetrieval` es bajo (9,76), lo que indica que la recuperación de código para tareas de resolución de incidencias complejas de tipo SWE-bench sigue siendo un punto débil.
-- La sensibilidad de `SyntheticText2SQL` a `batch_size` y precisión (`float32` frente a `bfloat16`) se reporta por separado, pero los valores concretos no están disponibles; conviene validar la configuración de inferencia en producción para esa tarea.
-- El modelo tiene 37 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy baja y poca validación por parte de la comunidad.
+- El modelo solo cubre ingles y codigo; las consultas en otros idiomas naturales pueden degradar el rendimiento.
+- Al ser un modelo de recuperacion, no puede generar respuestas ni razonar: produce embeddings. Cualquier caso de uso conversacional exige acoplarlo a un LLM generativo.
+- Las tareas de reranking en `CoREB(v1)` muestran un rendimiento sensiblemente menor que las de recuperacion (por ejemplo, `CorebT2CReranking` 26,88 frente a `CorebC2TRetrieval` 93,36), por lo que no es la opcion mas fuerte como reranker.
+- `FreshStack` obtiene 34,59 en `RTEB(Code, beta)`, un resultado bajo comparado con otras tareas del mismo benchmark; el rendimiento sobre repositorios muy recientes o dominios poco representados puede ser debil.
+- Los resultados son autoinformados por el autor; no se ha verificado de forma independiente su reproducibilidad.
+- Riesgo de alucinacion bajo en sentido estricto (no genera texto), pero el modelo puede recuperar codigo semanticamente proximo y no funcionalmente equivalente, especialmente en consultas ambiguas.
+- El modelo hereda los sesgos del corpus de entrenamiento de `google/embeddinggemma-2` y de los datasets de codigo empleados; no se documenta un analisis de sesgos.
+- `float16` no esta soportado; desplegar en `float16` produce resultados no validos.
+- La licencia Apache 2.0 permite uso comercial con atribucion, pero los modelos comparados y los datasets de entrenamiento pueden tener condiciones adicionales no detalladas en la ficha proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/webtile/scavenge-270m
-- Versión GGUF: https://huggingface.co/webtile/scavenge-270m-GGUF
-- Versión ONNX: https://huggingface.co/webtile/scavenge-270m-ONNX
-- Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Resultados de evaluación MTEB (PR): https://github.com/embeddings-benchmark/results/pull/928
-- Datasets de entrenamiento (CoIR-Retrieval): https://huggingface.co/datasets/CoIR-Retrieval
-- Dataset `lightonai/CodeEditSearchTrain`: https://huggingface.co/datasets/lightonai/CodeEditSearchTrain
-- Dataset `WeixiangYan/CodeTransOcean`: https://huggingface.co/datasets/WeixiangYan/CodeTransOcean
-- Dataset `nomic-ai/cornstack-python-v1`: https://huggingface.co/datasets/nomic-ai/cornstack-python-v1
+- Modelo base: https://huggingface.co/google/embeddinggemma-2 (revision `f9972ac22e696a105c482202646979e33e4b5a1e`)
+- Cuantizaciones GGUF: https://huggingface.co/webtile/scavenge-270m-GGUF
+- Cuantizaciones ONNX: https://huggingface.co/webtile/scavenge-270m-ONNX
+- Commit v1.0: `c8c1c6375cff4b308ed33c04d1d816a5b2678fb6` (etiqueta `v1.0`)
+- Datasets de entrenamiento: `CoIR-Retrieval/apps`, `CoIR-Retrieval/codefeedback-mt`, `CoIR-Retrieval/codefeedback-st`, `CoIR-Retrieval/codetrans-contest`, `CoIR-Retrieval/codetrans-dl`, `CoIR-Retrieval/synthetic-text2sql`, `CoIR-Retrieval/CodeSearchNet`, `CoIR-Retrieval/CodeSearchNet-ccr`, `CoIR-Retrieval/stackoverflow-qa`, `lightonai/CodeEditSearchTrain`, `WeixiangYan/CodeTransOcean`
+- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, repositorios de codigo, demos ni pagina del fabricante.

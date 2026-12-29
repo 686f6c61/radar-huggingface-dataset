@@ -2,105 +2,102 @@
 
 ## Resumen
 
-MiniMax-H3 FL2VA 8-Step Turbo (GGUF horneado) es una suite de pesos cuantizados del modelo fundacional MiniMax-H3 en su variante FL2VA (generación de vídeo de alta definición con audio estéreo nativo sincronizado, a partir de primer fotograma o de texto). El repositorio lo publica el usuario udero y deriva del modelo base `unsloth/MiniMax-H3-GGUF`. La innovación principal no está en el modelo fundacional, sino en el proceso de empaquetado: el LoRA oficial de destilación Turbo de 8 pasos se fusiona de forma permanente en los pesos base mediante fusión matricial en FP32, de modo que la generación en 8 pasos funciona sin cargar adaptadores en tiempo de ejecución.
+MiniMax-H3 Turbo GGUF es una colección de pesos cuantizados en formato GGUF del modelo fundacional MiniMax-H3 FL2VA, orientado a la generación de vídeo de alta definición con audio estéreo sincronizado nativo. La ficha corresponde al repositorio `udero/minimax-h3-turbo-gguf`, derivado de `unsloth/MiniMax-H3-GGUF`, que revoluciona el flujo de trabajo habitual al integrar de forma permanente el LoRA Turbo de 8 pasos directamente en los pesos base en lugar de aplicarlo en tiempo de ejecución.
 
-El modelo resuelve un problema práctico de despliegue: aplicar LoRA en tiempo de ejecución sobre pesos GGUF cuantizados provoca picos de desquantización en VRAM (con riesgo de OOM en GPUs de consumo) o fuerza una ejecución lenta en doble rama. Al hornear el adaptador, se elimina esa sobrecarga y se permite ejecutar la generación de vídeo con audio en una única GPU de 12 GB mediante streaming dinámico de capas.
+La propuesta técnica clave es la fusión offline en FP32 del adaptador LoRA de 8 pasos sobre los pesos BF16 oficiales, seguida de una única cuantización directa a GGUF. Esto elimina el pico de VRAM por desquantización que provocaba errores OOM en GPU de consumo y permite ejecutar el modelo con solo 8 pasos y CFG 1.0 sin cargar adaptadores adicionales en runtime. El repositorio contiene siete variantes de cuantización (desde Q3_K de 8.13 GiB hasta Q8_0 de 19.95 GiB) que cubren desde GPU de 12 GB hasta equipos con más de 64 GB de RAM.
 
-El resultado es un conjunto de cinco cuantizaciones (UD-Q3_K_XL, Q4_K_M, Q5_0, Q6_K y Q8_0) que cubren desde 8,90 GiB hasta 19,97 GiB, con un total de 20.111.438.744 parámetros en el modelo de referencia. La licencia es "other" y no se especifican idiomas soportados.
+Con aproximadamente 20.100 millones de parámetros totales y un tamaño de repositorio de 167.2 GB, el modelo está pensado para text-to-video e image-to-video con generación de audio nativo. La versión v2 mejora la calidad visual y de texturas respecto a la v1 al evitar la doble cuantización, y añade opciones Q3_K y Q4_K_M reales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para generación de vídeo (text-to-video / image-to-video) con audio estéreo nativo; variante FL2VA de MiniMax-H3 |
-| Parámetros totales | 20.111.438.744 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Transformer de vídeo-áudio (MiniMax-H3 FL2VA) con proyecciones FP32 dedicadas y modulación adaln; arquitectura exacta no disponible |
+| Parametros totales | 20.111.438.744 (aproximadamente 20,1 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | UD-Q3_K_XL, Q4_K_M, Q5_0, Q6_K, Q8_0 (GGUF) |
+| Tipos de cuantizacion | UD-Q3_K_XL (8,91 GiB), Q3_K (8,13 GiB), Q4_K (10,61 GiB), Q4_K_M (11,79 GiB), Q5_0 (12,95 GiB), Q6_K (15,43 GiB), Q8_0 (19,95 GiB) |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | GGUF (pesos horneados con LoRA Turbo fusionado) |
-| Pasos de muestreo | 8 (Euler) con CFG 1.0 |
-| Salida | Vídeo sincronizado + audio estéreo nativo a 32 kHz |
-| Tamaño del repo | 72,9 GB |
+| Formato de pesos | GGUF; pesos base originales en safetensors BF16 |
+| Pipeline | text-to-video (con image-to-video y audio-generation) |
+| Pasos de generación | 8 pasos (Euler), CFG 1.0 |
+| Repositorio | 167,2 GB |
 | Modelo base | unsloth/MiniMax-H3-GGUF |
-| Adaptador fusionado | minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors |
+| Descargas | 12.213 |
+| Fecha de creación | 2026-10-19 |
+| Última actualización | 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo fundacional MiniMax-H3 en su variante FL2VA, orientada a la generación de vídeo de alta definición con audio estéreo nativo sincronizado. El repositorio no documenta detalles internos de la arquitectura (tipo de transformer, mecanismo de atención, número de tokens de entrenamiento ni composición del dataset), por lo que esos datos deben considerarse no disponibles en esta ficha. Lo que sí se documenta es el pipeline de generación: un modelo de difusión principal (el UNet/DiT cuantizado), un VAE de vídeo en FP16, un VAE de audio en FP32 y un codificador de texto basado en Qwen3-VL de 32B (`qwen3vl_32b_minimax_h3-Q4_K_M.gguf`).
+El modelo es una variante destilada tipo Turbo del modelo fundacional MiniMax-H3 FL2VA, que genera vídeo de alta definición junto con audio estéreo sincronizado de forma nativa. La innovación principal de este repositorio no está en el entrenamiento del modelo base, sino en el procedimiento de cuantización: el LoRA oficial de 8 pasos (`minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors`) se fusiona offline en precisión FP32 sobre los pesos base BF16 mediante la fórmula W_baked = Quantize(W_BF16→FP32 + (α/r)(B × A)), y se cuantiza una sola vez al formato GGUF objetivo.
 
-La innovación técnica del repositorio es el horneado del LoRA Turbo. El adaptador oficial de destilación de 8 pasos se fusiona offline con los pesos base mediante la fórmula W_horneado = Quantize(Dequantize(W_base) + (α/r)(B × A)), aplicada en FP32 antes de recuantizar. Esto elimina la necesidad de un nodo `LoraLoader` en ComfyUI y evita los picos de VRAM asociados a la desquantización en tiempo de ejecución. El resultado es una generación en 8 pasos con CFG 1.0 que, según el autor, mantiene fidelidad cercana a la del modelo completo de 50 pasos.
+La v2 introduce el esquema "Clean-532 Tensor Layout": las 10 proyecciones nativas de entrada/salida FP32, las cabezas finales de audio y vídeo, `adaln_t_table` y `rope.inv_freq` se mantienen en FP32; las proyecciones de modulación (`adaln_proj`) en F16; y normas y sesgos en FP32. Solo los 209 pesos densos 2D del transformer se cuantizan. Esto evita el ruido de la doble cuantización presente en la v1 y reduce el número de pasos respecto a los 50 pasos que requiere MiniMax-H3 en su configuración estándar. El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video).
-- Generación de vídeo a partir de una imagen o primer fotograma (image-to-video / first-frame latent).
-- Generación de audio estéreo nativo a 32 kHz sincronizado con el vídeo.
-- Generación en 8 pasos con CFG 1.0, sin necesidad de cargar adaptadores LoRA en tiempo de ejecución.
-- Ejecución con streaming dinámico de capas (`--auto-fit on`) para ajustar el modelo a VRAM limitada.
-- Integración con ComfyUI mediante `UnetLoaderGGUF` y con `stable-diffusion.cpp` (`sd-cli`).
-- Soporte de reparto entre dos GPUs (dual-GPU splitter) según la model card.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo, dado que es un modelo generativo de vídeo, no un LLM conversacional.
+- Generación de vídeo a partir de texto (text-to-video) con alta definición.
+- Generación de vídeo a partir de imagen (image-to-video) mediante la variante FL2VA.
+- Generación de audio estéreo sincronizado nativo junto con el vídeo.
+- Inferencia rápida en 8 pasos con CFG 1.0 gracias al LoRA Turbo integrado, frente a los 50 pasos del flujo estándar.
+- Ejecución plug-and-play compatible con ComfyUI mediante `UnetLoaderGGUF`, sin cargar LoRA en runtime.
+- Compatibilidad directa con `sd-cli` y las opciones `--steps 8` y CFG 1.0.
+- Múltiples niveles de cuantización para ajustar calidad y consumo de VRAM.
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni modo thinking.
 
 ## Casos de uso
 
-- Generación de vídeo publicitario de formato corto: el modelo produce clips con audio sincronizado en 8 pasos, lo que permite iterar rápidamente sobre variaciones creativas sin reentrenar ni recargar adaptadores.
-- Prototipado de escenas cinematográficas a partir de un primer fotograma: la variante FL2VA permite animar una imagen fija con movimiento y audio coherentes, útil para storyboards animados.
-- Creación de contenido para redes sociales en hardware de consumo: con la cuantización UD-Q3_K_XL (8,90 GiB) cabe en una RTX 3060 de 12 GB, lo que democratiza la generación de vídeo con audio en equipos modestos.
-- Doblaje y sonorización automática de clips: el audio estéreo nativo a 32 kHz sincronizado evita un pipeline separado de generación de audio y alineación.
-- Integración en flujos de ComfyUI para estudios pequeños: al no requerir nodo `LoraLoader`, el grafo se simplifica y se reduce el consumo de VRAM en producción.
-- Generación de vídeo por lotes en servidores con una sola GPU: el streaming dinámico de capas permite procesar colas de trabajos en GPUs de 12-24 GB sin necesidad de hardware de datacenter.
-- Experimentación e investigación en destilación de modelos de difusión: el repositorio sirve como referencia de cómo hornear un LoRA Turbo en pesos GGUF manteniendo la fidelidad.
+- Generación de vídeo publicitario en 8 pasos: el modelo produce clips con audio sincronizado listo para redes sociales o campañas, lo que reduce el coste de inferencia al eliminar LoRA en runtime y usar solo 8 pasos Euler con CFG 1.0.
+- Pipelines de postproducción en ComfyUI: se integra mediante `UnetLoaderGGUF` sin cambios en configuraciones existentes, permitiendo flujos de trabajo ya construidos con text-to-video e image-to-video.
+- Prototipado en GPU de consumo de 12 GB: las variantes Q3_K, Q4_K y Q4_K_M caben en 12 GB de VRAM, lo que permite experimentar con vídeo-audio generativo en equipos domésticos como RTX 3060/4070.
+- Generación de vídeo con audio a partir de imagen fija: el pipeline image-to-video de FL2VA permite animar fotogramas o ilustraciones con sonido sincronizado para demos interactivas.
+- Creación de contenido de alta fidelidad en estaciones de trabajo con 64 GB de RAM o más: las variantes Q6_K y Q8_0 ofrecen la máxima fidelidad de texturas, pelaje y follaje para producción final.
+- Investigación y evaluación de modelos de vídeo generativo: el repositorio permite comparar el efecto de siete cuantizaciones sobre calidad visual, lo que facilita estudios de trade-off entre tamaño y fidelidad.
+- Despliegue en servidores de inferencia con control de costes: el ajuste a 8 pasos reduce el tiempo de generación por clip y el pico de VRAM en comparación con el flujo de 50 pasos con adaptador LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un artículo técnico con análisis de memoria y rendimiento, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas de calidad de vídeo (FVD, CLIP score, etc.) en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización:
-  - UD-Q3_K_XL: 8,90 GiB (aproximadamente 3,1 GB de margen en GPUs de 12 GB).
-  - Q4_K_M: 10,64 GiB (cabe en GPUs de 12 GB).
-  - Q5_0: 12,97 GiB (punto de equilibrio calidad/memoria).
-  - Q6_K: 15,45 GiB (mayor fidelidad en texturas finas y texto).
-  - Q8_0: 19,97 GiB (recomendado para equipos con 64 GB+ de RAM).
-- GPU recomendadas: RTX 3060 12 GB (confirmada por el autor con `--auto-fit on`), GPUs de 16-24 GB para Q5_0/Q6_K, y equipos con 64 GB+ de RAM para Q8_0.
-- Cabe en GPU de consumo: sí, al menos en RTX 3060 12 GB con la cuantización UD-Q3_K_XL o Q4_K_M.
-- Opciones de despliegue: `stable-diffusion.cpp` (`sd-cli`) y ComfyUI (`UnetLoaderGGUF`). También se menciona reparto dual-GPU.
-- Dependencias adicionales: VAE de vídeo FP16 (`minimax_h3_video_vae_fp16.safetensors`), VAE de audio FP32 (`minimax_h3_audio_vae_fp32.safetensors`) y codificador de texto Qwen3-VL 32B cuantizado (`qwen3vl_32b_minimax_h3-Q4_K_M.gguf`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el tamaño de cada archivo GGUF marca el piso de memoria; las variantes van de 8,13 GiB (Q3_K) a 19,95 GiB (Q8_0), con Q4_K (10,61 GiB) y Q4_K_M (11,79 GiB) como opciones compactas para 12 GB de VRAM.
+- El autor indica que UD-Q3_K_XL (8,91 GiB) deja unos 3 GB de margen en GPU de 12 GB y que Q4_K y Q4_K_M caben limpiamente en 12 GB.
+- GPU recomendadas: no disponible de forma explícita; por el perfil de memoria, las variantes hasta Q4_K_M se ajustan a GPU de consumo de 12 GB, Q5_0 y Q6_K requieren 16 GB o más, y Q8_0 se recomienda para equipos con 64 GB de RAM o más.
+- Cabe en GPU de consumo: sí, en el rango de 12 GB para las cuantizaciones compactas.
+- Opciones de despliegue: ComfyUI con `UnetLoaderGGUF` y la librería `minimax-h3` / `sd-cli` (según la model card); no se mencionan vLLM, llama.cpp estándar, Ollama ni TGI para este pipeline de vídeo.
+- Latencia y throughput: no disponible; la ventaja documentada es la reducción de 50 pasos a 8 pasos con CFG 1.0 y la ausencia de sobrecarga por LoRA en runtime.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| udero/minimax-h3-turbo-gguf | Difusión vídeo + audio, GGUF horneado | 20.111.438.744 | no disponible | other | Hugging Face (3712 descargas) |
-| unsloth/MiniMax-H3-GGUF | Difusión vídeo + audio, GGUF base | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| MiniMax-H3 original (FL2VA) | Difusión vídeo + audio, FP16 | no disponible | no disponible | no disponible | Requiere 50 pasos y LoRA en runtime |
+| udero/minimax-h3-turbo-gguf | 20,1 B | no disponible | Sin benchmarks publicados | other | Hugging Face, 12.213 descargas |
+| unsloth/MiniMax-H3-GGUF | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| MiniMax-H3 FL2VA original BF16 | mismo modelo base | no disponible | 50 pasos en flujo estándar | other (según modelo base) | Repositorio oficial lo indica como base |
+| Alternativas de text-to-video con audio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a las variantes del mismo modelo fundacional porque la información proporcionada no incluye datos de otros modelos de generación de vídeo con audio (por ejemplo, Veo, Sora, Wan o HunyuanVideo). No se dispone de métricas de calidad comparables.
+No se dispone de datos comparativos de benchmarks con otros modelos de vídeo generativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" y no se detalla en la información disponible; es imprescindible revisar los términos del modelo base y del adaptador Turbo antes de un uso comercial.
-- El modelo es una variante cuantizada y horneada de un modelo fundacional; las cuantizaciones Q3 y Q4 pueden degradar la fidelidad de texturas finas, texto en pantalla y definición de bordes.
-- El horneado del LoRA es irreversible: no se puede desactivar el modo Turbo ni recuperar el comportamiento de 50 pasos desde estos pesos.
-- Requiere componentes adicionales (VAE de vídeo, VAE de audio y codificador Qwen3-VL 32B) que no están incluidos en el repositorio y deben descargarse por separado.
-- El streaming dinámico de capas (`--auto-fit on`) introduce latencia adicional y depende del ancho de banda de PCIe; el rendimiento en GPUs de 12 GB puede ser limitado.
-- No se documentan sesgos, idiomas soportados ni riesgos de alucinación específicos; al ser un modelo generativo de vídeo, existe riesgo de contenido no fiel a la indicación (artefactos, incoherencias temporales, desincronización audio-vídeo).
-- El repositorio tiene solo 1 like y 3712 descargas, lo que sugiere una validación comunitaria limitada.
-- No se han publicado benchmarks de calidad de vídeo ni de audio en la información disponible.
+- Las cuantizaciones de menor precisión (Q3_K, UD-Q3_K_XL) pueden perder detalle fino en texturas y bordes; el autor recomienda Q6_K y Q8_0 para microtexturas y follaje.
+- La licencia "other" no detalla términos concretos en la información disponible; antes de uso comercial es necesario revisar la licencia del modelo base MiniMax-H3 y del LoRA Turbo oficial.
+- El modelo es una cuantización de terceros (`udero`) sobre pesos oficiales; la reproducibilidad del bake depende del procedimiento descrito, sin certificación del autor original.
+- No se documentan sesgos conocidos, idiomas soportados ni longitudes de contexto; la evaluación lingüística y de sesgo no está disponible.
+- La generación en 8 pasos sacrifica pasos de refinamiento frente al flujo de 50 pasos; puede afectar a detalles finos y coherencia temporal en secuencias largas.
+- Al ser un pipeline de vídeo, no está pensado para tareas de texto, código ni razonamiento; su uso en aplicaciones de lenguaje no es adecuado.
+- La versión v2 corrige la doble cuantización de la v1, pero no se ofrecen métricas objetivas de la mejora de calidad, solo la afirmación cualitativa del autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/udero/minimax-h3-turbo-gguf
 - Archivos y versiones: https://huggingface.co/udero/minimax-h3-turbo-gguf/tree/main
 - Modelo base: https://huggingface.co/unsloth/MiniMax-H3-GGUF
-- Adaptador Turbo (Comfy-Org): https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/loras
-- Artículo técnico del autor: https://udero.io/blog/running-minimax-h3-on-a-single-rtx-3060-12gb-gpu-my-experiment-with-gguf-lora-and-dynamic-loading
-- Descarga directa UD-Q3_K_XL: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-UD-Q3_K_XL.gguf
-- Descarga directa Q4_K_M: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q4_K_M.gguf
-- Descarga directa Q5_0: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q5_0.gguf
-- Descarga directa Q6_K: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q6_K.gguf
-- Descarga directa Q8_0: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q8_0.gguf
+- Descarga UD-Q3_K_XL: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-UD-Q3_K_XL.gguf
+- Descarga Q3_K: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q3_K.gguf
+- Descarga Q4_K: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q4_K.gguf
+- Descarga Q4_K_M: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q4_K_M.gguf
+- Descarga Q5_0: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q5_0.gguf
+- Descarga Q6_K: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q6_K.gguf
+- Descarga Q8_0: https://huggingface.co/udero/minimax-h3-turbo-gguf/resolve/main/minimax_h3_fl2va_turbo_baked-Q8_0.gguf

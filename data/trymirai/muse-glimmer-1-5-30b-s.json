@@ -5,7 +5,7 @@
   "author": "trymirai",
   "url": "https://huggingface.co/trymirai/Muse-Glimmer-1.5-30B-S",
   "created_at": "2026-12-20T19:58:28.000Z",
-  "updated_at": "2026-12-24T16:08:53.000Z",
+  "updated_at": "2026-12-28T15:26:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 260,
+  "downloads_30d": 341,
   "trending_score": 0,
   "parameters": 4917118096,
   "parameters_human": "4.92B",

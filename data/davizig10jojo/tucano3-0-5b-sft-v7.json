@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Davizig10jojo/tucano3-0.5b-sft-v7",
+  "slug": "davizig10jojo-tucano3-0-5b-sft-v7",
+  "author": "Davizig10jojo",
+  "url": "https://huggingface.co/Davizig10jojo/tucano3-0.5b-sft-v7",
+  "created_at": "2026-12-29T16:59:35.000Z",
+  "updated_at": "2026-12-29T17:01:33.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "portuguese",
+    "chatml",
+    "sft",
+    "pt",
+    "base_model:Polygl0t/Tucano3-0.5B-Instruct",
+    "base_model:quantized:Polygl0t/Tucano3-0.5B-Instruct",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 493142016,
+  "parameters_human": "493.1M",
+  "storage_bytes": 356765536,
+  "storage_human": "357 MB",
+  "context_length": 32768,
+  "base_model": "Polygl0t/Tucano3-0.5B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "sunshy-1",
   "url": "https://huggingface.co/sunshy-1/Ouro-2.6B-DFlash",
   "created_at": "2026-12-25T12:56:08.000Z",
-  "updated_at": "2026-12-25T12:56:40.000Z",
+  "updated_at": "2026-12-29T02:24:50.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,6 +18,7 @@
     "looped-transformers",
     "dflash",
     "pytorch",
+    "arxiv:2612.41996",
     "base_model:ByteDance/Ouro-2.6B",
     "base_model:drafter:ByteDance/Ouro-2.6B",
     "region:us"

@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Cyber-Frost-35B SAGE REXL3 2.70 bpw es una cuantizacion EXL3/REXL3 de solo texto del modelo Blackfrost-AI/Cyber-Frost-35B, un modelo MoE de 35B parametros derivado de Qwen/Qwen4-35B-A3B y orientado a ciberseguridad (red-team y purple-team), codigo, razonamiento y uso de herramientas. La publica el usuario vcruz305 en colaboracion con Blackfrost AI, y esta pensada para ejecutarse en GPUs de consumo de 16 GB y 24 GB con contexto largo.
+Cyber-Frost-35B-SAGE-REXL3-2.70bpw es una cuantizacion EXL3/REXL3 mixta de Blackfrost-AI/Cyber-Frost-35B, un modelo MoE de Qwen (Qwen/Qwen4-35B-A3B) afinado para ciberseguridad, red-team, purple-team, programacion, razonamiento y tool-use. Lo publica el usuario vcruz305 en colaboracion con Blackfrost AI, con licencia Apache 2.0 y pesos en safetensors cuantizados a 2,70 bits por peso.
 
-La arquitectura es un transformer hibrido de 40 capas que combina Gated DeltaNet (atencion lineal) con QSA (atencion completa dispersa) y un MoE de 256 expertos enrutados con top-8 mas un experto compartido, ademas de una cabeza especulativa MTP integrada y una tabla n-gram hasheada PLE en BF16 sin cuantizar. El pack ocupa 12,83 GiB en GPU para los pesos de texto, con un sidecar de 38,15 GiB que reside en RAM o se transmite desde NVMe.
+El modelo hereda una arquitectura `Qwen4MoeForConditionalGeneration` de 40 capas hibridas Gated DeltaNet y QSA (atencion dispersa completa), 256 expertos enrutados con top-8, un experto compartido y una cabeza MTP para decodificacion especulativa. El cuantizado reduce la parte residida en GPU a 12,83 GiB, lo que permite ejecutar el modelo en GPUs de 16 GB y de 24 GB con contexto muy largo. Es relevante porque demuestra un metodo de cuantizacion especifico (SAGE, no publicado) aplicado a un modelo de ciberseguridad con 92,63 % de acuerdo top-1 y KLD media de 0,0575 frente al checkpoint BF16 original.
 
-El interes practico esta en el metodo de cuantizacion SAGE (mixed-precision propietario, no publicado) aplicado a EXL3: con 2,70 bits por peso mantiene un 92,63% de acuerdo top-1 y una KLD media de 0,0575 frente al checkpoint BF16 de origen, lo que permite desplegar un MoE de 35B con contexto nativo de 262.144 tokens en tarjetas de 16-24 GB.
+La model card indica que la arquitectura es de tipo MoE, pero no declara parametros totales ni activos cifrados; solo la referencia al base Qwen4-35B-A3B. La ficha destaca tanto la calidad medida como el coste de memoria por contexto, con tablas de KV cache para 131K a 1M tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4MoeForConditionalGeneration: transformer hibrido de 40 capas (Gated DeltaNet + QSA sparse full-attention), MoE con 256 expertos enrutados top-8 + 1 compartido, cabeza MTP especulativa |
-| Parametros totales | 6.886.295.296 (segun safetensors del repo cuantizado) |
-| Parametros activos | no disponible (el modelo base se denomina 35B-A3B; el numero exacto de parametros activos no se detalla en la informacion) |
-| Longitud de contexto | 262.144 tokens nativos; hasta 1M en GPUs de 24 GB o superiores |
-| Tipos de cuantizacion | EXL3 / REXL3 a 2,70 bpw con metodo SAGE (mixed-precision propietario); packs hermanos a 3,89 bpw y 5,64 bpw |
-| Idiomas soportados | en, multilingual |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3); 2 shards de tronco + parche MTP + `ngram_embedding.safetensors` en BF16 |
+| Arquitectura | `Qwen4MoeForConditionalGeneration` (qwen4_moe): 40 capas, hibrida Gated DeltaNet + QSA sparse full-attention, MoE |
+| Parametros totales | no disponible (el ID del base es Qwen4-35B-A3B, pero no se confirman cifras) |
+| Parametros activos | no disponible (256 expertos enrutados top-8 + 1 compartido) |
+| Longitud de contexto | hasta 1M tokens (1.048.576) segun la tabla de la model card; 131K, 262K y 524K documentados |
+| Tipos de cuantizacion | EXL3 / REXL3 a 2,70 bits por peso; KV cache en Q4, Q8/INT8 o BF16/FP16; n-gram table sin cuantizar en BF16 |
+| Idiomas soportados | ingles y multilingue (segun tags) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (EXL3); 2 shards de trunk + parche MTP + `ngram_embedding.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE hibrido de 40 capas: 30 capas usan Gated DeltaNet (atencion lineal con estado recurrente de ~0,10 GiB por slot que no crece con el contexto) y 10 capas usan QSA, una atencion completa dispersa que mantiene una cache KV clasica con `num_key_value_heads=2` y `head_dim=256`, mas una capa MTP. El enrutado MoE activa 8 de 256 expertos mas uno compartido por token. La tabla n-gram hasheada (PLE) se mantiene en BF16 sin cuantizar como sidecar de 38,15 GiB.
+La model card describe el modelo como una variante `Qwen4MoeForConditionalGeneration` de 40 capas con atencion hibrida: 30 capas Gated DeltaNet (atencion lineal con estado recurrente y convolucional fijo de ~0,10 GiB por slot) y 10 capas QSA de atencion dispersa completa, mas 1 capa MTP. La parte MoE usa 256 expertos enrutados con top-8 y un experto compartido. Incluye una cabeza MTP para decodificacion especulativa y una tabla hashed n-gram embeddable sin cuantizar en BF16, aparte de los pesos troncales cuantizados.
 
-La cuantizacion aplica EXL3 con el metodo SAGE a 2,70 bits por peso sobre los pesos de texto, alcanzando 12,83 GiB residentes en GPU. Frente al checkpoint BF16 fuente se reporta un 92,63% de acuerdo top-1 en decodificacion greedy y una KLD media de 0,0575 (logits en float64, vocabulario completo). No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El cuantizado usa el metodo SAGE, descrito por el autor como propio y no publicado. Segun la model card, el tronco ocupa 13.781.122.620 bytes (12,83 GiB) resididos en GPU, mientras que el sidecar `ngram_embedding.safetensors` son 40.960.917.784 bytes (38,15 GiB) en BF16 que se streamean desde NVMe o RAM de host, con 0 bytes de VRAM dedicada. El total en safetensors en disco es de 54.758.956.948 bytes. La cuantizacion se midio con acuerdo top-1 del 92,63 % y KLD media de 0,0575 contra el checkpoint BF16 de Blackfrost-AI/Cyber-Frost-35B.
+
+No hay informacion disponible sobre el dataset de entrenamiento, numero de tokens, composicion, ni si se empleo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento y codigo (etiquetas del repo: coding, reasoning).
-- Uso de herramientas y function calling (tool-use).
-- Orientacion a ciberseguridad: red-team y purple-team.
-- Capacidades multilingues (etiqueta multilingual, aunque el idioma principal es en).
-- Cabeza MTP especulativa integrada para decodificacion especulativa.
-- Tabla n-gram PLE para modelado de secuencias largas.
-- Solo texto: no se declaran capacidades de vision ni audio.
+- Generacion de texto y conversacion multi-turno con contexto de hasta 1M tokens.
+- Razonamiento y resolucion de problemas, orientado a escenarios tecnicos.
+- Programacion, segun los tags y el proposito declarado del modelo (coding).
+- Tool calling / function calling y uso en agentes con razonamiento multi-paso.
+- Capacidades de ciberseguridad: red-team y purple-team, segun los tags y la model card.
+- Multilingue (ingles y otros idiomas soportados segun tags).
+- Cabeza MTP de decodificacion especulativa y soporte de pair con Blackfrost-AI/Cyber-Frost-35B-DFlash2.
+- No se declaran capacidades de vision ni audio; el modelo es solo texto (text-only).
 
 ## Casos de uso
 
-- Analisis de seguridad y red-team: el modelo puede generar hipotesis de ataque, revisar configuraciones y redactar informes de vulnerabilidades, apoyandose en su orientacion especifica a ciberseguridad.
-- Purple-team y formacion: simulacion de escenarios defensivos y ofensivos en entornos controlados, con contexto de 262K tokens para incorporar documentacion extensa.
-- Asistencia a la programacion: generacion y revision de codigo con soporte de tool calling, integrable en flujos de desarrollo.
-- Auditoria de codigo en pipelines: analisis de repositorios completos gracias a la ventana de contexto larga y a la atencion lineal de bajo coste.
-- Agentes multi-paso: razonamiento encadenado con llamadas a herramientas para tareas de investigacion o automatizacion.
-- Despliegue en estaciones de trabajo con GPU de consumo: al caber en 16 GB (RTX 4080/5070 Ti/5080) con contexto de ~83K-131K en Q4, permite prototipado local sin infraestructura de datacenter.
-- Procesamiento de documentos largos: con hasta 1M tokens en GPUs de 24 GB, adecuado para resumen y consulta sobre corpus extensos.
+- Automatizacion de pruebas de red-team: el modelo puede generar planes de ataque y payloads controlados dentro de un laboratorio de purp-le-team, aprovechando el foco declarado en ciberseguridad y el soporte de tool-use.
+- Agentes de analisis de seguridad con multiples pasos: con tool calling y contexto de hasta 1M tokens, puede coordinar consultas a escaneres y APIs en cada paso de una investigacion.
+- Revision de codigo en pipelines de CI/CD: el modelo puede revisar diffs y sugerir cambios antes del merge, dado el enfoque de coding y su disponibilidad como EXL3 para servidores con GPU.
+- Asistentes tecnicos con contexto documental extenso: el KV cache Q4 de 1M tokens (7,56 GiB) y la arquitectura hibrida permiten cargar documentacion larga de seguridad o especificaciones.
+- Generacion de informes de analisis: puede redactar resumenes tecnicos y notas de laboratorio a partir de conversaciones largas con el modelo.
+- Investigacion en cuantizacion y despliegue: sirve como caso practico para medir calidad (top-1 agreement, KLD) y consumo de memoria de EXL3 en GPUs de 16-24 GB.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Acuerdo top-1 (greedy) vs BF16 | 92,63% |
-| KLD media vs BF16 | 0,0575 |
-| Pack hermano 3,89 bpw (top-1 / KLD) | 95,11% / 0,0256 |
-| Pack hermano 5,64 bpw (top-1 / KLD) | 96,16% / 0,0148 |
+La model card no publica benchmarks de tareas estandar como MMLU, HumanEval o GSM8K. Solo se publican metricas de fidelidad de la cuantizacion frente al checkpoint BF16:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor |
+|---|---:|
+| Top-1 Agreement (greedy) | 92,63 % |
+| Mean KLD (float64, vocabulario completo) | 0,0575 |
+
+Los hermanos de pack, segun la model card, son `Cyber-Frost-35B-SAGE-REXL3-5.64bpw` (96,16 % Top-1 / 0,0148 KLD) y `Cyber-Frost-35B-SAGE-REXL3-3.89bpw` (95,11 % Top-1 / 0,0256 KLD).
 
 ## Requisitos de hardware
 
-- Pesos de texto residentes en GPU: 12,83 GiB (13,78 GB); 13,80 GB en disco.
-- Sidecar n-gram BF16: 38,15 GiB (40,96 GB), en RAM o transmitido desde NVMe, 0 bytes de VRAM.
-- Estado GDN/conv y scratch fijo: ~1,75 GiB (un slot activo); +0,42 GiB si se empareja con DFlash2.
-- 16 GB (RTX 4080/5070 Ti/5080): contexto maximo ~83K-131K en Q4 y ~54K-85K en Q8.
-- 24 GB (RTX 4090/3090): 1M+ en Q4, ~717K en Q8, ~370K en FP16.
-- 32 GB (RTX 5090): 1M+ en Q8/Q4, ~730K en FP16.
-- 48 GB+ (RTX 6000 Ada/L40S/DGX Spark): 1M+ en FP16/Q8/Q4.
-- Cache KV por token: 7.744 B (Q4), 12.012 B (Q8), 23.232 B (FP16), incluyendo el plano QSA de 704 B/token.
-- Despliegue: libreria exllamav3 (formato EXL3); otras opciones como vLLM, llama.cpp u Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM de pesos: 12,83 GiB (13,78 GB) resididos en GPU; el sidecar `ngram_embedding.safetensors` (38,15 GiB) va en host/NVMe y consume 0 bytes de VRAM.
+- VRAM total estimada (pesos + KV cache + ~1,75 GiB de estado GDN/conv y scratch, un slot): alrededor de 15,5 GiB a 131K con KV en Q4; 22,1 GiB a 1M con KV en Q4; 17,4 GiB a 131K en FP16.
+- GPU recomendadas: RTX 4080, RTX 5070 Ti y RTX 5080 (16 GB, max ~83K-131K en Q4 y ~54K-85K en Q8); RTX 4090 y RTX 3090 (24 GB, 1M+ en Q4, ~717K en Q8, ~370K en FP16); RTX 5090 (32 GB, 1M+ en Q8/Q4); RTX 6000 Ada, L40S y DGX Spark (48 GB+, 1M+ en FP16 con n-gram en RAM y DFlash2).
+- Cabe en GPU consumer: si, desde 16 GB (RTX 4080/5070 Ti/5080) con contexto reducido; con 24 GB (RTX 4090/3090) se alcanza 1M tokens en cuantizacion Q4.
+- Opciones de despliegue: libreria `exllamav3`/EXL3; la model card enlaza una receta de serving para DGX Spark y RTX 4090 en GitHub; no se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia |
-|---|---|---|---|---|
-| Cyber-Frost-35B SAGE 2,70 bpw | 6,89B (repo) | 262K nativo / 1M | EXL3 2,70 bpw | apache-2.0 |
-| Cyber-Frost-35B SAGE 3,89 bpw | mismo base | 262K nativo / 1M | EXL3 3,89 bpw | apache-2.0 |
-| Cyber-Frost-35B SAGE 5,64 bpw | mismo base | 262K nativo / 1M | EXL3 5,64 bpw | apache-2.0 |
-
-No se dispone en la informacion proporcionada de comparativas con modelos de otros autores de la misma categoria.
+| Modelo | Cuantizacion | Base | Calidad (Top-1 / KLD) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cyber-Frost-35B-SAGE-REXL3-2.70bpw | 2,70 bpw | Blackfrost-AI/Cyber-Frost-35B | 92,63 % / 0,0575 | Apache 2.0 | Hugging Face (97 descargas) |
+| Cyber-Frost-35B-SAGE-REXL3-3.89bpw | 3,89 bpw | Blackfrost-AI/Cyber-Frost-35B | 95,11 % / 0,0256 | no disponible en la informacion | Hugging Face (sibling) |
+| Cyber-Frost-35B-SAGE-REXL3-5.64bpw | 5,64 bpw | Blackfrost-AI/Cyber-Frost-35B | 96,16 % / 0,0148 | no disponible en la informacion | Hugging Face (sibling) |
+| Blackfrost-AI/Cyber-Frost-35B (BF16) | BF16 | Qwen/Qwen4-35B-A3B | referencia | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El metodo de cuantizacion SAGE no esta publicado, lo que dificulta su reproducibilidad y auditoria.
-- La cuantizacion a 2,70 bpw introduce degradacion respecto al BF16 (92,63% top-1, KLD 0,0575); para tareas sensibles puede convenir el pack de 3,89 o 5,64 bpw.
-- El sidecar n-gram de 38,15 GiB requiere RAM abundante o almacenamiento NVMe rapido; sin el, el comportamiento puede diferir.
-- Modelo orientado a ciberseguridad: existe riesgo de uso indebido en actividades ofensivas; debe desplegarse con controles y en entornos autorizados.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
-- Idiomas: principal soporte en ingles; el rendimiento en castellano no esta garantizado.
-- Solo texto: no admite vision ni audio.
-- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los componentes derivados.
-- El modelo es una cuantizacion de terceros; la responsabilidad sobre el comportamiento final recae en el despliegue.
+- El metodo SAGE es un cuantizacion mixta propia del autor y no esta publicado; no es posible reproducirlo ni auditarlo a partir de la informacion disponible.
+- La cuantizacion a 2,70 bpw introduce una deriva medible frente al BF16 (92,63 % de acuerdo top-1, KLD media 0,0575); para tareas sensibles a precision conviene evaluar el pack 3.89bpw o 5.64bpw.
+- El sidecar de n-gram de 38,15 GiB en BF16 debe residir en RAM de host o NVMe; en equipos con menos de 64 GB de RAM y almacenamiento lento el rendimiento puede degradarse.
+- El modelo es solo texto: no tiene capacidades de vision ni audio.
+- El foco declarado en red-team y purple-team implica un riesgo de uso dual; aunque la licencia es Apache 2.0, conviene aplicar politicas de uso responsable y filtros antes de exponerlo a usuarios externos.
+- Los idiomas declarados son ingles y multilingue, pero no se documenta el rendimiento por idioma; el espanol no esta verificado.
+- No hay benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) en la informacion proporcionada.
+- Los parametros totales y activos no se han verificado; el recuento del repositorio no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face (este pack): https://huggingface.co/vcruz305/Cyber-Frost-35B-SAGE-REXL3-2.70bpw
-- Modelo base: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
+- Modelo en Hugging Face: https://huggingface.co/vcruz305/Cyber-Frost-35B-SAGE-REXL3-2.70bpw
+- Modelo base Blackfrost: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
 - Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pack hermano 3,89 bpw: https://huggingface.co/vcruz305/Cyber-Frost-35B-SAGE-REXL3-3.89bpw
-- Pack hermano 5,64 bpw: https://huggingface.co/vcruz305/Cyber-Frost-35B-SAGE-REXL3-5.64bpw
-- DFlash2 (decodificacion especulativa): https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
+- Pack 5.64 bpw: https://huggingface.co/vcruz305/Cyber-Frost-35B-SAGE-REXL3-5.64bpw
+- Pack 3.89 bpw: https://huggingface.co/vcruz305/Cyber-Frost-35B-SAGE-REXL3-3.89bpw
+- Pair DFlash2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
+- Receta de serving para DGX Spark y RTX 4090: https://github.com/vcruz305/Qwen4-35B-A3B-SAGE-REXL3-recipe

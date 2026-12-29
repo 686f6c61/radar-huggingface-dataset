@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Welcome to LinkedIn Admin Center.",
-      "url": "https://business.linkedin.com/hire/customer/admin-center",
-      "snippet": "Discover the LinkedIn Admin Center to access account details and manage billing all on your own."
-    }
-  ]
+  "sources": []
 }

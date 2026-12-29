@@ -2,106 +2,94 @@
 
 ## Resumen
 
-Neutrino-2-GGUF es una conversión no oficial a formato GGUF de los pesos del modelo Neutrino-2 de Fermion Research, que a su vez deriva de thinkingmachines/Inkling-2-Mini. La publica el usuario hirokidesuyo en Hugging Face y está orientada a inferencia local con kernels CUDA personalizados. El paquete incluye dos ficheros: el modelo empaquetado (5,23 GB) y una cabeza de decodificación especulativa o draft (233,4 MiB).
+Neutrino-2-GGUF es una conversión no oficial del modelo Neutrino-2, desarrollado por Fermion Research, a formato GGUF empaquetado. Neutrino-2 es, a su vez, un modelo derivado de Thinking Machines' Inkling-2-Mini, orientado a tareas de razonamiento conversacional. Esta conversión ha sido realizada por el usuario hirokidesuyo y publicada en Hugging Face dentro de la cuenta `hirokidesuyo/Neutrino-2-GGUF`.
 
-El modelo tiene 1.671.217.392 parámetros según los metadatos del Hub, lo que lo sitúa en la categoría de modelos pequeños (aproximadamente 1,7 mil millones de parámetros) con capacidad de razonamiento. Su rasgo diferencial es el formato de compresión "packed": los expertos se almacenan a 1,34 bits por peso en formato Trellis y las capas de atención en Normal-Float de 3, 4 y 5 bits, lo que permite ejecutarlo en GPUs de consumo con 6 GB de VRAM.
+El interés de esta ficha reside en el formato de empaquetado: aunque el modelo lógico dispone de 26,4B parámetros (52,14 GB en pesos de 16 bits), esta versión comprimida ocupa solo 5,23 GB gracias a un esquema Trellis de expertos a ~1,34 bits por peso y atención en formato Normal-Float de 3,4 o 5 bits. Es un ejemplo relevante de empaquetado agresivo para ejecución en GPU de gama consumidora.
 
-Su relevancia radica en que demuestra que es posible llevar un modelo de razonamiento con ventana de contexto muy larga (se han probado pruebas needle de 58.071 tokens) a hardware modesto. No obstante, requiere un build parcheado de llama.cpp o el build PolyStrata del autor: no funciona en llama.cpp estándar, Ollama ni LM Studio.
+La conversión es únicamente de formato: no se han modificado los pesos salvo la transformación a GGUF empaquetado. Se distribuye junto a una cabeza de decodificación especulativa (`neutrino-2-draft.gguf`, 233 MiB). Requiere kernels CUDA personalizados y no funciona en versiones estándar de llama.cpp, Ollama ni LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con cabeza de decodificacion especulativa opcional (derivado de Inkling-2-Mini); detalles internos no disponibles |
-| Parametros totales | 1.671.217.392 |
-| Parametros activos | No aplica (no es MoE; el formato packed comprime expertos, pero la arquitectura del modelo base no se detalla) |
-| Longitud de contexto | Probado hasta 58.071 tokens (64K con Q4_0); contexto maximo declarado no disponible |
-| Tipos de cuantizacion | Formato packed propietario: Trellis 1,34 bpw en expertos y Normal-Float 3/4/5 bits en atencion; Q4_0 y FP8 mencionados en pruebas |
-| Idiomas soportados | Ingles y japones verificados en pruebas del autor; lista oficial no disponible |
-| Licencia | Other (Fermion Community License 1.1) |
-| Formato de pesos | GGUF (packed) y GGUF draft head |
+| Arquitectura | Transformer MoE con mecanismo de razonamiento (según los tags `reasoning`; detalles internos no disponibles) |
+| Parametros totales | 26,4B (lógicos, según Fermion Research); ~1,67B entradas de tensor empaquetadas según metadatos del Hub |
+| Parametros activos | no disponible |
+| Longitud de contexto | 64K probado en la práctica (prueba needle con 58.071 tokens); longitud máxima nominal no disponible |
+| Tipos de cuantizacion | Formato empaquetado: expertos Trellis ~1,34 bpw; atención Normal-Float de 3, 4 o 5 bits. No compatible con cuantizaciones GGUF convencionales (Q4, Q5, etc.) |
+| Idiomas soportados | No disponible de forma explícita; se mencionan pruebas en inglés, japonés y matemáticas |
+| Licencia | Fermion Community License 1.1 (gratuita para uso personal, investigación, educación y organizaciones con <1M USD de ingresos y <1M USD de financiación; uso comercial mayor requiere licencia de Fermion) |
+| Formato de pesos | GGUF empaquetado (Trellis + Normal-Float); ficheros `neutrino-2-packed.gguf` (5,23 GB) y `neutrino-2-draft.gguf` (233,4 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es thinkingmachines/Inkling-2-Mini, del que no se dispone de la arquitectura interna detallada en la información proporcionada. Neutrino-2 es la versión de Fermion Research, de la que solo se indica que es un modelo de razonamiento ("reasoning") y conversacional. El acceso a los pesos fuente fue a través de `neutrino-2-server.weights` (4.795.427.584 bytes) y `neutrino-2-draft-server.weights` (136.455.910 bytes), ambos verificados por SHA-256.
+Neutrino-2 es una adaptación de Fermion Research sobre el modelo base Thinking Machines' Inkling-2-Mini. Según los metadatos, el modelo dispone de 26,4B parámetros lógicos con pesos de 16 bits que totalizan 52,14 GB. Esta conversión GGUF empaqueta esos pesos mediante expertos codificados con Trellis a ~1,34 bits por peso y una atención Normal-Float de 3, 4 o 5 bits, lo que reduce el almacenamiento a 5,23 GB. Se incluye además una cabeza de decodificación especulativa que acelera la generación en inglés, matemáticas y código.
 
-La innovación técnica de esta conversión es el formato packed: los expertos se comprimen a 1,34 bits por peso con codificación Trellis, mientras que las capas de atención usan Normal-Float de 3, 4 o 5 bits. Esta compresión se apoya en kernels CUDA personalizados (hirokidesuyo/neutrino2-cuda) que implementan las operaciones de descompresión en GPU. La cabeza draft (neutrino-2-draft.gguf, 233,4 MiB) implementa decodificación especulativa, aunque el autor señala que ralentiza el japonés y que las configuraciones por defecto la desactivan. No hay información disponible sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación (RLHF/DPO) del modelo original.
+El proceso de conversión, realizado con `convert_neutrino2_to_gguf.py` del repositorio `danslo/neutrino2-vulkan` en modos `packed` y `draft`, toma como entrada los pesos del servidor publicado por Fermion Research (`neutrino-2-server.weights` de 4.795.427.584 bytes y `neutrino-2-draft-server.weights` de 136.455.910 bytes, ambos verificados por SHA-256). No se ha modificado nada más que el formato. Los datos de entrenamiento (número de tokens, composición del dataset, si hubo RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y japonés.
-- Razonamiento: el modelo está etiquetado como "reasoning" y se mencionan pruebas de recuperación en contexto largo (needle tests).
-- Matemáticas y código: la cabeza draft "ayuda en inglés, matemáticas y código", lo que indica que el modelo cubre esas tareas.
-- Contexto largo: ha sido verificado con needles de 29.081 tokens (FP8) y 58.071 tokens (Q4_0) sin perder el dato objetivo.
-- Decodificación especulativa opcional mediante cabeza draft separada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente, visión, audio o modo thinking explícito: no disponibles en la información proporcionada.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica compatibilidad con la infraestructura de Hugging Face, pero sin detalles adicionales.
+- Generación de texto y razonamiento conversacional (etiquetado como `reasoning` y `conversational`).
+- Capacidad de decodificación especulativa mediante cabeza draft incluida, con ganancias en inglés, matemáticas y código.
+- Manejo de contexto largo verificado en pruebas needle a 8K, 32K y 64K tokens.
+- Capacidades multilingües parciales: las pruebas del autor incluyen inglés y japonés, con rendimiento superior en inglés.
+- Soporte de funcionamiento en endpoints compatibles (`endpoints_compatible` en los tags).
+- Configuraciones sin cabeza draft disponibles para casos donde la decodificación especulativa degrada otros idiomas.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de consumo: con 5,3 GB de VRAM de pico en una RTX 3060 Laptop y velocidades de 53-56 tok/s en contexto de 8K, es un modelo viable para chatbots personales offline en inglés o japonés sin servidores externos.
-- Procesamiento de documentos largos en local: la ventana probada de hasta 58.071 tokens permite resumir o hacer preguntas sobre informes extensos en equipos con 6 GB de VRAM, usando cuantización Q4_0.
-- Prototipado de modelos de razonamiento para desarrolladores: sirve para experimentar con decodificación especulativa (cabeza draft separada) y medir el equilibrio entre precisión y throughput antes de invertir en modelos más grandes.
-- Evaluación de kernels CUDA de cuantización personalizada: el repo hirokidesuyo/neutrino2-cuda y el build PolyStrata permiten estudiar el rendimiento del formato packed Trellis 1,34 bpw en hardware modesto.
-- Uso educativo e investigación con licencia gratuita para individuos, investigadores y educadores: la Fermion Community License 1.1 permite uso no comercial sin coste, lo que lo hace adecuado para cursos y proyectos académicos.
-- Benchmarking de ventanas largas en hardware de consumo: los resultados publicados (prefill 424-442 tok/s, decode 42,8 tok/s a 32K FP8) sirven como referencia medible para pruebas de escalado de contexto.
-- Autocompletado o generación asistida en japonés: el modelo está verificado en texto japonés (59,4 tok/s), útil en herramientas de escritura en esa lengua aunque la cabeza draft debe desactivarse.
+- Razonamiento en local sobre GPU de gama media: el modelo cabe en 6 GB de VRAM a 32K contexto (pico ~5,3 GB), lo que permite razonamiento en un portátil con RTX 3060 Laptop o equivalente sin depender de APIs externas.
+- Asistentes conversacionales con contexto largo: la ventana de hasta 64K tokens permite mantener sesiones extensas e incluir documentos completos en el prompt, útil en investigación personal o prototipado.
+- Análisis de documentación técnica en inglés: el modelo maneja inglés con velocidad superior al japonés (55,7 vs 59,4 tok/s en pruebas cortas), adecuado para resúmenes y Q&A sobre documentación.
+- Decodificación especulativa para código y matemáticas: la cabeza draft incluida permite acelerar generación en dominios verificados (inglés, matemáticas, código), útil en iteración rápida de prompts.
+- Experimentación con cuantizaciones empaquetadas: como ejemplo práctico de empaquetado Trellis a 1,34 bpw, útil para investigadores que estudian técnicas de compresión extrema y sus efectos sobre la fidelidad.
+- Herramientas de evaluación en GPU consumidora: sirve de banco de pruebas para kernels CUDA personalizados (`hirokidesuyo/neutrino2-cuda` y PolyStrata) en entornos con LLM local.
+- Chat multilingüe ligero (inglés/japonés) en portátiles sin elite hardware, sacrificando fidelidad factual para reducir huella.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia, publicados por el autor en una RTX 3060 Laptop 6 GB con su build PolyStrata:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Sí se han publicado velocidades medidas en RTX 3060 Laptop 6 GB con 16 GB RAM, Windows 11 + WSL2, usando el build PolyStrata del autor:
 
-| Prueba | Contexto | Resultado |
-|---|---|---|
-| Decode (8K) | 8.192 tokens | 53–56 tok/s |
-| Prefill (8K) | 8.192 tokens | 424–442 tok/s (hasta ~591 tok/s tras optimización Stage 2B) |
-| Needle FP8 | 29.081 tokens | Acierto, decode 42,8 tok/s |
-| Needle Q4_0 | 58.071 tokens | Acierto, decode 37,5 tok/s |
-| Chat corto japonés | — | 59,4 tok/s |
-| Chat corto inglés | — | 55,7 tok/s |
-| Build llama.cpp del autor | 32K Q4_0 | 38,4 tok/s |
-| Referencia Inkling-2-Mini Q2 | — | 48,67 tok/s en benchmark; ~40 tok/s reales |
-
-Con 6 GB de VRAM, la temperatura de la GPU alcanza 85 °C en cargas sostenidas de 58.071 tokens.
+| Escenario | Resultado |
+|---|---|
+| 8K contexto, decode | 53–56 tok/s |
+| 8K contexto, prefill | 424–442 tok/s (hasta ~591 tok/s tras optimización Stage 2B) |
+| 32K needle FP8 (29.081 tokens) | acierto; decode 42,8 tok/s |
+| 64K needle Q4_0 (58.071 tokens) | acierto; decode 37,5 tok/s |
+| Chat corto en inglés | 55,7 tok/s |
+| Chat corto en japonés | 59,4 tok/s |
+| Llama.cpp del autor, 32K/q4_0 | 38,4 tok/s |
+| Referencia: presets Q2 de Inkling-2-Mini | 48,67 tok/s (≈40 tok/s en uso real) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: pico de aproximadamente 5,3 GB con contexto de 32K según las pruebas del autor; el repo pesa 5,5 GB en total (modelo + draft).
-- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM y soporte CUDA suficiente para el build personalizado; probado en RTX 3060 Laptop 6 GB.
-- Cabe en GPUs de consumo: sí, en tarjetas con 6 GB o más (RTX 3060, RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, etc.); no requiere A100 ni H100.
-- RAM: 16 GB en el sistema probado.
-- Opciones de despliegue: únicamente build parcheado de llama.cpp (hirokidesuyo/neutrino2-cuda) o el build PolyStrata del autor (puerto 8198, binario `bin-neutrino2`). No funciona en llama.cpp estándar, Ollama ni LM Studio.
-- Latencia y throughput estimados: decode 53–56 tok/s a 8K, 42,8 tok/s a 32K FP8, 37,5 tok/s a 64K Q4_0; prefill 424–442 tok/s (hasta ~591 tok/s con la optimización Stage 2B). El decode cae a medida que se llena el contexto; el prefill se mantiene rápido.
+- VRAM estimada: pico ~5,3 GB a 32K contexto; el autor lo ha probado en RTX 3060 Laptop 6 GB con 16 GB RAM.
+- GPU recomendadas: RTX 3060 Laptop 6 GB es el mínimo validado. No hay datos publicados para A100, H100, RTX 4090 u otras GPUs.
+- Cabe en GPU consumidora: sí, al menos en GPUs con ≥6 GB de VRAM (validado en RTX 3060 Laptop).
+- Opciones de despliegue: NO funciona en llama.cpp, Ollama ni LM Studio estándar. Requiere llama.cpp parcheado (`hirokidesuyo/neutrino2-cuda`) o el build PolyStrata (`bin-neutrino2`, puerto 8198).
+- Latencia y throughput: según las mediciones del autor, decode 53–56 tok/s a 8K y 37,5 tok/s a 64K; prefill hasta ~591 tok/s. El decode decae al llenarse el contexto; el prefill se mantiene rápido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en el hardware probado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Neutrino-2-GGUF | 1,67 B | Probado hasta 58.071 tokens | 53–56 tok/s a 8K; 37,5 tok/s a 64K Q4_0 | Fermion Community License 1.1 (gratis < US$1M ingresos/financiación) | GGUF no oficial en HF, requiere kernel CUDA custom |
-| Inkling-2-Mini (Q2) | No disponible | No disponible | 48,67 tok/s en benchmark; ~40 tok/s reales | No disponible | Preset diario del autor en el mismo software |
-| FermionResearch/Neutrino-2 (original) | No disponible | No disponible | No disponible | Fermion Community License 1.1 | Pesos fuente en HF |
-
-No se dispone de información sobre modelos comparables de terceros (Llama, Qwen, Mistral u otros) en esta ficha, por lo que la comparativa se limita a las variantes del mismo linaje.
+No disponible. La información proporcionada no incluye modelos comparables con especificaciones verificables en la misma categoría (modelos MoE empaquetados a ~1,34 bpw con razonamiento). Como referencia interna, el autor menciona que su preset diario Inkling-2-Mini (Q2) rinde a 48,67 tok/s, pero no se dispone de tabla comparativa con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Conocimiento factual deteriorado por la compresión: el autor documenta errores como responder 3.976 m a la altura del Monte Fuji.
-- La cabeza de decodificación especulativa ralentiza el japonés; las configuraciones por defecto la desactivan. Aporta mejoras en inglés, matemáticas y código.
-- No es compatible con llama.cpp estándar, Ollama ni LM Studio: exige kernels CUDA personalizados.
-- Licencia Fermion Community License 1.1: gratuita solo para individuos (uso personal/non-comercial), investigadores, educadores y organizaciones con menos de US$1M de ingresos y financiación. Por encima de esos umbrales se necesita licencia comercial de Fermion.
-- Prohibido entrenar o destilar otro modelo con las salidas del modelo.
-- La redistribución solo se permite bajo la misma licencia, incluyendo atribución.
-- Es una conversión no oficial, no afiliada a Fermion Research; su calidad depende de los pesos fuente y del kernel comunitario.
-- Calor: 85 °C en la GPU bajo cargas sostenidas de 58.071 tokens.
-- Idiomas oficiales no documentados; solo hay evidencia de inglés y japonés.
-- Repo sin descargas y con un solo like en el momento de la ficha, lo que indica un proyecto muy reciente y poco validado por la comunidad.
-- Riesgo de alucinación no medido con benchmarks independientes.
+- Fidelidad factual comprometida por la compresión: el autor documenta errores como responder 3.976 m a la altura del monte Fuji.
+- Riesgo de alucinación elevado en hechos concretos; adecuado para razonamiento y conversación, no para consultas factuales críticas.
+- La cabeza draft mejora inglés, matemáticas y código pero ralentiza japonés; las configuraciones por defecto la omiten.
+- La GPU alcanza 85 °C en cargas sostenidas de 58K tokens.
+- Compatibilidad restringida: requiere kernels CUDA personalizados; no funciona en llama.cpp, Ollama ni LM Studio estándar.
+- Licencia de uso: Fermion Community License 1.1. Uso comercial permitido solo bajo umbrales (<1M USD ingresos y <1M USD financiación); organizaciones mayores necesitan licencia comercial. Prohibido usar las salidas del modelo para entrenar o destilar otros modelos.
+- Redistribución permitida solo bajo la misma licencia e incluyendo atribución.
+- Conversión no oficial: no está afiliada a Fermion Research ni a Thinking Machines.
+- Idiomas soportados no documentados formalmente; solo se han probado inglés y japonés.
+- Número de parámetros activos y arquitectura interna detallada no disponibles.
 
 ## Enlaces
 
-- Repo GGUF: https://huggingface.co/hirokidesuyo/Neutrino-2-GGUF
-- Pesos fuente originales: https://huggingface.co/FermionResearch/Neutrino-2
-- Modelo base (Inkling-2-Mini): https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Converter (MIT): https://github.com/danslo/neutrino2-vulkan
-- Kernels CUDA y build llama.cpp: https://github.com/hirokidesuyo/neutrino2-cuda
+- Repositorio Hugging Face: https://huggingface.co/hirokidesuyo/Neutrino-2-GGUF
+- Modelo base (Fermion Research): https://huggingface.co/FermionResearch/Neutrino-2
+- Modelo base original (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Conversor: https://github.com/danslo/neutrino2-vulkan
+- Kernels CUDA y conversión GGUF: https://github.com/hirokidesuyo/neutrino2-cuda

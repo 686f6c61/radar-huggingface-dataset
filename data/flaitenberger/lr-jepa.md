@@ -2,82 +2,84 @@
 
 ## Resumen
 
-LR-JEPA (Language-Reasoning JEPA) es un conjunto de checkpoints entrenados para el articulo *Language-Reasoning JEPA: A Latent World Model for Planning over Language*, de Filipe Laitenberger, Patrick Haller y Alan Akbik, presentado en ICLR 2027. Se trata de un modelo del mundo en espacio latente (JEPA, *Joint Embedding Predictive Architecture*) orientado a la planificacion y el razonamiento sobre secuencias de lenguaje, entrenado desde cero sobre dos familias de problemas sinteticos: FSA (aplicacion de reglas) e iGSM (aritmetica modulo 23).
+LR-JEPA (Language-Reasoning JEPA) es una coleccion de checkpoints de un modelo del mundo latente orientado a la planificacion sobre lenguaje, desarrollado por Filipe Laitenberger, Patrick Haller y Alan Akbik y publicado en ICLR 2027. En lugar de predecir tokens o recompensas directamente, el modelo aprende representaciones latentes de estados de un problema y puntua la distancia al objetivo, lo que permite buscar planes sobre el espacio latente antes de emitir una secuencia de acciones.
 
-El repositorio de Hugging Face contiene 124 ficheros (7,2 GB; 7,7 GB de tamano total de repo) con un checkpoint `.pt` por modelo y semilla, incluyendo variantes con cabeza TD, cabeza de ranking, ablaciones, modelos mayores (20M, 50M y 90M) y lineas base de lenguaje a nivel de token. Todo el codigo de entrenamiento y evaluacion vive en el repositorio de GitHub del proyecto.
+El repositorio no contiene un unico modelo, sino 124 ficheros (7,2 GB) con un checkpoint por combinacion de variante y semilla. Las variantes cubren el modelo principal (`fsa_lrjepa`, `igsm_lrjepa`), la cabeza de diferencia temporal (`_td`), cabezas de ranking a distintos tamanos (`_20m`, `_50m`, `_90m`), ablaciones (`no_sigreg`, `no_prediction`, TD sobre modelo congelado) y lineas base de lenguaje a nivel de token (`_lm`) y modelo del mundo semantico.
 
-Su relevancia es metodologica: propone evaluar modelos del mundo latentes como planificadores sobre lenguaje, con busqueda tipo ICEM sobre el modelo aprendido, en lugar de generar directamente la respuesta token a token. La licencia MIT facilita la reproduccion de los experimentos.
+Es relevante ahora porque propone una alternativa a la planificacion por cadena de pensamiento en modelos de lenguaje: separar el modelo del mundo en espacio latente de la decodificacion linguistica, con resultados medidos en dos familias sinteticas de problemas, FSA (aplicacion de reglas) e iGSM (aritmetica modulo 23).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JEPA (modelo del mundo en espacio latente) para planificacion sobre lenguaje; detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | No disponible de forma agregada; la model card menciona variantes de 20M, 50M y 90M para `fsa_ranking` y `fsa_lm` |
+| Arquitectura | Modelo del mundo latente JEPA (arquitectura interna no detallada en la informacion disponible) |
+| Parametros totales | No disponible (las variantes de ranking incluyen versiones de 20M, 50M y 90M; el resto no especifica) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en PyTorch `.pt`; no se mencionan GGUF, AWQ ni similares) |
-| Idiomas soportados | No disponible (entrenamiento sobre problemas sinteticos FSA e iGSM) |
+| Tipos de cuantizacion | No disponible (checkpoints en PyTorch `.pt`, sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | No disponible (entrenado desde cero sobre dos familias sinteticas: FSA e iGSM) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`.pt`), un fichero por modelo y semilla; incluye pesos, configuracion y numero de pasos de entrenamiento; `SHA256SUMS` con checksums |
+| Formato de pesos | PyTorch (`.pt`), con configuracion y numero de pasos de entrenamiento embebidos en cada fichero |
 
 ## Arquitectura y entrenamiento
 
-LR-JEPA es una arquitectura del tipo JEPA: aprende un modelo del mundo en espacio latente y planifica sobre ese espacio en lugar de predecir tokens. El repositorio incluye variantes con cabeza TD (aprendizaje por diferencias temporales hacia el objetivo), cabeza de ranking, y ablaciones (`no_sigreg`, `no_prediction`, y variantes de la cabeza de ranking). Tambien se publican cabezas TD montadas sobre un modelo del mundo congelado, entrenado o aleatorio, para aislar el efecto del modelo aprendido.
+El modelo sigue el paradigma JEPA (Joint Embedding Predictive Architecture): se entrena un modelo del mundo sobre representaciones latentes en lugar de sobre tokens. La variante principal planifica por distancia al objetivo en ese espacio latente; la variante `_td` anade una cabeza de diferencia temporal y las variantes `_ranking` sustituyen la prediccion por una cabeza de ordenacion entre estados candidatos. Las ablaciones (`no_sigreg`, `no_prediction`, TD sobre modelo congelado o aleatorio) aislando el efecto de cada componente, y las lineas base `_lm` son modelos de lenguaje a nivel de token entrenados para comparar.
 
-El entrenamiento se realiza desde cero sobre dos familias de problemas sinteticos: FSA, consistente en aplicacion de reglas, e iGSM, aritmetica modulo 23. Se publican varios modelos por semilla (7 semillas para `fsa_lrjepa` e `igsm_lrjepa`, 3 para la mayoria del resto), lo que permite medir varianza entre ejecuciones. No se proporcionan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta de los datasets ni si se emplearon tecnicas de RLHF o DPO.
+Todos los modelos se entrenan desde cero sobre dos familias de problemas sinteticos: FSA (aplicacion de reglas sobre automatas finitos) e iGSM (aritmetica modulo 23 con un numero configurable de variables). No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO. Cada checkpoint almacena los pesos, la configuracion y el numero de pasos de entrenamiento. El repositorio referencia el codigo en `github.com/Thiggel/lr-jepa`, donde la evaluacion se realiza con los modulos `lrjepa.planning.evaluate` (busqueda `icem` en FSA y paseos muestreados con puntuaciones de lookahead en iGSM), `lrjepa.baselines.token_lm` y `lrjepa.baselines.semantic_world_model`.
 
 ## Capacidades
 
-- Razonamiento y planificacion sobre problemas de aplicacion de reglas (FSA) y aritmetica modular (iGSM).
-- Planificacion por busqueda en el espacio latente: la evaluacion usa busqueda ICEM con profundidad y numero de pasos configurables (`--search icem --depth 4 --steps 11 16`).
-- Modelado del mundo con prediccion de distancia al objetivo (variantes `_td`) y con cabeza de ranking.
-- Evaluacion comparativa frente a lineas base de lenguaje a nivel de token (`fsa_lm`, `igsm_lm` y sus versiones de 20M, 50M y 90M) y frente a un modelo del mundo semantico (`fsa_semantic_world_model`).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingues.
+- Modelado latente del mundo para planificacion: puntua estados y distancias al objetivo en espacio latente.
+- Planificacion por busqueda: soporta busqueda `icem` (en FSA) y busqueda por paseos muestreados con agregacion lookahead (en iGSM).
+- Razonamiento sobre aplicacion de reglas (familia FSA) y aritmetica modular (familia iGSM con hasta 32-48 variables).
+- Cabeza de diferencia temporal (TD) en las variantes `_td`.
+- Cabeza de ranking para ordenar estados candidatos en las variantes `_ranking`.
+- Evaluacion comparable frente a lineas base de lenguaje token a token (`_lm`) y modelo del mundo semantico.
+- No se ha documentado capacidad de generacion de texto libre, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Investigacion en modelos del mundo latentes: reproduccion de los experimentos del articulo de ICLR 2027 ejecutando `lrjepa.planning.evaluate` con los checkpoints publicados y las semillas indicadas.
-- Estudio de planificacion por busqueda en espacio latente: uso de la busqueda ICEM con distintas profundidades (`--depth`) y presupuestos de pasos para medir escalado de la planificacion.
-- Analisis de ablaciones: comparacion sistematica de `no_sigreg`, `no_prediction` y variantes de cabeza de ranking con las versiones completas para identificar que componentes aportan capacidad de planificacion.
-- Evaluacion de cabezas TD sobre modelos congelados: uso de `fsa_td_on_frozen_lrjepa` y `fsa_td_on_frozen_random` para medir la contribucion del modelo del mundo frente a una cabeza entrenada sobre representaciones aleatorias.
-- Linea base para experimentos propios: los modelos `fsa_lm` e `igsm_lm` (incluidas las versiones de 20M, 50M y 90M) sirven como referencia de modelos de lenguaje a nivel de token sobre los mismos problemas sinteticos.
-- Reproduccion de resultados con control de varianza: las multiples semillas por modelo permiten estimar intervalos de confianza en tareas de FSA y iGSM antes de publicar resultados comparativos.
+- Investigacion en planificacion latente: el modelo sirve como implementacion reproducible de referencia para comparar JEPA frente a cadenas de pensamiento en tareas de razonamiento symbolicamente verificables.
+- Evaluacion de busqueda en espacio latente: con `lrjepa.planning.evaluate --search icem --depth 4 --steps 11 16 --n-episodes 100` se pueden reproducir experimentos de FSA y medir la tasa de exito de la planificacion.
+- Aritmetica modular a escala: la variante iGSM permite evaluar hasta 48 variables con paseos muestreados (`--population 256 --depth 4 --n-vars 32 48`), util para estudiar limite de generalizacion en profundidad.
+- Ablaciones controladas: las variantes `no_sigreg`, `no_prediction` y TD sobre modelo congelado permiten a investigadores aislar el efecto de regularizacion, prediccion y cabeza TD sin reentrenar.
+- Estudio de escalado: las variantes `fsa_ranking_20m`, `_50m` y `_90m` resultan adecuadas para analisis de leyes de escalado con la cabeza de ranking.
+- Comparacion de arquitecturas: los `_lm` y `fsa_semantic_world_model` actuan como lineas base para contrastar modelado latente frente a modelado token a token y semantico en las mismas familias sinteticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe los comandos de evaluacion (`lrjepa.planning.evaluate`, `lrjepa.baselines.token_lm eval`, `lrjepa.baselines.semantic_world_model eval`) y los parametros de busqueda, pero no incluye tablas de metricas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repo completo ocupa 7,7 GB (124 ficheros, 7,2 GB de checkpoints); conviene descargar solo las variantes necesarias con `hf download --include`.
-- No se proporciona el tamano exacto de cada checkpoint ni los parametros de la variante base; las variantes `fsa_ranking_20m`, `fsa_ranking_50m` y `fsa_ranking_90m` sugieren ordenes de magnitud de 20M, 50M y 90M parametros para esas configuraciones, lo que permite inferencia en GPU de consumo, aunque no se confirma en la informacion disponible.
-- VRAM estimada: no disponible.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue documentadas: carga directa en PyTorch mediante `lrjepa.training.build.load_checkpoint`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 7,2 GB en 124 ficheros; el tamano por checkpoint no se especifica, pero las variantes de ranking indican hasta 90M de parametros. Si el modelo principal es del orden de decenas de millones de parametros, la inferencia cabe sin cuantizar en GPUs consumer con 8-16 GB de VRAM.
+- GPU recomendadas: no disponible; el entrenamiento de las variantes de 90M es compatible con GPUs de gama alta consumer o profesional (RTX 4090, A100), pero el autor no publica requisitos.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano de las variantes documentadas; no confirmado en la informacion disponible.
+- Opciones de despliegue: PyTorch nativo mediante el paquete `lrjepa` y `huggingface_hub` (`load_checkpoint`). No se documentan soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. Los scripts de evaluacion requieren ejecucion con parametros explicitos de profundidad y poblacion (por ejemplo `--population 256 --depth 4`), lo que sugiere coste de busqueda no trivial por episodio.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LR-JEPA (`fsa_lrjepa`, `igsm_lrjepa` y variantes) | No disponible (variantes de 20M, 50M y 90M en `fsa_ranking` y `fsa_lm`) | No disponible | JEPA con planificacion en espacio latente sobre problemas sinteticos | MIT | Hugging Face `flaitenberger/lr-jepa` y GitHub `Thiggel/lr-jepa` |
-| `fsa_lm` / `igsm_lm` (linea base del mismo repo) | Variantes de 20M, 50M y 90M | No disponible | Modelo de lenguaje a nivel de token sobre los mismos problemas | MIT | Mismo repositorio |
-| `fsa_semantic_world_model` (linea base del mismo repo) | No disponible | No disponible | Modelo del mundo semantico | MIT | Mismo repositorio |
-| Otros modelos del mundo JEPA | No disponible en la informacion proporcionada | No disponible | JEPA | No disponible | No disponible |
+| LR-JEPA (este repo) | Hasta 90M en variantes de ranking; resto no disponible | No disponible | Modelo del mundo latente JEPA para planificacion sobre lenguaje | MIT | Hugging Face + codigo en GitHub |
+| Lineas base `_lm` (mismo repo) | Hasta 90M en variantes de ranking | No disponible | Modelo de lenguaje a nivel de token | MIT | Incluido en el mismo repo |
+| `fsa_semantic_world_model` (mismo repo) | No disponible | No disponible | Modelo del mundo semantico | MIT | Incluido en el mismo repo |
+
+No se dispone de modelos comparables externos documentados en la informacion proporcionada, por lo que las comparaciones se limitan a las lineas base internas del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente desde cero sobre dos familias de problemas sinteticos (FSA e iGSM, aritmetica modulo 23): no hay evidencia en la informacion disponible de generalizacion a lenguaje natural, dominios abiertos ni tareas fuera de esas familias.
-- No se documentan idiomas soportados ni capacidades multilingues.
-- No se publican benchmarks ni metricas de rendimiento en la model card: el rendimiento debe medirse reproduciendo la evaluacion del repositorio.
-- No se documenta la longitud de contexto, los datos de entrenamiento ni si hubo RLHF o DPO.
-- El repositorio contiene muchas variantes y semillas (124 ficheros): es facil cargar por error un checkpoint de ablacion en lugar del modelo principal; comprobar los nombres en la tabla de ficheros de la model card.
-- La licencia es MIT, permisiva para uso comercial, pero los checkpoints estan orientados a investigacion sobre planificacion; no incluyen pipeline ni tarjetas de inferencia estandar.
-- No hay evidencia de soporte de tool calling ni de integracion con frameworks de agentes.
+- Dominio sintetico: los modelos se entrenan desde cero sobre dos familias artificiales (FSA e iGSM), por lo que no se ha demostrado generalizacion a lenguaje natural ni a tareas fuera de esas familias.
+- Idiomas no documentados: no se especifican idiomas soportados; el entrenamiento no usa datos linguisticos convencionales, por lo que el uso como modelo de generacion de texto no esta respaldado.
+- Riesgo de alucinacion en planificacion: al predecir en espacio latente, una distancia al objetivo mal calibrada puede producir planes invalidos; conviene validar las trayectorias con el simulador de la tarea.
+- Número de semillas limitado: muchas variantes solo se publican con 3 semillas (7 en `fsa_lrjepa` e `igsm_lrjepa`, 6 en `fsa_ranking`), lo que limita el analisis de varianza entre entrenamientos.
+- Sin informacion sobre datos de entrenamiento: no se detalla el numero de tokens ni el proceso de generacion de datos sinteticos, lo que dificulta la reproducibilidad exacta del regimen de entrenamiento.
+- Licencia MIT: permite uso comercial y modificacion sin restricciones explicitas, pero el modelo es de investigacion y no se ha validado en produccion.
+- Ausencia de soporte de despliegue estandar: no hay pesos GGUF, cuantizaciones ni integracion con servidores de inferencia, por lo que la puesta en produccion requeriria trabajo adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/flaitenberger/lr-jepa
-- Repositorio de codigo: https://github.com/Thiggel/lr-jepa
-- Articulo: *Language-Reasoning JEPA: A Latent World Model for Planning over Language*, Filipe Laitenberger, Patrick Haller y Alan Akbik, ICLR 2027 (enlace al paper no disponible en la informacion proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/flaitenberger/lr-jepa
+- Codigo del proyecto: https://github.com/Thiggel/lr-jepa
+- Paper (ICLR 2027): *Language-Reasoning JEPA: A Latent World Model for Planning over Language*, Filipe Laitenberger, Patrick Haller y Alan Akbik (referencia BibTeX incluida en la model card; URL del paper no disponible en la informacion proporcionada)

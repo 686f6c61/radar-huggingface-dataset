@@ -48,21 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Best Crypto Bridge Aggregators in 2026: Fees and Speed Compared",
-      "url": "https://usethebitcoin.com/resources/crypto-bridge-aggregators/",
-      "snippet": "Oct 23, 2026 · A comparison of the six crypto bridge aggregation solutions in terms of transaction costs, speed of processing, …Read more"
-    },
-    {
-      "title": "Best Crypto Bridges for Cross-Chain in 2026 - DataWallet",
-      "url": "https://www.datawallet.com/crypto/best-crypto-bridges",
-      "snippet": "Oct 30, 2026 · Compare the best crypto bridges of 2026, from Jumper to Squid, with fees, speed, chain coverage and security …Read more"
-    },
-    {
-      "title": "Best Crypto Bridges 2026: Cross-Chain Bridge Volume & Routes",
-      "url": "https://defirate.com/dex/bridge/",
-      "snippet": "Dec 7, 2026 · Compare cross-chain crypto bridges by live volume, find the bridges that connect your two chains, and see fees, speed …Read more"
-    }
-  ]
+  "sources": []
 }

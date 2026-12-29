@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Dextra-1.5-26B-A4B-G4-Uncensored es un modelo de vision-lenguaje de tipo mezcla de expertos (MoE) publicado por FerroLoop el 21 de diciembre de 2026. Se trata de un ajuste fino de una cadena de derivados que parte de google/gemma-4-26B-A4B-it, pasa por trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2 y por FerroLoop/Dextra-1-26B-A4B-G4-Uncensored, y culmina en esta version 1.5. El identificador indica 26.000 millones de parametros totales y 4.000 millones activos, con arquitectura gemma4 y modalidad image-text-to-text.
+Dextra-1.5-26B-A4B-G4-Uncensored es un modelo de vision-lenguaje (image-text-to-text) publicado por FerroLoop, derivado de una cadena de ajustes finos sobre google/gemma-4-26B-A4B-it y sobre la variante "heretic" de trohrbaugh. Se trata de un modelo con arquitectura Mixture-of-Experts (indicado por el sufijo A4B, con 4.000 millones de parametros activos sobre una base nominal de 26.000 millones), orientado a tareas de computer-use, GUI grounding, generacion de trayectorias de cursor y vision "foveal zoom".
 
-El modelo esta orientado a tareas de computer use y GUI grounding: interpretar capturas de pantalla, localizar elementos de interfaz y generar trayectorias de cursor en formato de trayectoria de cursor, con una innovacion declarada de zoom foveal y vision pura. Ademas, se distribuye en una variante sin censura y con pesos abliterated, lo que elimina mecanismos de rechazo de la version instruct original.
+El modelo incorpora tecnicas de abliteracion (eliminacion de direcciones de rechazo en los pesos) para reducir las restricciones de seguridad heredadas del modelo base, lo que lo hace relevante para desarrolladores que necesitan un VLM sin filtros para entornos de investigacion, automatizacion de escritorio y agentes visuales. Su pipeline es image-text-to-text y sus unicos idiomas declarados son el ingles.
 
-Su relevancia practica es limitada pero concreta: esta orientado a desarrolladores que construyen agentes de escritorio o automatizacion de interfaces y necesitan un VLM local pequeño en activos (A4B) con licencia Apache-2.0. El acceso esta restringido en Hugging Face y el modelo lleva apenas 14 descargas y 0 me gusta, por lo que no existe validacion externa publicada.
+La ficha se publica con acceso restringido (gated) bajo licencia Apache 2.0, con un tamano de repositorio de 52,7 GB. Los datos tecnicos disponibles en la model card son limitados, por lo que numerosos parametros se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) sobre base gemma4; vision-lenguaje |
-| Parametros totales | 26.000 millones (segun identificador; recuento sin verificar) |
-| Parametros activos | 4.000 millones (segun identificador; recuento sin verificar) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en gemma4; transformer de vision-lenguaje (image-text-to-text) |
+| Parametros totales | 26B (segun la nomenclatura del modelo; recuento no verificado por el autor) |
+| Parametros activos | 4B (sufijo A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se publican en safetensors) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; tamano de repo 52,7 GB) |
 | Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamano de repo: 52,7 GB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos de la familia gemma4, con 26.000 millones de parametros totales y 4.000 millones activos por token. Es multimodal: recibe imagenes y texto, con pipeline image-text-to-text. Segun las etiquetas del repositorio, incorpora mecanismos especificos para computer use, GUI grounding, trayectorias de cursor, zoom foveal y vision pura, lo que sugiere un preprocesado que enfoca regiones de la pantalla a mayor resolucion en lugar de procesar la captura completa de una sola pasada. No se especifica en la informacion disponible si usa atencion completa o lineal, ni el detalle exacto del routing de expertos.
+Dextra-1.5-26B-A4B-G4-Uncensored es un ajuste fino de tipo "uncensored/abliterated" construido sobre una cadena de modelos: google/gemma-4-26B-A4B-it como base original, trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2 como modelo intermedio de abliteracion y FerroLoop/Dextra-1-26B-A4B-G4-Uncensored como base inmediata de esta version 1.5. La nomenclatura A4B indica una arquitectura MoE con aproximadamente 4B de parametros activos sobre un total nominal de 26B. El modelo se distribuye para transformers con pesos safetensors y pipeline image-text-to-text, lo que confirma su naturaleza de VLM multimodal.
 
-El entrenamiento se documenta solo como cadena de derivacion: google/gemma-4-26B-A4B-it como origen, trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2 como derivado intermedio, y FerroLoop/Dextra-1-26B-A4B-G4-Uncensored como base directa de esta version. Las etiquetas "uncensored", "abliterated" y "heretic" indican que los pesos han sufrido una ablacion dirigida a eliminar los mecanismos de rechazo de la version instruct. No se indica el volumen de tokens de ajuste, la composicion del dataset, ni si hubo RLHF o DPO especificos. Tampoco hay datos sobre el procedimiento de entrenamiento de las capacidades de cursor o zoom foveal.
+No se dispone en la informacion proporcionada de cifras de tokens de entrenamiento, composicion del dataset, ni del proceso de RLHF/DPO aplicado. La innovacion tecnica destacada por los tags de la model card es el soporte de GUI grounding, computer-use, pure-vision, cursor-trajectory y foveal-zoom, junto con la abliteracion heredada de la cadena de modelos base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con soporte de imagenes de entrada.
-- Interpretacion de capturas de pantalla y grounding de elementos de interfaz (GUI grounding).
-- Generacion de trayectorias de cursor para tareas de computer use, presumiblemente secuencias de acciones de raton y teclado.
-- Zoom foveal: enfoque en regiones de alto detalle de la imagen, etiquetado como capacidad propia del modelo.
-- Salida de texto sin mecanismos de rechazo por contenido (variante abliterated).
-- Capacidad multimodal con vision propietaria; no se documentan capacidades de audio.
-- Soporte de texto en una unica lengua: ingles.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento explicito ("etiquetas think") en la informacion disponible.
+- Generacion de texto conversacional en ingles con contexto multimodal (imagen + texto).
+- GUI grounding: localizacion de elementos de interfaz a partir de capturas de pantalla.
+- Computer-use y control de escritorio mediante trayectorias de cursor (cursor-trajectory).
+- Vision "pure-vision" y foveal-zoom, orientadas a lectura detallada de regiones de imagen.
+- Razonamiento multimodal multi-paso para agentes que interactuan con entornos visuales.
+- Modo "uncensored/abliterated": pesos modificados para reducir direcciones de rechazo.
+- No se indica soporte explicito de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de escritorio: el modelo puede recibir capturas de pantalla y producir trayectorias de cursor para ejecutar tareas repetitivas en interfaces legadas sin API. Es adecuado por su especializacion declarada en GUI grounding y computer use, aunque exige validacion manual de las acciones.
-- Testing visual de aplicaciones: introducir una captura de la UI y pedir al modelo que localice un botón o campo concreto para verificar que los selectores visuales resisten cambios de layout.
-- Agentes de navegacion web con presupuesto de VRAM limitado: al mantener solo 4.000 millones de parametros activos, el coste por token es aproximadamente el de un modelo de 4B, lo que permite servir varias instancias de agente con una misma GPU.
-- Extraccion de informacion de formularios y dialogos: con vision pura y sin dependencias de OCR externo, se pueden transcribir campos y comparar con el estado esperado.
-- Investigacion sobre alineacion y seguridad: al ser una variante abliterated con licencia Apache-2.0, sirve para estudiar que comportamientos de rechazo se eliminan y como afecta a las tasas de alucinacion.
-- Prototipado de asistentes de accesibilidad: describir la pantalla actual y sugerir la siguiente accion sobre el elemento relevante para usuarios con discapacidad motora.
-- Evaluacion comparativa de modelos MoE con vision: banco de pruebas para medir el impacto del routing de 4B activos frente a modelos densos del mismo rango.
+- Automatizacion de escritorio agente: el modelo puede interpretar capturas de pantalla y generar trayectorias de cursor para completar tareas en aplicaciones GUI, gracias a su capacidad de GUI grounding y computer-use.
+- Testing de interfaz asistido por modelo: integracion en pipelines que verifican que elementos de una UI son localizables y cliqueables a partir de imagenes, usando foveal-zoom para regiones pequenas.
+- Asistentes de accesibilidad visual: descripcion de pantallas y localizacion de controles para usuarios con discapacidad visual, aprovechando Pure-Vision.
+- Investigacion en seguridad y alineacion: al ser un modelo abliterated, es util como referencia para estudiar la eliminacion de direcciones de rechazo y comparar comportamientos frente al modelo base.
+- Automatizacion de tareas de vision especializada: lectura de documentos, formularios y paneles donde el foveal-zoom mejora la resolucion efectiva de zonas concretas.
+- Prototipado de agentes multimodales en laboratorio: entorno controlado para validar estrategias de razonamiento visual multi-paso antes de pasar a un modelo base con filtros de seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 52,7 GB en safetensors, lo que corresponde aproximadamente al peso en precision 16 bits de 26.000 millones de parametros. No se debe inferir VRAM a partir del recuento de parametros de la ficha.
-- Para inferencia en BF16 sobre pesos completos se necesita un entorno con al menos 55-60 GB de capacidad entre VRAM y memoria de sistema, segun el paralelismo elegido.
-- No se ofrecen cuantizaciones GGUF ni AWQ en el repositorio; el uso en GPUs de consumo exigiria cuantizar los safetensors con herramientas propias, cuyo comportamiento no esta verificado para esta arquitectura.
-- GPU orientativas no verificadas para pesos completos: A100 80 GB, H100 80 GB o dos GPUs de 40 GB con paralelismo de tensor. No hay confirmacion de que quepa en una RTX 4090 sin cuantizar.
-- Opciones de despliegue: transformers (libreria declarada en el repositorio) y endpoints compatibles del hub. No se documenta soporte de vLLM, llama.cpp, Ollama o TGI para esta arquitectura.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la model card. El repositorio ocupa 52,7 GB en safetensors; con 26B de parametros totales y 4B activos, la inferencia en precision completa (bf16) requeriria aproximadamente 52 GB de VRAM mas el overhead del runtime. Con cuantizacion 8-bit rondaria 26-28 GB y en 4-bit aproximadamente 13-14 GB, estimaciones teoricas no confirmadas por el autor.
+- GPU recomendadas: no disponibles. Por el peso del repo, encajan A100 80GB, H100 80GB o dos GPUs de 24 GB para bf16; una sola RTX 4090 (24 GB) solo cabria con cuantizacion agresiva de 4 bits.
+- Compatibilidad con consumer GPU: probable en RTX 3090/4090 con cuantizacion 4-bit, segun la estimacion teorica anterior; no confirmado.
+- Opciones de despliegue: transformers (libreria declarada). Al ser MoE multimodal con safetensors, vLLM y TGI son candidatos teoricos pero no se confirma soporte en la informacion disponible; llama.cpp/Ollama no se declaran en la ficha.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dextra-1.5-26B-A4B-G4-Uncensored | 26B totales, 4B activos (sin verificar) | no disponible | no disponible | Apache-2.0 | Gated en HF, 14 descargas |
-| google/gemma-4-26B-A4B-it | Familia 26B-A4B | no disponible | no disponible | Terminos de Gemma | Publico en HF |
-| trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2 | Familia 26B-A4B | no disponible | no disponible | no disponible | Publico en HF |
-| FerroLoop/Dextra-1-26B-A4B-G4-Uncensored | Familia 26B-A4B | no disponible | no disponible | no disponible | Gated en HF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Dextra-1.5-26B-A4B-G4-Uncensored | 26B totales / 4B activos (MoE) | no disponible | Apache 2.0 | VLM uncensored con GUI grounding y computer-use; gated |
+| google/gemma-4-26B-A4B-it | 26B totales / 4B activos (MoE) | no disponible en la info | no indicada | Modelo base oficial de Google, con filtros de seguridad |
+| trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2 | 26B totales / 4B activos (MoE) | no disponible en la info | no indicada | Variante abliterated intermedia |
 
-La comparativa se limita a la cadena de derivacion documentada. No hay datos para contrastar frente a otros VLM de computer use.
+El resto de alternativas comparables (mismo tamano MoE unicamente de vision) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no hay evidencia de soporte multilingue, lo que limita su uso en interfaces o contenidos en castellano.
-- Variante abliterated: la eliminacion de mecanismos de rechazo aumenta el riesgo de salidas nocivas o no filtradas en produccion; requiere moderacion externa.
-- Riesgo de alucinacion en grounding: no constan evaluaciones de precision en coordenadas ni de tasa de clics erroneos.
-- Sin validacion externa: 0 me gusta y 14 descargas; no hay informes de terceros sobre fiabilidad.
-- Acceso restringido: el repositorio esta gated y exige aceptar condiciones en Hugging Face, lo que complica la integracion automatizada en CI/CD.
-- Licencia: Apache-2.0 en el repositorio, pero los modelos derivados de Gemma pueden arrastrar condiciones de la licencia original; conviene revisar los terminos de uso antes de explotacion comercial.
-- Parametros sin verificar: tanto el total como los activos provienen del identificador del modelo, no de un recuento oficial.
-- Recuento de parametros: no se debe deducir tamano de pesos ni requisitos de VRAM de esa cifra sin verificar en el propio repositorio.
-- No se documenta longitud de contexto, cuantizaciones soportadas ni soporte de tool calling, lo que impide asumir integracion directa con frameworks de agentes.
+- Sesgos conocidos: no disponibles en la ficha; al derivar de Gemma 4 y aplicar abliteracion, los sesgos del modelo base pueden verse alterados de forma no controlada.
+- Riesgo de alucinacion: no se reportan evaluaciones; los VLM uncensored sin filtros suelen ser mas propensos a generar contenido incorrecto por ausencia de rechazo.
+- Limitaciones de idioma: solo ingles; no se declara soporte multilingue.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero el acceso en Hugging Face esta restringido (gated) y requiere aceptar condiciones. Ademas, el modelo base de Google puede imponer condiciones adicionales no reflejadas en la ficha.
+- Caveat de produccion: el modelo esta abliterated/uncensored, lo que compromete la seguridad; no se recomienda su despliegue en aplicaciones de cara al publico sin una capa de moderacion externa.
+- No se han publicado benchmarks ni datos de entrenamiento, por lo que el rendimiento real no puede evaluarse mas alla de los tags de la model card.
+- Recuento de parametros no verificado: segun la propia ficha, el tamano no debe inferirse de los pesos ni usarse para calcular VRAM de forma definitiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FerroLoop/Dextra-1.5-26B-A4B-G4-Uncensored
-- Base directa: https://huggingface.co/FerroLoop/Dextra-1-26B-A4B-G4-Uncensored
-- Derivado intermedio: https://huggingface.co/trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2
-- Modelo original: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Hugging Face: https://huggingface.co/FerroLoop/Dextra-1.5-26B-A4B-G4-Uncensored
+- Modelo base inmediato: https://huggingface.co/FerroLoop/Dextra-1-26B-A4B-G4-Uncensored
+- Modelo intermedio: https://huggingface.co/trohrbaugh/gemma-4-26B-A4B-it-heretic-ara-v2
+- Modelo base original: https://huggingface.co/google/gemma-4-26B-A4B-it

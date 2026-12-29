@@ -1,92 +1,91 @@
 # Saadktk/qwen2.5-0.5b-urdu-sft-direct
 
 ## Resumen
+qwen2.5-0.5b-urdu-sft-direct es un ajuste fino supervisado (SFT) de Qwen/Qwen2.5-0.5B, un modelo base de 0,5 mil millones de parametros con arquitectura Qwen2. Lo desarrolla Saadktk como parte de un proyecto de fin de semestre titulado "Building a Bilingual (Urdu-English) Compact Language Model via Continual Pre-Training and Instruction Tuning". El objetivo es dotar a un modelo compacto de capacidades bilingues urdu-ingles mediante instrucciones, sin realizar preentrenamiento continuo (continual pre-training) previo en urdu.
 
-qwen2.5-0.5b-urdu-sft-direct es un modelo de lenguaje compacto de 0,5 mil millones de parametros derivado de Qwen/Qwen2.5-0.5B, desarrollado por Saadktk en el marco de un proyecto academico sobre modelos bilingues urdu-ingles. El modelo consiste en un ajuste fino supervisado (SFT) directo sobre el modelo base, sin fase previa de preentrenamiento continuo en urdu, y sirve como linea base de ablacion para comparar el efecto del preentrenamiento continuo en el rendimiento en urdu.
+En concreto, esta variante sirve como linea base de ablacion para la pregunta de investigacion RQ2 del proyecto: mide el efecto de aplicar SFT directamente sobre el modelo base frente a un pipeline con preentrenamiento continuo en urdu seguido de SFT (cpt_sft). La relevancia practica reside en que demuestra que un modelo de 0,5B puede mejorar sustancialmente su competencia en urdu con datos de SFT, pasando de 1,32 a 2,98 en prompts en urdu segun la evaluacion LLM-as-a-Judge del autor, manteniendo el rendimiento en ingles.
 
-Su relevancia radica en que demuestra que es posible mejorar sustancialmente el rendimiento en un idioma de bajos recursos como el urdu mediante SFT sobre un modelo de 0,5B, alcanzando una puntuacion media de 2,88 sobre 5 en evaluacion con LLM-as-a-Judge, frente a 2,45 del modelo base. El formato de conversacion utilizado es ChatML (etiquetas `im_start` e `im_end`) y el contexto nativo es el de la arquitectura Qwen2.5-0.5B (32.768 tokens, segun la documentacion oficial del modelo base).
+Se distribuye en formato safetensors bajo licencia Apache 2.0, con plantilla de chat ChatML y dimensionado para inferencia en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen2) |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B; alcance sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-0.5B) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/ONNX no publicadas por el autor) |
-| Idiomas soportados | Urdu (ur), ingles (en) |
+| Arquitectura | Transformer causal decoder-only, familia Qwen2 |
+| Parametros totales | 0,5 mil millones (modelo base Qwen/Qwen2.5-0.5B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada |
+| Idiomas soportados | urdu (ur), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura Qwen2 de Qwen2.5-0.5B: un transformer causal decoder-only de 0,5B parametros con tokenizador especifico de Qwen2 y plantilla de chat ChatML (etiquetas `|im_start|` y `|im_end|`). Sobre esta base se aplico un ajuste fino supervisado directo (SFT) sin etapa intermedia de preentrenamiento continuo en urdu, lo que constituye la condicion experimental "sft_direct" frente a la variante "cpt_sft".
 
-El modelo parte de Qwen/Qwen2.5-0.5B, un transformer causal denso, y se le aplica un ajuste fino supervisado directo (SFT) sobre un conjunto de datos bilingue urdu-ingles. Segun la model card, los datos de SFT incluyen urdu-instruct, Alpaca en urdu y en ingles, Aya (urdu), Dolly y XL-Sum (ur/en). El ajuste se realiza con LoRA, segun las etiquetas del repositorio.
-
-Este modelo es una variable de ablacion del proyecto: no ha pasado por una fase de preentrenamiento continuo (CPT) en urdu. El proyecto completo compara esto con una variante `cpt_sft` entrenada sobre un corpus en urdu compuesto por Wikipedia en urdu, CC-100 urdu y noticias auto-raspadas, con replay de FineWeb-Edu en ingles. El formato de chat usado en el SFT es ChatML.
+Los datos de SFT empleados, segun la model card, combinan urdu-instruct, Urdu/English Alpaca, Aya (urdu), Dolly y XL-Sum (ur/en). El proyecto menciona tambien un corpus en urdu compuesto por Wikipedia en urdu, CC-100 Urdu y noticias en urdu auto-rastreadas, junto con FineWeb-Edu en ingles como datos de replay para el preentrenamiento continuo (aunque esta variante no los utilizo en una fase CPT). No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset final ni el uso de RLHF o DPO. La model card referencia una tecnica de LoRA en las etiquetas del repositorio, pero no detalla hiperparametros, rangos ni si los adaptadores se fusionaron en los pesos finales.
 
 ## Capacidades
-
-- Generacion de texto en urdu e ingles, con capacidad bilingue de compromiso segun el idioma del prompt.
-- Conversacion multi-turno mediante plantilla ChatML (etiquetas `im_start` e `im_end`).
-- Instrucciones generales (SFT sobre urdu-instruct, Alpaca, Dolly, Aya, XL-Sum).
-- Resumen de textos (incluido el conjunto XL-Sum ur/en en el entrenamiento).
-- Traduccion y manejo bilingue de prompts cruzados (entrenado con pares ur/en).
-- No se documentan capacidades de tool calling, razonamiento multi-paso, modo de pensamiento, vision ni audio.
+- Generacion de texto en urdu e ingles, con instruccion explicita en el prompt de sistema para responder en el idioma del usuario.
+- Conversacion multi-turno en formato ChatML.
+- Generacion de respuestas instructivas basicas en tareas de preguntas y respuestas, resumen (gracias al dataset XL-Sum) y seguimiento de instrucciones.
+- Capacidad de traduccion implicita urdu-ingles por exposicion a datos bilingues, no garantizada.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidades de vision, audio ni modo de pensamiento (etiquetas think).
+- No se documenta una ventana de contexto especifica mas alla de la del modelo base Qwen2.5-0.5B.
 
 ## Casos de uso
-
-- **Asistente bilingue en aplicaciones de chat**: permite responder en urdu o en ingles segun el idioma del usuario, usando el formato ChatML y una pequena huella de memoria apta para despliegue en CPU o GPU consumer.
-- **Prototipado academico y de investigacion en NLP de bajos recursos**: replica la linea base del proyecto para medir el impacto de tecnicas como CPT o instruccion en urdu con un modelo reproducible de 0,5B.
-- **Resumen de noticias o documentos en urdu**: el entrenamiento incluye XL-Sum (ur/en), lo que lo hace adecuado para tareas extractivas o abstractivas sencillas sobre textos en urdu.
-- **Generacion de respuestas cortas para FAQ o atencion al cliente de bajo riesgo**: con prompts bien acotados y revisión humana posterior, para consultas informativas en urdu.
-- **Punto de partida para fine-tuning adicional**: por su tamano y licencia Apache 2.0, sirve como base para adaptaciones especificas en educacion, turismo o traduccion en entornos con recursos limitados.
-- **Evaluacion comparativa de metodologias de ajuste**: util como baseline directo en experimentos sobre LoRA, SFT y CPT, al estar documentada la comparativa con `instruct` y `cpt_sft`.
+- Clasificacion y respuesta a consultas basicas en urdu: el modelo permite construir un chatbot de proposito general para usuarios urduparlantes con requisitos de hardware minimos (menos de 2 GB en fp16), adecuado para entornos educativos o prototipos.
+- Generacion de texto en ingles: mantiene el rendimiento del Qwen2.5-0.5B base en ingles (3,49 en evaluacion LLM-as-a-Judge), por lo que sirve para tareas de redaccion ligera y resumen en ingles.
+- Resumen automatico de noticias en urdu e ingles: el entrenamiento con XL-Sum (ur/en) facilita tareas de sumarizacion de articulos periodisticos, aunque con precision limitada por el tamano del modelo.
+- Investigacion en eficiencia y bilingüismo de modelos pequenos: es util como linea base de ablacion para comparar estrategias de adaptacion linguistica (SFT directo frente a CPT+SFT) en entornos academicos.
+- Despliegue en dispositivos de borde y CPU: por su tamano (0,5B), puede ejecutarse en Raspberry Pi, portatiles sin GPU o contenedores CPU, lo que resulta util para aplicaciones sin acceso a aceleradores.
+- Experimentos de ajuste fino adicional: dado su bajo coste computacional, sirve como punto de partida para SFT o DPO en nichos especificos de urdu con presupuestos reducidos.
+- Evaluacion comparativa de metodologias: el proyecto lo plantea explicitamente como referencia experimental para replicar pipelines de entrenamiento en modelos compactos.
 
 ## Benchmarks y rendimiento
+La model card publica una evaluacion generada por LLM-as-a-Judge con escala de 1 a 5:
 
-Evaluacion con LLM-as-a-Judge (escala 1-5) publicada por el autor:
-
-| Modelo | Global | Prompts en urdu | Prompts en ingles |
+| Modelo | Overall | Prompts en urdu | Prompts en ingles |
 |---|---|---|---|
 | base | 2,45 | 1,32 | 3,57 |
 | instruct | 2,55 | 1,75 | 3,35 |
-| sft_direct | 2,88 | 2,56 | 3,20 |
-| cpt_sft | 2,90 | 2,59 | 3,20 |
+| sft_direct | 3,24 | 2,98 | 3,49 |
+| cpt_sft | 3,19 | 2,95 | 3,43 |
 
-El ajuste directo SFT mejora el rendimiento global frente a la base y frente a la variante instruct, a costa de una ligera caida en ingles. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: alrededor de 1 GB en fp16 para 0,5B de parametros, mas el overhead de activaciones y KV cache (KV cache proporcional al contexto).
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) con holgura; tambien A100/H100 sin aprovechamiento de su capacidad.
-- Cabe en GPU consumer y en CPU; incluso en telefonos de gama alta es viable con cuantizacion.
-- Opciones de despliegue: transformers (documentado en la model card), llama.cpp, Ollama, vLLM y TGI (compatibilidad asumida con el formato Qwen2/safetensors), siempre que se convierta a los formatos soportados por cada herramienta.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 1 GB en fp16 (0,5B parametros x 2 bytes) mas el overhead de activaciones y KV cache; el repositorio ocupa 2,0 GB.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; tambien compatible con CPU.
+- Cabe en GPU de consumo: si, incluidas GTX 1650, RTX 3050, RTX 4060, RTX 4090 y cualquier iGPU con memoria compartida suficiente; en cuantizacion de 4 bits puede ejecutarse incluso en dispositivos de borde.
+- Opciones de despliegue: transformers (con AutoModelForCausalLM y AutoTokenizer, como muestra la model card), llama.cpp y Ollama mediante conversion a GGUF, vLLM y TGI si se convierte a un formato soportado.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Urdu (LLM-Judge) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (LLM-as-a-Judge, overall) | Licencia | Notas |
 |---|---|---|---|---|---|
-| qwen2.5-0.5b-urdu-sft-direct | 0,5B | 32.768 | 2,56 | Apache 2.0 | HF (0 descargas) |
-| Qwen/Qwen2.5-0.5B | 0,5B | 32.768 | 1,32 | Apache 2.0 | Hugging Face, ampliamente usado |
-| Qwen2.5-0.5B-Instruct | 0,5B | 32.768 | 1,75 | Apache 2.0 | Hugging Face |
-| cpt_sft (variante del mismo autor) | 0,5B | 32.768 | 2,59 | Apache 2.0 | No disponible publicamente |
-
-El modelo supera a la base Qwen2.5-0.5B y a su variante instruct en prompts en urdu, con una caida moderada en ingles.
+| qwen2.5-0.5b-urdu-sft-direct | 0,5B | no disponible | 3,24 | Apache 2.0 | Variante SFT directa en urdu-ingles |
+| Qwen/Qwen2.5-0.5B (base) | 0,5B | no disponible | 2,45 | Apache 2.0 | Modelo base sin ajuste instructivo |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | no disponible | 2,55 | Apache 2.0 | Variante oficial instructiva; peor en urdu (1,75) que la variante ajustada |
+| cpt_sft (variante del proyecto) | 0,5B | no disponible | 3,19 | Apache 2.0 | Incluye preentrenamiento continuo en urdu |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | no disponible | no disponible | Apache 2.0 | Alternativa de mayor tamano de la misma familia |
 
 ## Limitaciones y advertencias
-
-- Tamano de 0,5B: son esperables errores factuales y alucinaciones; el autor advierte explicitamente de ello.
-- Repetition penalty 1.1 recomendado en la model card para evitar repeticiones.
-- Posible code-switching (mezcla de urdu e ingles) en generaciones largas, segun el autor.
-- No apto para usos de alto riesgo (medico, legal, financiero) sin revision humana.
-- Ventana de contexto de 32.768 tokens, pero el rendimiento con contextos muy largos no esta validado especificamente.
-- El modelo se distribuye como varianza de ablacion: no es un checkpoint final de producto.
-- El alcance del recuento de parametros no esta verificado por la plataforma.
-- Licencia Apache 2.0: permite uso comercial, con atribucion y sin garantias.
+- Tamano muy reducido (0,5B): se esperan errores factuales y alucinaciones frecuentes.
+- La model card advierte de code-switching ocasional y repeticiones, especialmente en generaciones largas en urdu.
+- El rendimiento en urdu (2,98/5) aun esta por debajo del rendimiento en ingles (3,49/5).
+- No apto para casos de uso de alto riesgo (decisiones medicas, legales o financieras).
+- La evaluacion publicada usa LLM-as-a-Judge y no benchmarks estandarizados, por lo que los numeros no son directamente comparables con otros modelos.
+- El proyecto indica que es un trabajo de fin de semestre con datos limitados; no se ha realizado auditoria de sesgos.
+- No se documenta informacion sobre el corpus de entrenamiento en terminos de calidad o filtrado, lo que dificulta evaluar sesgos culturales o politicos.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de garantias y la advertencia del autor sobre errores factuales obligan a supervisar cualquier despliegue.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Saadktk/qwen2.5-0.5b-urdu-sft-direct
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Pagina del modelo en Hugging Face: https://huggingface.co/Saadktk/qwen2.5-0.5b-urdu-sft-direct
+- Modelo base Qwen/Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Repositorio Qwen2.5: https://github.com/QwenLM/Qwen2.5
+- Dataset urdu-instruct (referenciado): https://huggingface.co/datasets/urdu-instruct (no verificado en la busqueda)
+- Dataset XL-Sum (referenciado): https://huggingface.co/datasets/csebuetnlp/xlsum (no verificado en la busqueda)

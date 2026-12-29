@@ -2,104 +2,95 @@
 
 ## Resumen
 
-DeepSeek-OCR-2-LiteRT-LM es una conversión independiente del modelo `deepseek-ai/DeepSeek-OCR-2` al formato `.litertlm` de Google LiteRT-LM, publicada por el usuario karthikeyan-ranasthala. El modelo original es un sistema de OCR y parseo de documentos desarrollado por DeepSeek, y esta conversión lo empaqueta en cuatro artefactos cuantizados (INT4 e INT8) listos para ejecutarse en los runtimes oficiales de LiteRT-LM sin modificaciones, tanto en escritorio como en navegador con WebGPU y en móviles físicos.
+DeepSeek-OCR-2-LiteRT-LM es una conversion independiente del modelo DeepSeek-OCR-2 de DeepSeek AI a formato `.litertlm`, pensada para los runtimes oficiales de Google LiteRT-LM sin modificaciones. El autor del repo es karthikeyan-ranasthala y el modelo resuelve OCR y analisis de documentos en imagen: recibe una imagen y genera texto estructurado, habitualmente Markdown, ademas de responder a instrucciones de grounding. Es relevante porque lleva un modelo de vision-lenguaje con decodificador MoE disperso a entornos de produccion grandes y restringidos: GPU de escritorio, WebGPU en navegador y moviles fisicos.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo visión-lenguaje con arquitectura Mixture-of-Experts (MoE) dispersa en dispositivos de consumo, incluyendo un iPhone 15 y una tablet OnePlus Pad Lite. El pipeline `image-text-to-text` procesa imágenes de documentos en ventanas de hasta 8.192 tokens (4.096 en la variante móvil), devolviendo texto estructurado en Markdown con capacidades de grounding.
+La arquitectura combina un encoder visual DeepEncoderV2 (SAM ViT-B a 1024x1024, flujo causal visual Qwen2-0.5B de 24 capas, proyector 896 a 1280, separador de vistas y 257 tokens de vision) con un decodificador DeepSeek-V2 de 12 capas y 64 expertos con top-6 sparse MoE. La conversion ofrece cuatro artefactos con cuantizacion INT4 o INT8, contexto de 4K u 8K y tamanos de entre 2.813 GB y 3.880 GB, verificados en macOS M4 Pro, Chrome WebGPU, iPhone 15 y OnePlus Pad Lite. Es una pieza de analisis documental on-device, no un modelo de proposito general.
 
-El repositorio ocupa 12,5 GB e incluye cuatro archivos `.litertlm` con checksums SHA-256 verificados, un script auxiliar `run_ocr2.py`, imágenes de muestra y la documentación completa del proceso de conversión.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeepEncoderV2 (SAM ViT-B 1024×1024 + Qwen2-0.5B visual causal de 24 capas + proyector 896→1280) + decoder DeepSeek-V2 MoE disperso de 12 capas, 64 expertos, top-6 |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (MoE top-6 sobre 64 expertos) |
-| Longitud de contexto | 8.192 tokens (versiones desktop y browser); 4.096 tokens (versión móvil) |
-| Tipos de cuantización | INT4 bloque b32 e INT8 channelwise (`int4_b32`, `int8_ch`) |
-| Idiomas soportados | multilingüe (lista concreta no disponible) |
+| Arquitectura | DeepEncoderV2 (SAM ViT-B 1024x1024 + flujo visual causal Qwen2-0.5B de 24 capas + proyector 896 a 1280) + decodificador DeepSeek-V2 de 12 capas con MoE disperso |
+| Parametros totales | no disponible |
+| Parametros activos | 6 de 64 expertos por token (top-6); parametros activos totales no disponibles |
+| Longitud de contexto | 8.192 tokens en perfiles desktop y browser; 4.096 tokens en perfil mobile |
+| Tipos de cuantizacion | INT4 (`int4_b32`) y INT8 canal a canal (`int8_ch`); variante browser con todos los pesos en INT4 |
+| Idiomas soportados | multilingue (etiqueta del repositorio); lista de idiomas concreta no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); artefactos de 2,813 a 3,880 GB |
-| Píxeles de entrada | 1024×1024 con letterbox bicúbico a (127, 127, 127) |
-| Tokens de visión | 257 tokens por imagen procesada por DeepEncoderV2 |
-| Repositorio base | deepseek-ai/DeepSeek-OCR-2 |
+| Formato de pesos | `.litertlm` (4 artefactos: desktop int4_b32, desktop int8_ch, browser int4_b32, mobile int4_b32) |
 
 ## Arquitectura y entrenamiento
 
-El componente de visión, DeepEncoderV2, combina un `SAM ViT-B` que opera sobre entradas de 1024×1024 píxeles con un flujo visual causal Qwen2-0.5B de 24 capas, al que se añade una normalización RMSNorm FP16 adaptativa con escalado máximo normalizado. Posteriormente un proyector 896→1280 y un separador de vistas comprimen la representación visual en 257 tokens de visión. El decodificador es un DeepSeek-V2 MoE disperso de 12 capas con 64 expertos y enrutamiento top-6, que emplea `odml.sdpa_transposed`, `odml.cache_update`, RoPE NeoX inline en FP32 y `prefer_activation_type: fp32` en el decodificador.
+El modelo es una cuantizacion del original `deepseek-ai/DeepSeek-OCR-2`, no un reentrenamiento. La parte visual, DeepEncoderV2, procesa la imagen a 1024x1024 con un ViT-B estilo SAM, un flujo causal visual Qwen2-0.5B de 24 capas con RMSNorm adaptativo FP16 y normalizacion por maximo, y un proyector de 896 a 1280 dimensiones que emite 257 tokens de vision mas un `view_seperator`. El decodificador es un DeepSeek-V2 de 12 capas con 64 expertos y enrutamiento top-6, con `odml.sdpa_transposed` y `odml.cache_update`, RoPE NeoX en FP32 embebido y `prefer_activation_type: fp32`.
 
-La conversión fue realizada con el script `scripts/build_deepseek_ocr2.py` del repositorio `KarthikeyanRanasthala/deepseek-ocr-litert`, con `--source-date-epoch 1797897600` para reproducibilidad determinista. Se verifica paridad numérica contra PyTorch FP32 con coseno igual a 1,00000000 y error máximo de 7,53e-05 en todas las etapas del encoder y en logits reales del decoder. En aceleración Metal de Apple se reporta coseno de 0,9916 a 0,9989 en nueve entradas de prueba, y la RMSNorm adaptativa elimina desbordamientos FP16 en las capas 2 a 23 de Qwen2 (que sin escalado provocaban `max_abs = 649,25` y coseno de 0,0930). No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El contenido de entrenamiento del modelo base no se detalla en la ficha proporcionada, ni el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO. Si se documenta el proceso de conversion: la herramienta `scripts/build_deepseek_ocr2.py` del repo `KarthikeyanRanasthala/deepseek-ocr-litert` genera de forma determinista (`--source-date-epoch 1797897600`) los cuatro artefactos. La paridad numerica frente a PyTorch FP32 es de coseno 1.00000000 (`max_err <= 7.53e-05`) en todas las etapas del encoder y en logits del decodificador con `seq_len=4`. En Metal GPU Apple, con pesos FP16 y activaciones FP32 se obtiene coseno 0.99999987 en 520.5 ms; con activaciones FP16 y RMSNorm escalada por maximo se obtiene 0.9916 a 0.9989 sobre 9 entradas de prueba, 0.998338 en `fig1.png` con 367.3 ms en caliente. La normalizacion sirve para corregir un desbordamiento FP16 en las capas 2 a 23 de Qwen2 (`max_abs = 649.25`, coseno sin escalar 0.0930) y un underflow de `eps` en valores subnormales.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres sobre documentos e imágenes con salida en Markdown.
-- Parseo estructurado de documentos, facturas y figuras.
-- Grounding espacial de texto sobre la imagen (token `<|grounding|>`).
-- Generación de texto condicionada por imagen (`image-text-to-text`).
-- Arquitectura MoE dispersa que activa solo los 6 expertos más relevantes de 64.
-- Capacidad multilingüe declarada, aunque no se detalla la lista de idiomas.
-- Ejecución en GPU Metal de Apple, GPU WebGPU de Chrome y CPU/OpenCL en dispositivos móviles Android.
+- OCR sobre imagenes de documento con salida en Markdown, texto plano y respuestas guiadas por prompt.
+- Analisis de documentos, facturas, figuras y tablas, con soporte de grounding mediante la etiqueta de prompt `<|grounding|>`.
+- Capacidad de vision-lenguaje con 257 tokens visuales por imagen de entrada.
+- Soporte de prompts con tokens especiales de imagen (`<image_soft_token>`) y de envio de adjuntos en los runtimes LiteRT-LM.
+- Capacidad multilingue segun la etiqueta del repositorio; la lista concreta de idiomas no esta disponible.
+- Optimizaciones de despliegue: variantes cuantizadas INT4 e INT8 y backend GPU Metal, WebGPU y OpenCL.
+- Generacion en streaming opcional via `run_ocr2.py --stream`.
+- No se documentan capacidades de tool calling, agentes o razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización de facturas y documentos financieros: el modelo acepta la imagen y devuelve el contenido estructurado en Markdown; el ejemplo incluido (`samples/ocr_invoice.png`) demuestra este flujo de extremo a extremo.
-- Procesamiento de documentos en dispositivos móviles sin conexión: la variante `mobile` de 2,813 GB con contexto de 4.096 tokens se ejecuta en iPhone 15 vía Metal y en OnePlus Pad Lite vía CPU o GPU Mali-G57, permitiendo OCR local sin enviar datos sensibles a servidores.
-- Aplicación web en navegador con WebGPU: la variante `browser` de 2,815 GB con cuantización completamente inline y tensor activo de 78,91 MiB permite ejecutar OCR en Chrome sin backend servidor.
-- Extracción de contenido de figuras y tablas para pipelines de RAG: el encoder de visión transforma cada figura en 257 tokens, integrándola en un contexto de 8.192 tokens para alimentar bases vectoriales.
-- Digitalización masiva en escritorio: la variante desktop INT4 de 2,963 GB con 8.192 tokens de contexto y cuantización `int4_b32` ofrece el punto de equilibrio entre calidad y huella de memoria para procesamiento por lotes.
-- Integración en aplicaciones Apple mediante el `CLiteRTLM.xcframework v0.21.0`: el formato `.litertlm` permite embeber el modelo en aplicaciones nativas de macOS/iOS usando el runtime oficial.
-- Extracción con grounding para localización de campos: el modo de grounding permite identificar la posición de texto en la imagen, útil en formularios y contratos.
-- Parseo de documentos con separación de vistas: el `view_seperator` de DeepEncoderV2 permite procesar documentos multipágina estructurados como vistas independientes.
+- Digitalizacion de facturas en escritorio: el artefacto `deepseek-ocr-2-8k-int4_b32.litertlm` ocupa 2.963 GB y corre en GPU Metal de un M4 Pro; con el helper `run_ocr2.py --mode markdown` se convierten facturas o albaranes a Markdown sin enviar las imagenes a un servidor.
+- Extraccion documental en movil fisico: la variante mobile de 2.813 GB y 4K de contexto esta verificada en iPhone 15 (Metal GPU) y OnePlus Pad Lite (CPU y GPU Mali-G57 OpenCL), util para tecnicos o comerciales que fotografian documentos en campo sin conectividad.
+- Procesado dentro del navegador: el artefacto browser de 2.815 GB con todos los pesos en INT4 y tensor estatico activo de 78.91 MiB permite OCR local con Chrome WebGPU, evitar subir documentos confidenciales y no requerir una GPU dedicada.
+- Pipeline de analisis documental estructurado: con los prompts de grounding se puede obtener localizacion de campos o regiones y salida Markdown para alimentar un sistema de archivo o indexacion, siempre que se ajuste al contexto de 8.192 tokens.
+- Comparativa de precision y tamaño en entornos de servidor: usar la variante `int8_ch` de 3.880 GB como referencia de mayor calidad frente a la `int4_b32` de 2.963 GB en el mismo runtime, para medir la perdida de precision por cuantizacion en documentos propios.
+- Integracion en aplicaciones LiteRT-LM para iOS y Android: la libreria `litert-lm` permite cargar el `.litertlm` directamente en apps nativas, con un maximo de tensor activo estatico de 78.91 MiB para el perfil mobile que cabe en memoria de dispositivo.
+- Uso desde Google AI Edge Gallery: el release v0.2.1 actualiza la plantilla Jinja para llamadas estructuradas con imagenes en Gallery 1.0.25 en CPU, manteniendo los bytes a partir de 32.768 identicos a la v0.2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
-
-Los únicos datos de rendimiento publicados corresponden a verificación numérica y latencias de inferencia en Apple Metal:
-
-| Medición | Resultado |
-|---|---|
-| Paridad PyTorch FP32 (encoder y decoder) | cos = 1,00000000, max_err ≤ 7,53e-05 |
-| Metal, w_fp16 / a_fp32 | cos = 0,99999987, 520,5 ms |
-| Metal, w_fp16 / a_fp16 (RMSNorm adaptativa) | cos = 0,9916–0,9989 en 9 entradas |
-| Metal, fig1.png warm | cos = 0,998338, 367,3 ms |
-| Desbordamiento Qwen2 FP16 sin escalado (capas 2–23) | max_abs = 649,25; cos = 0,0930 |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo publica paridad numerica frente a PyTorch FP32 y tiempos de inferencia medidos en hardware propio: 520.5 ms con FP32 activations y 367.3 ms en caliente con FP16 activations para `fig1.png` en M4 Pro. No hay datos de MMLU, HumanEval, GSM8K ni metricas de OCR como edit distance o accuracy por caracter.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; los artefactos ocupan entre 2,813 GB (mobile) y 3,880 GB (INT8 channelwise). El tensor activo estático máximo es de 157,81 MiB en versiones desktop y 78,91 MiB en versiones browser y mobile.
-- GPU validadas: Apple M4 Pro (Metal GPU) con `litert-lm==0.21.0`; GPU Mali-G57 OpenCL en OnePlus Pad Lite; WebGPU en Chrome con `@litert-lm/core@0.22.0-nightly.20261220`.
-- Cabe en dispositivo de consumo: sí, validado en iPhone 15 físico (Metal GPU) y OnePlus Pad Lite físico (CPU y GPU).
-- Opciones de despliegue: LiteRT-LM CLI (`litert-lm run --from-huggingface-repo`), API Python `litert_lm==0.21.0`, `CLiteRTLM.xcframework v0.21.0`, `litertlm-android:0.21.0` y paquete `@litert-lm/core` para navegador.
-- Latencia: 520,5 ms con `w_fp16/a_fp32` y 367,3 ms en `fig1.png` warm en Metal; no se publica throughput en tokens por segundo.
+- Tamaño en disco o descarga: entre 2.813 GB (mobile INT4) y 3.880 GB (desktop INT8); el repo completo ocupa 24.9 GB por incluir todos los artefactos.
+- VRAM o memoria unificada: no hay cifra oficial de VRAM; los datos del autor son el tamaño del archivo y el maximo de tensor activo estatico, 157.81 MiB en perfiles desktop (asumiendo `odml.sdpa_transposed` fusionado y activaciones de vision FP16) y 78.91 MiB en browser y mobile.
+- Hardware verificado: macOS M4 Pro con `litert-lm==0.21.0` en GPU y CPU, iPhone 15 fisico con Metal GPU, OnePlus Pad Lite fisico con CPU y GPU Mali-G57 OpenCL, y Chrome WebGPU con `@litert-lm/core@0.22.0-nightly.20261220`.
+- GPU recomendadas: el autor no publica listado para A100, H100 o RTX 4090; el formato se orienta a GPU integradas, Apple Silicon y GPUs moviles.
+- Cabe en consumer GPU: si, segun los perfiles verificados, con hardware Apple Silicon y dispositivos moviles; no hay verificacion en GPUs de escritorio de NVIDIA o AMD.
+- Opciones de despliegue: `litert-lm run --from-huggingface-repo` con `--backend gpu --vision-backend gpu` y adjunto, el helper `run_ocr2.py`, el runtime oficial iOS `CLiteRTLM.xcframework v0.21.0`, `litertlm-android:0.21.0` y el paquete npm `@litert-lm/core`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 367.3 ms en caliente y 520.5 ms con activaciones FP32 para una imagen de figura en M4 Pro; el resto de latencias no esta disponible.
+- Nota importante de uso: con `litert-lm run` conviene adjuntar un lienzo pre-padded de 1024x1024; pasar imagenes no cuadradas sin el padding bicubico `(127, 127, 127)` degrada la precision de caracteres, por ejemplo `INV0ICE` en lugar de `INVOICE`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-OCR-2 (original) | no disponible | no disponible | Apache-2.0 | Pesos PyTorch en HF |
-| DeepSeek-OCR-2-LiteRT-LM (esta ficha) | no disponible (MoE top-6/64) | 8.192 / 4.096 | Apache-2.0 | `.litertlm` INT4 e INT8, 4 artefactos |
-| Alternativas de OCR de código abierto | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato de despliegue | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-OCR-2-LiteRT-LM | no disponibles (12 capas, 64 expertos top-6 en decodificador) | 8.192 o 4.096 tokens | `.litertlm` con LiteRT-LM, WebGPU y movil | Apache-2.0 | repo HF con 142 descargas |
+| deepseek-ai/DeepSeek-OCR-2 | no disponibles | no disponible | checkpoint original del modelo base | Apache-2.0 | modelo base en HF |
+| deepseek-ocr-litert | no disponible | no disponible | scripts de conversion `.litertlm` | Apache-2.0 | repositorio GitHub del mismo autor |
+| DeepSeek-OCR-2-LiteRT-WebGPU | misma base | no disponible | demo Space WebGPU | Apache-2.0 (heredada) | Space de HF |
 
-No se dispone de información sobre modelos comparables dentro de la información proporcionada, más allá de la referencia al modelo base DeepSeek-OCR-2.
+No se dispone de datos de benchmarks ni de parametros del modelo base que permitan comparar rendimiento de OCR con alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- El widget "Use this model" de Hugging Face genera un prompt de solo texto (`Write me a poem`) que no es válido para un modelo de OCR imagen-a-texto; debe usarse un prompt multimodal con `<image_soft_token>`.
-- Pasar imágenes no cuadradas directamente a `litert-lm run` omite el letterbox bicúbico a (127, 127, 127) y degrada la precisión de caracteres (ejemplo documentado: `INV0ICE` en lugar de `INVOICE`); se recomienda el script `run_ocr2.py` para documentos arbitrarios.
-- La variante móvil limita el contexto a 4.096 tokens frente a los 8.192 de las versiones desktop y browser.
-- Los repositorios de conversión tienen 59 descargas y 0 likes, por lo que la validación comunitaria es escasa.
-- No hay información disponible sobre sesgos del modelo, riesgo de alucinación ni sobre el proceso de entrenamiento del modelo base.
-- La lista concreta de idiomas soportados no está publicada, aunque el tag de idioma es "multilingual".
-- La licencia Apache-2.0 permite uso comercial, pero debe mantenerse la atribución y las cláusulas de la licencia.
-- Las variantes browser y mobile con cuantización `int4_b32` tanto en MoE como en vocabulario pueden tener mayor degradación que la variante INT8 channelwise.
+- Es una cuantizacion: en activaciones FP16 la paridad numerica baja de 1.00000000 a un rango de 0.9916 a 0.9989, de modo que los resultados pueden diferir ligeramente respecto al modelo original.
+- El widget automatico "Use this model" de Hugging Face genera un prompt de solo texto, inadecuado para un modelo de OCR; es necesario seguir los comandos multimodales de la ficha.
+- Las imagenes no cuadradas deben reenviarse con padding 1024x1024 o mediante `run_ocr2.py`; saltarse el padding degrada la precision de caracteres.
+- El contexto esta limitado a 8.192 tokens en escritorio y navegador y a 4.096 en movil: documentos muy largos o salidas extensas pueden truncarse.
+- La lista de idiomas y las metricas de calidad por idioma no estan disponibles; la etiqueta "multilingual" no viene respaldada por datos en la informacion proporcionada.
+- No se documentan sesgos, comportamientos de alucinacion ni evaluaciones de seguridad.
+- La licencia Apache-2.0 permite uso comercial, incluida la redistribucion, siempre que se respeten las condiciones de atribucion; conviene verificar la licencia del modelo base y de los artefactos derivados.
+- Algunos artefactos se han probado solo en runtimes muy nuevos o en versiones con fecha de nightly, como `@litert-lm/core@0.22.0-nightly.20261220`, por lo que la reproducibilidad depende de esos runtimes.
+- El repositorio tiene 142 descargas y 0 likes, asi que hay poca evidencia comunitaria sobre estabilidad y resultados en produccion.
+- El modelo es especializado en OCR y documentos: no se documentan capacidades de conversacion general, razonamiento o codigo, por lo que no deberia emplearse como modelo generalista.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karthikeyan-ranasthala/DeepSeek-OCR-2-LiteRT-LM
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-OCR-2
-- Repositorio de herramientas de conversión: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert
-- Script de conversión: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert/blob/main/scripts/build_deepseek_ocr2.py
+- Repositorio de conversion: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert
+- Script de construccion: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert/blob/main/scripts/build_deepseek_ocr2.py
 - Demo WebGPU: https://huggingface.co/spaces/karthikeyan-ranasthala/DeepSeek-OCR-2-LiteRT-WebGPU
-- Paper referenciado: arxiv:2510.18234
-- Paper referenciado: arxiv:2601.20552
+- Paper referenciado (arXiv 2510.18234): https://arxiv.org/abs/2510.18234
+- Paper referenciado (arXiv 2601.20552): https://arxiv.org/abs/2601.20552

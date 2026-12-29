@@ -2,88 +2,94 @@
 
 ## Resumen
 
-Bellbird es un repositorio de modelos de síntesis de voz neuronal (TTS) para Android, distribuido como espejo internacional en Hugging Face del proyecto Bellbird (https://github.com/keanji-x/bellbird). El repositorio aloja el catálogo de modelos (`models.json`) y archivos `.bbpack` firmados que contienen pesos cuantizados en formato `.qtts` y subgrafos NPU precompilados para inferencia 100 % offline en dispositivos móviles.
+Bellbird es una familia de paquetes de modelos de audio neuronal para inferencia offline en dispositivo, alojada por el usuario xiejiann en Hugging Face como espejo internacional del proyecto Bellbird de GitHub. El repositorio no contiene un modelo único entrenado desde cero, sino un catálogo (`models.json`) y archivos propietarios `.bbpack` que empaquetan pesos cuantizados en formato `.qtts` y subgrafos precompilados para NPUs de Qualcomm Hexagon y para el Apple Neural Engine mediante CoreML.
 
-El modelo subyacente es VoxCPM2 2.0B, desarrollado por OpenBMB y publicado bajo licencia Apache 2.0, sobre el que el autor ha realizado cuantización de pesos, conversión a contenedor `.qtts` de copia cero, compilación de subgrafos NPU para inferencia en dispositivo y empaquetado con integridad verificada mediante SHA-256 y firmas Ed25519.
+El contenido deriva de tres modelos base: VoxCPM2 (2.0B, OpenBMB) para síntesis de voz, Ming 3.0 TTS (0.5B, InclusionAI) para TTS y ACE Music v1 Flash para generación musical. Las modificaciones de Bellbird se limitan a cuantización de pesos, empaquetado en contenedores `.qtts`, compilación offline de subgrafos NPU y sellado de integridad con SHA-256 y firmas Ed25519.
 
-Su relevancia actual radica en que demuestra un flujo completo de despliegue de TTS neuronal de 2.000 millones de parámetros en Android sin conexión a red ni servicios en la nube, con verificación criptográfica de los artefactos y sin dependencias de runtimes propietarios de terceros en los paquetes `.bbpack`.
+Su relevancia reside en el enfoque: llevar TTS y generación musical a móviles sin conexión, con verificación criptográfica de artefactos y licencias mixtas (Apache 2.0 y ACE Music v1 Flash Community License). Ahora bien, el repositorio ocupa 92.1 GB, no registra descargas ni likes y el modelo base declarado en los metadatos es ACE-Music/ACE-Music-V1-Flash (finetune), por lo que debe tratarse con cautela y revisar las licencias antes de cualquier uso.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: VoxCPM2 de OpenBMB; el repositorio no detalla la arquitectura interna) |
-| Parámetros totales | 2.0B (según la model card: "VoxCPM2 2.0B") |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Cuantización de pesos aplicada por el autor; el formato de contenedor es `.qtts`. No se especifican los esquemas concretos (INT8, INT4, etc.) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.bbpack` (archivo firmado que contiene pesos `.qtts` y subgrafos NPU precompilados) |
+| Arquitectura | no disponible (los componentes derivan de VoxCPM2, Ming 3.0 TTS y ACE Music v1 Flash; el componente de lenguaje de este último procede de Qwen3.5-2B-Base) |
+| Parametros totales | no disponible (familias base declaradas: 2.0B en VoxCPM2 y 0.5B en Ming 3.0 TTS) |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | pesos cuantizados en contenedor `.qtts` (esquema concreto no disponible) |
+| Idiomas soportados | no disponible |
+| Licencia | Mixta: Apache 2.0 (derivados de VoxCPM2 y Ming 3.0 TTS) y ACE Music v1 Flash Community License (derivados de ACE Music; copyright 2026 TimeDomain, Inc.) |
+| Formato de pesos | `.qtts` empaquetados en archivos `.bbpack` firmados; subgrafos NPU/ANE precompilados (CoreML, Qualcomm Hexagon) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base VoxCPM2 más allá de su naturaleza como modelo de texto a voz neuronal de 2.000 millones de parámetros. El trabajo del autor consiste en modificaciones de despliegue: cuantización de pesos, conversión a contenedor `.qtts` de copia cero, compilación offline de subgrafos NPU y empaquetado `.bbpack` con verificación de integridad mediante SHA-256 y firmas Ed25519.
+No se ha publicado en la informacion disponible una descripcion arquitectonica propia de Bellbird: no hay datos sobre tipo de red (transformer, difusion, flow matching, híbrido), número de capas, dimensión de embeddings ni mecanismo de atención. Lo que sí consta es la cadena de derivación: los modelos de síntesis de voz proceden de VoxCPM2 (2.0B) y Ming-omni-tts-0.5B, mientras que el componente de generación musical procede de ACE Music v1 Flash, cuyo módulo de lenguaje parte de Qwen3.5-2B-Base (Apache 2.0). Los metadatos de Hugging Face marcan ACE-Music/ACE-Music-V1-Flash como modelo base principal con relación de finetune.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO). Tampoco se documentan innovaciones técnicas de decodificación o atención en la información proporcionada.
+Tampoco se documentan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) ni innovaciones técnicas del autor. Las únicas intervenciones declaradas son de ingeniería: cuantización de pesos, empaquetado en `.qtts` con carga cero-copia, compilación offline de subgrafos para NPU Hexagon y Apple Neural Engine, y verificación de integridad mediante SHA-256 y firmas Ed25519. El catálogo `models.json` actúa como índice firmado de artefactos para los clientes Bellbird.
 
 ## Capacidades
 
-- Síntesis de voz neuronal (text-to-speech) con inferencia 100 % offline en dispositivo Android.
-- Clonación de voz, sujeta a la restricción de uso autorizado (solo voz propia o con consentimiento explícito previo).
-- Ejecución local sin servicio hospedado en la nube.
-- Inferencia acelerada mediante subgrafos NPU precompilados incluidos en los paquetes `.bbpack`.
-- Verificación de integridad de artefactos mediante SHA-256 y firmas Ed25519.
-- Selección de modelos dentro de la aplicación mediante el catálogo `models.json`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni procesamiento de visión o audio de entrada.
+- Generación de voz a partir de texto (pipeline `text-to-speech`).
+- Generación de música (familia `music_gen` derivada de ACE Music v1 Flash).
+- Ejecución completamente offline en dispositivo, sin llamadas a red.
+- Aceleración en NPU: Qualcomm Hexagon y Apple Neural Engine (CoreML).
+- Catálogo de artefactos firmado con verificación Ed25519 y SHA-256.
+- Soporte de tool calling / function calling: no disponible.
+- Modo de razonamiento o "thinking mode": no disponible.
+- Visión, audio de entrada y otras modalidades: no disponible.
+- Multilingüismo: no disponible (la model card no enumera idiomas).
 
 ## Casos de uso
 
-- Lectura de pantalla en Android: integración del motor TTS en aplicaciones de accesibilidad para leer notificaciones, mensajes y contenido en pantalla sin conexión a red, aprovechando la inferencia local y la aceleración NPU.
-- Navegación y avisos por voz en vehículo o dispositivo sin conectividad: el modelo puede sintetizar instrucciones de forma totalmente local, lo que elimina la dependencia de servicios en la nube y reduce la latencia en entornos con cobertura intermitente.
-- Audiolibros y lectura de documentos en dispositivo: conversión de texto a voz de artículos, EPUB o PDF directamente en el teléfono, con la ventaja de que los datos del usuario no salen del dispositivo.
-- Asistentes personales offline: síntesis de respuestas de un asistente local en escenarios de privacidad estricta (sanidad, legal, banca) donde no se permite enviar texto a servicios externos.
-- Aplicaciones de aprendizaje de idiomas: generación de pronunciaciones y ejercicios de escucha en dispositivo, con la posibilidad de empaquetar voces adicionales mediante el catálogo `models.json`.
-- Accesibilidad para personas con discapacidad visual: motor TTS embebido en aplicaciones que requieren lectura de contenido en tiempo real sin depender de las voces del sistema operativo.
-- Prototipado de voces personalizadas con consentimiento: creación de voces propias para aplicaciones de comunicación aumentativa, respetando la restricción de uso autorizado de la model card.
+- Lectura de texto sin conexión en aplicaciones móviles: los paquetes `.bbpack` con subgrafos NPU permiten integrar voces locales en apps Android (Hexagon) e iOS (Apple Neural Engine) sin exponer texto del usuario a un servidor.
+- Asistente de accesibilidad para personas con discapacidad visual: el TTS offline evita dependencia de conectividad y de latencias de red, con validación criptográfica del paquete antes de cargarlo.
+- Narración de contenidos en apps de lectura o prensa: los derivados de VoxCPM2 (2.0B) servirían para arquitecturas de mayor calidad y los de Ming 0.5B para respuestas rápidas con menor huella.
+- Generación de música de ambiente en dispositivos: el componente ACE Music v1 Flash permite crear fondos musicales locales en apps creativas, siempre sujeto a los términos de la licencia comunitaria.
+- Publicidad y videojuegos en local: síntesis de diálogos o efectos musicales desplegados en la app para reducir costes de inferencia en la nube, con la advertencia de que se requiere revisar la sección 4 de la licencia ACE Music sobre servicios de generación musical.
+- Escenarios con requisitos de privacidad o entorno aislado (kioscos, vehículos, ámbito sanitario): la ejecución local más la firma de artefactos encaja en despliegues donde no se permite tráfico de datos.
+- Distribución de voces con términos de atribución: la estructura de paquetes firmados facilita mantener trazabilidad de qué modelo base y qué licencia acompaña a cada artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia orientada a dispositivos Android con NPU: los paquetes `.bbpack` incluyen subgrafos NPU precompilados, lo que indica que el despliegue previsto es en hardware móvil con acelerador neuronal.
-- VRAM o memoria estimada: no disponible. El modelo base tiene 2.000 millones de parámetros, pero no se especifica el tamaño en disco de los pesos cuantizados en formato `.qtts`.
-- GPU recomendadas: no disponible. El caso de uso declarado es Android con NPU, no GPU de escritorio.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: motor Bellbird para Android (inferencia offline en dispositivo). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: no disponible. El tamaño del repositorio es 92.1 GB, pero no se especifica el peso individual de cada `.bbpack`.
+- GPU recomendadas: no se listan GPUs de servidor. El diseño apunta a NPUs móviles (Qualcomm Hexagon) y Apple Neural Engine.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible.
+- Despliegue: cliente Bellbird (repositorio GitHub keanji-x/bellbird), ejecución offline con paquetes `.bbpack`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no aplican a este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Bellbird (VoxCPM2 2.0B empaquetado) | 2.0B | No disponible | Apache 2.0 | Hugging Face (espejo) y GitHub | TTS offline para Android con paquetes `.bbpack` firmados |
-| VoxCPM2 (OpenBMB) | 2.0B | No disponible | Apache 2.0 | Hugging Face | Modelo base upstream sin empaquetado móvil |
-| Alternativas TTS offline para Android | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+La información disponible no permite una comparativa cuantitativa. A modo orientativo de las familias base (tamaños declarados en la model card, no de Bellbird en sí):
 
-La única comparación documentada es con el modelo base upstream VoxCPM2 de OpenBMB, del que Bellbird es un derivado con modificaciones de cuantización, empaquetado y compilación NPU.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Bellbird (repositorio xiejiann/bellbird) | no disponible | no disponible | Mixta Apache 2.0 + ACE Music v1 Flash Community | 0 descargas, 0 likes |
+| openbmb/VoxCPM2 | 2.0B | no disponible | Apache 2.0 | Disponible en Hugging Face |
+| inclusionAI/Ming-omni-tts-0.5B | 0.5B | no disponible | Apache 2.0 | Disponible en Hugging Face |
+| ACE-Music/ACE-Music-V1-Flash | no disponible | no disponible | ACE Music v1 Flash Community | Disponible en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La model card restringe la clonación de voz a la voz propia o a voces con consentimiento explícito previo; se prohíben usos de suplantación, fraude, engaño, acoso, desinformación o fines ilícitos.
-- Los archivos se distribuyen "AS IS" según las secciones 7 y 8 de la Apache License 2.0, sin garantías de ningún tipo.
-- El repositorio no documenta sesgos conocidos, tasas de alucinación ni limitaciones de idioma.
-- No se especifican los idiomas soportados, lo que impide evaluar su cobertura multilingüe.
-- No se detallan los esquemas de cuantización aplicados, por lo que no es posible estimar la pérdida de calidad respecto al modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y ausencia de validación comunitaria.
-- La fecha de creación y actualización indicada (diciembre de 2026) resulta anómala respecto a la fecha actual, lo que conviene verificar antes de usar el repositorio en producción.
-- El despliegue está orientado a Android con NPU; no se documenta soporte para otros sistemas operativos ni para servidores.
-- No se incluyen runtimes propietarios de terceros en los `.bbpack`, pero la verificación de firmas Ed25519 exige confiar en la clave pública del proyecto Bellbird.
+- Repositorio sin tracción verificable: 0 descargas y 0 likes, modelo subido y actualizado en diciembre de 2026. No hay evidencia pública de validación por terceros.
+- Es un paquete de artefactos derivados y firmados, no un modelo con arquitectura ni entrenamiento documentados; la ausencia de ficha técnica impide evaluar la calidad real de la síntesis.
+- Licencia mixta por familia: `releases/ace-v7/*` y `releases/ace-coreml-v1/*` NO son Apache 2.0 y se rigen por ACE Music v1 Flash Community License, con obligaciones de atribución (sección 3), términos de uso comercial y servicios de generación musical (sección 4) y restricciones (sección 5).
+- La política de uso aceptable (Exhibit A) prohíbe imitación no autorizada de artistas o voces identificables, infracción de derechos de autor, contenido ilegal o dañino y entrenamiento o destilación de modelos competidores desde los pesos o salidas.
+- Clonación de voz: solo debe usarse con la propia voz o con consentimiento previo explícito.
+- Formato propietario (`.qtts` / `.bbpack`) y subgrafos compilados para plataformas concretas: no es portable a stacks estándar de inferencia y depende del cliente Bellbird.
+- Sin garantías: los archivos se ofrecen "AS IS".
+- Idiomas, contexto y esquema de cuantización no documentados, lo que limita la planificación en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/xiejiann/bellbird
-- Proyecto Bellbird en GitHub: https://github.com/keanji-x/bellbird
-- Modelo base VoxCPM2 (OpenBMB): https://huggingface.co/openbmb/VoxCPM2
+- Repositorio GitHub de Bellbird: https://github.com/keanji-x/bellbird
+- Licencia ACE Music v1 Flash: https://huggingface.co/xiejiann/bellbird/blob/main/LICENSE-ACE-MUSIC-V1-FLASH.txt
+- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
+- Modelo base Ming-omni-tts-0.5B: https://huggingface.co/inclusionAI/Ming-omni-tts-0.5B
+- Modelo base ACE Music v1 Flash: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
+- Sitio de ACE Music: https://acemusic.ai
+- Componente de lenguaje base: https://huggingface.co/Qwen/Qwen3.5-2B-Base

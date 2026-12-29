@@ -44,21 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/",
-      "snippet": "Google Traduction offre un service gratuit pour traduire instantanément des mots, expressions et pages Web entre le français et plus …Read more"
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/details",
-      "snippet": "Traduisez des textes instantanément avec Google Translate."
-    },
-    {
-      "title": "Google Traduction",
-      "url": "https://translate.google.fr/_/TranslateWebserverUi/bscframe",
-      "snippet": "Google Traduction permet de traduire des textes, images, documents et sites Web entre le français et plus de 100 langues."
-    }
-  ]
+  "sources": []
 }

@@ -2,102 +2,113 @@
 
 ## Resumen
 
-Ling-3.3-Flash-Unshackled-oQ3h-v1-3.23bpw-MLX-256GB es una cuantización de 3,23 bits por peso (BPW) del modelo multimodal Ling 3.3 Flash, publicada por el usuario Hygaard en Hugging Face. El modelo base es OBLITERATUS/Ling-3.3-flash-OBLITERATED, una versión editada (abliterated) del checkpoint original de inclusionAI, orientada a eliminar el rechazo conversacional. Esta variante está pensada para ejecutarse en equipos Apple Silicon con 256 GB de memoria unificada, concretamente en un Mac Studio con chip M5 Ultra.
+Ling 3.3 Flash Unshackled (oQ3h v1, 3,23 BPW) es una cuantizacion MLX del checkpoint FP8 de Ling 3.3 Flash editado por OBLITERATUS, preparada por Hygaard para ejecutar el modelo completo en un Mac con 256 GB de memoria unificada. Es un modelo MoE multimodal (image-text-to-text) construido sobre la arquitectura `bailing_moe_v3_vl`, con atencion hibrida KDA/CSA y torre de vision, segun los tags y el mapa de bloques de la model card.
 
-El modelo emplea una arquitectura MoE con atención híbrida KDA/CSA, 63 capas de atención lineal y 34.816 expertos enrutados, y es multimodal (image-text-to-text). La conversión a 3,23 BPW ocupa 212,01 GiB repartidos en 141 archivos de pesos, lo que permite mantener todos los expertos en memoria unificada y ejecutar dos peticiones concurrentes de 32K tokens con un pico de 219,01 GiB.
+La version cuantizada reduce los 564.465.283.888 pesos escalares originales a 3,23 bits por peso, con los expertos enrutados en 3 bits y el resto en BF16, F32 o Q8/g64. El repositorio ocupa 446,8 GB e incluye el drafter DSpark para decodificacion especulativa, lo que permite cargar todos los expertos en memoria unificada y dejar margen para el contexto.
 
-Es relevante para desarrolladores e investigadores que quieran probar un modelo MoE multimodal de gran escala en hardware Apple sin recurrir a servidores con GPUs. Requiere, sin embargo, una versión específica de oMLX con soporte para el calendario de atención de Ling 3.3 y los kernels nativos oQh, por lo que no funciona en la versión stock 0.8.9.
+Su relevancia practica reside en que demuestra que un MoE multimodal de este tamano puede ejecutarse en hardware Apple Silicon de gama alta: en un M5 Ultra Mac Studio el autor reporta unos 1.000 tokens/s de prefill y 37–38 tokens/s de generacion con DSpark activado. Requiere una build especifica de oMLX con soporte de Ling 3.3 Flash y los kernels nativos oQh, ya que oMLX 0.8.9 estandar no carga el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal con atención híbrida KDA/CSA, bailing_moe_v3_vl |
-| Parametros totales | 564.465.283.888 pesos escalares originales (no verificado por el autor) |
+| Arquitectura | `bailing_moe_v3_vl` (MoE multimodal con atencion hibrida KDA/CSA y torre de vision) |
+| Parametros totales | no disponible (la model card no indica el recuento; los tensores empaquetados suman 564.465.283.888 pesos escalares originales) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32K tokens por petición en los benchmarks publicados |
-| Tipos de cuantizacion | oQh v1 (3 bits) en expertos enrutados; Q8/g64 en seis proyecciones KDA; BF16 y F32 en el resto |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 3-bit oQh v1 con escalas de fila BF16 en expertos enrutados; Q8/g64 (8-bit afino, grupos de 64) en seis proyecciones KDA; resto en BF16 y F32 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (141 archivos, 212,01 GiB / 227,64 GB) |
+| Formato de pesos | safetensors en formato MLX (141 archivos de pesos, 212,01 GiB; descarga completa con DSpark 223,99 GiB) |
+| Libreria | mlx |
+| Modelo base | OBLITERATUS/Ling-3.3-flash-OBLITERATED (checkpoint FP8 editado, a su vez derivado de inclusionAI/Ling-3.3-flash) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del backbone es un transformer MoE multimodal de tipo bailing_moe_v3_vl. Se compone de 63 capas de atención lineal, con bloques KDA y al menos un bloque CSA, con 34.816 expertos enrutados repartidos en las capas superiores. Las capas inferiores (0 a 3) incluyen MLP denso y atención KDA; a partir de la capa 4 aparecen los expertos enrutados y expertos compartidos. El modelo incluye además un codificador visual y un proyector de visión, lo que habilita entrada de imagen y vídeo.
+El modelo sigue la arquitectura `bailing_moe_v3_vl` de inclusionAI: un transformer de mezcla de expertos con 63 capas de atencion lineal KDA y bloques CSA intercalados, segun se desprende del mapa de bloques y de la descripcion de la cuantizacion. La torre de vision mantiene precision original (BF16) y existe un proyector de vision, de modo que el modelo procesa texto, imagenes y video dentro de un mismo backbone. Los expertos enrutados son 34.816 en total y las proyecciones gate, up y down de todos ellos se cuantizaron a 3 bits; los routers y la torre de vision conservan su precision original.
 
-El proceso de cuantización de esta variante consistió en convertir las proyecciones gate, up y down de los 34.816 expertos enrutados a 3 bits con oQh v1 y escalas de fila en BF16. El router y la torre de visión se mantuvieron en su precisión original. En las 63 capas de atención lineal, seis proyecciones KDA (`q`, `k`, `v`, `f`, `g`, `o`) se cuantizaron a Q8/g64 (8 bits con grupos de 64), y el resto de pesos FP8 se expandieron a BF16. La calibración se realizó sobre 391.636 tokens distribuidos en 2.014 secuencias, con textos de chat, código y prosa, además de 26 ejemplos de imagen y vídeo, garantizando al menos 26 tokens vistos por cada experto enrutado. No se dispone de información sobre el entrenamiento original del modelo de inclusionAI ni sobre si se aplicó RLHF o DPO.
+La rama de cuantizacion que origina esta ficha es un proceso de post-entrenamiento, no un entrenamiento adicional. Hygaard convirtio el checkpoint FP8 de OBLITERATUS (que a su vez parte de Ling 3.3 Flash de inclusionAI) a 3,23 BPW calibrando con 391.636 tokens en 2.014 secuencias, que incluyen chat, codigo, prosa y 26 ejemplos de imagen y video; cada experto enrutado vio al menos 26 tokens y los mas activos hasta 512 activaciones. Fuera de los expertos, seis proyecciones KDA (`q`, `k`, `v`, `f`, `g`, `o`) se guardan en Q8/g64 y el resto se expandio a BF16. El repositorio incluye el drafter BF16 de inclusionAI (`dspark/`) para decodificacion especulativa via MTP con profundidad fija 2. No hay informacion en la model card sobre datos de entrenamiento originales ni sobre procesos de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y código (capacidades derivadas del modelo base, no verificadas por el autor).
-- Entrada multimodal: el pipeline es image-text-to-text, y el autor confirma haber probado entradas de texto, imagen y vídeo.
-- Conversación de múltiples turnos compatible con el ajuste abliterated, que reduce el comportamiento de rechazo del modelo base.
-- Ejecución concurrente de dos peticiones en un Mac Studio de 256 GB con contexto de 32K.
-- Modo de razonamiento con etiquetas think, medido con el razonamiento desactivado en los benchmarks.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Otros idiomas distintos del inglés: no disponible.
+- Generacion de texto multimodal: entrada de texto, imagen y video (`pipeline_tag: image-text-to-text`; el autor indica haber probado los tres).
+- Mezcla de expertos con 34.816 expertos enrutados, orientada a alto rendimiento por token activo.
+- Atencion hibrida con capas KDA (atencion lineal) y bloques CSA, pensada para contexto largo con coste reducido.
+- Decodificacion especulativa opcional mediante DSpark (Lightning MTP, profundidad fija 2), que acelera la generacion alrededor de un 50 % segun las mediciones del autor.
+- Variante "abliterated" (Unshackled) respecto al modelo original, con las restricciones de rechazo editadas por OBLITERATUS.
+- Idiomas concretos: no disponible.
+- Soporte de tool calling y comportamiento de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en local: con 32K tokens de contexto y 212 GiB de pesos en memoria, se pueden resumir o extraer información de manuales técnicos largos sin salir del Mac Studio.
-- Análisis de imagen y vídeo: el pipeline image-text-to-text y el codificador visual permiten describir contenido visual o extraer metadatos de fotogramas y notas técnicas.
-- Experimentación con modelos abliterated: investigadores que quieran estudiar efectos de edición de pesos sobre el comportamiento de rechazo pueden comparar esta variante con el checkpoint original de inclusionAI.
-- Inferencia concurrente en un único equipo: los benchmarks muestran que dos flujos en paralelo a 32K alcanzan 38,33 tokens/s combinados, lo que permite servir dos usuarios o tareas simultáneas en hardware Apple.
-- Generación de manuales operativos: el caso de prueba del autor consistía en redactar manuales para estaciones de tren y buques de investigación; aplicable a documentación industrial o procedimientos internos con notas específicas por proyecto.
-- Prototipado de asistentes técnicos con herramientas: aunque no hay confirmación de tool calling, el modelo base está pensado como LLM conversacional y puede usarse para prototipar asistentes en entornos sin GPU dedicada.
-- Educación e investigación sin infraestructura de servidor: estudiantes e investigadores con un Mac Studio de 256 GB pueden ejecutar un MoE de este tamaño sin depender de la nube.
+- Asistente local en Mac Studio con 256 GB: ejecucion del modelo completo en memoria unificada mediante oMLX, util para entornos donde no se quiere enviar datos a la nube. El modelo cabe con todos los expertos cargados y margen para contexto.
+- Analisis de documentos con imagen y texto: el pipeline image-text-to-text permite describir capturas, diagramas o paginas escaneadas junto a preguntas en lenguaje natural, usando la torre de vision en BF16.
+- Procesado de video en local: el autor confirma pruebas con video; sirve para resumenes o preguntas sobre fotogramas en flujos de revision sin infraestructura GPU.
+- Generacion de texto y codigo en lote: con 37–38 tokens/s y prefill de ~1.000 tokens/s, es viable para tareas por lotes no interactivas (resumenes, transcripciones, clasificacion) en un solo equipo.
+- Evaluacion de modelos abliterated: interesante para investigadores que comparan el efecto de la edicion de rechazo frente al Ling 3.3 Flash original, ya que el autor publica metricas de perplejidad y divergencia KL respecto al FP8 de referencia.
+- Investigacion de cuantizacion MoE a muy bajo bit: el modelo documenta una receta reproductible (3 bits en expertos, Q8/g64 en KDA, calibracion de 391.636 tokens) que puede servir de base para experimentos propios en Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-El autor publica únicamente datos de rendimiento en inferencia (tokens/s), no resultados de benchmarks de calidad como MMLU o HumanEval. La configuración de prueba: 12 peticiones, decodificación greedy, razonamiento desactivado, 2.048 tokens de salida por petición, sin caché de entrada, en un Mac Studio con M5 Ultra y 256 GB.
+La model card no incluye benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Si ofrece metricas de fidelidad de la cuantizacion frente al checkpoint FP8, calculadas sobre 126 ejemplos de 11 categorias y 35.108 posiciones de siguiente token:
 
-| Contexto | Flujos | Prefill por petición | Prefill combinado | Decode por petición | Decode combinado |
-|---|---:|---:|---:|---:|---:|
-| 4K | 1 | 534 | 534 | 24,7 | 24,7 |
-| 4K | 2 | 356 | 416 | 20,8 | 43,2 |
-| 8K | 1 | 442 | 442 | 24,4 | 24,4 |
-| 8K | 2 | 299 | 336 | 19,5 | 42,2 |
-| 16K | 1 | 405 | 405 | 23,8 | 23,8 |
-| 16K | 2 | 277 | 308 | 17,8 | 41,0 |
-| 32K | 1 | 380 | 380 | 22,9 | 22,9 |
-| 32K | 2 | 262 | 290 | 15,5 | 38,3 |
+| Metrica | V1 | V2 |
+|---|---:|---:|
+| Perplejidad (FP8: 7,23662) | 7,12383 | 7,25117 |
+| Divergencia KL media respecto a FP8 (nats) | 0,077667 | 0,074841 |
+| Misma prediccion top que FP8 | 88,24 % | 88,79 % |
+| Prediccion del cuant dentro del top 2 de FP8 | 96,00 % | 96,32 % |
+| Prediccion del cuant dentro del top 5 de FP8 | 99,34 % | 99,39 % |
+| Predicciones cambiadas donde FP8 tenia >=90 % de confianza | 7 / 12.721 | 8 / 12.721 |
 
-Todas las tasas en tokens/s. El pico de memoria del proceso fue de 219,01 GiB con dos peticiones de 32K.
+Rendimiento en M5 Ultra Mac Studio, un stream, greedy, 2.048 tokens de salida y modo thinking desactivado:
+
+| Prompt | Prefill (DSpark) | Decode (sin DSpark) | Decode (DSpark) |
+|---|---:|---:|---:|
+| 4K | 989 | 24,9 | 37,2 |
+| 8K | 970 | 24,6 | 38,0 |
+
+Ratas en tokens/s. El DSpark aumenta la velocidad de generacion alrededor de un 50 %; en un prompt de 8K, una respuesta de 2.048 tokens tardo 62 s con DSpark frente a 92 s sin el, incluyendo prefill. El pico de memoria subio de 216 GiB a 228 GiB con el drafter. Los 4.096 tokens de salida coincidieron con y sin DSpark en las pruebas del autor.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 256 GB en un Apple Silicon (el autor lo probó en un Mac Studio con M5 Ultra); el pico de proceso fue de 219,01 GiB.
-- Pesos en disco o memoria: 212,01 GiB empaquetados en 141 archivos safetensors (227,64 GB en disco).
-- GPU: no aplicable; el modelo usa MLX sobre memoria unificada de Apple Silicon. No puede cargarse en GPUs NVIDIA/AMD convencionales con el runtime proporcionado.
-- Cabe en consumer GPU: no, ni en RTX 4090 ni en otras tarjetas de consumo por el tamaño de los pesos.
-- Opciones de despliegue: oMLX con soporte para Ling 3.3 Flash y kernels nativos oQh (commit concreto citado en la model card, PR #7096). La versión stock 0.8.9 de oMLX no carga el calendario de atención de Ling 3.3.
-- Latencia y throughput: prefill entre 262 y 534 tokens/s por petición; decodificación entre 15,5 y 24,7 tokens/s según contexto y concurrencia, con hasta 43,2 tokens/s combinados en dos flujos a 4K.
+- Memoria: 212,01 GiB solo en tensores empaquetados; 223,99 GiB de descarga completa con DSpark. El pico medido en inferencia es de 216 GiB sin drafter y 228 GiB con drafter, por lo que se recomienda un Mac con 256 GB de memoria unificada.
+- GPU compatibles: Apple Silicon de gama alta; el autor lo probo en un M5 Ultra Mac Studio. No hay datos de ejecucion en GPU NVIDIA o AMD.
+- Cabida en consumer GPU: no cabe en ninguna tarjeta de consumo por el tamano del modelo (mas de 200 GiB), ni siquiera en configuraciones multi-GPU de consumo habituales.
+- Despliegue: oMLX con la build con soporte de Ling 3.3 Flash y los kernels nativos oQh (probado con la build del PR #7096 de jundot/omlx); oMLX 0.8.9 estandar no puede cargar el modelo. MLX 0.32.5 y paso de prefill de 512 tokens en las pruebas del autor, con carga como VLM y offload de expertos desactivado.
+- Decodificacion especulativa: activar Lightning MTP con profundidad fija 2 en oMLX para usar DSpark.
+- Latencia y throughput: ~989 tokens/s de prefill con prompt de 4K (970 con 8K) y 24,6–24,9 tokens/s de decode sin DSpark; 37,2–38,0 tokens/s con DSpark.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de otros modelos comparables en la información proporcionada. La comparación directa posible es con el checkpoint del que deriva:
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ling 3.3 Flash Unshackled oQ3h v1 (esta ficha) | No disponible (564.465.283.888 pesos escalares originales) | no disponible | Perplejidad 7,12383 frente a FP8 de 7,23662; ~38 tokens/s en M5 Ultra | MIT | Hugging Face, formato MLX |
+| Ling 3.3 Flash (inclusionAI) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face (`inclusionAI/Ling-3.3-flash`) |
+| Ling 3.3 Flash OBLITERATED (OBLITERATUS) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face, checkpoint FP8 |
+| Ling 3.3 Flash Unshackled oQ3h v2 | No disponible | no disponible | Perplejidad 7,25117; KL 0,074841 | MIT (segun ficha V1; V2 no confirmado) | Hugging Face, repositorio separado |
 
-| Modelo | Relación | Cuantización | Tamaño en disco | Licencia |
-|---|---|---|---|---|
-| Hygaard/Ling-3.3-Flash-Unshackled-oQ3h-v1-3.23bpw-MLX-256GB | variante cuantizada MLX | 3,23 BPW con oQh v1 | 212,01 GiB | MIT |
-| OBLITERATUS/Ling-3.3-flash-OBLITERATED | modelo base editado (abliterated) | FP8 (checkpoint original) | no disponible | no disponible |
-| inclusionAI/Ling-3.3-flash | modelo original de inclusión AI | BF16 (según el autor, FP8 expandido a BF16 en la conversión) | no disponible | no disponible |
+Algunos datos de los modelos comparados no estaban en la informacion proporcionada; en esos casos se indica "no disponible" en lugar de inferirlos.
 
 ## Limitaciones y advertencias
 
-- El modelo está editado con técnicas abliterated/obliteratus; se espera una reducción de los rechazos, con el consiguiente riesgo de generar contenido que el modelo original rechazaría. No hay evaluación de seguridad publicada.
-- Riesgo de alucinación: no se han publicado benchmarks de calidad (MMLU, HumanEval u otros), por lo que no se puede verificar el impacto de la cuantización de 3 bits en la exactitud de las respuestas.
-- Idiomas y contexto: la información no indica qué idiomas soporta el modelo; los benchmarks solo se ejecutaron con entradas en inglés y hasta 32K de contexto.
-- Restricción de runtime: no funciona con oMLX stock 0.8.9 ni con los runtimes habituales (vLLM, llama.cpp, Ollama, TGI), que no soportan el formato MLX ni los kernels oQh.
-- Licencia MIT según la etiqueta de la model card; conviene verificar los términos del modelo base original de inclusionAI por si impusieran condiciones adicionales.
-- El autor advierte que esta es una primera versión (oQh v1) publicada con prisas para facilitar la experimentación; existe una v2 anunciada, por lo que el rendimiento y la precisión pueden cambiar.
-- El recuento de parámetros no ha sido verificado; no debe usarse para estimar VRAM ni tamaños de pesos.
-- Esta ficha utiliza la model card parcial disponible; alguna sección está truncada en la fuente.
+- Es un modelo "abliterated": se han eliminado o reducido los mecanismos de rechazo del modelo original, por lo que puede responder a peticiones que el Ling 3.3 Flash estandar rechazaria. Esto traslada la responsabilidad de filtrado al despliegue.
+- Riesgo de alucinacion: no hay evaluaciones de veracidad en la informacion proporcionada; como cualquier modelo generativo y cuantizado agresivamente, puede producir contenido erroneo con aparente confianza.
+- Cuantizacion a 3,23 BPW: aunque la perplejidad medida es ligeramente inferior a la del FP8, el autor documenta cambios en predicciones de alta confianza (7 de 12.721) y una coincidencia de top-1 del 88,24 %. Para tareas sensibles conviene validar frente al checkpoint FP8 o BF16.
+- Requiere software especifico: oMLX 0.8.9 estandar no carga el modelo; hace falta la build con soporte de Ling 3.3 Flash y kernels oQh nativos, lo que limita la portabilidad a otros runtimes.
+- Hardware muy restringido: mas de 200 GiB de pesos implican memoria unificada de 256 GB; no es desplegable en GPU de consumo ni en servidores con menos memoria.
+- Idiomas soportados: no disponibles en la informacion proporcionada, por lo que no se puede garantizar calidad multilingue.
+- Parametros activos, contexto maximo y comportamiento en tool calling no constan; no deben asumirse.
+- Licencia MIT heredada de la cadena de derivados: conviene revisar las condiciones del modelo base de inclusionAI antes de uso comercial. El repositorio es un derivado comunitario (Hygaard), sin garantia de mantenimiento.
+- El recuento de parametros no esta verificado; la model card pide no inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Hygaard/Ling-3.3-Flash-Unshackled-oQ3h-v1-3.23bpw-MLX-256GB
-- Modelo base (abliterated): https://huggingface.co/OBLITERATUS/Ling-3.3-flash-OBLITERATED/tree/e85170012a056d5c21cf57bf4880116dc094b3cd
-- Modelo original de inclusionAI: https://huggingface.co/inclusionAI/Ling-3.3-flash/tree/dc830a57e4d00d675978946b7a48f33115a6af6c
-- Commit de oMLX soportado: https://github.com/Hygaard/omlx/tree/4d79338e914c6e1a9ac47903766a05c5cf58067a
-- PR de oMLX: https://github.com/jundot/omlx/pull/7096
+- Version V2: https://huggingface.co/Hygaard/Ling-3.3-Flash-Unshackled-oQ3h-v2-3.23bpw-MLX-256GB
+- Checkpoint base OBLITERATED: https://huggingface.co/OBLITERATUS/Ling-3.3-flash-OBLITERATED
+- Modelo original Ling 3.3 Flash: https://huggingface.co/inclusionAI/Ling-3.3-flash
+- Drafter DSpark: https://huggingface.co/inclusionAI/Ling-3.3-flash-dspark
+- Build de oMLX con soporte de Ling 3.3 Flash: https://github.com/Hygaard/omlx/tree/ecb187e826b3fb9be23709d9ca8a965928c38dda
+- PR #7096 de oMLX: https://github.com/jundot/omlx/pull/7096

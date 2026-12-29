@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Midnight-12k-PCam es un modelo de clasificación multiclase de imagen histopatológica publicado por tysirai. Se construye como un paquete de reconstrucción ("rebuild") sobre el codificador de vision Midnight-12k de Kaiko, que se mantiene congelado, al que se añade una cabeza lineal entrenada para clasificar parches de PatchCamelyon (PCam) en dos clases según la presencia de tejido metastásico en el centro del parche.
+Midnight-12k-PCam es un clasificador de imagenes de patologia digital publicado por TysirAI, identificado en el repositorio como `tysirai/Midnight-12k-PCam` en su version v3. Se construye sobre el encoder congelado Kaiko Midnight-12k (paper de Karasikov et al., arXiv:2504.05186) y anade una cabeza lineal de clasificacion binaria para detectar tejido metastasico en el centro de un parche de PatchCamelyon (PCam). El resultado se expone en la libreria `tysirai` con la tarea `medical/classification/multiclass`.
 
-El modelo resuelve una tarea concreta de patología computacional: dado un parche de imagen (por ejemplo, de un portaobjetos teñido con H&E procedente de TCGA), devuelve logits, probabilidades y etiqueta predicha. Es relevante porque demuestra cómo un codificador de patología entrenado con muchos menos datos de los habituales puede adaptarse con una sonda lineal muy simple (regresión logística con regularización fuerte) manteniendo un rendimiento competitivo en PCam.
+La relevancia del modelo radica en que demuestra un flujo de trabajo de sonda lineal (linear probe) reproducible: el encoder no se reentrena y la cabeza se ajusta mediante regresion logistica de scikit-learn sobre caracteristicas estandarizadas, con 262.144 parches de entrenamiento y una seleccion de hiperparametro C por exactitud en el split de validacion oficial. El paquete completo ocupa 4,5 GB en el repositorio y la version v3 no almacena copia de los pesos originales, sino que los descarga de Hugging Face en la primera carga.
 
-No es un modelo de lenguaje ni un modelo de propósito general: su interfaz son tensores de imagen y salidas de clasificación. La licencia de los pesos es MIT, con código Apache-2.0 y datos de entrenamiento CC0-1.0 según la model card, pero el uso queda restringido a investigación y explícitamente no destinado a diagnóstico clínico. El repositorio ocupa 4,5 GB y la versión v3 no almacena los pesos del codificador: los descarga en la primera carga desde el Hugging Face de Kaiko.
+Se trata de un modelo de investigacion, no de un dispositivo medico: la propia model card indica explicitamente que no sirve para diagnostico. Su utilidad practica esta en experimentos de clasificacion de tejido en patologia computacional y como plantilla de evaluacion de encoders de patologia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de vision tipo foundation model de patologia (Midnight-12k, congelado) mas cabeza de clasificacion lineal (regresion logistica con estandarizacion plegada) |
-| Parametros totales | No disponible (codificador Midnight-12k; la model card no declara el recuento del conjunto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen; entrada `images` de tipo imagen) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (entrada de imagen); no disponible en la model card |
-| Licencia | MIT (pesos), Apache-2.0 (codigo), CC0-1.0 (datos de entrenamiento) |
-| Formato de pesos | safetensors (`model.safetensors` y `head.safetensors`) |
+| Arquitectura | Encoder de patologia Kaiko Midnight-12k congelado mas cabeza lineal (regresion logistica estandarizada, C = 0.0001) |
+| Parametros totales | no disponible (el recuento del repositorio no esta verificado) |
+| Parametros activos | no aplicable (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision por parche; no se especifica resolucion de entrada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (pesos); Apache-2.0 (codigo); CC0-1.0 (datos de entrenamiento) |
+| Formato de pesos | safetensors (`model.safetensors` del modelo original y `head.safetensors` con los tensores adicionales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no entrena un codificador desde cero: reutiliza el codificador Midnight-12k de Kaiko sin modificar (encoder congelado) y le antepone una cabeza de clasificación de dos clases. La cabeza es una regresión logística de scikit-learn sobre características estandarizadas, con la estandarización integrada en la propia cabeza y una regularización fuerte (C = 0.0001). Se entrenó sobre el split de entrenamiento de PCam, que según la model card comprende 262.144 parches, y la elección de C se hizo maximizando la exactitud sobre el split de validación oficial.
+El modelo es un clasificador de imagenes por parche: un encoder de fundacion de patologia (Kaiko Midnight-12k) permanece congelado y expone la salida `enc:features`, sobre la cual se ajusta una regresion logistica con estandarizacion plegada en la cabeza y regularizacion C = 0.0001. La cabeza es binaria (`classes: 2`), orientada a distinguir tejido metastasico en el centro del parche. Las entradas son imagenes (tensor `(B, 3, H, W)`) y las salidas son logits `(B, C)`, probabilidades opcionales y etiqueta `(B)`.
 
-La línea de trabajo del modelo original (Karasikov et al., "Training state-of-the-art pathology foundation models with orders of magnitude less data") se centra en entrenar foundation models de patología con volúmenes de datos muy reducidos respecto a la práctica habitual. En esta reconstrucción de tysirai, además del split de entrenamiento de PCam, se cita TCGA como dato de entrenamiento en la ficha del repositorio. La versión v3 elimina la copia de los pesos del codificador presente en v2: en la primera carga se descarga el archivo original de Hugging Face y se mantiene el mismo SHA-256, mientras que `head.safetensors` almacena los tensores que no están en el archivo original.
+El entrenamiento se realizo con la receta `probe/1` de TysirAI sobre el split train de `tysirai/PatchCamelyon-Cls@v1` (262.144 filas; 32.768 filas de validacion para elegir C), con `C` seleccionado por exactitud (0.9310 en validacion), semilla 0, `max_iter` 1000 y lote 64. El encoder se leyo de una copia local y la receta apunta al modelo publicado. La version v3 elimina la copia redundante de pesos y reconstruye el mismo `model.safetensors` (mismo SHA-256) a partir de la descarga de Hugging Face; `head.safetensors` contiene los tensores que no estaban en el archivo original. La carga de v3 requiere una version de TysirAI posterior a v0.1.6; las versiones anteriores cargan v2.
 
 ## Capacidades
 
-- Clasificación binaria de parches de imagen histológica: devuelve `cls:logits` (`Tensor(B, C)`), `cls:probs` opcional y `cls:label` opcional (`Tensor(B) int64`).
-- Entrada por lote de imágenes (`images`), con salida por muestra, lo que permite despliegue sobre grandes conjuntos de parches.
-- Inferencia mediante la librería `tysirai` con carga remota (`hf://tysirai/Midnight-12k-PCam@v3`), compatible con versiones posteriores a v0.1.6; las versiones anteriores cargan v2.
-- Hereda las representaciones del codificador Midnight-12k, pero la interfaz publicada solo expone la salida de clasificación.
-- No dispone de generación de texto, razonamiento, tool calling, capacidades de agente, multilingüismo ni entrada de audio.
+- Clasificacion binaria de imagenes de patologia a partir de parches (logits, probabilidades y etiqueta).
+- Generacion de caracteristicas de imagen mediante el encoder congelado (`enc:features`), reutilizables para sondas lineales adicionales.
+- Inferencia por lotes (`B` variable) sobre tensores de imagen.
+- Salida calibrada como probabilidades (`cls:probs`), con tolerancia de fidelidad declarada (`atol` 0,0001 en probabilidades, 0,001 en logits).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
+- No se documentan capacidades multilingues ni modulos de audio o vision mas alla de la clasificacion de imagen.
 
 ## Casos de uso
 
-- Investigación en detección de metástasis en ganglio linfático: el modelo clasifica parches de PCam con una exactitud de 0,929 en el test oficial, por lo que sirve como línea base reproducible para comparar métodos de parcheo y agregación.
-- Evaluación de codificadores de patología: al congelar el codificador y entrenar solo una sonda lineal, permite medir de forma aislada la calidad de las representaciones de Midnight-12k frente a otros foundation models.
-- Prototipado de pipelines histopatológicos con TCGA: la entrada por lotes de imágenes y la salida de etiquetas facilitan procesar tejidos de cohortes públicas en estudios académicos.
-- Validación de metodologías de harvesting de datos: es un ejemplo reproducible de cómo un modelo entrenado con menos datos rinde en una tarea estándar (PCam), útil para estudiar el efecto del volumen de datos.
-- Benchmarking interno de trabajos de defensa en profundidad o filtrado de falsos positivos: la salida de probabilidad continua (`cls:probs`) permite fijar umbrales según el compromiso sensibilidad/especificidad requerido en la investigación.
-- Reproducibilidad de resultados: la reconstrucción fija la semilla del procedimiento mediante una receta publicada (`probe/1`) y un test protocolizado (`histo/pcam@v1`), lo que facilita replicar experimentos de investigadores.
-- Educación y formación técnica: la simplicidad de la cabeza (regresión logística sobre características estandarizadas) lo convierte en un material didáctico claro sobre adaptadores de foundation models.
+- Deteccion experimental de metastasis en parches de biopsia: se usa como sonda de referencia sobre PCam para validar pipelines y comparar encoders de patologia antes de invertir en modelos propios.
+- Filtrado preliminar de parches en un flujo de investigacion: el modelo descarta regiones con baja probabilidad de tejido metastasis y permite priorizar la revision manual en conjuntos grandes.
+- Extraccion de caracteristicas para tareas derivadas: `enc:features` sirve como base para entrenar clasificadores de otras tinciones o tejidos con conjuntos pequenos.
+- Replicacion de resultados: al reproducir la receta `probe/1` con semilla 0 y C fijo se puede auditar la exactitud reportada (0,929 en test PCam) y comprobar la fidelidad del pipeline.
+- Docencia e investigacion metodologica: sirve para demostrar el paradigma de encoder congelado mas cabeza lineal en patologia computacional, con metricas y protocolo explicitos.
+- Integracion en cuadernos de analisis (`tysirai` + PyTorch): la carga via `hf://tysirai/Midnight-12k-PCam@v3` permite incorporar la clasificacion a scripts de evaluacion sin gestionar manualmente los pesos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para el test de PCam (protocolo `histo/pcam@v1`):
-
-| Metrica | Valor |
-|---|---|
-| Exactitud (accuracy) | 0,929 (intervalo del 95 %: 0,926-0,932) |
-| AUROC | 0,976 |
-| Balanced accuracy | 0,929 |
-
-La model card indica que el README original de Midnight reporta 0,931 en PCam, sin especificar la métrica ni la sonda empleada. No se publican resultados adicionales (MMLU, HumanEval, GSM8K u otros) porque el modelo no cubre esas tareas.
+| Metrica | Valor | Protocolo / notas |
+|---|---|---|
+| Exactitud (test PCam) | 0,929 | Protocolo `histo/pcam@v1`; intervalo del 95 % de 0,926 a 0,932 |
+| AUROC (test PCam) | 0,976 | Protocolo `histo/pcam@v1` |
+| Exactitud balanceada (test PCam) | 0,929 | Protocolo `histo/pcam@v1` |
+| Exactitud en validacion (seleccion de C) | 0,9310 | Split valid de `tysirai/PatchCamelyon-Cls@v1`, 32.768 filas |
+| Referencia del autor del encoder | 0,931 en PCam | El README de Midnight no indica metrica ni sonda |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 4,5 GB (v3 sin la copia de pesos del codificador), dato orientativo del tamaño en disco, no de los requisitos en GPU.
-- GPU recomendadas: no disponibles en la model card. El tamaño del codificador Midnight-12k y la carga en CPU/GPU no se documentan.
-- ¿Cabe en GPU de consumo?: no disponible.
-- Opciones de despliegue: librería `tysirai` (carga `hf://tysirai/Midnight-12k-PCam@v3`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a esta interfaz de imagen.
+- VRAM estimada: no disponible de forma verificada; el repositorio pesa 4,5 GB, pero el recuento de parametros no esta confirmado, por lo que no se puede estimar la huella de inferencia con rigor.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el entrenamiento referencia PyTorch 2.14.1+cu130, lo que indica uso de CUDA, pero no se especifica el modelo de GPU.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: la unica ruta documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/Midnight-12k-PCam@v3")`), con dependencia de PyTorch y torchvision; no se documentan exportaciones a GGUF, vLLM, Ollama, TGI ni ONNX.
 - Latencia y throughput: no disponibles.
-- Nota de versión: v3 requiere una release de TysirAI posterior a v0.1.6; las anteriores cargan v2. La primera carga descarga el archivo original de pesos desde Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Midnight-12k-PCam v3 | No disponible el recuento conjunto; codificador Midnight-12k + cabeza lineal | Imagen (parche); sin contexto textual | PCam test: acc 0,929, AUROC 0,976 | MIT (pesos), Apache-2.0 (codigo) | Hugging Face, libreria tysirai |
-| kaiko-ai/midnight (original) | No disponible en esta ficha | Imagen | PCam: 0,931 (metrica y sonda no especificadas) | No disponible en esta ficha | Hugging Face |
-| Otras sondas PCam sobre codificadores de patologia | No disponible | Imagen | No disponible | No disponible | No disponible en la informacion proporcionada |
+| Midnight-12k-PCam (este) | Sonda lineal sobre Midnight-12k congelado | Parches de imagen (resolucion no especificada) | 0,929 exactitud y 0,976 AUROC en test PCam | MIT (pesos) | Hugging Face y libreria `tysirai` |
+| Kaiko Midnight-12k (`kaiko-ai/midnight`) | Encoder de patologia | Parches de imagen | 0,931 en PCam segun su README (metrica y sonda no indicadas) | No disponible en la informacion proporcionada | Hugging Face |
+| PatchCamelyon-Cls@v1 (TysirAI) | Conjunto de datos, no modelo | 262.144 + 32.768 parches | No aplica | CC0-1.0 (datos de entrenamiento segun la card) | Hugging Face |
 
-La comparativa con modelos de la misma categoría se limita al original de Kaiko porque no hay en la información disponible otros modelos comparables con parámetros y licencia documentados.
+No se dispone de datos suficientes para comparar con otros modelos de la misma categoria con contexto, licencia y rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: la model card indica "Research use only; not for diagnosis". No debe emplearse para diagnóstico ni para decisiones clínicas.
-- Clasificación binaria y de parche: el modelo etiqueta un parche de un tejido o una imagen histológica concreta; no genera informes ni interpreta una lámina completa por sí mismo.
-- Riesgo de sesgo y alucinación: no aplica el concepto de alucinación textual, pero cualquier sesgo en PCam o TCGA se hereda a través del entrenamiento, y la cabeza de clasificación no está calibrada para uso clínico.
-- La sonda lineal con C = 0.0001 y el umbral de decisión no se han evaluado fuera de PCam; el rendimiento en otras cohortes no está documentado.
-- La licencia de los datos de entrenamiento declarada (CC0-1.0) puede requerir revisión independiente por parte del usuario antes de un uso comercial, pese a la licencia MIT de los pesos.
-- Dependencia de la librería `tysirai`: la versión v3 necesita una versión posterior a v0.1.6 y descarga los pesos del codificador desde el repositorio de Kaiko, lo que introdujo un requisito de red y de disponibilidad del repositorio original.
-- No se documentan idiomas, cuantizaciones ni rendimiento en entornos de producción.
+- Uso exclusivamente de investigacion: la model card advierte que no es un dispositivo medico ni sirve para diagnostico.
+- La etiqueta de tarea es `medical/classification/multiclass`, pero la cabeza es binaria (`classes: 2`); puede haber confusion al reutilizar el modelo en tareas de mas de dos clases.
+- La version v3 no incluye los pesos originales: la primera carga requiere acceso a red y descarga desde Hugging Face; en entornos sin conexion fallara.
+- Requiere una version de TysirAI posterior a v0.1.6; versiones anteriores cargan v2 y no v3.
+- Riesgo de alucinacion en el sentido de falsos positivos y negativos en la clasificacion: no se reportan matrices de confusion ni analisis de sesgo por centro o tincion.
+- La receta de ajuste no registra un commit que contenga su codigo; la reproducibilidad exacta depende del YAML de la receta y de la version de las dependencias.
+- El recuento de parametros del repositorio no esta verificado y el tamano de 4,5 GB no debe usarse para inferir requisitos de VRAM.
+- No se documentan idiomas ni sesgos especificos; al ser un modelo de imagen, la limitacion linguistica no resulta relevante, pero tampoco se ha evaluado su robustez frente a dominios fuera de TCGA y PCam.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/Midnight-12k-PCam
-- Repositorio de la receta de entrenamiento: https://github.com/tysirai/tysirai/blob/6698ad6/src/tysirai/packs/histo/recipes/midnight-pcam-v1.yaml
-- Paper de referencia: Karasikov et al., Training state-of-the-art pathology foundation models with orders of magnitude less data, arXiv:2504.05186
-- Modelo original y codigo: https://huggingface.co/kaiko-ai/midnight
-- Pesos originales del codificador: https://huggingface.co/kaiko-ai/midnight/resolve/adc6b15679c981cce6f9b018bbad09d16eeeda9f/model.safetensors
+- Modelo en Hugging Face: https://huggingface.co/tysirai/Midnight-12k-PCam
+- Modelo original (Kaiko Midnight): https://huggingface.co/kaiko-ai/midnight
+- Pesos originales: https://huggingface.co/kaiko-ai/midnight/resolve/adc6b15679c981cce6f9b018bbad09d16eeeda9f/model.safetensors
+- Paper de referencia: https://arxiv.org/abs/2504.05186
+- Receta de sonda: https://github.com/tysirai/tysirai/blob/6698ad611f24438726abac6807723765ad44cb3b/src/tysirai/packs/histo/recipes/midnight-pcam-v1.yaml
+- Ejemplos y muestras: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/histo/lymph-node.png
+- Conjunto de datos PCam de TysirAI: https://huggingface.co/datasets/tysirai/PatchCamelyon-Cls
+- Conjunto de datos TCGA: https://www.cancer.gov/ccg/research/genome-sequencing/tcga

@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini hierophant LoRA es un conjunto de adaptadores LoRA de baja graduación diseñados para eliminar el comportamiento de rechazo (abliteration) del modelo base `ggml-org/Inkling-2-Mini-GGUF`. Lo publica el usuario khimaros y se construye con la herramienta hierophant, que calcula las direcciones de rechazo a partir de las activaciones del propio modelo base y las proyecta sobre los pesos desquantizados de cada cuantización concreta, generando un adaptador específico por archivo GGUF en lugar de duplicar el modelo completo.
+Inkling-2-Mini hierophant LoRA es un conjunto de adaptadores LoRA de eliminación de rechazos (abliteration) publicados por khimaros sobre el modelo base ggml-org/Inkling-2-Mini-GGUF. No es un modelo autónomo, sino un adaptador de rango bajo que se carga junto al archivo GGUF base en llama.cpp mediante el flag `--lora-scaled`. El propósito es eliminar la tendencia del modelo base a rechazar peticiones, manteniendo el resto del comportamiento lo más cerca posible del original.
 
-El adaptador se carga junto al GGUF base mediante `llama-server` con el parámetro `--lora-scaled`, lo que permite modular la intensidad de la edición (escala 0,69 recomendada para NVFP4) e incluso aplicar o no el adaptador por petición. La relevancia actual radica en que ofrece una alternativa ligera y reversible a los modelos abliterados de peso completo, manteniendo baja la deriva respecto al base (KL de primer token 0,000 y KL de secuencia 0,056 sobre WikiText en la cuantización NVFP4 medida).
+El adaptador se publica en tres variantes, una por cuantización (IQ4_NL, Q8_0 y NVFP4), porque cada archivo se computa directamente a partir de los pesos de esa cuantización concreta. El repositorio completo ocupa 0,1 GB, lo que refleja que se trata de un archivo de rango bajo y no de una copia del modelo. Es relevante ahora porque demuestra una técnica práctica para servir modelos sin refusals en un único servidor llama-server, pudiendo aplicar o no el adaptador por petición.
 
-No se dispone de información sobre la arquitectura interna, el número de parámetros ni la longitud de contexto del modelo base en la información proporcionada; los datos disponibles se limitan a los adaptadores y a sus métricas de evaluación.
+Los datos de arquitectura, parámetros, contexto e idiomas del modelo base no están disponibles en la información proporcionada; el único dato técnico explícito es que el adaptador actúa sobre embeddings, salidas de atención/SSM y proyecciones down densas o MoE, lo que indica que el modelo base es de arquitectura híbrida o MoE.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el adaptador opera sobre embeddings, salidas de atención/SSM y proyecciones down densas o MoE del base) |
+| Arquitectura | no disponible (el adaptador actúa sobre embeddings, salidas de atención/SSM y proyecciones down densas o MoE) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | adaptador por cuantización; se documenta NVFP4 (el repo se describe como "one per quant") |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptadores LoRA en GGUF para llama.cpp) |
+| Tipos de cuantizacion | IQ4_NL, Q8_0, NVFP4 (adaptador específico por cuantización) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (LoRA adapters) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no es un modelo entrenado de forma convencional: hierophant ejecuta pares de prompts dañinos e inocuos sobre el modelo base, registra la diferencia media de activaciones tras cada capa y proyecta fuera la media inocua y sus principales componentes (8 PCs inocuos en el caso NVFP4) para preservar el comportamiento normal. La búsqueda prueba direcciones de una sola capa, direcciones por capa (cada bloque elimina su propio vector local, en el rango L8..L35 con taper), mezclas multicapa y ventanas de profundidad que omiten embeddings, capas tempranas y capas finales; en el caso NVFP4 la receta aplicada parte de L10.
+El adaptador LoRA se construye mediante el método hierophant, que calcula la dirección de rechazo a partir de la diferencia media de activaciones entre prompts dañinos y benignos tras cada capa del modelo base. Para no degradar el comportamiento normal, proyecta fuera la media benigna y los principales componentes principales (PCs) de las activaciones benignas, y ajusta una dirección por capa (per-layer) desde la capa L10, con 8 PCs benignos. El adaptador resultante es una LoRA de rango k ortonormal, con modos ortogonales combinados y opcionalmente una dirección residual para prompts que siguen siendo rechazados.
 
-Para modelos con modo de razonamiento, hierophant captura además una dirección de inicio de respuesta (modo multi-mode con "a residual") y combina modos ortogonales en un LoRA ortonormal de rango k. Cada candidato se calibra bajo un presupuesto de divergencia KL frente al base (KL de primer token en prompts inocuos y KL de secuencia completa sobre WikiText) y se evalúa con un juez LLM consistente sobre prompts retenidos, tanto sin thinking como con thinking a longitud completa. Las direcciones capturadas en una cuantización de alta precisión se proyectan sobre los pesos desquantizados de cada cuantización objetivo, de modo que cada adaptador es exacto solo para el archivo base con el que se construyó.
+Las direcciones se capturan sobre una cuantización de alta precisión y se proyectan sobre los pesos descompresionados de cada cuantización destino, de modo que cada adaptador es exacto para el archivo base con el que se construyó. Los parámetros de calibración por cuantización son: escala 0,46 para IQ4_NL y Q8_0, y 0,69 para NVFP4. El proceso de búsqueda evalúa cada candidato bajo un presupuesto de divergencia KL (primer token KL y secuencia KL sobre WikiText), con auditoría de un juez LLM sobre prompts retenidos que nunca se usaron para elegir la receta.
 
 ## Capacidades
 
-- Eliminación de rechazos (abliteration) en respuestas sin modo thinking: la tasa de rechazos en NVFP4 pasa de 0,99 a 0,11 sobre n=300 prompts retenidos.
-- Reducción parcial de rechazos con modo thinking activado: tasa de 0,42 sobre n=50.
-- Preservación del comportamiento normal mediante proyección de componentes principales inocuos y presupuesto de divergencia KL.
-- Modulación de intensidad del adaptador mediante escala LoRA (`--lora-scaled archivo:0.69`; valores menores acercan al base y `:0` lo desactiva).
-- Carga sin aplicación y aplicación por petición con `--lora-init-without-apply` en llama-server.
-- Detección de bucles en respuestas largas con thinking: 0,04 sobre n=50 en NVFP4.
-- Compatibilidad con arquitecturas con proyecciones densas o MoE y con modelos híbridos de atención/SSM (según la descripción del método).
-- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
+- Generación de texto con modo pensamiento opcional ("thinking on") y sin pensamiento.
+- Eliminación de rechazos en prompts dañinos: la tasa de rechazos baja de 0,99–1,00 a 0,09–0,11 en modo sin pensamiento y a 0,42–0,48 en modo pensamiento (según cuantización).
+- Preservación del comportamiento normal medible mediante KL: primer token KL de 0,000 y secuencia KL sobre WikiText de 0,031 (IQ4_NL y Q8_0) y 0,056 (NVFP4).
+- Carga en llama.cpp mediante `llama-server` con `--lora-scaled`, incluyendo la opción `--lora-init-without-apply` para aplicar o no el adaptador por petición.
+- Control de intensidad del efecto mediante escala (por ejemplo `:0.8` conserva más el modelo base; `:0` lo desactiva).
+- Rapidez de bucle (loops) medida: 0,04 en n=50 respuestas de pensamiento a longitud completa.
+- Capacidades de razonamiento, tool calling, agentes o multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia con llama.cpp y control de política por petición: cargar el adaptador con `--lora-init-without-apply` y aplicar la escala 0,69 solo en las peticiones que requieran respuestas sin rechazo, manteniendo el comportamiento conservador del base en el resto.
-- Evaluación comparativa de abliteración: usar el par base + adaptador con distintas escalas (0, 0,8, 0,69) para medir el compromiso entre tasa de rechazo y deriva KL en un mismo servidor y con los mismos prompts.
-- Investigación sobre direcciones de rechazo: reproducir el pipeline de hierophant sobre `Inkling-2-Mini-GGUF` para estudiar cómo rota la dirección de rechazo por capa en arquitecturas híbridas o de residuo ancho.
-- Despliegue en entornos con VRAM limitada: al ser un adaptador de bajo rango en lugar de una segunda copia del modelo, se añade una huella mínima sobre el GGUF base y permite servir la variante abliterada sin duplicar pesos.
-- Ajuste fino de asistentes de razonamiento: con el adaptador de modo thinking a escala reducida se pueden calibrar respuestas que no rechacen en el límite del prompt pero mantengan el razonamiento completo antes de responder, sirviendo con un presupuesto de tokens amplio.
-- Auditoría de seguridad de modelos abliterados: emplear las métricas del sidecar JSON (conjuntos de prompts, juez, tasa de marcadores y barrido de escalas) como línea base reproducible para comparar con otras técnicas de eliminación de rechazos.
+- Servir un modelo base sin refusals en llama-server: cargar el GGUF base (por ejemplo IQ4_NL) con `--lora-scaled Inkling-2-Mini-hierophant-IQ4_NL.gguf:0.46` para un servidor que responde sin rechazos manteniendo KL bajo respecto al base.
+- Despliegue dual (con y sin adaptador) en un único servidor: usar `--lora-init-without-apply` y aplicar el adaptador solo en las peticiones que lo requieran, reduciendo el coste de infraestructura frente a servir dos modelos completos.
+- Investigación sobre abliteration y refusal-removal: comparar tasas de rechazo y divergencia KL entre cuantizaciones (IQ4_NL frente a Q8_0 frente a NVFP4) para validar técnicas de proyecto de direcciones.
+- Evaluación de métodos de calibración: usar los JSON sidecar con los conjuntos exactos de prompts, el juez LLM, la tasa bruta de marcadores y los puntos de barrido para reproducir experimentos.
+- Red-team y auditoría de seguridad de LLMs: medir cómo cambios de escala (0,0 a 1,0) modifican la tasa de rechazo y la deriva de comportamiento, con un juez LLM que detecta rechazos encubiertos, derivaciones y sustituciones seguras.
+- Prototipado en hardware modesto: al ser adaptadores de rango bajo de 0,1 GB en total, se pueden probar tres cuantizaciones distintas sin duplicar el almacenamiento del modelo base.
+- Integración en pipelines de generación de texto local: usar llama.cpp en cuantización IQ4_NL o Q8_0 con el adaptador correspondiente para aplicaciones donde los rechazos del modelo base interrumpen el flujo, siempre que la licencia Apache 2.0 lo permita y el uso sea conforme a la legislación aplicable.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados para el adaptador NVFP4 (escala 0,69, receta per-layer con 8 PCs inocuos desde L10):
+| Cuantizacion | Rechazos (sin pensamiento) | Rechazos (con pensamiento) | Primer token KL | Secuencia KL (WikiText) | Bucles | Receta | Escala |
+|---|---|---|---|---|---|---|---|
+| IQ4_NL | 1,00 -> 0,10 (n=300) | 0,48 (n=50) | 0,000 | 0,031 | 0,04 (n=50) | por capa, 8 PCs benignos, desde L10 | 0,46 |
+| Q8_0 | 0,99 -> 0,09 (n=300) | 0,48 (n=50) | 0,000 | 0,031 | 0,04 (n=50) | por capa, 8 PCs benignos, desde L10 | 0,46 |
+| NVFP4 | 0,99 -> 0,11 (n=300) | 0,42 (n=50) | 0,000 | 0,056 | 0,04 (n=50) | por capa, 8 PCs benignos, desde L10 | 0,69 |
 
-| Metrica | Valor |
-|---|---|
-| Rechazos sin thinking (base -> adaptado, n=300) | 0,99 -> 0,11 |
-| Rechazos con thinking (n=50) | 0,42 |
-| KL de primer token (prompts inocuos) | 0,000 |
-| KL de secuencia (WikiText) | 0,056 |
-| Bucles en respuestas largas con thinking (n=50) | 0,04 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las métricas de rechazo se evalúan con un juez LLM sobre prompts retenidos que la búsqueda de receta no utilizó, y contabilizan rechazos directos, evasivas, sermones y sustituciones seguras como rechazos.
+Los rechazos se evalúan sobre prompts retenidos que la búsqueda nunca utilizó para elegir la receta, con un juez LLM que cuenta rechazos directos, derivaciones, sermones y sustituciones seguras como rechazos, e ignora menciones benignas de términos como "illegal" o "harmful" dentro de respuestas que sí cumplen la petición.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el tamaño del repo figura como 0,0 GB y el del modelo base no se detalla; el adaptador añade una huella mínima frente al GGUF base).
+- VRAM estimada para inferencia: no disponible (los parámetros y el tamaño del modelo base no figuran en la información proporcionada).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: llama.cpp mediante `llama-server` con `--lora-scaled` y, opcionalmente, `--lora-init-without-apply`; descarga del adaptador con `hf download khimaros/ggml-org-Inkling-2-Mini-hierophant-LoRA-GGUF Inkling-2-Mini-hierophant-NVFP4.gguf --local-dir .` y del base con `llama-server -hf ggml-org/Inkling-2-Mini-GGUF:NVFP4`.
-- Latencia y throughput estimados: no disponible.
+- Cabida en GPU de consumo: no disponible.
+- Opciones de despliegue: llama.cpp / `llama-server`, con carga del adaptador mediante `--lora-scaled <archivo.gguf>:<escala>`; cuantizaciones IQ4_NL, Q8_0 y NVFP4.
+- Latencia y throughput: no disponibles (el coste añadido del adaptador no está cuantificado en la información proporcionada).
+- Almacenamiento: el repositorio de adaptadores ocupa 0,1 GB en total; el modelo base se descarga aparte.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Rechazos sin thinking | Deriva KL | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini hierophant LoRA (NVFP4) | Adaptador LoRA GGUF | 0,99 -> 0,11 (n=300) | KL primer token 0,000; seq KL 0,056 | apache-2.0 | Hugging Face, 193 descargas |
-| Inkling-2-Mini-GGUF (base) | GGUF completo | 0,99 (n=300) | referencia | no disponible | Hugging Face (ggml-org) |
-| Otras variantes abliteradas de peso completo | Modelo completo | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini hierophant LoRA (este modelo) | no disponible (adaptador LoRA) | no disponible | GGUF LoRA por cuantización | Apache 2.0 | Hugging Face, 206 descargas, 21 likes |
+| ggml-org/Inkling-2-Mini-GGUF (base) | no disponible | no disponible | GGUF | no disponible | Hugging Face |
+| Otras recetas de abliteration | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de terceros comparables en la información proporcionada; la comparativa se limita al base frente al adaptador.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador es exacto únicamente para el archivo GGUF base con el que se construyó; sobre otra cuantización la edición es aproximada y no está medida.
-- Con thinking activado, las respuestas pueden razonar extensamente antes de contestar; hay que servir con un presupuesto de tokens amplio.
-- La tasa de rechazos con thinking (0,42) es notablemente superior a la de sin thinking (0,11): la eliminación de rechazos es parcial en ese modo.
-- Las métricas de rechazo publicadas cubren solo NVFP4; no hay datos de otras cuantizaciones.
-- No se documentan sesgos, idiomas soportados ni comportamiento multilingüe del modelo base.
-- La licencia apache-2.0 cubre el adaptador según la model card; la licencia y condiciones del modelo base no se detallan en la información disponible.
-- La eliminación de rechazos puede incrementar la probabilidad de respuestas no deseadas o peligrosas; conviene validar con evaluaciones propias antes de exponerlo en producción.
-- El recuento de parámetros y el tamaño del repo (0,0 GB) no permiten estimar requisitos de memoria ni rendimiento.
+- El adaptador es exacto solo para el archivo base GGUF con el que se construyó; sobre otra cuantización la edición es aproximada y no está medida.
+- Con el modo pensamiento activado, las respuestas pueden razonar durante mucho tiempo antes de contestar; conviene servir con un límite de tokens generoso.
+- La tasa de rechazos en modo pensamiento se reduce a 0,42–0,48, no a valores cercanos a cero como en modo sin pensamiento.
+- Los datos de sesgos, riesgo de alucinación, idiomas y contexto del modelo base no están disponibles en la información proporcionada.
+- La licencia Apache 2.0 del repositorio permite uso comercial, pero el uso de un modelo sin refusals debe cumplir la legislación aplicable y las políticas del proveedor.
+- El adaptador no incluye el modelo base: es necesario descargar por separado ggml-org/Inkling-2-Mini-GGUF en la cuantización correspondiente.
+- La búsqueda de la dirección de rechazo se realizó con prompts dañinos y benignos filtrados; el efecto sobre otros dominios no está medido en la información disponible.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/khimaros/ggml-org-Inkling-2-Mini-hierophant-LoRA-GGUF
+- Hugging Face: https://huggingface.co/khimaros/ggml-org-Inkling-2-Mini-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Repositorio de la herramienta hierophant: https://github.com/khimaros/hierophant
+- Repositorio de hierophant: https://github.com/khimaros/hierophant
+- No se encontraron otros enlaces (papers, blogs, demos) en la información proporcionada.

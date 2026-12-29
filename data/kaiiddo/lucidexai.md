@@ -2,111 +2,89 @@
 
 ## Resumen
 
-LucidexAi es un modelo de lenguaje pequeno (98,5 millones de parametros) de tipo decoder-only, disenado para generacion de texto y conversacion en ingles. Lo desarrolla Aryan Rathod, un creador independiente de Gujarat (India), y se publica bajo licencia MIT en Hugging Face con el identificador `kaiiddo/LucidexAi`. El modelo se entreno desde cero con aproximadamente 120,55 millones de tokens de datos reales y se ajusto posteriormente con instrucciones (SFT) sobre unos 99.000 ejemplos de conversacion.
+LucidexAi es un modelo de lenguaje pequeño de 98,5 millones de parámetros, desarrollado desde cero por Aryan Rathod (Gujarat, India) y publicado en Hugging Face bajo el identificador `kaiiddo/LucidexAi`. Se trata de un transformer decoder-only entrenado específicamente para conversación en inglés y respuesta a preguntas sencillas, con un formato de chat tipo ChatML y una ventana de contexto de 2.048 tokens.
 
-La relevancia de LucidexAi no reside en su rendimiento frente a modelos frontera, sino en su caracter de proyecto educativo y de investigacion reproducible: un transformer GPT clasico de 98,5M de parametros, comparable en escala a GPT-1 (117M, 2018), entrenado con una GPU T4 gratuita de Kaggle. Es un ejemplo de como construir, entrenar y publicar un LLM funcional con recursos muy limitados.
+Su relevancia radica en su tamaño reducido: con 98,5 millones de parámetros en FP16 (unos 0,7 GB en el repositorio), puede ejecutarse en CPU sin necesidad de GPU, lo que lo convierte en una opción práctica para experimentación local, educación sobre arquitecturas de modelos de lenguaje y despliegues con recursos muy limitados. Incluye código de inferencia listo para ejecutar, tokenizador, configuración de generación y plantilla de chat en el propio repositorio.
 
-El modelo usa una arquitectura transformer densa con 24 capas, atencion con Grouped Query Attention (9 cabezas de consulta y 3 de clave/valor), embeddings compartidos y codificacion posicional RoPE. Su ventana de contexto es de 2.048 tokens y no dispone todavia de versiones cuantizadas oficiales.
+El modelo no está pensado como un sistema de propósito general ni como alternativa a modelos frontera: sus propios autores lo describen como un modelo de investigación orientado a chitchat en inglés, con capacidades limitadas en matemáticas y razonamiento complejo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (estilo GPT) |
-| Parametros totales | 98.531.904 (98,5M) |
-| Parametros activos | 98,5M (modelo denso) |
+| Arquitectura | Transformer decoder-only con Grouped Query Attention (GQA), RoPE y QK normalization |
+| Parametros totales | 98.531.904 (98,5 M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (sin cuantizar; Q8 y Q4 planificados) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16; no se documentan versiones cuantizadas) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16) |
-| Numero de capas | 24 |
-| Tamano oculto | 576 |
-| Cabezas de atencion | 9 (3 cabezas KV, GQA) |
-| Dimension de cabeza | 64 |
-| Tamano intermedio | 1.408 |
-| Vocabulario | 32.768 tokens |
-| Codificacion posicional | RoPE, theta 100.000 |
-| Normalizacion QK | Si |
-| Embeddings compartidos | Si |
-| Modalidad | Texto |
-| Hardware de entrenamiento | GPU T4 de Kaggle |
-| Tamano del repositorio | 0,4 GB |
+| Formato de pesos | PyTorch FP16 (`lucidex_model_fp16.pt`) |
+
+Detalles arquitectónicos adicionales: 24 capas, dimensión oculta de 576, 9 cabezas de atención, 3 cabezas KV (GQA), tamaño intermedio de 1.408, vocabulario de 32.768 tokens y embeddings atados (tied embeddings).
 
 ## Arquitectura y entrenamiento
 
-LucidexAi es un transformer decoder-only denso con 24 capas, tamano oculto de 576, 9 cabezas de atencion con Grouped Query Attention (3 cabezas de clave/valor), dimension de cabeza de 64 y capa intermedia de 1.408. Emplea codificacion posicional RoPE con theta de 100.000, normalizacion QK y embeddings compartidos entre entrada y salida. El vocabulario tiene 32.768 tokens y el modelo se entreno con tokens especiales de estilo ChatML para separar turnos de usuario y asistente.
+LucidexAi es un transformer decoder-only construido desde cero, con 24 capas, dimensión oculta de 576 y 9 cabezas de atención con 3 cabezas KV mediante Grouped Query Attention, lo que reduce el coste de memoria de la caché KV. Incorpora codificación posicional rotatoria (RoPE), normalización QK y embeddings atados entre la entrada y la salida, decisiones habituales para maximizar la eficiencia en modelos de tamaño reducido.
 
-La fase 1 de preentrenamiento utilizo aproximadamente 120,55 millones de tokens de datos reales distribuidos asi: FineWeb-Edu (50,05M), Cosmopedia-v2 (28,08M), DCLM (14,00M), datos de dialogo (12,01M), Wikipedia (6,18M), FineMath (5,18M) y TinyStories (5,04M). Tras el preentrenamiento se aplico un ajuste por instrucciones (SFT) sobre unos 99.000 ejemplos reales de conversacion, complementado con datos adicionales de saludos, identidad, gramatica y comprension. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El autor indica que no hay respuestas codificadas de forma fija: todas las respuestas se generan token a token.
+El modelo está entrenado exclusivamente en inglés y su autor lo presenta como "from-scratch" y "made in India". No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se detallan innovaciones de decodificación especulativa ni mecanismos de atención lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo conversacional de un solo turno o multi-turno dentro de la ventana de 2.048 tokens.
-- Conversacion general (chitchat) e interacciones basicas de asistente, entrenadas con ejemplos de dialogo.
-- Conocimiento gramatical y de comprension basica del ingles, reforzado en la fase de SFT.
-- Generacion de texto de dominio general procedente de corpus educativos (FineWeb-Edu, Cosmopedia, Wikipedia, TinyStories).
-- Razonamiento matematico basico, al estar presente FineMath en el corpus de entrenamiento.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento explicito, vision, audio ni capacidades multilingues (solo ingles).
+- Generación de texto conversacional en inglés con gramática clara y tono amigable.
+- Respuesta a preguntas sencillas de conocimiento general.
+- Chitchat multi-turno dentro de una ventana de 2.048 tokens.
+- Formato de chat ChatML con system prompt obligatorio (`system_prompt.txt` y `chat_template.txt`).
+- Generación determinista con parámetros de muestreo recomendados (temperatura 0,3, penalización de repetición 1,5, máximo 60 tokens nuevos).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Prototipado educativo de LLM: sirve para estudiar el ciclo completo de construccion de un transformer (tokenizacion, preentrenamiento, SFT, despliegue) en un entorno academico con recursos limitados, dado su tamano de 98,5M y su licencia MIT.
-- Asistente conversacional ligero en aplicaciones de demostracion: puede gestionar conversaciones basicas de tipo chitchat con hasta 2.048 tokens de contexto, adecuado para demos y entornos de prueba sin infraestructura GPU.
-- Generacion de cuentos y textos cortos: el entrenamiento incluye TinyStories y Cosmopedia-v2, lo que lo hace util para generar textos educativos breves o narrativas simples en tareas de investigacion sobre modelos pequenos.
-- Ajuste fino experimental (fine-tuning): su tamano pequeno (98,5M, FP16 ~197 MB) permite experimentar con tecnicas de ajuste y evaluacion en una sola GPU de gama media o incluso en CPU con paciencia.
-- Evaluacion comparativa de tecnicas de entrenamiento: como caso de estudio empirico frente a GPT-1 y otros modelos del mismo orden de magnitud, permite medir el impacto de datasets y SFT en modelos pequenos.
-- Investigacion sobre cuantizacion: con versiones Q8/Q4 planificadas, es un candidato para estudiar el impacto de la cuantizacion en modelos densos pequenos y su despliegue en CPU o dispositivos moviles.
-- Generacion en aplicaciones con requisitos minimos de hardware: al caber en una GPU modesta o en CPU tras cuantizacion, puede integrarse en pipelines de generacion de texto de baja latencia para prototipos.
+- Experimentación educativa sobre modelos de lenguaje: el repositorio incluye `model.py`, `config.py` y `run.py`, lo que permite estudiar la implementación completa de un transformer decoder-only con GQA, RoPE y QK normalization en menos de 100 millones de parámetros.
+- Desarrollo y pruebas en CPU sin GPU: con pesos FP16 de aproximadamente 0,7 GB, el modelo puede ejecutarse en portátiles o entornos sin acelerador, útil para prototipar pipelines de chat antes de escalar a modelos mayores.
+- Asistente conversacional básico en inglés para demostraciones: el formato ChatML y los parámetros de generación incluidos permiten montar una demo de chat con respuestas coherentes en frases cortas (hasta 60 tokens nuevos).
+- Generación de respuestas de cortesía y small talk en aplicaciones de prueba: el modelo está ajustado para chitchat ("Hi! How are you doing today?"), adecuado para validar interfaces conversacionales.
+- Evaluación comparativa de modelos pequeños: sirve como línea base de 98,5 M de parámetros para comparar con otros modelos from-scratch de tamaño similar en tareas de conversación en inglés.
+- Integración en entornos con restricciones de memoria: su huella reducida permite incluirlo en contenedores ligeros o dispositivos edge para tareas de generación de texto muy acotadas.
+- Estudio de formatos de prompt y plantillas de chat: el repositorio proporciona system prompt y plantilla exactos, útil para investigar el impacto del formato en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-El autor publica un mini benchmark propio, casero y no oficial, que compara LucidexAi (98,5M) con los valores estaticos del paper de GPT-1 (117M). Los resultados deben interpretarse con cautela por el caracter no estandar del benchmark; los resultados oficiales con EleutherAI lm-evaluation-harness estan pendientes.
-
-| Categoria | GPT-1 117M (paper) | LucidexAi 98,5M | Diferencia |
-|---|---|---|---|
-| NLI | 82,1 | 66,7 | -15,4 |
-| Sentido comun | 82,6 | 81,7 | -0,9 |
-| Semantica | 82,0 | 75,0 | -7,0 |
-| Sentimiento | 91,3 | 91,7 | +0,4 |
-| Gramatica | 45,4 | 100,0 | +54,6 |
-| **Global** | **72,8** | **83,0** | **+10,2** |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 200 MB para los pesos (197 MB en `model.safetensors`) mas la memoria de activaciones y KV cache, que con 2.048 tokens de contexto es reducida; en la practica cabe con holgura en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU moderna; dado su tamano, una T4, una RTX 3060 o incluso una GPU integrada son suficientes. El propio autor lo entreno en una T4 de Kaggle.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual, y tambien en CPU con rendimiento aceptable, especialmente tras las cuantizaciones Q8/Q4 planificadas.
-- Opciones de despliegue: la model card proporciona `model_architecture.py` y carga directa con `safetensors` y `tokenizers` en PyTorch. No se documenta soporte oficial para vLLM, llama.cpp, Ollama o TGI, aunque el commit futuro a GGUF lo permitiria.
-- Latencia y throughput: no disponible.
-- Configuracion de generacion recomendada: temperature 0,7, top-p 0,9, repetition penalty 1,1 y max new tokens 256.
+- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que el modelo es "small enough to run on a CPU, no GPU required". Con 98,5 M de parámetros en FP16, los pesos ocupan aproximadamente 0,2 GB (el repositorio completo ocupa 0,7 GB), por lo que la inferencia cabe holgadamente en memoria de cualquier GPU consumer.
+- GPU recomendadas: no se especifican; cualquier GPU con al menos unos pocos GB de VRAM es suficiente. El modelo está diseñado para ejecutarse en CPU.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU.
+- Opciones de despliegue: el repositorio incluye código PyTorch propio (`run.py`, `model.py`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el formato de pesos es un checkpoint PyTorch FP16 propietario (`lucidex_model_fp16.pt`), no safetensors ni GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|---|
-| LucidexAi | 98,5M | 2.048 | Ingles | MIT | Hugging Face, PyTorch/safetensors | Mini benchmark propio (83,0 global) |
-| GPT-1 | 117M | 512 | Ingles | No open source | Paper 2018 | Valores de paper (72,8 global en el mismo mini benchmark) |
-| DistilGPT-2 | 82M | 1.024 | Ingles | MIT | Hugging Face | No comparable directamente |
-| GPT-2 small | 124M | 1.024 | Ingles | MIT | Hugging Face | No comparable directamente |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LucidexAi | 98,5 M | 2.048 | MIT | Hugging Face (`kaiiddo/LucidexAi`) | Inglés, chat, from-scratch, CPU-friendly |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se han identificado en la información proporcionada modelos comparables de la misma categoría |
 
-La comparativa mas justa, segun el propio autor, es contra GPT-1 (117M), por clase de tamano y por ser un transformer decoder-only clasico. Frente a DistilGPT-2 y GPT-2 small, LucidexAi tiene un contexto mayor (2.048 frente a 1.024), pero no se han publicado resultados de benchmarks estandarizados que permitan una comparacion rigurosa.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de investigacion de 98,5M de parametros; su calidad es muy inferior a la de modelos frontera y no debe usarse como sustituto de estos.
-- Solo soporta ingles; el soporte de hindi esta en la hoja de ruta.
-- El autor reconoce que la comprension NLI y semantica sigue por detras de GPT-1.
-- Riesgo de alucinacion y errores factuales: no debe emplearse para consejo medico, legal ni en aplicaciones criticas de seguridad.
-- Los resultados de benchmark publicados son caseros y no oficiales; la evaluacion con lm-evaluation-harness esta pendiente.
-- La ventana de contexto es limitada (2.048 tokens), insuficiente para documentos largos o conversaciones extensas.
-- No hay cuantizaciones oficiales (Q8/Q4) publicadas todavia; las versiones planificadas pueden cambiar el rendimiento.
-- No se documenta soporte para tool calling, agentes ni modo de razonamiento; cualquier integracion en pipelines agenticos requeriria verificar empiricamente esas capacidades.
-- El modelo no tiene datos publicados de latencia, throughput ni de comportamiento en produccion.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, pero el modelo se distribuye sin garantia y sin soporte oficial.
+- Modelo de investigación de 98,5 M de parámetros: no es un modelo frontera y su conocimiento factual es muy limitado.
+- Riesgo alto de alucinación y errores factuales; el propio autor advierte que no debe usarse para consejos médicos, legales o de seguridad.
+- Capacidades matemáticas y de razonamiento complejo limitadas por el tamaño del modelo.
+- Soporte exclusivamente en inglés; no se documentan capacidades multilingües.
+- Ventana de contexto corta (2.048 tokens), insuficiente para documentos largos o conversaciones extensas.
+- Requisito estricto de usar los archivos exactos del repositorio (pesos, tokenizador, configuración, system prompt, formato de chat y parámetros de generación); mezclar archivos de otros checkpoints puede producir respuestas incorrectas.
+- El system prompt de `system_prompt.txt` es obligatorio según la model card.
+- Licencia MIT: permite uso comercial con atribución de copyright y aviso de licencia, sin garantías.
+- Sin datos publicados de benchmarks, por lo que el rendimiento cuantitativo no está verificado de forma independiente.
+- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kaiiddo/LucidexAi
-- Contacto del autor: hello.kaiiddo@gmail.com
-- Repositorio de archivos del modelo: https://huggingface.co/kaiiddo/LucidexAi/tree/main
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos, demos) en la informacion disponible.
+- Cita del autor (BibTeX incluida en la model card): https://huggingface.co/kaiiddo/LucidexAi
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

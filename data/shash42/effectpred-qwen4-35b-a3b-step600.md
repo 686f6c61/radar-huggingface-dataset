@@ -1,91 +1,78 @@
 # shash42/effectpred-qwen4-35b-a3b-step600
 
 ## Resumen
+effectpred-qwen4-35b-a3b-step600 es un ajuste fino de Qwen/Qwen4-35B-A3B orientado a forecasting calibrado (prediccion probabilistica de eventos) y asistencia a la decision. Lo publica el usuario shash42 y procede del paso 600 de un entrenamiento con aprendizaje por refuerzo descrito en el paper "Decision Assistants" (Goel et al., 2026).
 
-`shash42/effectpred-qwen4-35b-a3b-step600` es un ajuste fino (fine-tuning) de tipo base, orientado a *forecasting* calibrado, del modelo MoE `Qwen/Qwen4-35B-A3B`. Lo publica el usuario `shash42` como checkpoint intermedio (paso 600) de un proceso de aprendizaje por refuerzo sobre el conjunto de datos `shash42/decision-assistants`, compuesto por dominios de noticias, Reddit y ciencia.
+El modelo hereda la arquitectura Qwen4 MoE del modelo base, con 55.964.637.075 parametros totales en BF16 (los parametros activos del MoE no se detallan en la informacion disponible, aunque el sufijo A3B del modelo base sugiere del orden de 3.000 millones activos). Se ha entrenado sobre un dataset propio de noticias, Reddit y ciencia, lo que apunta a un uso en escenarios de prediccion con incertidumbre cuantificada y en flujos de soporte a decisiones en lugar de generacion generica de texto.
 
-El problema que aborda es el de la prediccion calibrada de efectos o resultados, un escenario donde el modelo debe estimar probabilidades y no solo generar texto plausible. Al derivar de la familia Qwen4 y mantener la licencia Apache 2.0, se posiciona como una alternativa abierta para pipelines de analisis de riesgo, asistencia a la decision y evaluacion contrafactual.
-
-El checkpoint se distribuye en BF16 completo (pesos safetensors, 111,9 GB en el repositorio, 55.964.637.075 parametros totales segun metadatos de Hub) e incluye embeddings n-gram congelados y un modulo MTP opcional omitido. La arquitectura `qwen4_moe` y el tamaño de contexto exacto no estan documentados en la informacion disponible.
+El checkpoint es relevante porque combina un modelo MoE grande con entrenamiento por RL especificamente disenado para calibracion, un caso pragmatico para sistemas que necesitan probabilidades fiables en lugar de respuestas deterministas, y se distribuye con licencia Apache 2.0, lo que facilita su integracion en productos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (`qwen4_moe`, derivada de Qwen/Qwen4-35B-A3B) |
-| Parametros totales | 55.964.637.075 (~55,96 mil millones) |
-| Parametros activos | no disponible (la denominacion "A3B" sugiere ~3 mil millones activos, sin confirmar en la informacion disponible) |
+| Arquitectura | Qwen4 MoE (transformer con mezcla de expertos, segun tag qwen4_moe) |
+| Parametros totales | 55.964.637.075 (aprox. 56 B) |
+| Parametros activos | no disponible (el modelo base se denomina A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, BF16) |
+| Tipos de cuantizacion | no disponible (repo publicado en BF16; no se listan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (la metadata del Hub no lista idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE de la familia Qwen4, y se ha ajustado con un pipeline de aprendizaje por refuerzo (tag reinforcement-learning) centrado en forecasting calibrado. El checkpoint publicado corresponde al paso 600 de RL, segun la model card, e incluye los embeddings n-grama congelados del modelo original, mientras que omite el modulo borrador opcional de multi-token prediction (MTP).
 
-El modelo parte de `Qwen/Qwen4-35B-A3B` y conserva su naturaleza Mixture-of-Experts. El checkpoint publicado corresponde al **paso 600 de un entrenamiento por refuerzo (RL)** realizado sobre el dataset `shash42/decision-assistants` (News, Reddit, Science). El autor documenta que el ajuste busca "calibrated forecasting", es decir, prediccion probabilistica bien calibrada, y que el checkpoint es "full BF16".
-
-En cuanto a innovaciones tecnicas, la model card indica que el checkpoint incluye embeddings n-gram congelados y omite el modulo de draft MTP (multi-token prediction) opcional. La evaluacion se realizo solo sobre texto, usando vLLM 0.34, y se recomienda un runtime compatible con Qwen4 con MTP desactivado. No se aportan detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni sobre si se aplico DPO, RLHF u otra variante de optimizacion.
+El entrenamiento se realizo sobre el dataset shash42/decision-assistants, compuesto por datos de News, Reddit y Science. La model card indica que la evaluacion se llevo a cabo solo con texto y usando vLLM 0.34. No se dispone de informacion sobre numero total de tokens, composicion detallada del dataset ni tecnicas de preferencia (DPO, RLHF clasico, RL verificable) mas alla de la etiqueta reinforcement-learning y la referencia al paper Decision Assistants (arXiv:2612.37771).
 
 ## Capacidades
-
-- Generacion de texto y prediccion calibrada de resultados o efectos (tipo forecasting).
-- Razonamiento probabilista orientado a la asistencia a la decision.
-- Capacidad multimodal "image-text-to-text" segun las etiquetas de Hub, aunque la evaluacion documentada se limita a texto.
-- Entrenamiento con aprendizaje por refuerzo, lo que sugiere aptitudes para tareas con recompensa definida.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto en el pipeline text-generation.
+- Forecasting calibrado: prediccion probabilistica de eventos, con foco en noticias, redes sociales (Reddit) y literatura cientifica segun el dataset de entrenamiento.
+- Asistencia a la decision en escenarios con incertidumbre, derivada del entrenamiento con RL del paper de referencia.
+- Soporte de entrada image-text-to-text en las etiquetas del Hub, aunque la evaluacion reportada es solo de texto.
+- Razonamiento multi-turno compatible con endpoints de Hugging Face (endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion publicada.
+- Capacidades multilingues: no disponibles (no se listan idiomas).
+- Capacidades de agente o razonamiento multi-paso: no disponible en la documentacion.
 
 ## Casos de uso
-
-- Analisis de riesgo en noticias: dado un titular o articulo, el modelo puede estimar probabilidades de que ocurra un evento financiero o social, aprovechando el ajuste sobre el dominio News del dataset de forecasting.
-- Moderacion y priorizacion de contenido en Reddit: el modelo puede puntuar la probabilidad de que una discusion derive en un conflicto o en un consenso, util para ranking de hilos y sistemas de alerta temprana.
-- Evaluacion cientifica contrafactual: dado un abstract o descripcion de experimento, el modelo puede predecir direccion o probabilidad de resultado antes de ejecutarlo, como filtro previo en pipelines de investigacion.
-- Asistencia a la decision en productos de encuesta o prediccion: integrado como motor en aplicaciones de "market forecasting" donde se necesita una probabilidad calibrada en lugar de una respuesta binaria.
-- Generacion de informes probabilistas para operaciones: combinando su capacidad de texto con el forecasting, puede producir resumenes con nivel de confianza explicito para equipos de analisis.
-- Filtrado previo en pipelines de investigacion: dado su caracter de MoE con parametros activos reducidos (segun la denominacion A3B), puede usarse como first-stage para cribar hipotesis antes de llamar a modelos mayores.
-- Dataset generation para RL posterior: como checkpoint intermedio de RL, puede servir de referencia o generador de rollouts para experimentos de investigacion en calibracion.
+- Prediccion de eventos en noticias: dado un texto periodistico, obtener probabilidades calibradas de que ocurra un evento relacionado; el modelo se ha entrenado sobre el split News del dataset.
+- Analisis de senales en redes sociales: procesar hilos de Reddit y generar estimaciones probabilisticas sobre tendencias o resultados, usando el split Reddit del entrenamiento.
+- Soporte a revision de literatura cientifica: dado un resumen o un fragmento de paper, estimar la probabilidad de replicacion o de direccionalidad de un hallazgo, aprovechando el split Science.
+- Sistemas de decision asistida: integrar el modelo como componente probabilistica en pipelines internos (por ejemplo, priorizacion de alertas) donde la calibracion importa mas que la generacion creativa.
+- Investigacion academica sobre calibracion: usar el checkpoint como baseline reproducible del paso 600 de RL del paper Decision Assistants para comparar metodos de aprendizaje por refuerzo en tareas de forecasting.
+- Prototipos de analisis multimodal: aunque la evaluacion publicada es solo texto, el tag image-text-to-text permite explorar entrada combinada imagen+texto en entornos experimentales, con validacion previa obligada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona que la evaluacion se realizo sobre texto con vLLM 0.34 y que el checkpoint proviene del paso 600 de RL, sin aportar metricas de MMLU, HumanEval, GSM8K ni de calibracion (ECE, Brier score).
-
-## Requisos de hardware
-
-- VRAM estimada para inferencia en BF16: ~112 GB de pesos, en torno a 120-140 GB considerando KV cache y overhead. No cabe en GPUs consumer de 24 GB sin cuantizar.
-- Cuantizacion a 8 bits (si se genera) reduce el requisito a ~60-65 GB; a 4 bits, ~35-40 GB. No se han publicado cuantizaciones oficiales.
-- GPU recomendadas: H100 80 GB (una unidad no es suficiente en BF16; se recomienda al menos 2x H100 80 GB o 4x A100 80 GB), o configuraciones tensor-parallel con 2-4 GPUs de 80 GB.
-- En GPUs consumer (RTX 4090 24 GB, RTX 5090) solo viable tras cuantizacion agresiva y sin garantia de estabilidad.
-- Opciones de despliegue: vLLM 0.34 (recomendado por el autor), con MTP deshabilitado; el repositorio es compatible con `transformers` y `endpoints_compatible`. No se documenta soporte de llama.cpp ni Ollama.
-- Latencia y throughput: no disponibles.
+## Requisitos de hardware
+- Pesos en BF16: repo de 111,9 GB, por lo que la inferencia en BF16 requiere al menos dos GPU de 80 GB (H100 o A100) en configuracion tensor-parallel.
+- Cuantizacion no publicada oficialmente: no se ofrecen variantes GGUF, AWQ ni GPTQ en el repo; cualquier cuantizacion tendria que generarse a partir del BF16.
+- GPU recomendadas: H100 o A100 80 GB para BF16; en consumer GPU (RTX 4090 24 GB) solo seria viable con cuantizacion agresiva no oficial y sin garantia de calibracion.
+- Despliegue: la model card recomienda vLLM 0.34 con MTP desactivado; el checkpoint es compatible con transformers y con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| `shash42/effectpred-qwen4-35b-a3b-step600` | ~56B totales (MoE) | no disponible | Apache 2.0 | Publicado, 80 descargas |
-| `Qwen/Qwen4-35B-A3B` (base) | ~56B totales (MoE) | no disponible | Apache 2.0 | Disponible como base |
-| Otros modelos de forecasting calibrado de tamano comparable | no disponible | no disponible | no disponible | no disponible |
-
-El comparativo directo es con el modelo base `Qwen/Qwen4-35B-A3B`, del cual este checkpoint es un ajuste fino. No se ha identificado en la informacion disponible un tercer modelo de la misma categoria (forecasting calibrado con MoE de ~56B) que permita una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| effectpred-qwen4-35b-a3b-step600 | 55,96 B totales (MoE) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (modelo base) | ~56 B totales (MoE) | no disponible | no disponible | Apache 2.0 (heredada) | Hugging Face |
+| Otros modelos especializados en forecasting calibrado | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es un checkpoint intermedio (paso 600) de un proceso de RL, no un modelo final afinado y validado.
-- Solo se ha evaluado sobre texto, pese a estar etiquetado como image-text-to-text; el comportamiento multimodal no esta verificado.
-- Requiere runtime compatible con Qwen4 con MTP deshabilitado; usar MTP puede producir resultados incorrectos o no soportados.
-- Los embeddings n-gram estan congelados: el modelo puede no adaptarse bien a dominios fuera de News, Reddit y Science.
-- Riesgo de alucinacion y de calibracion deficiente en dominios fuera del dataset de entrenamiento.
-- No hay informacion sobre sesgos conocidos ni sobre idiomas soportados; se recomienda auditoria antes de uso en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero no se indican restricciones adicionales especificas del autor.
-- El tamano (111,9 GB del repo) implica un coste de despliegue elevado y no es viable en hardware consumer sin cuantizacion.
-- No se ha documentado comportamiento en tool calling, agentes o multi-paso, por lo que no debe asumirse su uso en pipelines agenticos sin evaluacion previa.
+- Sesgos de dominio: el entrenamiento se concentra en News, Reddit y Science, por lo que el rendimiento en otros dominios (legal, medico, financiero) no esta validado.
+- Riesgo de alucinacion: como todo LM generativo, puede producing textos plausibles sin base empirica; la calibracion declarada se refiere a la probabilidad asignada, no a la veracidad de las premisas.
+- Idioma: la metadata del Hub no declara idiomas, por lo que el soporte multilingue no esta garantizado ni documentado.
+- Restricciones tecnicas: requiere un runtime Qwen4 compatible con MTP desactivado; el modulo MTP se ha omitido del checkpoint y no debe esperarse decoding especulativo.
+- Cuantizaciones: no hay variantes cuantizadas oficiales publicadas; usar cuantizaciones generadas por terceros puede degradar la calibracion.
+- Licencia Apache 2.0: favorece uso comercial, pero conviene revisar las condiciones del modelo base Qwen4 y del dataset decision-assistants para atribucion correcta.
+- Estado experimental: es un checkpoint intermedio (paso 600 de RL) con 3 likes y 143 descargas, sin evaluacion extensiva publicada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/shash42/effectpred-qwen4-35b-a3b-step600
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
-- Dataset de forecasting (News, Reddit, Science): https://huggingface.co/datasets/shash42/decision-assistants
-- Referencia de runtime recomendado: vLLM 0.34 (https://github.com/vllm-project/vllm)
+- Hugging Face: https://huggingface.co/shash42/effectpred-qwen4-35b-a3b-step600
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Revision del modelo base referenciada: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Dataset: https://huggingface.co/datasets/shash42/decision-assistants
+- Paper: https://arxiv.org/abs/2612.37771

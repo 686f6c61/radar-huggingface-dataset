@@ -2,98 +2,113 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview es un modelo de mezcla de expertos dispersa (MoE) publicado por Mistral que procesa texto e imagenes y admite una ventana de contexto nativa de 1.048.576 tokens. Esta ficha cubre la version cuantizada en GGUF que ha preparado el usuario bitlamas para su uso con llama.cpp, orientada a equipos con memoria unificada limitada, en particular el AMD Strix Halo (Ryzen AI MAX+ 395 / Radeon 8060S) bajo Windows 11.
+NemoChonk-Nano-95B-A7B-Preview-GGUF es la colección de cuantizaciones en formato GGUF creada por el usuario bitlamas a partir del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo de mezcla dispersa de expertos (MoE) publicado por Mistral. El modelo lee texto e imágenes y dispone de una ventana de contexto nativa de 1.048.576 tokens. Con 95.192.439.439 parámetros totales y aproximadamente 7.000 millones activos por token, está pensado para cargas agénticas con llamadas a herramientas y contexto muy profundo.
 
-El modelo tiene 95.192.439.439 parametros, de los cuales unos 7.000 millones se activan por token: en cada uno de sus 28 bloques MoE se activan 10 de los 512 expertos enrutados mas un experto compartido. Combina 32 bloques con capa recurrente (GDP) y 8 con atencion dispersa (DSA) que leen como maximo 2.048 tokens anteriores por cada token nuevo, lo que reduce drasticamente el coste de la atencion a contexto largo.
+La relevancia de esta ficha reside en que las cuantizaciones están construidas con llama.cpp y verificadas en un equipo AMD Strix Halo con 128 GB de LPDDR5X (Ryzen AI MAX+ 395, Radeon 8060S) bajo Windows 11, un escenario hasta ahora poco cubierto por los formatos GGUF de alta capacidad. El autor publica dos variantes: MXFP4-Q8_0-XL (49,85 GiB) y MXFP4-IQ2_S (40,99 GiB), con métricas de divergencia KL frente a una conversión de referencia y mediciones de memoria pico, prefill y caché de prompt.
 
-Es relevante ahora porque demuestra que un modelo de casi 100.000 millones de parametros con vision, tool calling y contexto de un millon de tokens puede ejecutarse en hardware de consumo de gama alta con memoria unificada de 128 GB, a cambio de cuantizacion agresiva y de algunos compromisos de presicion Web en detalles finos de imagenes.
+El repositorio tiene 99,4 GB en total, 1.405 descargas y 0 likes en el momento de la consulta. Es una publicación de cuantización, no un modelo entrenado desde cero: hereda las capacidades, la licencia y las limitaciones del modelo base de Mistral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE dispersa con 40 bloques: 32 con capa recurrente GDP y 8 con atencion dispersa (DSA) de maximo 2.048 tokens previos; proyector multimodal integrado |
-| Parametros totales | 95.192.439.439 (95,2 B) |
-| Parametros activos | ~7 B por token (10 de 512 expertos enrutados + 1 experto compartido en cada uno de los 28 bloques MoE) |
-| Longitud de contexto | 1.048.576 tokens nativos (1M) |
-| Tipos de cuantizacion | GGUF: MXFP4-Q8_0-XL y MXFP4-IQ2_S; expertos en MXFP4 (4 bits), tensores grandes en Q8_0, small steering tensors en BF16/F32; proyector mmproj en Q8_0 |
-| Idiomas soportados | No disponible (la model card etiqueta "french" entre los tags, pero no se detalla la lista completa) |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF (llama.cpp) + fichero proyector `mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf` |
-
-Cache KV: solo los 8 bloques de atencion mantienen cache negociable, con 10 KiB por token a f16 (unos 10 GiB con 1M de contexto).
+| Arquitectura | Mezcla de expertos dispersa (MoE) con 40 bloques: 32 con capa recurrente GDP y 8 con atención dispersa (DSA) que lee como máximo 2.048 tokens anteriores por cada token nuevo; entrada multimodal texto-imagen mediante un proyector independiente |
+| Parametros totales | 95.192.439.439 (95,19 B) |
+| Parametros activos | Aproximadamente 7 B por token; 10 de 512 expertos enrutados más un experto compartido en cada uno de los 28 bloques MoE |
+| Longitud de contexto | 1.048.576 tokens nativos; solo los 8 bloques de atención mantienen caché KV, 10 KiB por token en f16 (10 GiB a 1M) |
+| Tipos de cuantizacion | MXFP4-Q8_0-XL (expertos MXFP4 como en la publicación original, tensores pequeños en BF16 o F32) y MXFP4-IQ2_S (expertos superiores MXFP4, inferiores IQ2_S con signos de cero reparados); proyector multimodal en Q8_0 (`mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf`) |
+| Idiomas soportados | No disponibles de forma oficial; la model card incluye pruebas en francés (QFrBLiMP de Quebec y EU-MMLU en francés) y la etiqueta `french` |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia de pesos abiertos del ecosistema de Mistral) |
+| Formato de pesos | GGUF (llama.cpp), con soporte de `-hf` para descarga conjunta del proyector |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos dispersa de 95 B con unos 7 B activos por token. De los 40 bloques totales, 32 emplean GDP (una capa recurrente) y 8 emplean atencion dispersa (DSA) que leen como maximo 2.048 tokens anteriores por token nuevo. Esta combinacion hibrida permite escalar a 1M de contexto con un coste de atencion acotado: solo los 8 bloques de atencion almacenan cache KV.
+El modelo base es un transformer de mezcla de expertos dispersa de 95 B de parámetros totales con unos 7 B activos. Su diseño reparte 40 bloques en dos tipos: 32 usan GDP, una capa recurrente, y 8 usan atención dispersa (DSA) con un límite de 2.048 tokens previos consultados por token generado. Esta combinación reduce de forma drástica el coste de la caché KV: solo los 8 bloques de atención la mantienen, lo que se traduce en 10 KiB por token en f16 y 10 GiB a la longitud máxima de 1M. La entrada multimodal se gestiona con un proyector aparte en cuantización Q8_0.
 
-Mistral publica los expertos en formato MXFP4 (4 bits); esta cuantizacion lo aprovecha: en MXFP4-Q8_0-XL copia los 56 tensores de expertos en MXFP4 y en MXFP4-IQ2_S copia las 28 proyecciones up. El resto de tensores grandes va en Q8_0 y los pequenos que gobiernan el modelo (routers, indexadores de atencion, puertas recurrentes, nomas) se mantienen en BF16 o F32, sumando unos 0,5 GB. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la informacion proporcionada. Como innovacion tecnica relevante, la model card menciona un head de prediccion multi-token (draft head) del modelo original que no se incluye en este repo, y que la cuantizacion IQ2_S corrige la representacion de pesos cero (el cuantizador estandar los almacena como valores positivos pequenos) fijando el bit de signo de cada segundo cero: 2.703.050.956 bits en total, con una KLD que sin este ajuste seria de 0,44 a 0,56 frente a la referencia.
+La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base; estos datos deben consultarse en la publicación original de Mistral. Lo que sí documenta esta ficha es el proceso de cuantización: las cuantizaciones se generaron con llama.cpp (build b13526) y se midieron con un arnés propio en C# llamado gatto. El autor utiliza imatrix para las cuantizaciones de menor precisión y mantiene los tensores pequeños en BF16 o F32, lo que produce expertos idénticos bit a bit a los de ggml-org, Unsloth y LM Studio, pero con menor divergencia en los tensores pequeños. La divergencia KL medida es de 0,0014 en wikitext-2 y 0,0018 en texto agéntico para MXFP4-Q8_0-XL, y de 0,0240 y 0,0159 para MXFP4-IQ2_S.
+
+El modelo soporta además un parámetro `reasoning_effort` en `chat_template_kwargs` con tres valores: `low`, `high` (por defecto) y `max`. Cualquier otro valor provoca un error en la plantilla de chat. Los archivos incluyen los valores de muestreo precargados: temperature 1.0, top-p 1.0, min-p 0.005 y top-k 0 (desactivado).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo configurable `reasoning_effort` via `chat_template_kwargs` (`low`, `high` por defecto, `max`).
-- Entrada multimodal de texto e imagenes mediante proyector (`mmproj`), tarea `image-text-to-text`.
-- Contexto de 1.048.576 tokens nativo; la model card reporta trabajo agentico real con herramientas y ficheros hasta 324.000 tokens de contexto.
-- Soporte de tool calling / function calling y agentes con pasos multiples.
-- Idiomas multilingues segun etiquetas (incluido frances), aunque la lista completa no esta detallada.
-- Modos de decodificacion con especificacion multi-token (draft head) no incluido en este repo por un bug abierto en llama.cpp.
-- Compatible con endpoints y formato conversacional.
+- Generación de texto y razonamiento con control del esfuerzo de razonamiento mediante `reasoning_effort` (`low`, `high`, `max`).
+- Comprensión de imágenes a través del proyector multimodal `mmproj-...-Q8_0.gguf`, con codificación de una imagen en unos 2 s en GPU y 33 s en CPU.
+- Llamadas a herramientas y funciones (tool calling) sobre contexto largo; validado con BFCL v3.
+- Trabajo agéntico multi-paso con herramientas y archivos; el autor lo probó con hasta 324.000 tokens de contexto.
+- Contexto largo nativo de 1.048.576 tokens con caché KV reducida por el diseño híbrido de atención y capas recurrentes.
+- Capacidades multilingües parcialmente documentadas: pruebas en francés de Quebec (gramática y preguntas de examen) además del inglés.
+- Búsqueda y consulta dentro de documentos extensos, con capacidad observada de responder sobre código presente en la petición sin volver a buscar.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada con historiales extensos: el modelo mantiene conversaciones multi-turno de cientos de miles de tokens gracias al contexto de 1M y la cache KV acotada a los 8 bloques de atencion.
-- Analisis de repositorios completos: puede ingerir hasta ~324k tokens de codigo y ficheros en una sesion agentica con tool calling, util para revisiones de codigo o migraciones.
-- Procesamiento de documentos legales o normativos: su contexto de 1M permite comparar y resumir conjuntos documentales extensos sin trocear en fragmentos.
-- Asistencia sobre documentacion tecnica con imagenes: combinacion de texto largo e imagenes con el proyector para interpretar diagramas, capturas o esquemas; conviene revisar detalles finos porque la model card senala fallos en pequenos detalles de capturas.
-- Agentes de automatizacion con herramientas en entornos Windows o Linux, mediante `gatto` (harness en C#) o integracion directa con llama.cpp.
-- Investigacion sobre eficiencia de cuantizacion extrema en MoE: los scripts y datos de `method/METHOD.md` permiten reproducir y evaluar la tecnica de sign bits en pesos cero.
-- Traduccion y analisis multilingue de documentos extensos (con las reservas de idioma indicadas).
+- Atención al cliente con historial extenso: la ventana de 1M tokens permitiría mantener conversaciones multi-turno con cientos de miles de tokens de historial, aunque el prefill se degrada a partir de unos 263.000 tokens en el hardware probado.
+- Agente de código en repositorios grandes: el modelo puede recibir hasta 324.000 tokens de contexto con archivos y llamadas a herramientas, lo que permite razonar sobre un repositorio completo antes de editar.
+- Automatización de documentación con imágenes: el proyecto multimodal permite procesar capturas de pantalla, diagramas o documentos escaneados junto con texto; conviene revisar detalles pequeños porque el autor detectó omisiones en capturas con el proyector.
+- Asistentes sobre base de conocimiento extensa: con el prompt cache (`--cache-ram`) un contexto de 65.536 tokens se recupera de memoria principal en 0,1 s en lugar de unos 3 minutos, lo que hace viable alternar entre varios documentos largos.
+- Evaluación de idiomas minoritarios o regionales: los resultados en QFrBLiMP (87,9 % con la cuantización grande) y EU-MMLU en francés (79,0 %) lo hacen adecuado para prototipos en francés de Quebec, aunque el autor no documenta otras lenguas.
+- Flujos agénticos con llamadas a herramientas en producción: BFCL v3 con 3.000 llamadas dio 83,3 % en la cuantización grande y 83,8 % en la pequeña, con una tasa de llamadas no solicitadas del 16,4 % y del 15,8 %, dato a tener en cuenta para filtrar acciones.
+- Despliegue local en hardware AMD con Windows: las cuantizaciones están medidas específicamente en un Strix Halo de 128 GB, lo que permite ejecutar un modelo de 95 B con contexto de 512k a 62 GiB de memoria GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta unicamente metricas de calidad de cuantizacion (KLD frente a la conversion de referencia) y mediciones de rendimiento operativo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica en su lugar métricas de divergencia KL y pruebas de comportamiento propias sobre el modelo de referencia y las dos cuantizaciones:
 
-| Metrica | Valor reportado |
-|---|---|
-| KLD MXFP4-IQ2_S sin correccion de sign bits | 0,44 a 0,56 |
-| Prefill a 512k con -ub 1024 | 191 tok/s |
-| Prefill con -ub 2048 a 512k (tras 263.000 tokens) | 31 a 35 tok/s |
-| Codificacion de una imagen en GPU | 2,1 a 2,3 s |
-| Codificacion de una imagen en CPU | 32,8 s |
-| Recuperacion de cache de prompt (65.536 tokens) | 0,1 s |
-| Lectura completa de 65.536 tokens | 184 s |
+| Prueba | Referencia | MXFP4-Q8_0-XL | MXFP4-IQ2_S |
+|---|---:|---:|---:|
+| Gramática francesa de Quebec, 1.743 pares (QFrBLiMP) | 87,7 % | 87,9 % | 88,3 % |
+| Preguntas de examen en francés, 1.031 (EU-MMLU) | 79,5 % | 79,0 % | 79,5 % |
+| Llamadas a herramientas, 3.000 (BFCL v3) | 82,6 % | 83,3 % | 83,8 % |
+| Llamadas a herramientas no solicitadas, 720 (BFCL v3) | 15,4 % | 16,4 % | 15,8 % |
+| Tareas agénticas propias superadas de 8 | 7 | 8 | 6 |
+| Pregunta sobre código ya presente: ejecuciones que volvieron a buscar | 15 de 86 | 15 de 83 | 15 de 59 |
+
+| Cuantización | Descarga (GiB) | KLD wikitext-2 | KLD agéntico | Memoria a 1M |
+|---|---:|---:|---:|---:|
+| MXFP4-Q8_0-XL | 49,85 | 0,0014 | 0,0018 | 64,2 GiB |
+| MXFP4-IQ2_S | 40,99 | 0,0240 | 0,0159 | 55,3 GiB |
+
+El autor señala que MXFP4-IQ2_S está entre 9 y 17 veces más lejos de la referencia en KLD y que no lo ha probado en equipos de 64 GB ni en GPUs de 48 GB. Frente a la Q2_K de ggml-org, 0,2 GiB más grande, IQ2_S obtiene 0,0240 y 0,0159 frente a 0,0327 y 0,0201.
 
 ## Requisitos de hardware
 
-- Memoria GPU con MXFP4-Q8_0-XL: 59,8 GiB tras llenado completo a 512k de contexto, mas ~2,5 GiB del proyector; pico de 62,2 GiB en una sesion real de 324.262 tokens (todos los procesos incluidos); 64,7 GiB a 1M de contexto sin proyector y 66,9 GiB con proyector.
-- Memoria GPU con MXFP4-IQ2_S: 42,7 GiB con 64k tokens de contexto, mas ~2,5 GiB del proyector.
-- El proyector debe mantenerse en GPU: la codificacion de imagen pasa de 2,1-2,3 s en GPU a 32,8 s en CPU tras 162.000 tokens de texto.
-- Hardware objetivo de la cuantizacion: 128 GB de LPDDR5X unificada en AMD Strix Halo (Ryzen AI MAX+ 395, Radeon 8060S) con Vulkan y Windows 11. La model card indica que Linux y Mac deberian funcionar, pero no se han probado.
-- Despliegue: llama.cpp (`llama-server`), builds b13468 para `MXFP4-Q8_0-XL` y b13526 para `MXFP4-IQ2_S`; `-hf` descarga tambien el proyector. Parametros recomendados: `-c 524288 -ub 1024 -np 1` para 512k; `-ub 512` por encima de 512k y `-c 1048576 -ub 512` para 1M.
-- Cache de prompts: llama.cpp admite hasta 8 GiB de conversaciones anteriores en memoria RAM (`--cache-ram`); funcional con este modelo.
-- Latencia y throughput: ver tabla de la seccion anterior; no hay datos de throughput de generacion (tok/s de decoding) en la informacion proporcionada.
+- VRAM estimada: MXFP4-Q8_0-XL consume 64,2 GiB de pico a 1M de contexto y 62,0 GiB a 512k con el proyector; MXFP4-IQ2_S consume 55,3 GiB a 1M y 45,4 GiB a 64k con el proyector.
+- GPU recomendadas: el escenario medido es un AMD Strix Halo (Ryzen AI MAX+ 395, Radeon 8060S) con 128 GB de LPDDR5X bajo Windows 11 con Vulkan. El autor indica que la variante IQ2_S es para sistemas de 64 GB o GPUs de 48 GB, aunque no la ha probado en ellos. No hay mediciones publicadas para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: no consta ninguna prueba con GPUs de consumo; por el tamaño mínimo de la variante pequeña (40,99 GiB de archivo) se requiere un equipo con al menos 48 GB de memoria gráfica o memoria unificada, lo que descarta las GPU de consumo convencionales.
+- Opciones de despliegue: llama.cpp mediante `llama-server` (build b13526), con descarga directa vía `-hf bitlamas/NemoChonk-Nano-95B-A7B-Preview-GGUF`. Ejemplos documentados: `-c 524288 -ub 1024 -np 1` para la variante XL y `-c 65536 -ub 1024 -np 1` para IQ2_S. Por encima de 512k de contexto se recomienda `-ub 512`, de modo que 1M se ejecuta con `-c 1048576 -ub 512`.
+- Latencia y throughput: con `-ub 2048` a 512k, el prefill cae a entre 31 y 35 tok/s más allá de 263.000 tokens. La codificación de una imagen tarda unos 2 s en GPU y 33 s en CPU; el autor recomienda dejar el proyector en la GPU. Con prompt cache, una conversación de 65.536 tokens se recupera en 0,1 s en lugar de unos 3 minutos.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria, tamano o tarea.
+| Aspecto | NemoChonk-Nano-95B-A7B-Preview-GGUF (MXFP4-Q8_0-XL) | MXFP4-IQ2_S | Q2_K de ggml-org (referencia del autor) |
+|---|---|---|---|
+| Parámetros totales | 95,19 B | 95,19 B | 95,19 B |
+| Parámetros activos | ~7 B | ~7 B | ~7 B |
+| Contexto | 1.048.576 tokens | 1.048.576 tokens | 1.048.576 tokens |
+| Tamaño de archivo | 49,85 GiB | 40,99 GiB | 41,19 GiB (0,2 GiB más que IQ2_S) |
+| KLD wikitext-2 | 0,0014 | 0,0240 | 0,0327 |
+| KLD agéntico | 0,0018 | 0,0159 | 0,0201 |
+| Licencia | mistral-5-ecosystem-open-weight-license | mistral-5-ecosystem-open-weight-license | licencia del modelo base |
+| Disponibilidad | Repositorio de bitlamas en Hugging Face | Mismo repositorio | Repositorio de ggml-org |
+
+El autor indica que las publicaciones de ggml-org, Unsloth y LM Studio de unos 50 GiB tienen expertos idénticos bit a bit a los suyos y difieren solo en los tensores pequeños, que en esta ficha se conservan en BF16 o F32; esa diferencia explica KLD de 0,0014 y 0,0018 frente a 0,0016 y de 0,0019 a 0,0020. No hay modelos comparables publicados por el autor en otra categoría de tamaño, y no se dispone de comparativa con otros modelos de la misma clase fuera del ecosistema Mistral.
 
 ## Limitaciones y advertencias
 
-- La model card reporta que el proyector de vision pierde pequenos detalles en capturas de pantalla.
-- El prefill se ralentiza de forma notable en contexto profundo con `-ub` grande (de 191 a 31-35 tok/s con `-ub 2048` por encima de 263.000 tokens); se recomienda `-ub 1024` hasta 512k y `-ub 512` por encima.
-- El head de prediccion multi-token (draft head) no se incluye: en llama.cpp b13526 arrastra estado de prompt anteriores (issue ggml-org/llama.cpp#34210) y la correccion sigue abierta.
-- Con la build oficial de llama.cpp, las conversaciones restauradas desde la cache de prompts muestran puntuaciones ligeramente distintas que una lectura nueva (issue ggml-org/llama.cpp#34760); la build parcheada elimina esta diferencia.
-- La cuantizacion IQ2_S se aparta del proceso estandar `llama-quantize` por el tratamiento de pesos cero; solo se ha probado un patron de signos.
-- La licencia `mistral-5-ecosystem-open-weight-license` es "other"; hay que revisar los terminos de uso comercial antes de produccion.
-- No hay datos publicados sobre sesgos, idiomas exactos soportados ni alucinacion en la informacion disponible.
-- La model card no detalla volumen de tokens de entrenamiento ni proceso de alineamiento (RLHF/DPO); no se puede evaluar su calidad de entrenamiento a partir de esta informacion.
-- Rendimiento de cuantizacion y despliegue medido solo en Windows; Linux y Mac sin probar.
+- El proyector multimodal omitió detalles pequeños en una captura de pantalla en las pruebas del autor; no es fiable para lectura fina de imágenes densas.
+- El prefill se degrada a partir de unos 263.000 tokens en el equipo probado (31 a 35 tok/s con `-ub 2048`), lo que penaliza ataques de contexto muy largo.
+- Existe un problema conocido de llama.cpp (#34760): prompts de hasta 1.089 tokens recuperados de caché tras un prompt más largo presentan puntuaciones ligeramente desplazadas.
+- Tasa de llamadas a herramientas no solicitadas del 16,4 % (XL) y 15,8 % (IQ2_S) en BFCL v3; en producción conviene filtrar o restringir acciones.
+- El modelo base puede alucinar y comportarse de forma inconsistente; no hay evaluación publicada de alucinación en esta información.
+- La cobertura lingüística documentada se limita a inglés y francés; el resto de idiomas no está verificado.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones específicas de uso; deben revisarse antes de un despliegue comercial.
+- Las mediciones corresponden a Windows 11 con Vulkan y llama.cpp b13526; Linux y macOS no se han probado y los resultados podrían variar.
+- La variante MXFP4-IQ2_S no se ha probado en sistemas de 64 GB ni en GPUs de 48 GB y está entre 9 y 17 veces más lejos de la referencia en KLD.
+- El parámetro `reasoning_effort` solo acepta `low`, `high` o `max`; cualquier otro valor rompe la plantilla de chat.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bitlamas/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Modelo original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Harness gatto: https://github.com/bitlamas/gatto
-- Issue llama.cpp #35179 (cuantizacion de pesos cero): https://github.com/ggml-org/llama.cpp/issues/35179
-- Issue llama.cpp #34760 (cache de prompts): https://github.com/ggml-org/llama.cpp/issues/34760
-- Issue llama.cpp #34210 (draft head): https://github.com/ggml-org/llama.cpp/issues/34210
+- Repositorio Hugging Face: https://huggingface.co/bitlamas/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Modelo base original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Arnés de medición gatto: https://github.com/bitlamas/gatto
+- Incidencia de llama.cpp sobre caché de prompt: https://github.com/ggml-org/llama.cpp/issues/34760
+- Proyector multimodal: archivo `mmproj-NemoChonk-Nano-95B-A7B-Preview-Q8_0.gguf` dentro del repositorio

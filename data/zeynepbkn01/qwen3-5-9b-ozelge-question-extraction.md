@@ -2,54 +2,55 @@
 
 ## Resumen
 
-`zeynepbkn01/qwen3.5-9b-ozelge-question-extraction` es un ajuste fino del modelo Qwen3.5-9B en su variante cuantizada a 4 bits en formato MLX (OptiQ), especializado en una tarea muy concreta: extraer la pregunta o preguntas del solicitante a partir de textos de resoluciones tributarias turcas (vergi özelgeleri). Devuelve como salida un JSON en turco con el esquema `{"soru_sayisi": 1, "sorular": ["..."]}`. Lo publica el usuario zeynepbkn01 bajo licencia Apache 2.0.
+`zeynepbkn01/qwen3.5-9b-ozelge-question-extraction` es un ajuste fino del modelo Qwen3.5-9B en formato MLX y cuantizado a 4 bits, especializado en extraer la pregunta o preguntas originales del solicitante a partir de textos de resoluciones tributarias turcas (vergi özelgeleri). Devuelve un JSON en turco con el esquema `{"soru_sayisi": 1, "sorular": ["..."]}`. Lo publica el usuario zeynepbkn01 y deriva de `mlx-community/Qwen3.5-9B-OptiQ-4bit`.
 
-El modelo parte de `mlx-community/Qwen3.5-9B-OptiQ-4bit` y se ha entrenado mediante LoRA sobre un conjunto de 2.000 documentos tributarios turcos, con etiquetado humano y revisión asistida por un juez LLM (Gemma-4-31B-it). El checkpoint LoRA seleccionado (paso 1.500) está fusionado en los pesos base y recuantizado a 4 bits, por lo que no hace falta cargar un adaptador aparte.
+El modelo resuelve un problema muy concreto de procesamiento documental legal: separar la consulta del solicitante dentro de respuestas administrativas extensas, manteniendo el contexto compartido cuando hay varias preguntas. Su relevancia radica en que ofrece una mejora sustancial frente al modelo base en esa tarea (índice COMPOSITE de 67,80 en zero-shot frente a 94,35 tras el ajuste fino sobre un conjunto de test fijo de 200 documentos) y en que está optimizado para ejecutarse en Apple Silicon mediante MLX.
 
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo reproducible de ajuste fino con datos anotados y auditoría humana sobre Apple Silicon, orientado a la digitalización y estructuración de corpus legales y fiscales en turco. La evaluación se hace con una métrica compuesta definida por el propio proyecto (COMPOSITE), no con benchmarks estándar de propósito general.
+Se trata de un modelo orientado a un dominio estrecho y a un único idioma de trabajo (turco), con licencia Apache 2.0. Requiere usar exactamente el prompt de sistema incluido en el repositorio; con prompts distintos el rendimiento cae de forma acusada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3.5; transformador, detalle no especificado en la información disponible) |
-| Parámetros totales | No disponible (etiqueta del repositorio: 9B nominales; recuento no verificado) |
-| Parámetros activos | No disponible |
+| Arquitectura | Transformer derivado de Qwen3.5-9B (detalles internos de la arquitectura base no disponibles) |
+| Parametros totales | No disponible (el nombre indica 9B, pero el recuento no esta verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | 4 bits (OptiQ, formato MLX) |
-| Idiomas soportados | Turco (el campo idiomas del repositorio figura como no disponible) |
+| Tipos de cuantizacion | 4 bits (OptiQ en el modelo base; re-cuantizado a 4 bits tras la fusion del adaptador) |
+| Idiomas soportados | Turco (idioma objetivo del ajuste fino); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), apto para mlx-lm |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
+
+Otros datos del repositorio: tamano aproximado de 7,1 GB, 371 descargas, 14 likes, creado el 2026-12-12 y actualizado el 2026-12-28. Pipeline declarado: `text-generation`.
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen3.5-9B convertido y cuantizado a 4 bits con OptiQ por `mlx-community`, y posteriormente ajustado mediante LoRA. El ajuste fino se realizó sobre 2.000 documentos de resoluciones tributarias turcas: un conjunto inicial de 500 ejemplos etiquetados manualmente, seguido de seis lotes secuenciales de 250 documentos cada uno. En esos lotes, un modelo de la ronda anterior generaba preetiquetas y anotadores humanos producían etiquetas; Gemma-4-31B-it actuó como juez LLM para marcar posibles errores en ambos lados, y un revisor humano inspeccionaba los 250 documentos de cada lote para corregir errores confirmados y descartar falsos positivos antes de fijar las etiquetas definitivas.
+El modelo parte de `mlx-community/Qwen3.5-9B-OptiQ-4bit`, una conversion a MLX del Qwen3.5-9B cuantizada a 4 bits con el esquema OptiQ. Sobre esa base se aplico un ajuste fino con LoRA y, posteriormente, se fusiono el adaptador seleccionado (paso 1.500) en los pesos del modelo y se volvio a cuantizar a 4 bits. El resultado es un unico directorio de pesos sin adaptador separado; el adaptador sin fusionar se publica en otro repositorio para reproducir exactamente los resultados evaluados.
 
-Los pesos publicados corresponden al checkpoint LoRA del paso 1.500 fusionado en el modelo base y recuantizado a 4 bits. La evaluación se hizo sobre un conjunto de test fijo de 200 documentos sin solapamiento con entrenamiento, con la misma métrica COMPOSITE en todas las rondas. Los pesos fusionados y recuantizados difieren ligeramente del adaptador evaluado, por lo que los resultados pueden ser algo inferiores a los de la tabla de evaluación. El modelo no incorpora RLHF ni DPO según la información disponible.
+El entrenamiento utilizo 2.000 documentos de resoluciones tributarias turcas. El conjunto arranco con 500 ejemplos etiquetados manualmente y crecio en seis lotes secuenciales de 250 documentos cada uno. En cada lote, anotadores humanos y un modelo previo generaron etiquetas, y un flujo de control de calidad con Gemma-4-31B-it como juez (LLM-as-a-judge) marco posibles errores en ambos lados; un revisor humano inspecciono los 250 documentos, corrigio errores confirmados, descarto falsas alarmas y fijo las etiquetas finales. El modelo publicado corresponde al conjunto acumulado de 2.000 documentos (T06). No se indica el numero de tokens de entrenamiento ni la composicion detallada del dataset mas alla de esa descripcion. La precision auditada a nivel de pregunta fue del 81,1 % para las preetiquetas del modelo y del 69,2 % para las etiquetas de anotadores, con una concordancia global del juez Gemma con el revisor humano del 94,9 %.
 
 ## Capacidades
 
-- Extracción estructurada de preguntas de solicitante desde textos de resoluciones tributarias turcas.
-- Generación de salida JSON en turco con el esquema `{"soru_sayisi": 1, "sorular": ["..."]}`.
-- Conteo de preguntas y repetición del contexto compartido en cada pregunta, según las reglas del prompt del sistema incluido.
-- Procesamiento de documentos legales/fiscales conversacionales en turco.
-- Soporte de tool calling y function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponibles; la especialización observada es sobre turco.
-- Capacidades de visión o audio: no disponibles.
-- Modo de razonamiento explícito (etiquetas think): no documentado en la información disponible.
+- Extraccion estructurada: devuelve JSON en turco con `soru_sayisi` y la lista `sorular` a partir de un texto de resolucion tributaria.
+- Recuento de preguntas: identifica cuantas preguntas contiene el documento.
+- Repeticion del contexto compartido: segun el prompt de sistema oficial, replica el contexto comun en cada pregunta extraida.
+- Generacion de texto en turco dentro del dominio fiscal y legal.
+- Ejecucion local en Apple Silicon mediante la libreria MLX.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Estructuración de corpus de resoluciones tributarias turcas: convertir textos completos de vergi özelgeleri en registros JSON con la pregunta o preguntas del solicitante, para construir bases de datos consultables y búsqueda semántica.
-- Sistemas de anotación y revisión: servir como extractor previo que acelera la categorización manual de colecciones de documentos fiscales en grandes volúmenes.
-- Triaje de consultas fiscales: clasificar documentos por número de preguntas formuladas y preparar lotes para revisión de expertos.
-- Pipelines de preprocesamiento documental: integrar el modelo en flujos donde se ingestan documentos PDF o texto convertidos y se necesita una salida JSON homologada para sistemas posteriores.
-- Auditoría de anotaciones humanas: usar su salida como referencia para comparar con etiquetados manuales y detectar discrepancias en el conteo de preguntas.
-- Prototipos de asistente fiscal documental: alimentar interfaces de búsqueda o resumen donde el usuario consulta la pregunta original de una resolución sin leer el texto completo.
-- Investigación y experimentación en MLX: como ejemplo reproducible de ajuste fino LoRA con validación humana sobre hardware Apple Silicon.
+- Extraccion de preguntas en bases de datos de consultas tributarias: procesar lotes de resoluciones turcas y almacenar el JSON resultante en una base documental estructurada para busqueda posterior.
+- Indexacion y recuperacion semantica: generar un campo de preguntas limpias que alimente un indice de busqueda sobre resoluciones tributarias, mejorando la recuperacion frente a indexar el texto completo.
+- Triaje y clasificacion de expedientes: detectar automaticamente cuantas preguntas plantea cada solicitud para asignar el documento a una cola u otro segun complejidad.
+- Anotacion asistida: servir como preetiquetador para anotadores humanos en proyectos de etiquetado de documentos fiscales, con revision posterior obligatoria.
+- Revision de colecciones legales existentes: auditar metadatos de preguntas ya extraidas y señalar posible duplicidad o perdida de contexto.
+- Prototipado local en equipos de investigacion: ejecutar el modelo en un Mac con Apple Silicon sin dependencias de nube para experimentos de extraccion documental.
+- Construccion de asistentes de consulta fiscal: como componente de un pipeline mayor que separa preguntas y respuestas antes de alimentar un buscador o un modelo generativo final.
 
 ## Benchmarks y rendimiento
+
+Evaluacion sobre un conjunto de test fijo de 200 documentos con licencia de retencion, sin solapamiento con entrenamiento. La metrica COMPOSITE es una ponderacion propia del proyecto: M1 (ratio de numero de preguntas) 10 %, M2 (token F1) 15 %, M3 (ROUGE-L) 25 % y M4 (similitud semantica) 50 %. Un JSON invalido puntua cero.
 
 | Modelo / ronda | Documentos de entrenamiento | COMPOSITE | Cambio vs. base |
 |---|---:|---:|---:|
@@ -62,45 +63,44 @@ Los pesos publicados corresponden al checkpoint LoRA del paso 1.500 fusionado en
 | T05 | 1.750 | 94,10 | +26,30 |
 | T06 (modelo publicado) | 2.000 | 94,35 | +26,55 |
 
-La métrica COMPOSITE es una suma ponderada definida por el proyecto: ratio de conteo de preguntas (M1, 10 %), F1 de tokens (M2, 15 %), ROUGE-L (M3, 25 %) y similitud semántica (M4, 50 %). Un JSON inválido recibe cero. No es un benchmark estandarizado entre modelos.
-
-En auditoría humana por lotes, la precisión a nivel de pregunta tras revisión fue del 81,1 % para las preetiquetas del modelo y del 69,2 % para las etiquetas de anotadores; la concordancia de Gemma-4-31B-it con el revisor fue del 94,9 % en ambos lados across los seis lotes. No hay resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) publicados en la información disponible.
+Notas importantes: el 94,35 se midio con el modelo base mas el adaptador LoRA del paso 1.500; los pesos de este repositorio son ese adaptador fusionado y re-cuantizado a 4 bits, por lo que el resultado puede ser algo inferior. COMPOSITE es una metrica definida por el proyecto, no un benchmark estandar comparable entre modelos. No hay datos de MMLU, HumanEval, GSM8K ni de otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- Inferencia orientada a Apple Silicon (MLX); requiere entorno con `mlx-lm`.
-- El repo ocupa 7,1 GB en formato MLX 4 bits. La estimación de VRAM/unified memory para inferencia no se indica en la información disponible; el tamaño del repo no permite inferirla directamente con rigor.
-- GPUs recomendadas: no disponible. No es un formato CUDA; en tarjetas NVIDIA requeriría conversión a otro formato (por ejemplo, GGUF con llama.cpp) para su uso.
-- Compatibilidad con GPU consumer: no confirmada. Los pesos están pensados para Macs Apple Silicon.
-- Opciones de despliegue: `mlx-lm` (librería nativa MLX). No hay soporte documentado para vLLM, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: el repositorio ocupa 7,1 GB en pesos safetensors en cuantizacion de 4 bits; se requiere memoria unificada suficiente para el modelo mas el contexto de inferencia en MLX (no se publica una cifra oficial de requisitos).
+- Plataforma objetivo: Apple Silicon (requisito de la libreria MLX). No se documenta soporte para GPUs NVIDIA ni para otros backends en el repositorio.
+- GPU recomendadas: no disponibles para este formato; en la practica se ejecuta en Mac con memoria unificada de al menos aproximadamente 8 a 16 GB, cifra orientativa no confirmada por el autor.
+- Opciones de despliegue: libreria `mlx` / `mlx-lm` para Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un modelo MLX cuantizado a 4 bits, la via documentada es la ejecucion con MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Prompt de sistema obligatorio: el rendimiento depende de usar exactamente el archivo `system_prompt.txt` del repositorio; con prompts mas cortos o distintos el modelo pierde el contexto compartido y las puntuaciones caen de forma marcada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este modelo (Qwen3.5-9B-OptiQ-4bit ajustado) | 9B nominales (no verificado) | No disponible | Extracción de preguntas en resoluciones tributarias turcas | Apache 2.0 | Hugging Face, formato MLX |
-| `mlx-community/Qwen3.5-9B-OptiQ-4bit` (base) | 9B nominales | No disponible | Generación de texto general | Apache 2.0 | Hugging Face, MLX |
-| Qwen3.5-9B original | 9B nominales | No disponible | Generación de texto general | No disponible en la información | Hugging Face, safetensors |
+| zeynepbkn01/qwen3.5-9b-ozelge-question-extraction (este) | 9B (nombre, no verificado) | No disponible | COMPOSITE 94,35 (test propio, 200 docs) | Apache 2.0 | safetensors MLX 4-bit |
+| mlx-community/Qwen3.5-9B-OptiQ-4bit (base) | 9B (nombre, no verificado) | No disponible | COMPOSITE 67,80 (mismo test, zero-shot) | Apache 2.0 | safetensors MLX 4-bit |
+| zeynepbkn01/qwen3.5-9b-turkish-tax-ruling-question-extractor-mlx-lora (adaptador) | Base 9B + LoRA | No disponible | COMPOSITE 94,35 (pesos sin fusionar, referencia evaluada) | Apache 2.0 | adaptador LoRA MLX |
 
-La única comparativa directa documentada es la del modelo frente a su base sin ajuste en la métrica COMPOSITE: 94,35 frente a 67,80 en el conjunto de test de 200 documentos, con la limitación de que la métrica es propia del proyecto.
+No se conocen alternativas publicas especificamente ajustadas para extraccion de preguntas en resoluciones tributarias turcas en la informacion disponible; los unicos modelos comparables son el base y el adaptador de la misma autora.
 
 ## Limitaciones y advertencias
 
-- Sensibilidad al prompt: el modelo se entrenó con un prompt de sistema concreto, disponible en el repositorio como `system_prompt.txt`. Con un prompt más corto o distinto, tiende a omitir el contexto compartido y las puntuaciones caen de forma acusada.
-- Los pesos publicados están fusionados y recuantizados a 4 bits respecto del adaptador evaluado; los resultados pueden ser algo inferiores a los 94,35 reportados.
-- La métrica COMPOSITE es específica del proyecto (incluida la asignación de cero a JSON inválido) y no es un benchmark estandarizado; no permite comparación directa con resultados externos.
-- Especialización muy estrecha en turco fiscal: fuera de ese dominio y idioma el comportamiento esperado no está documentado.
-- El modelo no emite asesoramiento legal ni fiscal; la salida es una extracción automática que requiere revisión por una persona cualificada antes de tomar decisiones.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
-- En la auditoría humana, la precisión de las preetiquetas del modelo fue del 81,1 % a nivel de pregunta, y la de los anotadores del 69,2 %, con variabilidad entre lotes; las cifras de lotes son descriptivas, porque las mezclas de anotadores varían y el juez cambió de versión (v6 en G01, v8 en G02–G06).
-- Formato MLX: su despliegue fuera de Apple Silicon requiere conversión y validación adicional.
-- No hay datos de sesgo ni de rendimiento en idiomas distintos del turco.
-- Licencia Apache 2.0: permite uso comercial, pero por tratarse de un modelo fiscal se recomienda revisión legal antes de su integración en productos.
+- Dominio estrecho: solo se ha entrenado y evaluado para resolver un esquema JSON concreto en turco sobre resoluciones tributarias; su uso fuera de ese dominio no esta respaldado por datos.
+- Sensibilidad extrema al prompt: es obligatorio usar `system_prompt.txt` del repositorio. Prompt distinto implica perdida de contexto compartido y caida de puntuacion.
+- Version fusionada y re-cuantizada: la re-cuantizacion a 4 bits tras fusionar el adaptador altera ligeramente los pesos; los resultados pueden ser inferiores al 94,35 reportado, que corresponde al adaptador sin fusionar.
+- El indice COMPOSITE es una metrica definida por el proyecto, no un benchmark estandar, por lo que no permite comparar directamente con resultados publicados de otros modelos.
+- Calidad de etiquetas: la precision auditada a nivel de pregunta fue del 81,1 % en preetiquetas del modelo y del 69,2 % en etiquetas de anotadores; hay margen de error conocido.
+- Riesgo de alucinacion: al ser un modelo generativo con salida JSON, puede producir JSON invalido (que puntua cero en su propia metrica) o inventar preguntas ausentes en el texto; no se documentan mecanismos de validacion previstos salvo el parsing del JSON.
+- No es asesoramiento legal ni fiscal: la propia model card advierte de que la salida es una extraccion automatica y requiere revision humana en contextos legales.
+- Cobertura linguistica: solo turco; idiomas soportados formalmente no disponibles.
+- Sin datos sobre longitud de contexto ni despliegue fuera de Apple Silicon, lo que limita su uso en infraestructura con GPUs NVIDIA.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero conviene respetar las condiciones de atribucion y las del modelo base.
+- El datacard no documenta sesgos especificos ni evaluacion de seguridad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zeynepbkn01/qwen3.5-9b-ozelge-question-extraction
+- Hugging Face del modelo: https://huggingface.co/zeynepbkn01/qwen3.5-9b-ozelge-question-extraction
 - Modelo base: https://huggingface.co/mlx-community/Qwen3.5-9B-OptiQ-4bit
-- Prompt de sistema (archivo del repositorio): https://huggingface.co/zeynepbkn01/qwen3.5-9b-ozelge-question-extraction/blob/main/system_prompt.txt
-- Gráfico de auditoría por lotes (archivo del repositorio): https://huggingface.co/zeynepbkn01/qwen3.5-9b-ozelge-question-extraction/blob/main/batch_audit_chart.svg
+- Adaptador LoRA de la autora: https://huggingface.co/zeynepbkn01/qwen3.5-9b-turkish-tax-ruling-question-extractor-mlx-lora
+- Prompt de sistema del repositorio: `system_prompt.txt` dentro del propio repositorio de Hugging Face

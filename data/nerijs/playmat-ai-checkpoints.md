@@ -1,117 +1,94 @@
 # nerijs/playmat-ai-checkpoints
 
 ## Resumen
+Playmat AI es una familia de checkpoints neuronales de código abierto para Magic: The Gathering, desarrollada por el usuario nerijs (repositorio de código en arcanite24/playmat) dentro del proyecto Playmat. A diferencia de los bots clásicos que dependen de heurísticas codificadas a mano o hacen trampa consultando la mano del rival, estos modelos juegan partidas estrictamente con información oculta (`hide=1`), viendo solo su propia mano, las zonas públicas y una distribución de creencia aprendida sobre las cartas no vistas.
 
-Playmat AI Checkpoints es una colección de pesos de red neuronal, tablas de embeddings de texto de cartas, binarios de búsqueda en Rust para Linux x86_64 y scripts de entrenamiento por refuerzo para Playmat, un agente de Magic: The Gathering con información oculta (modo `hide=1`) desarrollado por el usuario nerijs (repositorio `arcanite24/playmat`). El modelo se entrena mediante self-play con Gumbel-ISMCTS, destilación desde un oráculo de información perfecta y Model Soups multi-basin.
+El repositorio aloja 157 checkpoints que abarcan desde `loop3` hasta `phase8`, junto con binarios de búsqueda precompilados para Linux `x86_64`, tablas de embeddings de texto de cartas, suites de benchmark y scripts de entrenamiento. Los modelos más recientes son transformers de aproximadamente 40 millones de parámetros (`TxV3`, observaciones `Obs-v6`, 32k de contexto) entrenados mediante autojuego con Gumbel-ISMCTS y destilación de un oráculo de información perfecta.
 
-El repositorio agrupa checkpoints de arquitectura transformer (`Tx`, `TxV2` y `TxV3`) con tamaños que van desde 1,3 M hasta 91,9 M de parámetros, todos ellos orientados a la toma de decisiones en partidas de Magic: The Gathering. La relevancia actual reside en que demuestra que un agente de ~28-55 M de parámetros entrenado con self-play y búsqueda puede superar a un baseline heurístico omnisciente (`host@s6`) por hasta +99 Elo en condiciones de información oculta estricta, y compite con LLMs frontera en rematches OOD a coste de API cero.
-
-El repositorio ocupa 13,4 GB e incluye tanto los pesos como el stack de entrenamiento y evaluación (dataset de self-play con 255.800+ partidas y 6,31 M+ decisiones, y una swarm de entrenamiento distribuido llamada Mana@Home).
+Es relevante ahora porque demuestra que una red neuronal con información oculta puede superar a las heurísticas omniscientes consideradas más fuertes: el mejor checkpoint (`phase8-txv3-rl3-g6-soup`) obtiene ~1572 de Elo en `constructed-2`, unos +104 puntos por encima del ancla heurística `host@s6` (1464), con licencia MIT y un repositorio de 20,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (`Tx`, `TxV2`, `TxV3`); variantes `Oracle TxV2` para destilación |
-| Parametros totales | 1,3 M a 91,9 M según checkpoint (destacados: 5 M, 10 M, 28 M/33,81 M, 51 M/55,55 M, 58,1 M, 85,0 M, 91,9 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo opera sobre observaciones de estado de juego, no sobre texto libre) |
-| Tipos de cuantizacion | No disponible (pesos en formato propietario `.pmnet`; el checkpoint de 1,3 M ocupa < 8 MB) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje natural; procesa texto de cartas mediante embeddings) |
+| Arquitectura | Transformer (generaciones Tx, TxV2 y TxV3); búsqueda Gumbel-ISMCTS |
+| Parametros totales | Variable por checkpoint: ~10M (phase6, Obs-v4), 33,81M (phase7, Obs-v5), ~40M (phase8, TxV3, Obs-v6) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Hasta 32k en los checkpoints Obs-v5 y Obs-v6; 4k en los checkpoints Obs-v4 |
+| Tipos de cuantizacion | No disponible (no se documentan formatos cuantizados; pesos neuronales y binarios de búsqueda) |
+| Idiomas soportados | No disponible (modelo específico de dominio para Magic: The Gathering) |
 | Licencia | MIT |
-| Formato de pesos | `.pmnet` (formato propio); tablas de embeddings en `.npy` (`cardtext_v2_32k.npy`, `cardtext_v3_32k.npy`); binarios de búsqueda Rust para Linux `x86_64` |
+| Formato de pesos | No disponible (checkpoints propios junto a binarios Linux x86_64 y tablas de embeddings) |
 
 ## Arquitectura y entrenamiento
+Los modelos combinan una red transformer con una búsqueda Gumbel-ISMCTS (Monte Carlo Tree Search informado) ejecutada sobre un motor de reglas en Rust de alta velocidad. Las versiones de observación han avanzado de `Obs-v4` a `Obs-v6`, y la versión de arquitectura de `Tx` a `TxV3`. El entrenamiento consta de cuatro componentes: autojuego con Gumbel-ISMCTS; destilación de un oráculo de información perfecta que asiste en el entrenamiento de valor y valor-acción pero nunca se usa en test; model soups multibase que combinan checkpoints de varias generaciones para mejorar la generalización fuera de distribución; y embeddings densos de texto de cartas (`BGE-large` más escalares estructurados de MTG) para generalizar a cartas y mazos no vistos.
 
-El modelo es un transformer de política y valor que consume observaciones estructuradas del estado de juego (`Obs-v4`, `Obs-v5`, `Obs-v6`) junto con embeddings de texto de cartas (`emb_id`, vocabulario de 4k o 32k). El entrenamiento combina tres técnicas: self-play con Gumbel-ISMCTS (búsqueda Monte Carlo en árbol con información imperfecta), destilación desde un oráculo de información perfecta (`oracle-txv2-58m`, que ve la mano oculta del oponente) para las cabezas de valor y `act_q`, y Model Soups multi-basin (hasta 3 basins) para promediar checkpoints y mejorar la generalización OOD.
-
-El dataset de self-play asociado (`nerijs/playmat-ai-selfplay`) contiene 94 rondas compactadas, más de 255.800 partidas y más de 6,31 M de decisiones. La Fase 8 introduce mejoras de motor sin reentrenamiento: `act_q_fpu=1` con centrado en media cero (que pasa de -20 Elo en OOD a +7..+35 Elo), buckets alineados a 16 bytes (`T in {32, 64, 112}`), SDPA fusionado, GradCache y `grad_ckpt=2`, lo que acelera el entrenamiento 2,16x (15,30 min por época de 2 M de decisiones para `txv2-55m`, frente a 33 min en Fase 7). El checkpoint `oracle-txv3-92m` (91,9 M parámetros) cabe en una GPU L4 de 22 GB con `grad_ckpt=2`.
+El dataset de autojuego asociado es `nerijs/playmat-ai-selfplay`. En la fase 8 conviven checkpoints individuales como `r61` y soups de tres generaciones. Las métricas de validación citadas para la mejor receta (`r065`, Recipe L3) son `ce=0.5005` y `val_z=0.4413`, entre otras.
 
 ## Capacidades
-
-- Toma de decisiones en Magic: The Gathering bajo reglas de información oculta (`hide=1`, con mulligans).
-- Búsqueda en árbol con Gumbel-ISMCTS integrada en los binarios Rust para Linux x86_64.
-- Evaluación de política y valor sobre estados de juego (`Obs-v4`/`v5`/`v6`).
-- Generalización a mazos no vistos (`constructed-ood@1`), con récord OOD de 1064 BT en `phase7-final-28m-v5-soup@256`.
-- Resolución de puzzles tácticos (`tactics@4`: 60/64, 93,8 %) y de decisiones profesionales (`pro-decisions@1`: 52/64, 81,3 %).
-- Destilación desde oráculo de información perfecta para mejorar las cabezas de valor y `act_q`.
-- No soporta tool calling, agentes multi-paso genéricos, visión, audio ni capacidades multilingües: es un agente de juego especializado.
+- Juego de Magic: The Gathering con información oculta estricta (`hide=1`), gestionando mano propia, zonas públicas y distribución de creencia sobre cartas no reveladas.
+- Búsqueda basada en árboles (ISMCTS) con binarios nativos de búsqueda para Linux `x86_64`.
+- Generalización fuera de distribución a cartas y mazos no vistos gracias a los embeddings de texto (`BGE-large`).
+- Evaluación de posición mediante cabezas de valor y valor-acción entrenadas con ayuda de un oráculo en entrenamiento.
+- Selección de acción compatible con "model soups" (combinación de checkpoints) para mayor robustez.
+- No dispone de capacidades de texto general, visión, audio, tool calling ni agentes fuera del dominio del juego.
 
 ## Casos de uso
-
-- Entrenamiento de agentes de Magic: The Gathering: usar los checkpoints como inicialización para nuevas rondas de self-play con Gumbel-ISMCTS, aprovechando el stack de entrenamiento de Fase 8 (GradCache, SDPA fusionado, `grad_ckpt=2`) para reducir el coste por época a 15-35 min en GPU L4.
-- Evaluación de mazos y estrategias: enfrentar el checkpoint `phase7-final-28m-v5-soup` contra mazos propios en modo `hide=1` para medir su fuerza relativa mediante Elo Bradley-Terry, con la ventaja de que el agente no hace trampas (no ve la mano oculta).
-- Investigación en información imperfecta: emplear el par `oracle-txv2-58m` (oráculo omnisciente) y los checkpoints fair como referencia para estudiar la brecha entre información perfecta e imperfecta en juegos de cartas.
-- Benchmark de generalización OOD: usar `constructed-ood@1` con mazos no vistos para medir la capacidad de generalización de arquitecturas transformer pequeñas (5-55 M) en dominios combinatorios.
-- Distribución de entrenamiento: integrar el checkpoint en la swarm Mana@Home para contribuir cómputo distribuido al entrenamiento de nuevas rondas.
-- Desarrollo de motores de juego: los binarios Rust `x86_64` y las tablas `cardtext_v2_32k.npy`/`cardtext_v3_32k.npy` permiten desplegar el agente en servidores Linux sin dependencias de Python para la inferencia de búsqueda.
-- Línea base para LLMs en juegos de cartas: el rematch OOD contra `gpt-6-luna` (18-0-14, +46,7 Elo a coste 0 frente a 1,41 USD) sirve como referencia para comparar agentes especializados con LLMs generalistas en tareas de juego.
+- Bots de nivel avanzado en partidas de Magic: integrar los checkpoints en el motor de Playmat para ofrecer rivales que respetan la información oculta, superando en fuerza a las heurísticas clásicas.
+- Entorno de investigación en RL e ISMCTS: usar los checkpoints y las suites de benchmark para estudiar autojuego, destilación de oráculos y generalización fuera de distribución.
+- Duplicado y creación de mazos: evaluar la fuerza relativa de mazos mediante partidas entre checkpoints y anclas heurísticas con un Elo reproducible.
+- Juego en red o torneos asíncronos: desplegar los binarios de búsqueda `x86_64` junto con los pesos para servir partidas en servidores Linux.
+- Prototipado de agentes con información imperfecta: emplear la formulación de creencias sobre cartas no vistas como referencia para otros juegos de cartas con ocultación.
+- Validación de calidad de un motor de reglas: comparar los resultados de `RustAiGameTest` (partidas contra `RandomDriver`) frente a baseline de XMage Java para detectar discrepancias.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card usan Elo Bradley-Terry centrado en 1000 por torneo, con reglas `hide=1` y 0 partidas fallidas.
+Ladder `constructed-2` (Random = 1000, 200 repartos, asientos duplicados):
 
-Deep-Search Showcase (`@1024` iteraciones, 360 partidas fair):
+| Entrante | Motor / tipo | Info oculta | Elo | Delta vs host@s6 |
+|---|---|---|---:|---:|
+| Random | Baseline | Justa | 1000 | -464 |
+| rust-quick | Heurística Rust | Omnisciente | 1192 | -272 |
+| host@s2 | Alpha-beta Rust | Omnisciente | 1397 | -67 |
+| rust-playouts@s4 | Búsqueda Rust | Omnisciente | 1409 | -55 |
+| host@s6 | Alpha-beta Rust (ancla) | Omnisciente | 1464 | 0,0 |
+| phase6-final-10m-v4-soup @1024 | Tx ~10M | Justa (`hide=1`) | ~1539 | +74,5 |
+| phase7-final-28m-v5-soup @1024 | TxV2 33,81M | Justa | ~1563 | +99,0 |
+| phase8-txv3-r61 @256 | TxV3 40M | Justa | ~1567 | +102,8 |
+| phase8-txv3-rk-g6-soup @256 | TxV3 40M, soup 3 gen | Justa | ~1568 | +104,4 |
+| phase8-txv3-rl3-g6-soup @256 | TxV3 40M, soup 3 gen | Justa | ~1572 (vs r61) | no disponible |
 
-| Puesto | Entrante | `constructed@2` (42 mazos) | `constructed-ood@1` | BT medio | vs `host@s6` |
-|---:|---|---:|---:|---:|---:|
-| 1 | `phase7-final-28m-v5-soup@1024` | 1029 | 1037 (3/3) | 1033,0 | +99,0 Elo |
-| 2 | `phase7-final-51m-v5-soup@1024` | 1023 | 1026 | 1024,5 | +90,5 Elo |
-| 3 | `phase6-final-10m-v4-soup@1024` | 1006 | 1011 | 1008,5 | +74,5 Elo |
-| 4 | `host@s6` (omnisciente) | 942 | 926 | 934,0 | 0,0 |
+Resultados cara a cara destacados: `r61` frente a `host@s6` (240 partidas): 153V-3E-84D (64,4 %). `rk-g6-soup` frente a `host@s6` (240 partidas): 149V-12E-79D (64,6 %). `rl3-g6-soup` frente a `host@s6` (240 partidas): 139V-5E-96D, equivalente a +62,9 Elo. `rl3-g6-soup` frente a `r61`: +26,1 Elo en `400g ood2` (212V-6E-182L, 16-29 = 0,550) y +4,8 Elo en `800g c2` (390V-31E-379L, 16-29 = 0,514); +12,2 Elo frente a `rl3-g3-soup` en `400g c2`. `rk-g6-soup` frente a `rk-g3-soup`: +29,6 Elo en 400g c2; frente a `r61`: +1,7 Elo en 800g c2 y -11,3 Elo en 400g ood2.
 
-Main Gauntlet (`@256` iteraciones, 1.260 partidas fair):
-
-| Puesto | Entrante | `constructed@2` | `constructed-ood@1` | BT medio |
-|---:|---|---:|---:|---:|
-| 1 | `p7-w2-txv2-51m@256` | 1039 (6/6) | 992 | 1015,5 |
-| 2 | `phase7-final-51m-v5-soup@256` | 1013 | 1013 | 1013,0 |
-| 3 | `phase7-final-28m-v5-soup@256` | 961 | 1064 (6/6) | 1012,5 |
-| 4 | `p6pre-5m-carddrop@256` | 995 | 1002 | 998,5 |
-| 5 | `phase6-final-10m-v4-soup@256` | 985 | 981 | 983,0 |
-| 6 | `host@s6` (omnisciente) | 987 | 959 | 973,0 |
-
-Otros resultados:
-
-| Benchmark | Resultado | Checkpoint |
-|---|---|---|
-| Rematch OOD vs LLMs (80 partidas) | 1000,0 BT (18-0-14; +46,7 Elo vs `gpt-6-luna`) | `phase7-final-28m-v5-soup@256` |
-| `tactics@4` (64 seeds) | 60/64 (93,8 %) | `p7-r27-txv2-51m-v5-32k` / `phase7-final-28m-v5-soup +act_q_fpu=1` |
-| `pro-decisions@1` (64 seeds) | 52/64 (81,3 %) | `p7-r27-txv2-51m-v5-32k` / `phase7-final-28m-v5-soup +act_q_fpu=1` |
-| `p7-w2-txv2-51m@256` en motor Fase 8 | 1085 BT en `constructed@2` (+155 vs host), 1034 BT en OOD (+55 vs host) | `p7-w2-txv2-51m` |
+Nota metodológica del autor: XMage Java `ComputerPlayer7` (MAD, skill 4) no se ejecuta dentro del motor Rust; en un puente (`RustAiGameTest`, 48 partidas, límite de 20 turnos) obtuvo 37V-9E-2D (86,5 %) frente a 41V-6E-1D (91,7 %) de `rust-playouts@s4`. Los Elos neuronales se inferían a partir de sus resultados cara a cara de 240 partidas contra `host@s6`; todas las heurísticas y XMage ven las cartas ocultas, mientras los checkpoints neuronales juegan justo con `hide=1`.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita para inferencia; el checkpoint más ligero (`phase6-final-1.3m-v4-soup`) ocupa < 8 MB en `.pmnet`, por lo que cabe en CPU. Los checkpoints de 28-55 M son aptos para GPU de consumo.
-- GPU recomendadas: L4 de 22 GB para entrenamiento de `oracle-txv3-92m` con `grad_ckpt=2`; para inferencia, cualquier GPU con unos pocos GB de VRAM es suficiente dado el tamaño de los pesos.
-- Cabe en GPU de consumo: sí, todos los checkpoints (máximo 91,9 M parámetros) caben holgadamente en GPUs de consumo actuales.
-- Opciones de despliegue: binarios Rust `x86_64` incluidos en el repositorio para la búsqueda; scripts de entrenamiento RL en Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este formato `.pmnet`).
-- Latencia y throughput: no disponibles. Se conoce el coste de entrenamiento: 15,30 min por época de 2 M de decisiones para `txv2-55m`, 24,23 min para `txv3-85m` y 35,74 min para `oracle-txv3-92m` en L4.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con modelos de 10M a 40M de parámetros más búsqueda ISMCTS, el cuello de botella real es el motor de búsqueda en CPU.
+- GPU recomendadas: no disponible; los checkpoints son pequeños y caben en GPU de consumo, pero el repositorio proporciona binarios de búsqueda Linux `x86_64`, lo que sugiere despliegue intensivo en CPU.
+- ¿Cabe en GPU de consumo? Sí, por tamaño de pesos (decenas de MB), aunque no hay cifras oficiales de VRAM. La búsqueda ISMCTS puede consumir mucha CPU.
+- Opciones de despliegue: binarios de búsqueda Linux `x86_64` del propio repositorio, scripts de entrenamiento y el motor Playmat. No se mencionan vLLM, llama.cpp ni Ollama por no tratarse de un modelo generativo de lenguaje.
+- Latencia y throughput: no disponibles; los presupuestos de búsqueda se expresan en nodos/muestras (`@256`, `@1024`) en lugar de tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `phase7-final-28m-v5-soup` (Playmat) | 33,81 M | No aplica (estado de juego) | 1033,0 BT @1024; 1064 BT OOD @256 | MIT | Hugging Face |
-| `phase7-final-51m-v5-soup` (Playmat) | 55,55 M | No aplica | 1024,5 BT @1024; 1013,0 BT @256 | MIT | Hugging Face |
-| `host@s6` (heurístico omnisciente) | No disponible | No aplica | 934,0 BT @1024; 973,0 BT @256 | No disponible | Incluido como baseline |
-| `gpt-6-luna` (LLM generalista) | No disponible | No disponible | -46,7 Elo vs `phase7-final-28m-v5-soup` en rematch OOD | No disponible | API de pago (1,41 USD por el rematch) |
-
-No se dispone de otros agentes de Magic: The Gathering comparables en la información proporcionada.
+| Modelo | Parámetros | Contexto / observación | Info oculta | Elo `constructed-2` | Licencia |
+|---|---|---:|---|---:|---|
+| Playmat phase8-txv3-rl3-g6-soup | ~40M (TxV3) | Obs-v6, 32k | Justa (`hide=1`) | ~1572 | MIT |
+| Playmat phase7-final-28m-v5-soup | 33,81M (TxV2) | Obs-v5, 32k | Justa | ~1563 | MIT |
+| host@s6 (heurística Rust) | No aplica | Alpha-beta | Omnisciente | 1464 | No disponible |
+| XMage ComputerPlayer7 (MAD, skill 4) | No aplica | Alpha-beta Java | Omnisciente | No directamente comparable; 86,5 % vs RandomDriver | No disponible (XMage de código abierto) |
 
 ## Limitaciones y advertencias
-
-- Es un agente especializado en Magic: The Gathering; no es un modelo de lenguaje y no debe usarse para generación de texto, código o tareas generales.
-- La model card advierte de un bug histórico en la Fase 7 Wave 3 (`32k`): un path `--cardtext cardtext_v2_32k.npy` mal pasado se tragaba silenciosamente, poniendo a cero los buckets legacy `16485..=20579` y reiniciando `emb_id`. Está corregido en Fase 8, pero los checkpoints de esa ola pueden estar afectados.
-- Los resultados OOD dependen de la distribución de mazos no vistos; el rendimiento en mazos muy alejados del dataset de self-play no está garantizado.
-- El formato de pesos `.pmnet` es propietario y requiere los binarios Rust o los scripts del repositorio para su uso; no hay soporte documentado para runtimes estándar de inferencia.
-- El entrenamiento y la evaluación requieren el motor Playmat y las tablas de embeddings correctas (`cardtext_v2_32k.npy` o `cardtext_v3_32k.npy`); mezclar versiones provoca degradación silenciosa.
-- La licencia MIT permite uso comercial, pero el repositorio no incluye garantías sobre el comportamiento del agente en producción ni sobre el cumplimiento de las reglas oficiales de Magic: The Gathering.
-- No se han publicado datos sobre sesgos, alucinación (no aplica en sentido estricto) ni comportamiento multilingüe.
+- Dominio cerrado: es un modelo de IA para un juego concreto, no un modelo de lenguaje general; los idiomas y capacidades textuales no se documentan.
+- Elo estimado de forma indirecta: los datos de la fase 8 provienen de partidas de 240g contra `host@s6`, y las cifras de `rl3-g6-soup` se expresan en deltas relativos a `r61`; los números absolutos tienen incertidumbre.
+- Ventaja estructural de los baselines: las heurísticas y XMage juegan con información perfecta, lo que hace que la comparación de Elo mezcle fuerza real y acceso a información.
+- Sesgo hacia el entorno de entrenamiento: los resultados OOD (`ood2`) varían entre checkpoints (por ejemplo, `rk-g6-soup` pierde 11,3 Elo frente a `r61` en `ood2`), señal de fragilidad fuera de distribución.
+- Riesgo de dependencia de la versión de observación: `Obs-v4`, `Obs-v5` y `Obs-v6` no son intercambiables; usar un checkpoint con la versión incorrecta del motor produciría salidas inválidas.
+- Licencia MIT: permite uso comercial, pero no se proporcionan garantías ni documentación sobre pesos individuales más allá de la licencia del repositorio.
+- No disponible: cuantizaciones, latencia, throughput y requisitos de VRAM explícitos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/nerijs/playmat-ai-checkpoints
-- Dataset de self-play: https://huggingface.co/datasets/nerijs/playmat-ai-selfplay
-- Código fuente: https://github.com/arcanite24/playmat
-- Swarm de entrenamiento distribuido (Mana@Home): https://playmat.deimos.studio/swarm
+- Repositorio Hugging Face: https://huggingface.co/nerijs/playmat-ai-checkpoints
+- Dataset de autojuego: https://huggingface.co/datasets/nerijs/playmat-ai-selfplay
+- Código fuente (Playmat): https://github.com/arcanite24/playmat
+- Swarm en vivo Mana@Home: https://playmat.deimos.studio/swarm

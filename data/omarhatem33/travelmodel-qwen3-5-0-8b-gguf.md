@@ -2,101 +2,90 @@
 
 ## Resumen
 
-TravelModel-Qwen3.5-0.8B es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario omarhatem33 para el proyecto cheaptrip.guru. Se trata de un asistente conversacional especializado en atracciones infantiles que funciona de forma totalmente offline en un telefono movil mediante llama.cpp, respondiendo unicamente a partir de tarjetas de locales recuperadas de una base de datos SQLite (RAG). El modelo esta disenado para rechazar lugares falsos o no verificados y para no inventar precios, horarios, direcciones ni telefonos.
+TravelModel 0.8B es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-0.8B, desarrollado por Omar Hatem, orientado a asistencia de viaje en dispositivos con recursos limitados. Su funcion principal es responder preguntas sobre lugares exclusivamente a partir de tarjetas de lugar proporcionadas en el contexto (RAG), explicitando cuando la informacion no esta disponible en lugar de inventar precios, horarios, direcciones o telefonos.
 
-El modelo cuenta con 752.393.024 parametros reales (segun safetensors) y se distribuye en formato GGUF cuantizado Q4_K_M (510 MB) junto con el adaptador LoRA en PEFT (43 MB). El repositorio completo ocupa 0,6 GB. Esta pensado para inferencia en dispositivo (on-device), con un enfoque de bajo coste computacional y latencia reducida en hardware movil.
+El modelo se distribuye en dos formatos: un archivo GGUF cuantizado en Q4_K_M de 529 MB para su uso con llama.cpp en movil o escritorio, y un adaptador LoRA (PEFT) de 43 MB que se aplica sobre Qwen3.5-0.8B. El repositorio completo ocupa 1,1 GB. Se entrena y evalua en ingles sobre atracciones infantiles en cinco ciudades (Colombo, Kaunas, Pafos, Sarajevo y Pristina).
 
-Su relevancia actual radica en el nicho: demuestra que un modelo de menos de mil millones de parametros, ajustado con LoRA y combinado con RAG sobre una base de datos local, puede alcanzar un 99% de acierto en preguntas de test sobre locales no vistos, superando ampliamente tanto al modelo base como a una variante mayor de 2B en la misma tarea. Es un caso practico de destilacion de comportamiento mediante datos sinteticos y evaluacion especifica de alucinacion.
+Su relevancia actual radica en que demuestra una mejora sustancial de precision y una reduccion drastica de alucinaciones frente al modelo base (99 % frente a 69 % en redaccion de test, y 2 % frente a 13 % de alucinacion en redaccion casual) manteniendo un despliegue totalmente offline en movil con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-0.8B); ajuste fino LoRA (PEFT) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (ajuste fino LoRA sobre Qwen/Qwen3.5-0.8B) |
+| Parametros totales | no disponible de forma verificada (el alcance del recuento no esta verificado; no se infiere tamano de pesos) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); adaptador LoRA en PEFT sin cuantizar |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | GGUF Q4_K_M (archivo principal); adaptador LoRA PEFT en precision de entrenamiento |
+| Idiomas soportados | ingles (en) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF, adaptador PEFT |
-| Tamano del repo | 0,6 GB |
-| Tamano del GGUF Q4_K_M | 510 MB |
-| Tamano del adaptador | 43 MB |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Fecha de creacion | 2026-12-08 |
+| Formato de pesos | GGUF, safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de la familia Qwen3.5, y se ajusta mediante LoRA (Low-Rank Adaptation) sobre el mismo. El adaptador resultante se publica en formato PEFT y se ha fusionado/exportado a GGUF Q4_K_M para su uso con llama.cpp. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo parte de Qwen/Qwen3.5-0.8B y aplica un ajuste fino por LoRA (Low-Rank Adaptation) etiquetado como v2, distribuido como adaptador PEFT de 43 MB. No se detallan en la informacion disponible la composicion del dataset, el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
 
-El entrenamiento esta orientado a una tarea concreta: responder preguntas de padres sobre atracciones infantiles usando exclusivamente el contexto recuperado (tarjetas de locales de una base SQLite). El prompt del sistema instruye al modelo a responder solo desde el contexto, a declarar cuando no dispone de informacion verificada, a no adivinar precios, horarios, direcciones ni telefonos y a citar el identificador del local entre corchetes. Se recomienda usar la plantilla de chat con `enable_thinking=False` y temperatura 0. La evaluacion se realizo sobre 192 preguntas en ingles acerca de locales no vistos (held-out), midiendo acierto con redaccion de test, acierto con redaccion casual y tasa de alucinacion.
+La innovacion tecnica destacable es el enfoque RAG estricto: el modelo se entrena para citar el identificador del lugar entre corchetes y para abstenerse de responder cuando las tarjetas de contexto no contienen la respuesta. El prompt de sistema prescrito refuerza esta conducta, indicando que solo se responda con el contexto y nunca se adivinen precios, horarios, direcciones o telefonos. No se dispone de informacion sobre mecanismos de decodificacion especulativa, atencion lineal u otras optimizaciones arquitectonicas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles orientada a preguntas y respuestas sobre atracciones infantiles.
-- Respuesta fundamentada en contexto (RAG): responde solo a partir de las tarjetas de locales recuperadas.
-- Rechazo de informacion no verificada: declara no disponer de datos cuando el contexto no contiene la respuesta.
-- Citacion de fuentes mediante el identificador del local entre corchetes.
-- No invencion de precios, horarios, direcciones ni numeros de telefono (comportamiento instruido y evaluado).
-- Adaptacion al idioma de la pregunta segun el prompt del sistema (aunque el modelo esta entrenado principalmente en ingles).
-- Inferencia offline en dispositivo mediante llama.cpp.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Generacion de texto conversacional en ingles, orientado a preguntas sobre lugares.
+- Razonamiento restringido al contexto RAG proporcionado, con abstencion explicita cuando falta informacion verificada.
+- Citado de identificadores de lugar entre corchetes.
+- Modo sin razonamiento explicito: se recomienda usar la plantilla de chat con las etiquetas think desactivadas (`enable_thinking=False`).
+- Traducion de conducta con temperatura 0 para respuestas deterministas.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio ni razonamiento matematico o de codigo.
 
 ## Casos de uso
 
-- Asistente de viaje offline para familias: la aplicacion cheaptrip.guru lo ejecuta en un telefono con llama.cpp y responde a padres sobre atracciones infantiles en cinco ciudades (Colombo, Kaunas, Pafos, Sarajevo y Pristina) sin conexion a internet, usando una base SQLite local.
-- Respuestas con trazabilidad: al citar el identificador del local entre corchetes, el modelo permite que la interfaz enlace la respuesta con la tarjeta de origen, lo que facilita la verificacion por parte del usuario.
-- Prevencion de alucinaciones en datos sensibles: al no adivinar precios, horarios, direcciones ni telefonos, es adecuado para escenarios donde un dato incorrecto (por ejemplo, un horario de apertura) tendria consecuencias practicas para la familia.
-- Despliegue en hardware de gama baja: con 510 MB en Q4_K_M, cabe en telefonos de gama media y en equipos sin GPU dedicada, lo que permite distribuir la aplicacion sin costes de inferencia en la nube.
-- Prototipado rapido de asistentes verticales con RAG: sirve como plantilla para construir asistentes de dominio cerrado (turismo, salud, tramites) que deban responder solo desde una base documental controlada.
-- Evaluacion de tecnicas de ajuste fino para modelos pequenos: el par base vs. ajustado y la comparacion con una variante de 2B permiten estudiar el efecto de LoRA y de datos sinteticos en tareas de respuesta fundamentada.
-- Atencion al cliente de bajo coste en dominios acotados: puede integrarse en un backend ligero para responder preguntas frecuentes a partir de una base de conocimiento, con la salvaguarda de rechazar lo no verificado.
+- Asistente de viaje offline en movil: el archivo GGUF Q4_K_M de 529 MB puede ejecutarse con llama.cpp en un telefono sin conexion a red, respondiendo preguntas sobre atracciones infantiles a partir de tarjetas de lugar embebidas localmente.
+- Guias locales RAG para ciudades concretas: el modelo responde solo con las tarjetas de contexto y cita el identificador del lugar, lo que facilita la trazabilidad de la respuesta en una aplicacion con una base de tarjetas predefinida.
+- Asistencia familiar en destino: preguntas de una sola atraccion (horarios, precios, adecuacion para ninos) cuando la tarjeta contiene ese dato, con la garantia de que el modelo no inventara informacion ausente.
+- Aplicaciones de bajo presupuesto computacional: el despliegue en un unico archivo GGUF de 529 MB permite ejecutar el asistente en dispositivos con memoria limitada o en CPU.
+- Prototipado de pipelines RAG con adaptadores LoRA: el adaptador PEFT de 43 MB puede cargarse sobre Qwen3.5-0.8B para evaluar el efecto del ajuste sobre un modelo base existente.
+- Pruebas de reduccion de alucinacion en entornos controlados: el modelo muestra un 2 % de alucinacion en redaccion casual frente al 13 % del modelo base, lo que lo hace util como referencia para validar estrategias de abstencion en RAG.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 192 preguntas en ingles acerca de locales no vistos (held-out):
+Resultados publicados por el autor sobre 192 preguntas de test en ingles acerca de lugares no vistos durante el entrenamiento:
 
 | Modelo | Redaccion de test | Redaccion casual, no vista | Alucinacion (casual) |
 |---|---|---|---|
-| Qwen3.5-0.8B base | 69% | 73% | 13% |
-| Qwen3.5-2B base | 84% | 74% | 16% |
-| TravelModel v2 (este modelo) | 99% | 90% | 2% |
+| Qwen3.5-0.8B base | 69 % | 73 % | 13 % |
+| Qwen3.5-2B base | 84 % | 74 % | 16 % |
+| TravelModel 0.8B (v2) | 99 % | 90 % | 2 % |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-1 GB con la cuantizacion Q4_K_M (510 MB de pesos mas overhead de contexto y runtime); el adaptador LoRA sin cuantizar anade unos 43 MB si se aplica en tiempo de ejecucion.
-- GPU recomendadas: no requiere GPU dedicada; puede ejecutarse en CPU. En GPU, cualquier tarjeta con 2 GB o mas de VRAM es suficiente (integrada, GTX 1650, RTX 3050, etc.).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual e incluso en telefonos moviles de gama media.
-- Opciones de despliegue: llama.cpp (principal, formato GGUF), Ollama (a partir del GGUF), y PEFT/Transformers para el adaptador LoRA sobre el modelo base. No se documenta soporte especifico de vLLM o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el diseno apunta a inferencia en dispositivo con temperatura 0 y sin modo de razonamiento extendido (`enable_thinking=False`), lo que reduce la longitud de generacion.
+- VRAM estimada para inferencia: no disponible de forma verificada; el archivo GGUF Q4_K_M ocupa 529 MB y el adaptador LoRA 43 MB, por lo que el despliegue requiere un presupuesto de memoria del orden de cientos de MB, sin cuantificar de forma exacta.
+- GPU recomendadas: no disponibles; el autor indica que el modelo esta pensado para ejecutarse en movil y escritorio con llama.cpp.
+- Encaje en GPU de consumo: no disponible; no se especifica compatibilidad con RTX 4090 u otras GPU de consumo.
+- Opciones de despliegue: llama.cpp (formato GGUF). El adaptador LoRA requiere un entorno PEFT sobre Qwen3.5-0.8B. No se documentan vLLM, Ollama, TGI ni otras.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Acierto test (held-out) | Alucinacion (casual) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Redaccion casual (vista no vista) | Alucinacion (casual) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| TravelModel-Qwen3.5-0.8B v2 | 752 M | no disponible | 99% | 2% | apache-2.0 | Hugging Face (GGUF + LoRA) |
-| Qwen3.5-0.8B base | 0,8 B aprox. | no disponible | 69% | 13% | no disponible | Hugging Face |
-| Qwen3.5-2B base | 2 B aprox. | no disponible | 84% | 16% | no disponible | Hugging Face |
-
-La comparativa se limita a los modelos incluidos en la evaluacion del autor; no se dispone de datos de otros asistentes de viaje comparables en la informacion proporcionada.
+| TravelModel 0.8B (v2) | no disponible verificado | no disponible | 90 % | 2 % | apache-2.0 | GGUF Q4_K_M + adaptador LoRA |
+| Qwen3.5-0.8B base | no disponible verificado | no disponible | 73 % | 13 % | no disponible | modelo base en Hugging Face |
+| Qwen3.5-2B base | no disponible verificado | no disponible | 74 % | 16 % | no disponible | modelo base en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Cobertura geografica y linguistica muy limitada: solo cinco ciudades (Colombo, Kaunas, Pafos, Sarajevo y Pristina) y solo ingles en la fase 1.
-- Dependencia estricta del contexto: fuera del RAG sobre la base SQLite, el modelo no esta entrenado para responder con conocimiento general y puede rechazar preguntas legitimas si el contexto no las cubre.
-- Riesgo de alucinacion residual: la evaluacion reporta un 2% de alucinacion en redaccion casual, no cero; en produccion conviene mantener validacion de las respuestas y trazabilidad por identificador.
-- El repositorio de codigo, datos y evaluacion (GitHub `rmant7/TravelModel`) es privado, lo que dificulta la reproducibilidad del entrenamiento y de la evaluacion.
-- Sin datos publicados sobre sesgos, contexto maximo, composicion del dataset de entrenamiento ni tecnicas de alineacion (RLHF/DPO).
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-0.8B y de los datos de locales utilizados.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: sin validacion independiente por parte de la comunidad.
-- El ajuste esta disenado para un producto concreto (cheaptrip.guru); su reutilizacion en otros dominios requerira reentrenamiento o nuevo RAG.
+- Entrenado y evaluado solo en ingles; el autor advierte de que no debe usarse en otros idiomas sin verificar las respuestas.
+- Dominio limitado a atracciones infantiles en cinco ciudades (Colombo, Kaunas, Pafos, Sarajevo y Pristina); el rendimiento fuera de ese dominio no esta garantizado.
+- Funciona mejor con preguntas sobre un unico lugar; las listas pueden salir incompletas.
+- Requiere el prompt de sistema y la configuracion recomendados (plantilla de chat con las etiquetas think desactivadas, temperatura 0) para reproducir los resultados publicados.
+- El modelo no inventa precios, horarios, direcciones ni telefonos por diseno, pero la calidad de la respuesta depende de la calidad de las tarjetas de contexto.
+- La licencia apache-2.0 permite uso comercial, pero se debe comprobar la licencia del modelo base Qwen/Qwen3.5-0.8B, que no se detalla en la informacion disponible.
+- El ritmo de descargas registrado es de 442 y el repositorio tiene 0 likes, por lo que la validacion externa es escasa.
+- La etiqueta de alcance del recuento de parametros no esta verificada, por lo que no deben inferirse el tamano exacto de pesos ni la VRAM a partir de ella.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/omarhatem33/TravelModel-Qwen3.5-0.8B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio de codigo, datos y evaluacion (privado): GitHub `rmant7/TravelModel`
-- Proyecto: cheaptrip.guru (sitio del producto; no se proporciona URL directa en la informacion disponible)
+- Modelo base Qwen/Qwen3.5-0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

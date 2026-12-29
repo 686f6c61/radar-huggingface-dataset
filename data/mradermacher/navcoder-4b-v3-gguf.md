@@ -2,100 +2,91 @@
 
 ## Resumen
 
-NavCoder-4B-v3-GGUF es la version cuantizada en formato GGUF del modelo NavCoder-4B-v3, un modelo de 4.022.468.096 parametros (~4B) especializado en generacion de codigo y razonamiento, desarrollado originalmente por el usuario Navaneeth123456789 y cuantizado por mradermacher. Las etiquetas del modelo indican que esta construido sobre la familia Qwen3 y que se ha entrenado con tecnicas de RLVR (Reinforcement Learning with Verifiable Rewards) y DAPO (Direct Advantage Policy Optimization), lo que sugiere un enfoque de aprendizaje por refuerzo orientado a mejorar la precision en tareas verificables como generacion de codigo.
+NavCoder-4B-v3-GGUF es la version cuantizada en formato GGUF del modelo NavCoder-4B-Think, un modelo de lenguajes orientado a programacion y razonamiento de 4.022 millones de parametros (aproximadamente 4B) desarrollado originalmente por Navaneeth123456789 y convertido a GGUF por mradermacher. El modelo base hereda la arquitectura Qwen3, segun las etiquetas de la model card, y se ha entrenado con tecnicas de reinforcement learning con verificacion (RLVR) y DAPO (Decoupled Clip and Dynamic Sampling Policy Optimization), lo que sugiere un enfoque de razonamiento verificable aplicado a tareas de codigo.
 
-El modelo resuelve el problema de disponer de un asistente de codigo compacto (4B) ejecutable en hardware de consumo mediante cuantizacion GGUF, con soporte declarado para Python, C++ y CUDA. Es relevante ahora porque permite desplegar localmente un modelo especializado en programacion y razonamiento con multiples niveles de cuantizacion (desde Q2_K de 1,8 GB hasta f16 de 8,2 GB), facilitando su uso en portatiles, estaciones de trabajo o entornos sin GPU de gran memoria.
+El modelo esta especializado en generacion de codigo en Python, C++ y CUDA, con capacidades de razonamiento paso a paso (las etiquetas de la model card mencionan "reasoning" y el nombre del modelo base incluye "Think"). Su lanzamiento es relevante porque demuestra que se pueden aplicar tecnicas de RL de ultima generacion a modelos de tamano medio (4B), lo que permite ejecutar inferencia en GPU de consumo con cuantizaciones de 2 a 4 GB, facilitando el despliegue en entornos con recursos limitados.
 
-La ficha se centra en la version GGUF; los detalles de arquitectura interna, contexto y datos de entrenamiento del modelo base no estan disponibles en la informacion proporcionada.
+Esta ficha se centra en la version cuantizada publicada por mradermacher, que ofrece 12 niveles de cuantizacion estaticos (desde Q2_K hasta f16) bajo licencia Apache 2.0, con un tamano de repositorio de 36,4 GB que agrupa todas las variantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas indican familia Qwen3; probable transformer, no confirmado) |
+| Arquitectura | Transformer tipo Qwen3 (segun tags de la model card) |
 | Parametros totales | 4.022.468.096 (~4B) |
-| Parametros activos | No disponible (no consta que sea MoE) |
-| Longitud de contexto | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); modelo base en formato transformers/safetensors (presumible, no confirmado) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. Las etiquetas del repositorio apuntan a que el modelo deriva de la familia Qwen3 y que se ha entrenado con RLVR y DAPO, tecnicas de aprendizaje por refuerzo con recompensas verificables que se emplean habitualmente para mejorar el razonamiento en dominios con respuesta comprobable (codigo, matematicas). El modelo tiene 4.022.468.096 parametros segun los metadatos del Hub.
+La model card del modelo cuantizado indica que el modelo base es Navaneeth123456789/NavCoder-4B-Think y etiqueta la arquitectura como "qwen3", lo que implica un transformer decoder-only con atencion de grupo (GQA), tal y como se usa en la familia Qwen3. No se proporcionan detalles adicionales sobre la arquitectura exacta (numero de capas, dimensiones ocultas, numero de cabezas de atencion) en la informacion disponible.
 
-Esta version concreta es una cuantizacion estatica generada por mradermacher a partir del modelo base `Navaneeth123456789/NavCoder-4B-v3`. El autor indica que las cuantizaciones ponderadas o con imatrix (weighted/imatrix) no estaban disponibles en el momento de publicar. El repositorio ocupa 36,4 GB e incluye doce variantes GGUF desde Q2_K hasta f16, ademas de un archivo de modelo en formato transformers.
+En cuanto al entrenamiento, las etiquetas mencionan RLVR (Reinforcement Learning with Verifiable Rewards) y DAPO, que son tecnicas de aprendizaje por refuerzo con recompensas verificables, tipicamente usadas para mejorar el razonamiento en tareas con respuesta comprobable, como la generacion de codigo y las matematicas. Tambien se etiqueta como "reasoning", lo que indica que el modelo incorpora un modo de razonamiento explicito (etiquetas think). No se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de SFT, DPO o RLHF adicionales.
 
 ## Capacidades
 
-- Generacion de codigo en Python, C++ y CUDA (segun las etiquetas del repositorio).
-- Razonamiento orientado a tareas de codigo, con un modo conversacional (etiqueta `conversational`).
-- Capacidades de razonamiento reforzadas mediante RLVR y DAPO, segun las etiquetas del modelo.
-- Soporte multilingue limitado al ingles.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se menciona en la model card el uso de etiquetas think ni un modo de razonamiento explicito.
+- Generacion de codigo en Python, C++ y CUDA: el modelo esta etiquetado explicitamente con "code", "python", "cpp" y "cuda".
+- Razonamiento paso a paso: la model card menciona "reasoning" y el nombre del modelo base incluye "Think", lo que implica un modo de razonamiento con etiquetas think.
+- Aprendizaje por refuerzo con recompensas verificables (RLVR) y DAPO: capacidades mejoradas para resolver problemas de programacion verificables.
+- Conversacion multi-turno: la etiqueta "conversational" indica que el modelo esta optimizado para dialogos.
+- Soporte multilingue: limitado al ingles segun la model card; no se indica soporte para otros idiomas.
+- Soporte de tool calling / function calling: no se indica en la informacion disponible.
+- Capacidades de vision, audio o multimodal: no se indica en la informacion disponible.
+- Capacidades de agente y razonamiento multi-paso: no se detallan en la informacion disponible, aunque el tag "reasoning" sugiere soporte para tareas de razonamiento prolongado.
 
 ## Casos de uso
 
-- Asistente de autocompletado de codigo local: el modelo puede desplegarse via llama.cpp u Ollama con cuantizaciones Q4_K_M (2,6 GB) para autocompletar y generar funciones en Python y C++ en un portatil sin GPU dedicada.
-- Revision y generacion de kernels CUDA: al estar etiquetado para CUDA, puede emplearse en la generacion asistida de fragmentos de codigo GPU y en la revision de errores sintacticos basicos.
-- Generacion de codigo en pipelines de integracion continua: un modelo GGUF de 4B puede servir en tareas de correccion automatica o generacion de tests dentro de scripts en CI, siempre con supervision humana.
-- Entornos con restricciones de conectividad: el formato GGUF permite ejecutar inferencia totalmente local, adecuado para desarrollos en entornos aislados o con requisitos de privacidad.
-- Prototipado de asistentes conversacionales de programacion: la etiqueta `conversational` y su tamano compacto lo hacen util para prototipos con contexto controlado.
-- Evaluacion de modelos de razonamiento en investigacion: al estar entrenado con RLVR/DAPO, puede usarse como referencia en estudios sobre razonamiento incremental en modelos pequenos.
+- Generacion de codigo en entornos de desarrollo integrado (IDE): el modelo puede autocompletar y generar funciones en Python, C++ y CUDA con un peso reducido (2,5-2,6 GB en Q4_K_M), lo que permite integrarlo en herramientas como extensiones de VS Code o servidores locales via llama.cpp, con latencia baja en GPU de consumo.
+- Asistencia en programacion CUDA: dado el etiquetado especifico "cuda", el modelo puede utilizarse para generar kernels CUDA, diagnosticar errores de memoria o sugerir optimizaciones en codigo paralelo, un nicho donde pocos modelos de 4B estan especializados.
+- Educacion y tutoria de programacion: el modo de razonamiento con etiquetas think permite al modelo explicar paso a paso por que un fragmento de codigo falla o como optimizarlo, usando la ventana de contexto (no disponible, a confirmar segun el modelo base) para mantener el historial de una sesion de depuracion.
+- Prototipado rapido en C++: para desarrolladores que trabajan con bibliotecas como CUDA o sistemas embebidos, el modelo puede generar esqueletos de clases, plantillas y funciones de procesamiento de bajo nivel, reduciendo el tiempo de escritura de boilerplate.
+- Despliegue en dispositivos con recursos limitados: la cuantizacion Q2_K (1,8 GB) permite ejecutar el modelo en portatiles sin GPU o en CPU mediante llama.cpp, util para entornos de desarrollo sin acceso a GPU o para experimentacion offline.
+- Generacion de tests unitarios: el modelo puede producir casos de prueba para funciones en Python o C++, aprovechando su entrenamiento con RLVR para enfocarse en casos verificables y comprobar los resultados con frameworks como pytest o GoogleTest.
+- Integracion en pipelines de revision de codigo: mediante GGUF y servidores compatibles con la API de OpenAI (vLLM, Ollama, llama.cpp server), el modelo puede desplegarse como servicio interno para revisar pull requests, aunque no se indica soporte explicito de tool calling.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del modelo cuantizado no incluye tablas de MMLU, HumanEval, GSM8K ni similares, y no se ha proporcionado informacion sobre evaluaciones del modelo base Navaneeth123456789/NavCoder-4B-Think.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (solo pesos, en GB):
-  - Q2_K: 1,8 GB
-  - Q3_K_S: 2,0 GB
-  - Q3_K_M: 2,2 GB
-  - Q3_K_L: 2,3 GB
-  - IQ4_XS: 2,4 GB
-  - Q4_K_S / Q4_K_M: 2,5 / 2,6 GB (recomendados por el autor por velocidad)
-  - Q5_K_S / Q5_K_M: 2,9 / 3,0 GB
-  - Q6_K: 3,4 GB
-  - Q8_0: 4,4 GB
-  - f16: 8,2 GB
-- Cabe en GPU de consumo: practicamente cualquier GPU con 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070) para cuantizaciones Q4_K_M o Q5_K_M, dejando margen para el contexto KV cache.
-- GPU recomendadas: no se especifican en la model card. Para cuantizaciones de alta calidad (Q8_0, f16), una RTX 4090 o superior. Para despliegue en servidor no documentado.
-- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles con GGUF (no se lista en la model card, pero es el formato esperado). No se documenta soporte de vLLM ni TGI para esta version cuantizada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 1,8 GB (Q2_K) y 8,2 GB (f16) solo para los pesos; hay que anadir memoria para el contexto KV, que depende de la longitud de contexto (no disponible) y del batch. Con contexto de 8K-32K, el uso total puede estar entre 2,5 y 12 GB segun cuantizacion y configuracion.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 8 GB (con Q4_K_M o Q5_K_M), RTX 4090 24 GB (sin problemas para cualquier cuantizacion), A100 40/80 GB (para despliegue en produccion con mayor throughput), H100 (para cargas intensivas). Tambien funciona en CPU con llama.cpp.
+- Cabe en GPU de consumo: si. Con Q4_K_M (2,6 GB) cabe con holgura en GPU de 6-8 GB como RTX 3050 8 GB, RTX 4060 8 GB o RTX 3060 12 GB, dejando margen para el contexto KV.
+- Opciones de despliegue: llama.cpp (soporte nativo GGUF), Ollama (si se publica en su biblioteca), LM Studio, llama-cpp-python, vLLM (con soporte experimental GGUF), text-generation-inference (TGI) si se convierte a safetensors, y servidores compatibles con la API de OpenAI (etiqueta "endpoints_compatible").
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. En general, para un modelo de 4B en Q4_K_M sobre RTX 4090 se pueden esperar decenas de tokens por segundo, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de comparativas en la informacion disponible. Como referencia cualitativa del ecosistema:
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| NavCoder-4B-v3-GGUF | 4,02B | no disponible | Codigo Python, C++, CUDA, razonamiento | Apache 2.0 | GGUF (12 variantes) |
+| Qwen2.5-Coder-3B | 3,09B | 32K (segun documentacion publica de Qwen) | Codigo generalista | Apache 2.0 | safetensors, GGUF |
+| DeepSeek-Coder-6.7B | 6,7B | 16K (segun documentacion publica) | Codigo generalista | Licencia DeepSeek (comercial permitida con condiciones) | safetensors, GGUF |
+| CodeLlama-7B | 6,74B | 16K (segun documentacion publica) | Codigo generalista | Llama 2 Community License | safetensors, GGUF |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NavCoder-4B-v3-GGUF | 4,02B | No disponible | Apache 2.0 | GGUF en Hugging Face |
-| Qwen3 4B (referencia etiqueta) | ~4B | No disponible aqui | No verificado | Referencia de la etiqueta qwen3 |
-| Otros modelos de codigo 3B-4B locales | No disponible | No disponible | Variada | Variada |
+La comparativa se basa en modelos publicos ampliamente conocidos de tamano similar. No se dispone de datos de rendimiento (benchmarks) del modelo NavCoder-4B-v3 en la informacion proporcionada, por lo que no es posible comparar metricas numericas. La ventaja distintiva de NavCoder-4B-v3 es su especializacion en CUDA y su entrenamiento con RLVR/DAPO, mientras que los competidores tienen contextos documentados publicamente (32K para Qwen2.5-Coder-3B, 16K para DeepSeek-Coder y CodeLlama) y comunidades mas amplias.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; no se documentan capacidades en castellano ni en otros idiomas.
-- El modelo base pertenece a un usuario independiente (Navaneeth123456789); no hay informacion sobre datos de entrenamiento, sesgos ni evaluaciones independientes.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimar la fiabilidad.
-- La licencia Apache 2.0 permite uso comercial, pero deben cumplirse las obligaciones de atribucion correspondientes.
-- Las cuantizaciones de menor bit (Q2_K, Q3_K_S) implican una perdida notable de calidad segun las notas del autor (Q3_K_M marcada explicitamente como "lower quality").
-- El autor indica que las cuantizaciones weighted/imatrix no estaban disponibles; no hay informacion sobre la calidad de las cuantizaciones estaticas frente a las ponderadas.
-- El repo no documenta longitud de contexto, modo de chat ni requisitos tecnicos del modelo base.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no cuenta con validacion de la comunidad.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card. Al estar entrenado principalmente en ingles y en codigo, puede presentar sesgos hacia convenciones de programacion occidentales y hacia el ecosistema Python/C++.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar APIs o funciones inexistentes, especialmente en C++ y CUDA donde la superficie de bibliotecas es amplia. El modo de razonamiento con etiquetas think puede reducir este riesgo pero no lo elimina.
+- Limitaciones de contexto o idioma: el modelo solo soporta ingles segun la model card. No se especifica la longitud de contexto, lo que es un riesgo importante para tareas que requieran ventanas largas (analisis de repositorios, conversaciones extensas).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion sin restricciones significativas, siempre que se incluya el aviso de licencia y se indique si se han hecho cambios. No obstante, el modelo base podria tener condiciones adicionales no reflejadas en la model card del cuantizador; se recomienda revisar la ficha de Navaneeth123456789/NavCoder-4B-Think.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K_* tienen perdida de calidad notable (la propia model card etiqueta Q3_K_M como "lower quality"). Para produccion se recomienda Q4_K_M o superior. El modelo cuantizado no incluye fichero mmproj (no multimodal). No se proporcionan resultados de benchmarks, por lo que la evaluacion en tareas reales es imprescindible antes de desplegar.
+- Fecha de creacion reciente (25 de diciembre de 2026) y solo 1 "like" en el repositorio: el modelo tiene poca validacion comunitaria, lo que aumenta el riesgo de comportamiento no documentado.
 
 ## Enlaces
 
-- Pagina Hugging Face: https://huggingface.co/mradermacher/NavCoder-4B-v3-GGUF
-- Modelo base: https://huggingface.co/Navaneeth123456789/NavCoder-4B-v3
-- Vista general de cuantizaciones: https://hf.tst.eu/model#NavCoder-4B-v3-GGUF
-- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Repositorio Hugging Face del modelo cuantizado: https://huggingface.co/mradermacher/NavCoder-4B-v3-GGUF
+- Modelo base: https://huggingface.co/Navaneeth123456789/NavCoder-4B-Think
+- Pagina de resumen de cuantizaciones de mradermacher: https://hf.tst.eu/model#NavCoder-4B-v3-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ de peticiones de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador: https://www.nethype.de/
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa de mradermacher: https://www.nethype.de/

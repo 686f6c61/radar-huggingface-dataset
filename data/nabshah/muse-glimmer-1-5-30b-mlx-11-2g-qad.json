@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "nabshah/Muse-Glimmer-1.5-30B-MLX-11.2G-QAD",
+  "slug": "nabshah-muse-glimmer-1-5-30b-mlx-11-2g-qad",
+  "author": "nabshah",
+  "url": "https://huggingface.co/nabshah/Muse-Glimmer-1.5-30B-MLX-11.2G-QAD",
+  "created_at": "2026-12-29T03:14:17.000Z",
+  "updated_at": "2026-12-29T17:48:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "muse_glimmer",
+    "mlx-lm",
+    "apple-silicon",
+    "quantized",
+    "qad",
+    "mixed-precision",
+    "muse",
+    "muse-glimmer",
+    "meta-models",
+    "reasoning",
+    "coding",
+    "tool-use",
+    "16gb-ram",
+    "text-generation",
+    "conversational",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B",
+    "license:apache-2.0",
+    "model-index",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854780928,
+  "parameters_human": "27.85B",
+  "storage_bytes": 12027079097,
+  "storage_human": "12.0 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Quantization Fidelity (512-ctx Exact Full-Vocab)",
+      "dataset": "WikiText-2 (512-ctx exact full-vocab)",
+      "metric": "Forward KLD vs BF16",
+      "value": 0.23309
+    },
+    {
+      "task": "Quantization Fidelity (512-ctx Exact Full-Vocab)",
+      "dataset": "WikiText-2 (512-ctx exact full-vocab)",
+      "metric": "Top-1 Agreement (%)",
+      "value": 83.1
+    },
+    {
+      "task": "Quantization Fidelity (512-ctx Exact Full-Vocab)",
+      "dataset": "WikiText-2 (512-ctx exact full-vocab)",
+      "metric": "WikiText-2 PPL (teacher 7.9477)",
+      "value": 9.7158
+    }
+  ],
+  "sources": []
+}

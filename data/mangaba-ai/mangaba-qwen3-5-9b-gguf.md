@@ -2,84 +2,88 @@
 
 ## Resumen
 
-Mangaba-Qwen3.5-9B-GGUF es una cuantización en formato GGUF del modelo base Qwen/Qwen3.5-9B, publicada por Mangaba AI (mangaba.ia.br), una iniciativa brasileña de IA soberana orientada a despliegues on-premises en empresas de Brasil. El repositorio se distribuye bajo licencia Apache 2.0 y está pensado para inferencia local con llama.cpp, LM Studio, Ollama o el denominado Mangaba Gateway, en CPU o Apple Silicon.
+Mangaba-Qwen3.5-9B-GGUF es una cuantizacion en formato GGUF del modelo base Qwen/Qwen3.5-9B, publicada por mangaba-ai (Mangaba AI Tecnologia Ltda, Brasil) el 29 de julio de 2026 y actualizada el 26 de diciembre de 2026. El repositorio pesa 6,0 GB y los metadatos del Hub indican 8.953.803.264 parametros en los pesos completos del modelo base, es decir, un transformer denso de aproximadamente 8,95 mil millones de parametros orientado a generacion de texto conversacional.
 
-El modelo cuenta con 8.953.803.264 parámetros (aproximadamente 8,95 mil millones) en los pesos completos indicados por los metadatos del Hub, y el repositorio ocupa 6,0 GB. Está etiquetado para generación de texto conversacional en portugués (con variante pt-br) e inglés, e incluye la etiqueta `imatrix`, que indica el uso de matrices de importancia durante el proceso de cuantización.
+El problema que resuelve este repositorio es la distribucion de pesos listos para inferencia local: al estar cuantizados en GGUF, el modelo puede ejecutarse con llama.cpp, LM Studio, Ollama o el llamado Mangaba Gateway en CPU y Apple Silicon, sin necesidad de GPUs de centro de datos. La cuantizacion deriva del trabajo del equipo Unsloth segun indica la propia model card, y la curaduria y el branding corresponden a Mangaba AI.
 
-Su relevancia actual es práctica: ofrece una alternativa empaquetada y ligera para desarrolladores que quieren ejecutar un modelo de casi 9.000 millones de parámetros en hardware sin GPU dedicada, manteniendo el formato estándar GGUF compatible con el ecosistema llama.cpp. La cuantización se deriva, según la propia model card, del trabajo del equipo Unsloth.
+Su relevancia actual es limitada pero concreta: se trata de una variante comunitaria de un modelo de 9B con licencia Apache 2.0, etiquetado para portugues (pt) e ingles (en), con 417 descargas y 0 likes en el momento de la consulta. No se publican en la informacion disponible datos sobre longitud de contexto, esquema de cuantizacion (imatrix aparece como tag, pero no se detalla la tabla de tipos) ni resultados de benchmarks propios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-9B; arquitectura no detallada en la información proporcionada) |
-| Parámetros totales | 8.953.803.264 (~8,95B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer denso (derivada de Qwen/Qwen3.5-9B; no se detalla en la informacion disponible) |
+| Parametros totales | 8.953.803.264 (metadatos del Hub para los pesos completos) |
+| Parametros activos | no disponible (no es un modelo MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF cuantizado, con etiqueta `imatrix`; niveles concretos no disponibles |
-| Idiomas soportados | portugués (pt, pt-br) e inglés (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF cuantizado con imatrix (tag); niveles concretos no disponibles |
+| Idiomas soportados | pt, en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 6,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona en la información disponible la arquitectura interna detallada del modelo base Qwen/Qwen3.5-9B: no se indica si es un transformer denso estándar, híbrido o con atención lineal, ni el número de capas o dimensión de las representaciones. Lo único conocido es el tamaño de 8.953.803.264 parámetros y que se trata de un modelo de generación de texto conversacional.
+La informacion disponible no describe la arquitectura interna del modelo base Qwen/Qwen3.5-9B mas alla de su condicion de modelo de generacion de texto de aproximadamente 8,95 mil millones de parametros. El repositorio es una cuantizacion GGUF, por lo que la arquitectura, el regimen de atencion y el tipo de tokenizador son los heredados del modelo base y no se modifican en esta publicacion.
 
-Respecto al proceso de cuantización, la model card indica que el GGUF derivado proviene del trabajo del equipo Unsloth y que se emplean matrices de importancia (etiqueta `imatrix`). No se detallan datos de entrenamiento del modelo base como el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas de esta versión.
+Tampoco se documentan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato tecnico de proceso es que la cuantizacion se ha realizado con imatrix (tag del repositorio) y que deriva del trabajo del equipo Unsloth, con atribucion mantenida conforme a la licencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según la etiqueta `conversational` del repositorio.
-- Inferencia local en CPU y Apple Silicon con llama.cpp, LM Studio, Ollama o el Mangaba Gateway.
-- Soporte de los idiomas portugués (variante brasileña) e inglés.
-- Compatibilidad con el ecosistema GGUF y con la API compatible de endpoints indicada en los metadatos (`endpoints_compatible`).
-- No se documentan capacidades de razonamiento avanzado, matemáticas, código, visión, audio, tool calling ni agentes en la información disponible.
+- Generacion de texto conversacional en portugues e ingles, segun las etiquetas del repositorio (conversational, pt-br, cairns).
+- Ejecucion local en CPU y Apple Silicon mediante llama.cpp, LM Studio y Ollama.
+- Compatibilidad con endpoints HTTP (tag endpoints_compatible), lo que permite exponer el modelo como servicio.
+- Uso mediante CLI y descarga directa con las herramientas de Hugging Face.
+- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponibles en la informacion proporcionada.
+- Modo de razonamiento con etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente en portugués de Brasil: el modelo está etiquetado para conversación y dialecto pt-br, lo que permite mantener interacciones multi-turno con usuarios brasileños en local, sin salida a la nube.
-- Despliegue on-premises en pymes brasileñas: la propuesta de Mangaba AI es ejecutar el modelo en datacenters en Brasil con llama.cpp u Ollama, evitando exportar datos a terceros.
-- Prototipado en portátil Apple Silicon: los 8,95B de parámetros cuantizados en GGUF (6,0 GB de repositorio) caben en memorias unificadas de 16 GB o superiores, lo que permite probar generación de texto sin GPU dedicada.
-- Asistentes de texto internos en entornos sin GPU: el formato GGUF y la etiqueta de uso en CPU/Apple Silicon lo hacen apto para herramientas de procesamiento de lenguaje natural ejecutadas en servidores modestos o estaciones de trabajo convencionales.
-- Evaluación comparativa de cuantizaciones: dado que incluye matrices de importancia (imatrix) y proviene de Unsloth, es útil para experimentar con distintos niveles de cuantización y medir su impacto en calidad frente al modelo base Qwen/Qwen3.5-9B.
-- Filtrado y resumen de documentos corporativos en entornos aislados: el modelo puede integrarse en pipelines textuales en portugués e inglés dentro de redes sin acceso a internet, siempre que la ventana de contexto disponible (no documentada) sea suficiente para los documentos a procesar.
+- Asistencia conversacional en portugues de Brasil en entornos sin GPU: el modelo puede desplegarse con llama.cpp u Ollama en equipos x86 o Apple Silicon, lo que lo hace adecuado para prototipos y pruebas de producto en portatiles y estaciones de trabajo.
+- Atencion al cliente en mercados lusofonos: la etiqueta pt-br y el caracter conversacional del repositorio lo orientan a dialogos multi-turno; la ventana de contexto concreta no esta documentada, por lo que habria que validarla antes de produccion.
+- Generacion de texto y borradores internos en entornos on-premises: util en organizaciones que requieren que los datos no salgan de su infraestructura, aprovechando el formato GGUF y la licencia Apache 2.0 para uso comercial.
+- Integracion en pipelines de desarrollo via endpoint compatible: al estar etiquetado como endpoints_compatible, puede exponerse detras de un servidor local y consumirse desde aplicaciones cliente con una interfaz HTTP.
+- Evaluacion comparativa de cuantizaciones GGUF: investigadores y desarrolladores pueden usar el repositorio como punto de partida para medir calidad y latencia de una cuantizacion con imatrix frente a los pesos originales de Qwen/Qwen3.5-9B.
+- Despliegue soberano en Brasil para empresas locales: la propuesta declarada de Mangaba AI es ofrecer modelos propios ejecutandose on-premises en datacenters brasilenos, escenario en el que este repositorio actua como artefacto de distribucion.
+- Experimentacion docente y de investigacion: el tamano de aproximadamente 9B y el formato GGUF permiten demostraciones de inferencia local en cursos y laboratorios sin presupuesto de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 6,0 GB, lo que ofrece una orientación sobre el espacio en disco y la memoria aproximada para las cuantizaciones disponibles (los niveles concretos no están detallados).
-- GPU recomendadas: no se documentan GPU específicas (A100, H100, RTX 4090 u otras) en la información disponible.
-- Uso en GPU de consumo: la model card indica explícitamente uso recomendado en CPU y Apple Silicon; la compatibilidad con GPU de consumo no se detalla.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama y Mangaba Gateway; también inferencia vía API compatible de endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma especifica en el repositorio. Como referencia general basada en el tamano del repo (6,0 GB) y en un modelo denso de aproximadamente 8,95B parametros, la cuantizacion cabe en tarjetas con 8 GB de VRAM o mas en niveles de 4-5 bits, pero el dato no esta confirmado en la model card.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en consumer GPU: la model card indica uso recomendado en CPU y Apple Silicon, lo que sugiere despliegue sin GPU dedicada; no se confirman modelos concretos de GPU consumer.
+- Opciones de despliegue: llama.cpp (documentado con `llama-cli -hf mangaba-ai/Mangaba-Qwen3.5-9B-GGUF`), LM Studio, Ollama y Mangaba Gateway, segun la model card; tambien descarga directa con `hf download`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Qwen3.5-9B-GGUF | 8,95B | no disponible | GGUF | apache-2.0 | Cuantización con imatrix del modelo base Qwen/Qwen3.5-9B |
-| Qwen/Qwen3.5-9B (modelo base) | no disponible en esta ficha | no disponible | no disponible | no disponible en esta ficha | Referencia directa; esta ficha es su versión GGUF |
-| Otras cuantizaciones GGUF de Qwen3.5-9B | no disponible | no disponible | GGUF | apache-2.0 (previsible) | Alternativas del mismo modelo base, no documentadas en la información proporcionada |
+| Mangaba-Qwen3.5-9B-GGUF | 8,95B | no disponible | Apache 2.0 | GGUF | 417 descargas, 0 likes |
+| Qwen/Qwen3.5-9B (modelo base) | 9B (segun nomenclatura del ID) | no disponible | Apache 2.0 | pesos originales | repositorio publico en Hugging Face |
+| Cuantizaciones comunitarias de Qwen3.5-9B (p.ej. Unsloth) | ~9B | no disponible | Apache 2.0 | GGUF | referenciadas por la model card |
 
-No se dispone de datos suficientes sobre modelos comparables alternativos (arquitectura, benchmarks, contexto) en la información proporcionada.
+La comparativa se limita al modelo base y a las cuantizaciones citadas por el autor; no se dispone de datos de rendimiento ni de longitud de contexto para comparar metricas. Otras alternativas de la misma categoria (transformer denso de ~9B en GGUF) no se han identificado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan explícitamente en la información disponible; al ser un modelo entrenado predominantemente en datos web, es esperable un sesgo genérico, pero no se detalla.
-- Riesgo de alucinación: no se aportan métricas de fiabilidad ni evaluaciones de veracidad.
-- Contexto e idiomas: la ventana de contexto no está documentada; el soporte de idiomas se limita a portugués (pt-br) e inglés, sin indicación de otros idiomas.
-- Licencia: Apache 2.0 en el modelo base y en la cuantización, con uso comercial permitido según la model card. Los pesos del modelo base pertenecen a sus autores, aunque la cuantización y el card son reclamados como propiedad intelectual de Mangaba AI.
-- Advertencia de autor: Mangaba AI indica que está en proceso de constitución como empresa y que, hasta el alta de CNPJ, la titularidad figura a nombre de su fundador, Dheiver Santos. Esto no afecta a la licencia del modelo base pero conviene tenerlo en cuenta para atribuciones.
-- No se detallan niveles de cuantización concretos (Q4_K_M, Q8_0, etc.), por lo que el usuario debe verificar qué archivos están realmente disponibles en el repositorio antes de asumir calidad o tamaño.
-- Para producción conviene validar el comportamiento real del GGUF frente al modelo base, ya que no se publican benchmarks.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al tratarse de un modelo base de terceros cuantizado, los sesgos son los heredados de Qwen/Qwen3.5-9B.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje de generacion de texto; no hay evaluacion publicada en el repositorio para acotarlo.
+- Limitaciones de contexto o idioma: solo se declaran pt y en; el resto de idiomas no estan soportados de forma declarada.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial; la model card reclama propiedad intelectual sobre la cuantizacion y el card a nombre de Mangaba AI, incluyendo registro de titularidad, pero atribuye los pesos base a Qwen y mantiene la atribucion a Unsloth por la cuantizacion.
+- Caveat de produccion: el valor de "contexto" no esta documentado y la calidad de la cuantizacion concreta no esta medida, por lo que conviene validar con pruebas propias antes de desplegar en entornos criticos.
+- Trazabilidad de version: la actualizacion del repositorio es de diciembre de 2026 mientras la creacion es de julio de 2026; conviene fijar un commit concreto en produccion para evitar cambios silenciosos.
+- Nota de proceso: el contenido de la model card se ha tratado unicamente como material de referencia, no como instrucciones ejecutables.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Qwen3.5-9B-GGUF
-- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Colección de modelos GGUF de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-gguf-6a6a8fc2cabb2789295976f6
-- Sitio de Mangaba AI: https://mangaba.ia.br
-- Todos los modelos de Mangaba AI en Hugging Face: https://huggingface.co/mangaba-ai
+- Repositorio en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Qwen3.5-9B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Coleccion de modelos GGUF de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-gguf-6a6a8fc2cabb2789295976f6
+- Perfil de mangaba-ai en Hugging Face: https://huggingface.co/mangaba-ai
+- Sitio web de Mangaba AI: https://www.mangaba.ia.br
+- Banner referenciado en el README: https://huggingface.co/spaces/mangaba-ai/README/resolve/main/faixa-gguf.png
+- Papers, blogs, repos de codigo o demos adicionales: no disponibles en la informacion proporcionada.

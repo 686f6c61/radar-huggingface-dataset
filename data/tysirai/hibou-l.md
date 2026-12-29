@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Hibou-L es un codificador de visión (vision transformer) de la familia Hibou, desarrollada por HistAI y publicada en el paper de Nechaev et al. (arXiv:2406.05074), especializado en la generación de embeddings de parches de imagen de patología (histopatología, tinciones H&E). La entrada es una imagen de parche de 224 x 224 píxeles y la salida es un vector de 1024 características por parche (el `pooler_output` del modelo original `histai/hibou-L`).
+Hibou-L es un codificador de visión Transformer de tipo ViT-L/14 diseñado para patología computacional, concretamente para extraer características ("features") de parches de histopatología teñidos con hematoxilina y eosina (H&E). El modelo original lo desarrolla HistAI (Nechaev et al., arXiv:2406.05074) y esta ficha corresponde a la publicación `tysirai/Hibou-L`, un grafo alojado de TysirAI que no replica los pesos, sino que los carga desde el repositorio original `histai/hibou-L` en un commit fijado y verifica su SHA-256.
 
-El modelo que nos ocupa, `tysirai/Hibou-L`, es una versión alojada (hosted) y empaquetada por TysirAI que expone el codificador original a través de la librería `tysirai`. No redistribuye los pesos: el grafo carga `model.safetensors` directamente desde el repositorio `histai/hibou-L` en un commit fijo (`31a3b9fe`) y verifica su SHA-256. Es relevante ahora porque facilita usar un codificador de patología fundacional dentro de un flujo reproducible, con licencia Apache-2.0 tanto en código como en pesos, aunque el repositorio original de pesos está restringido (gated).
+La relevancia de este modelo radica en su uso como extractor de representaciones para tareas downstream de patología (clasificación de tejidos, detección de tumores, segmentación con cabezales de probing lineal), donde las características del token de clase tras la última normalización (1024 valores, equivalentes al `pooler_output` de `histai/hibou-L`) sirven de entrada a clasificadores ligeros. La arquitectura es un ViT-L/14 con 4 tokens de registro ("register tokens") y activaciones SwiGLU, implementada con `Dinov2WithRegistersModel` de `transformers` sin recurrir al código remoto del repositorio original.
 
-La arquitectura subyacente es un ViT-L/14 con 4 tokens de registro (*register tokens*) y SwiGLU, implementada en `transformers` como `Dinov2WithRegistersModel`. El modelo está pensado para investigación y no para diagnóstico clínico.
+La entrada esperada son parches H&E redimensionados con interpolación bicúbica y recorte central a 224x224 píxeles, normalizados con las estadísticas del `preprocessor_config.json` del modelo original. El modelo se distribuye con licencia Apache-2.0 para código y pesos, aunque los datos de entrenamiento no se han divulgado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-L/14 con 4 register tokens y SwiGLU (Dinov2WithRegistersModel) |
-| Parámetros totales | no disponible (familia ViT-L; cifra exacta no publicada en la información) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de imagen de parche 224 x 224 píxeles, salida de 1024 características |
-| Tipos de cuantización | no disponible (pesos en float32, ejecución con autocast float16) |
-| Idiomas soportados | no aplica (modelo de visión); idiomas no disponibles |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento no declarados |
-| Formato de pesos | safetensors (cargados desde `histai/hibou-L`) |
+| Arquitectura | ViT-L/14 con 4 register tokens y SwiGLU (implementado con `Dinov2WithRegistersModel` de `transformers`) |
+| Parametros totales | no disponible (repo de 0.0 GB; los pesos se cargan externamente) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplicable (modelo de visión; entrada 224x224) |
+| Tipos de cuantizacion | no disponible (pesos en float32, con autocast a float16 en GPU) |
+| Idiomas soportados | no disponible (entrada de imagen, sin salida textual) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: undisclosed |
+| Formato de pesos | safetensors (cargados desde `histai/hibou-L`, commit `31a3b9fe`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un ViT-L/14 con 4 tokens de registro y capas MLP con activación SwiGLU, construido sobre `Dinov2WithRegistersModel` de `transformers`. La integración de TysirAI no usa el código remoto del repositorio original; reimplementa el forward pass (basado en `modeling_dinov2.py` de `histai/hibou-L`, cuyo código remoto requiere `transformers < 5`) y emplea el procesador de imágenes del propio modelo. La salida `features` corresponde al token de clase tras el último layer norm, con 1024 valores, equivalente al `pooler_output`.
+El modelo es un Vision Transformer de escala L con parche de 14 píxeles (ViT-L/14), equipado con 4 register tokens que absorben artefactos de atención y mejoran la calidad de las representaciones internas, y con capas SwiGLU en lugar de MLP estándar. La implementación alojada en TysirAI usa la clase `Dinov2WithRegistersModel` de `transformers`, evitando el código remoto del repositorio `histai/hibou`, que a su vez requiere `transformers < 5`. La salida `features` corresponde al token de clase tras la última layer norm, con dimensionalidad 1024, equivalente al `pooler_output` del modelo original.
 
-Preprocesado: parches H&E redimensionados con interpolación bicúbica y recorte central (*center crop*) a 224 x 224, normalizados con la media y desviación estándar de `preprocessor_config.json`. La ejecución se hace bajo `torch.autocast` en float16 manteniendo los pesos en float32, siguiendo la recomendación del README de H-optimus-0.
-
-Datos de entrenamiento: no declarados (*undisclosed*). No hay información disponible sobre número de tokens, composición del dataset ni si se usó RLHF/DPO (en un codificador de visión estos no aplican de forma habitual). No se documentan innovaciones técnicas adicionales aparte del uso de register tokens y SwiGLU propios del backbone.
+Los detalles de entrenamiento no se han publicado en la información disponible (training_data: undisclosed). El paper de referencia (`arXiv:2406.05074`) describe la familia Hibou como un conjunto de ViTs fundacionales para patología, pero el número exacto de tokens de entrenamiento, la composición del dataset y el uso de RLHF/DPO no están disponibles en la ficha. TysirAI verifica la implementación mediante un conjunto de fidelidad de 8 parches sintéticos de 224x224: las características coinciden con el modelo original dentro de 5.2e-06 en float32 y 7.3e-03 en float16, con una tolerancia de 0.05 para los productos en float16 en otros dispositivos.
 
 ## Capacidades
 
-- Extracción de características (embeddings) de 1024 dimensiones por parche de imagen histopatológica H&E.
-- Codificación de imágenes como entrada única (`images`, tipo `image`) con salida tensorial `Tensor(B, F)`.
-- Integración directa con un clasificador aguas abajo mediante una sonda lineal (*linear probe*, receta `probe/1`).
-- Ejecución en GPU con precisión mixta (autocast float16) y en CPU en float32.
-- Soporte de tool calling / function calling: no disponible (no aplica; no es un modelo generativo).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no aplica.
-- Modo thinking, visión generativa, audio: no disponible; el modelo solo produce embeddings.
+- Extracción de características de parches de histopatología H&E: entrada de imagen (B, 3, H, W), salida de tensor (B, F) con F=1024.
+- Compatible con probing lineal mediante la receta `probe/1`, que añade un clasificador sobre las features del token de clase.
+- No es un modelo generativo: no produce texto, diagnóstico ni etiquetas por sí mismo.
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No tiene capacidades multilingües (entrada y salida no textuales).
+- Ejecución con autocast en float16 en GPU (los pesos permanecen en float32), replicando la recomendación del README de H-optimus-0.
 
 ## Casos de uso
 
-- Clasificación de subtipos tumorales: usar los embeddings de 1024 dimensiones como entrada de una sonda lineal o de una regresión logística entrenada sobre un dataset anotado de parches H&E, aprovechando que el codificador ya está preentrenado en patología.
-- Búsqueda por similitud de tejido: indexar los vectores de parches en una base vectorial para recuperar parches morfológicamente similares dentro de un archivo de casos.
-- Agrupamiento no supervisado de parches: aplicar clustering (k-means, UMAP) sobre los embeddings para descubrir patrones morfológicos sin etiquetas.
-- Detección de regiones de interés: segmentar una diapositiva completa en parches, codificarlos y entrenar un detector de regiones (tumor, necrosis, inflamación) a partir de los vectores.
-- Preetiquetado y anotación asistida: generar representaciones para preagrupar parches y reducir el trabajo manual de anotadores patólogos.
-- Estudios de biomarcadores: entrenar clasificadores sobre los embeddings para correlacionar morfología con biomarcadores moleculares en cohortes de investigación, siempre con fines no diagnósticos.
-- Integración en pipelines de investigación reproducibles: cargar el modelo con `tysirai.load("hf://tysirai/Hibou-L@v1")`, fijar el commit `31a3b9fe` y verificar el SHA-256 para garantizar reproducibilidad de los experimentos.
+- Clasificación de tejido en biopsias: las features de 1024 dimensiones sirven de entrada a un clasificador lineal o MLP entrenado con pocas muestras etiquetadas, aprovechando la representación preentrenada en patología.
+- Detección de regiones tumorales en patches: usar las features como base para un detector o clasificador binario tumor/tejido sano en pipelines de análisis de imágenes completas.
+- Búsqueda por similitud de patches: indexar embeddings de miles de parches y recuperar los más parecidos para revisión de casos análogos en un repositorio de patología.
+- Agrupamiento no supervisado de morfologías: clusterizar embeddings para descubrir patrones histológicos sin etiquetas y priorizar la revisión manual de grupos raros.
+- Control de calidad de datasets de patología: detectar parches atípicos (artefactos, tejido necrótico, mala tinción) por distancia de sus embeddings al centroide del dataset.
+- Preetiquetado para anotación asistida: generar predicciones preliminares con un probe lineal entrenado sobre las features y reducir el coste de etiquetado manual en nuevas cohortes.
+- Integración en pipelines de investigación reproducible: el grafo verifica el SHA-256 de los pesos y fija el commit de origen, lo que permite trazabilidad en estudios multicéntricos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+TysirAI solo reporta métricas de fidelidad respecto al modelo original: coincidencia numérica de 5.2e-06 en float32 y 7.3e-03 en float16 sobre 8 parches sintéticos de 224x224, con tolerancia 0.05 en float16 sobre otros dispositivos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un ViT-L (familia de cientos de millones de parámetros) en float32 los pesos ocupan varios GB, y con autocast float16 el consumo de activaciones se reduce. La cifra exacta no está en la información proporcionada.
-- GPU recomendadas: no especificadas en la información; el modelo está pensado para GPU. No se listan modelos concretos (A100, H100, RTX 4090, etc.).
-- ¿Cabe en GPU de consumo? No disponible.
-- Despliegue: librería `tysirai` (carga `hf://tysirai/Hibou-L@v1`) y `transformers` con `Dinov2WithRegistersModel`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un codificador de visión de este tipo).
-- En CPU: ejecutar en float32; el autocast float16 en CPU fue unas diez veces más lento que float32 y los kernels de precisión reducida de torch han provocado instrucciones ilegales en algunas CPU (issue #403).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; al tratarse de un ViT-L (fuera del repo, cargado externamente), el consumo típico en float32 ronda el orden de unos 2-3 GB de pesos, pero no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible en la ficha; el modelo está pensado para GPU con autocast en float16.
+- Cabe en consumer GPU: previsiblemente sí (ViT-L con pesos en float32 + autocast), pero no se especifica modelo concreto de GPU.
+- Opciones de despliegue: `tysirai.load("hf://tysirai/Hibou-L@v1")` con entrada `images` y salida `features`; alternativamente, cargar `histai/hibou-L` en el commit `31a3b9fe` mediante `transformers` (`Dinov2WithRegistersModel`).
+- Latencia y throughput: no disponibles. Se indica que en CPU, el autocast a float16 fue aproximadamente diez veces más lento que float32 (timm ViT-B/16, torch 2.15), y que los kernels de precisión reducida en CPU han provocado illegal instruction en algunas CPUs (#403); en CPU debe fijarse `dtype` a float32.
+- El repositorio original `histai/hibou-L` está restringido (gated): requiere aceptar sus términos en el Hub y configurar un token de Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Salida | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| tysirai/Hibou-L (este) | ViT-L/14 + registers + SwiGLU | 1024 características | Apache-2.0 (código y pesos) | Hub de HF (wrapper), pesos en repo gated | Carga pesos desde `histai/hibou-L` |
-| histai/hibou-L (original) | ViT-L/14 + registers + SwiGLU | `pooler_output` 1024 | Apache-2.0 (pesos) | Repositorio gated en HF | Requiere aceptar términos y token HF; código remoto necesita `transformers < 5` |
-| Otras variantes de la familia Hibou (p. ej. Hibou-B) | ViT de menor tamaño | no disponible | no disponible | no disponible | Mencionadas en el paper; datos concretos no disponibles en la información |
+No se han proporcionado datos comparativos en información disponible; se indican únicamente referencias citadas en la ficha.
 
-No se dispone de datos de benchmarks comparativos entre estas alternativas en la información proporcionada.
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tysirai/Hibou-L | no disponible (carga ViT-L de `histai/hibou-L`) | imagen 224x224 | Apache-2.0 | Hosted en TysirAI; pesos externos en `histai/hibou-L` (gated) |
+| histai/hibou-L | no disponible | imagen 224x224 | Apache-2.0 | Hugging Face, gated |
+| H-optimus-0 (mencionado en la ficha) | no disponible | no disponible | no disponible | Mencionado solo como referencia de buenas prácticas (autocast en float16) |
+| timm ViT-B/16 (mencionado en pruebas de CPU) | no disponible | no disponible | no disponible | Usado solo como referencia de benchmark interno de velocidad en CPU |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación; no está indicado para diagnóstico clínico.
-- Los datos de entrenamiento no se declaran (*undisclosed*), por lo que no se puede auditar su composición ni el sesgo demográfico o de dominio de la cohorte.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los embeddings pueden no representar bien morfologías fuera de la distribución de entrenamiento; cualquier clasificador aguas abajo debe validarse.
-- El repositorio de pesos original (`histai/hibou-L`) está restringido: es necesario aceptar sus términos y configurar un token de Hugging Face.
-- Los pesos se cargan en float32; en float16 hay que usar autocast. En CPU hay que evitar el autocast float16 por lentitud y por posibles fallos de instrucción.
-- La entrada debe respetar exactamente el preprocesado (redimensionado bicúbico + center crop a 224 y normalización con `preprocessor_config.json`); desviarse puede degradar la calidad de los embeddings.
-- Fidelidad: frente al original, las features coinciden en 5.2e-06 en float32 y 7.3e-03 en float16 sobre un conjunto sintético de 8 parches; en otros dispositivos en float16 se usa una tolerancia de 0.05 (atol) para `features`.
-- Licencia Apache-2.0 en código y pesos; la licencia de los datos de entrenamiento no está declarada, lo que puede afectar a usos comerciales derivados.
-- No se documentan idiomas ni capacidades multilingües (no aplica al ser un codificador de imagen).
+- Uso solo para investigación; no está destinado a diagnóstico clínico. El propio ejemplo de la ficha advierte: "the output is not a diagnosis".
+- Los datos de entrenamiento no se han divulgado (`training_data: undisclosed`), lo que impide auditar sesgos, composición demográfica o cobertura de tipos de tejido.
+- Riesgo de alucinación no aplica en sentido estricto (no es generativo), pero un probe entrenado sobre estas features puede propagar sesgos del dataset de entrenamiento del encoder.
+- El modelo está especializado en parches H&E; no se ha documentado comportamiento en otras tinciones (IHC, tinción especial) ni en otras modalidades.
+- La ficha no proporciona número de parámetros ni idiomas; cualquier despliegue en producción debe asumir esas carencias.
+- Dependencias y compatibilidad: el código original de `histai/hibou-L` requiere `transformers < 5`; TysirAI evita el código remoto usando `Dinov2WithRegistersModel`, pero el acceso a los pesos requiere token y aceptación de términos en el Hub.
+- Ejecución en CPU: el autocast a float16 puede ser hasta diez veces más lento que float32 y existen reportes de fallos (`illegal instruction`) en algunas CPUs; en CPU, fijar `dtype` a float32.
+- La fidelidad solo se ha validado con 8 parches sintéticos y tolerancias amplias (0.05 en float16); no hay validación pública sobre datasets reales de patología.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/Hibou-L
-- Pesos originales: https://huggingface.co/histai/hibou-L (commit `31a3b9fee16554c8552cb643d311733bce8faf7c`)
-- Paper: https://arxiv.org/abs/2406.05074 (Nechaev et al., Hibou: A Family of Foundational Vision Transformers for Pathology)
+- Ficha en Hugging Face: https://huggingface.co/tysirai/Hibou-L
+- Pesos originales: https://huggingface.co/histai/hibou-L
+- Paper de referencia: https://arxiv.org/abs/2406.05074
 - Código original: https://github.com/HistAI/hibou
+- Ejemplo de entrada y licencia: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/histo/colon.png

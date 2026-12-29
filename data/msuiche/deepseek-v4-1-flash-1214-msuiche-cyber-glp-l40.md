@@ -1,91 +1,76 @@
 # msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 es una version modificada del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario `msuiche` en Hugging Face. La variante aplica tecnicas de edicion de pesos como control vectors, abliteracion de rechazos (refusal-ablation) y steering de activaciones, orientadas a un perfil de uso ofensivo/ciber y a reducir los mecanismos de negativa del modelo original. El repositorio se distribuye en formato GGUF, con etiqueta de licencia MIT y acceso restringido (gated) en el Hub.
 
-DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 es una derivación comunitaria del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario msuiche en Hugging Face. Se trata de una variante cuantizada en formato GGUF y modificada mediante técnicas de ablation de rechazo (refusal-ablation), control vectors y activation steering, orientada a un perfil de uso "cyber" y sin censura. El modelo conserva la arquitectura y el conocimiento del modelo original, pero altera su comportamiento en cuanto a negativas de seguridad.
+El modelo tiene un total de 153,6 mil millones de parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos de gran escala aptos para despliegue cuantizado en GPUs de gama alta. La ficha del repositorio no aporta informacion sobre arquitectura interna, longitud de contexto, dataset de entrenamiento ni resultados de evaluacion, por lo que los apartados correspondientes se marcan como no disponibles.
 
-La relevancia de esta ficha radica en que documenta una práctica creciente en la comunidad open source: la publicación de modelos derivados que eliminan o atenúan los mecanismos de rechazo del modelo base mediante ingeniería de representaciones. El repositorio declara licencia MIT, está etiquetado como "gated" (acceso restringido con aceptación de condiciones) y acumula 1004 descargas y 13 likes en el momento de la consulta.
-
-Los metadatos del Hub indican 153.600 parámetros de pesos completos, un dato que debe interpretarse con cautela dado que el tamaño del repositorio figura como 0.0 GB y el formato declarado es GGUF. No se dispone de información detallada sobre la arquitectura interna, el contexto o los datos de entrenamiento en la información proporcionada.
+La relevancia de esta publicacion esta en que ilustra la practica de derivar checkpoints "uncensored" o de dominio especifico mediante vector steering sobre modelos frontier, y en las implicaciones de seguridad y licencia que conlleva redistribuir variantes abliteradas de un modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1214) |
-| Parametros totales | 153.600 (según metadatos del Hub; interpretación no confirmada) |
+| Arquitectura | no disponible |
+| Parametros totales | 153,6 mil millones (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantización específica no indicada) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | GGUF (variantes especificas no disponibles) |
+| Idiomas soportados | en |
 | Licencia | MIT |
 | Formato de pesos | GGUF |
 | Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Modificaciones | refusal-ablation, control-vector, activation-steering, representation-engineering, abliterated, uncensored |
-| Descargas / likes | 1004 / 13 |
-| Fecha de creación | 2026-12-15 |
-| Última actualización | 2026-12-26 |
+| Tecnicas de edicion    | weightless, control-vector, abliterated, uncensored, refusal-ablation, activation-steering, representation-engineering |
+| Acceso | restringido (gated) en Hugging Face |
+| Tamano del repositorio | 0,0 GB (sin blob de pesos publico listado) |
+| Descargas / likes | 1.096 / 16 |
 
 ## Arquitectura y entrenamiento
+No se ha publicado informacion sobre la arquitectura interna (tipo de transformer, atencion, uso de MoE, etc.) en los metadatos disponibles. El modelo se presenta como una derivacion de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, del que no se detalla el proceso de entrenamiento original.
 
-No se ha proporcionado información sobre la arquitectura interna del modelo base ni de esta derivación. Los tags indican que el modelo emplea técnicas de control-vector, activation steering y representation engineering, lo que implica que se han aplicado intervenciones sobre las activaciones internas del modelo para modular su comportamiento, en particular para reducir los rechazos (refusal-ablation) y producir una variante "abliterated" y "uncensored".
-
-No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detalla el proceso de cuantización a GGUF ni los parámetros concretos de las intervenciones de steering. El tag "weightless" sugiere que el repositorio podría no contener los pesos completos en el momento de la consulta, lo que es coherente con el tamaño de 0.0 GB reportado por el Hub.
+La derivacion de `msuiche` se apoya en tecnicas de representacion y steering: control vectors, activation steering y refusal-ablation. Estas tecnicas operan sobre las activaciones internas del modelo para modular comportamientos concretos (por ejemplo, reducir la tasa de rechazos o sesgar hacia tareas de ciberseguridad/ofensivas). No se especifican detalles como la capa o capas intervenidas, la magnitud de la edicion, ni si hubo fine-tuning adicional. Tampoco se indica si se aplico RLHF o supervision posterior sobre la variante editada.
 
 ## Capacidades
-
-- Generación de texto en inglés, heredada del modelo base DeepSeek-V4.1-Flash-1214.
-- Comportamiento "uncensored" y "abliterated": se han atenuado los mecanismos de rechazo del modelo original mediante refusal-ablation y activation steering.
-- Soporte de control vectors y representation engineering, lo que permite modular el comportamiento del modelo en tiempo de inferencia.
-- Compatibilidad declarada con vLLM (tag "vllm"), aunque el formato GGUF es más habitual en llama.cpp y Ollama.
-- Capacidades de razonamiento, código, matemáticas, tool calling o agentes: no disponibles en la información proporcionada; deben asumirse las del modelo base, pero no se confirman.
-- Capacidades multilingües: limitadas al inglés según el tag de idioma.
+- Generacion de texto en ingles, con comportamientos modificados respecto al modelo base hacia un perfil ciber/ofensivo.
+- Ajuste de comportamiento mediante control vectors y steering de activaciones (segun las etiquetas del repositorio).
+- Reduccion de mecanismos de rechazo (refusal-ablation), orientado a un uso menos restrictivo.
+- Compatibilidad anunciada con vLLM (tag `vllm`) para despliegue en produccion.
+- Idiomas: solo ingles declarado; otras lenguas no disponibles.
+- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
+- Tool calling, agentes y multi-step reasoning: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Investigación en seguridad de IA y red teaming: el modelo permite estudiar cómo se comportan las técnicas de refusal-ablation y activation steering, comparando respuestas con el modelo base para evaluar la robustez de los mecanismos de seguridad.
-- Evaluación de representación interna: gracias a los control vectors, se puede usar para experimentos de interpretabilidad y steering de activaciones en entornos de investigación.
-- Generación de contenido en dominios sensibles con fines de auditoría: en entornos controlados de pruebas de penetración o análisis de vulnerabilidades, el modelo puede generar texto técnico sin las negativas del modelo base, siempre que se cumplan las condiciones de acceso y uso.
-- Despliegue local con llama.cpp u Ollama: al estar en formato GGUF, puede ejecutarse en estaciones de trabajo con GPU de consumo para experimentación offline.
-- Benchmarking de cuantizaciones: sirve como caso de estudio para medir el impacto de la cuantización GGUF y del steering en la calidad de las respuestas.
-- Docencia y formación en alineación: útil para ilustrar cómo las intervenciones sobre activaciones modifican el comportamiento de un LLM, comparando antes y después de la ablación.
-- Integración en pipelines de inferencia con vLLM: el tag "vllm" sugiere compatibilidad, aunque el formato GGUF requeriría conversión o un backend específico.
+- Evaluacion de seguridad de modelos: analizar el efecto de la abliteracion y los control vectors sobre la tasa de rechazos, util para investigacion en alineacion y red-teaming.
+- Desarrollo de herramientas de ciberseguridad defensiva en entornos controlados: el perfil "cyber" del checkpoint puede servir como generador de payloads de prueba o analisis de vulnerabilidades dentro de un laboratorio aislado.
+- Investigacion en representacion interna: los checkpoints con steering de activaciones permiten estudiar como se codifican conceptos de seguridad o dominio en las activaciones de un modelo de 153,6 B de parametros.
+- Benchmark de despliegue en vLLM con pesos cuantizados GGUF: permite medir latencias y throughput de un modelo de gran escala bajo cuantizacion en GPUs de grado servidor.
+- Comparacion de comportamiento modelo base vs. variante editada: estudio aislado de deriva de capacidades (regresiones en idioma, codigo o instruction following).
+- Prototipado de asistentes de dominio ciber con umbral de rechazo ajustable, siempre sujeto a revision legal y de licencia del modelo base.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. Depende del tamaño real de los pesos, que no se especifica (el repo figura con 0.0 GB y los metadatos de parámetros son ambiguos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato GGUF sugiere que podría ejecutarse en GPUs de consumo si el tamaño real de los pesos lo permite, pero no hay datos para confirmarlo.
-- Opciones de despliegue: llama.cpp y Ollama son los backends habituales para GGUF; el tag "vllm" indica compatibilidad declarada con vLLM, aunque el formato GGUF no es el nativo de vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. Con 153,6 B de parametros en GGUF, las cuantizaciones de 4-8 bits implicarian del orden de 80-160 GB, lo que descarta GPUs consumer.
+- GPUs recomendadas: no disponible; por tamano, se requeriri­an nodos con multiples A100/H100 o GPUs de memoria agregada equivalente.
+- GPUs consumer: no cabe en una sola RTX 4090 (24 GB) ni en configuraciones consumer tipicas.
+- Opciones de despliegue: vLLM (tag `vllm`), llama.cpp u Ollama por formato GGUF. No se aportan configuraciones validadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 | 153.600 (metadatos) | no disponible | MIT | GGUF | Derivación uncensored con steering |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | no disponible | Modelo original con mecanismos de rechazo intactos |
-| Otras variantes abliterated de la comunidad | no disponible | no disponible | variable | GGUF | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40 | 153,6 B (metadatos) | no disponible | MIT | gated en HF |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible |
+| Otros modelos abliterados de gran escala | no disponible | no disponible | diversa | parcial |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+No se dispone de datos de rendimiento comparativo entre la variante editada y el modelo base, ni de alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- La eliminación de los mecanismos de rechazo (refusal-ablation) puede aumentar el riesgo de generar contenido dañino, ilegal o peligroso; no es adecuado para despliegues en producción sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones; al ser una derivación con intervenciones sobre activaciones, la calidad factual puede degradarse respecto al modelo base.
-- Idiomas: solo inglés según los tags; no se garantiza soporte multilingüe.
-- Licencia MIT declarada, pero el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face; conviene revisar los términos del modelo base antes de cualquier uso comercial.
-- El tamaño del repositorio (0.0 GB) y el tag "weightless" sugieren que los pesos podrían no estar disponibles o estar alojados de forma externa; verificar antes de intentar la descarga.
-- Los metadatos de parámetros (153.600) son ambiguos y no permiten estimar requisitos de hardware con fiabilidad.
-- El modelo base es de diciembre de 2026 y no se dispone de documentación técnica pública en la información proporcionada.
-- Uso responsable: cualquier aplicación debe cumplir la legislación aplicable y las condiciones de acceso del repositorio.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Sesgos: la edicion mediante abliteracion y control vectors puede sesgar el comportamiento hacia respuestas menos alineadas o hacia el dominio ciber/ofensivo.
+- Riesgo de alucinacion: no medido en la informacion disponible; la edicion de activaciones puede degradar la fidelidad de las respuestas.
+- Idioma: solo ingles declarado; no hay garantias en castellano u otras lenguas.
+- Licencia: el repositorio figura con MIT, pero el acceso es restringido (gated) y el modelo base tiene sus propias condiciones, que deben respetarse.
+- El tamano del repositorio se lista como 0,0 GB y el acceso requiere aceptacion de condiciones; revisar los planes del repositorio antes de asumir que los pesos GGUF estan disponibles publicamente.
+- Uso comercial: revisar las condiciones del modelo base y cualquier restriccion adicional de la variante antes de produccion.

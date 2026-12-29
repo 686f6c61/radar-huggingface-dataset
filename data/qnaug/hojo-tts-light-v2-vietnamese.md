@@ -1,116 +1,89 @@
 # qnaug/Hojo-TTS-Light-V2-Vietnamese
 
 ## Resumen
-Hojo-TTS-Light-V2-Vietnamese es un ajuste fino de HojoAI/Hojo-TTS-Light-V2, un modelo de síntesis de voz (TTS) small de 24 kHz con clonación de voz zero-shot sin transcripción del audio de referencia. Lo publica el usuario qnaug (no vinculado oficialmente al autor del modelo base) bajo licencia Apache-2.0, y amplía el soporte idiomático del modelo base (inglés y chino) añadiendo vietnamita, vietnamita con palabras inglesas (code-switching) e inglés.
+Hojo-TTS-Light-V2-Vietnamese es un ajuste fino en vietnamita de HojoAI/Hojo-TTS-Light-V2, un modelo de sintesis de voz (text-to-speech) pequeno con clonacion de voz zero-shot a 24 kHz. Lo publica el usuario qnaug sobre el modelo base de HojoAI, que solo cubria ingles y chino; este fine-tune anade lectura de vietnamita, vietnamita con palabras en ingles (code-switching) e ingles. La clonacion se hace copiando la voz de unos pocos segundos de audio de referencia sin necesitar su transcripcion.
 
-El modelo clona una voz a partir de los primeros 8 segundos de una grabación de referencia, sin necesitar su transcripción, y normaliza números, fechas y unidades a palabras en vietnamita. Usa un cabezal de difusión destilada con flow matching (4 pasos por defecto, 2 en modo rápido) y una estrategia de múltiples lecturas por frase (3 por defecto, hasta 9 en frases cortas o con extranjeros) seleccionadas con un reconocedor de voz de 33 M de parámetros.
+El modelo emplea una arquitectura de flow matching con una cabeza de difusion destilada de pocos pasos (por defecto 4, con opcion de 2), y una variante "Tiny" de 98 MB publicada aparte. El repositorio ocupa 1,0 GB e incluye tanto los pesos en safetensors como dos motores de inferencia (`hojo_vi` y `hojo_rt`) y un reconocedor auxiliar de 33M parametros para filtrar lecturas fallidas.
 
-Su relevancia actual radica en el hueco de TTS vietnamita open source de calidad con code-switching vi-en, en un tamaño de repo de 1,0 GB que permite inferencia en una sola GPU consumidora y con resultados reportados por el autor de 1,15 % de WER medio y 76,50 de SIM en 249 frases del conjunto del Open TTS Leaderboard.
+Es relevante porque ofrece TTS vietnamita con clonacion de voz de calidad competitiva (WER medio de 1,15% sobre 249 frases del conjunto de evaluacion del Open TTS Leaderboard) con requisitos de hardware muy bajos: funciona en GPUs consumer y hasta en CPU mediante `hojo_rt`.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS zero-shot con flow matching y cabezal de difusión destilada (detalle de backbone no disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en tokens; referencia de audio limitada a los primeros 8 segundos |
-| Tipos de cuantización | no disponible (pesos safetensors; no se documentan variantes GGUF/INT4/INT8) |
-| Idiomas soportados | vietnamita (vi), vietnamita con palabras inglesas (code-switching), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 1,0 GB); incluye reconocedor auxiliar `cuda/listener.safetensors` de 33 M de parámetros |
-| Frecuencia de muestreo | 24 kHz |
-| Pipeline | text-to-speech |
-| Modelo base | HojoAI/Hojo-TTS-Light-V2 |
-| Tamaño del repo | 1,0 GB |
+| Arquitectura | Flow matching con cabeza de difusion destilada (text-to-speech) |
+| Parametros totales | No disponible; el repositorio ocupa 1,0 GB (existe variante Tiny de 98 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (audio de referencia limitado a los primeros 8 segundos) |
+| Tipos de cuantizacion | No disponibles; pesos en safetensors |
+| Idiomas soportados | Vietnamita, vietnamita con palabras en ingles, ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un fine-tune de HojoAI/Hojo-TTS-Light-V2, un TTS zero-shot de clonación de voz basado en flow matching con un cabezal de difusión destilada que permite generar audio en 4 pasos por defecto (`steps=2` como modo rápido), guidance strength de 2,0 y umbral de parada de 0,3. La salida comienza con 0,16 s de silencio y, si la referencia tiene un nivel muy bajo (por debajo de aproximadamente -28 dBFS), se normaliza a unos -20 dBFS antes de usarla, con la opción `level_refs=False` para desactivarlo.
+El modelo es un TTS de clonacion de voz zero-shot basado en flow matching, con una cabeza de difusion destilada que genera audio a 24 kHz en 4 pasos por defecto (2 pasos en modo rapido). La clonacion toma como referencia los primeros 8 segundos de un audio sin necesidad de transcripcion. El modelo base HojoAI/Hojo-TTS-Light-V2 cubria solo ingles y chino; este fine-tune extiende la cobertura a vietnamita y a vietnamita con palabras extranjeras.
 
-La última ronda completa de entrenamiento usó 753 horas de audio (369.804 emisiones) procedentes de DongLaoAudio-Vi-5000h (voces sintéticas en vietnamita, Apache-2.0), LSVSC (voces humanas en vietnamita, CC BY 4.0), DongLaoAudio-Vi-En-2000h (133 h de vietnamita con frases en inglés, voces sintéticas, CC BY 4.0) y parte de train-clean-360 de LibriTTS-R; la model card también lista los datasets doof-ferb/fpt_fosd y tensorxt/ViMedCSS en los metadatos, sin detallar su volumen. No se documentan detalles de RLHF o DPO.
-
-Una innovación destacable es el mecanismo de verificación en inferencia: cada frase se lee por defecto tres veces con ruido distinto (nueve veces en frases de hasta ocho palabras y en frases vietnamitas con palabras extranjeras, con esas palabras entrecomilladas en lecturas alternas) y un reconocedor de 33 M de parámetros (`cuda/listener.safetensors`) comprueba la fidelidad al texto mientras el codificador de hablante del propio modelo verifica la similitud con la voz de referencia; sobre las 249 frases del leaderboard se hicieron 4,6 lecturas por frase de media, unas cinco veces el coste de una sola lectura. Además hay reintentos con ruido nuevo hasta cuatro veces cuando una lectura no termina o resulta demasiado larga, omitiendo la puntuación interna en la tercera y cuarta tentativa de frases de hasta ocho palabras, lo que redujo la proporción de intentos atascados del 21 % al 5,5 % en 16 pares voz-frase.
+Los datos de entrenamiento citados en la model card incluyen DongLaoAudio-Vi-5000h, DongLaoAudio-Vi-En-2000h, LSVSC, fpt_fosd, ViMedCSS y libritts_r. La card no detalla el numero de tokens, la composicion exacta del dataset ni si se uso RLHF o DPO. Como innovaciones del pipeline de inferencia destacan: normalizacion automatica de numeros, fechas y unidades a texto hablado; hasta 9 lecturas por frase en frases cortas (<= 8 palabras) o con palabras extranjeras, filtradas mediante un reconocedor de 33M parametros (`cuda/listener.safetensors`) y el propio speaker encoder; reintentos con nuevo ruido cuando una lectura no termina de forma adecuada (reduccion del 21% al 5,5% en pares bloqueados sobre 16 pruebas); y un segundo motor (`hojo_rt`) escrito especificamente para estos pesos.
 
 ## Capacidades
-- Síntesis de voz en vietnamita con normalización automática de números, fechas y unidades de medida a palabras.
-- Clonación de voz zero-shot a partir de una grabación de referencia de unos segundos, sin necesidad de transcripción (se usan los primeros 8 segundos).
-- Mezcla de idiomas (code-switching): lee vietnamita con palabras inglesas intercaladas y también inglés.
-- Voz por defecto sintética incluida si no se pasa referencia.
-- Generación por lotes: `generate` acepta una lista de textos y una lista de referencias.
-- Modo rápido con 2 pasos de difusión frente a los 4 por defecto.
-- Control de robustez de salida: verificación con ASR interno, puntuación de similitud de hablante y reintentos con nueva semilla.
-- Ajuste de nivel de referencias silenciosas y opción para desactivarlo.
-- No se documentan capacidades de tool calling, agentes, visión o audio de entrada distinto a la referencia de voz.
+- Sintesis de voz en vietnamita, vietnamita con cambios de codigo a ingles e ingles.
+- Clonacion de voz zero-shot a partir de unos segundos de audio de referencia, sin transcripcion.
+- Normalizacion automatica de numeros, fechas y unidades de medida a texto hablado.
+- Streaming de audio con latencia de 4 ms en NVIDIA L4 y 7 ms en T4 tras registrar la voz de referencia (motor `hojo_rt`).
+- Generacion por lotes (batching) de muchas frases en una GPU y ejecucion en CPU.
+- Voz sintetica por defecto incluida en el paquete para sintesis sin referencia.
+- Mecanismos de control de calidad: multiple lectura por frase y reintentos automaticos.
 
 ## Casos de uso
-- Audiolibros y locución en vietnamita: el modelo permite clonar la voz de un narrador con pocos segundos de muestra y generar capítulos completos por lotes de 32 frases, con normalización automática de fechas y números para textos literarios o de no ficción.
-- Atención al cliente en vietnamita con términos técnicos en inglés: el soporte de code-switching y las nueve lecturas en frases con extranjeros lo hacen adecuado para guiones que mezclan vietnamita con nombres de producto o siglas en inglés.
-- Asistentes de voz y IVR: la inferencia de 4 pasos y la GPU consumidora permiten servir respuestas cortas con baja latencia; el coste de una lectura base es inferior al de las múltiples lecturas, por lo que `readings=1` puede usarse en producción si se relajan los requisitos de calidad.
-- Generación de voces para vídeo y formación e-learning: la voz por defecto sintética y la clonación con referencias de voz sintéticas (donde el autor reporta 1,18 % de WER y 84,1 de SIM) facilitan contenido multilingüe con una voz coherente.
-- Preproducción de doblaje y podcasts: se puede probar una voz clonada antes de la locución real y comparar referencias humanas; el autor advierte de mayor variabilidad con voces humanas reales (1,77 % de WER en 72 frases).
-- Investigación en TTS y evaluación: el pipeline de verificación con ASR interno y puntuación de hablante sirve como base para estudiar métricas de fidelidad textual y similitud de hablante, y para reproducir la evaluación con el código del Open TTS Leaderboard.
+- Audiolibros y narracion en vietnamita: el modelo lee textos largos en vietnamita con lectura natural de numeros, fechas y unidades, y permite clonar la voz de un narrador concreto con unos segundos de muestra.
+- Asistentes de voz y atencion al cliente en vietnamita: con `hojo_rt` en modo streaming se puede integrar en pipelines de voz con latencia inicial de 4-7 ms, manteniendo la voz de marca registrada clonada.
+- Contenido de video y locuciones con code-switching: admite frases vietnamitas con palabras en ingles, util para productos tecnicos, marcas y terminos no traducidos, con el manejo especial de frases con palabras extranjeras.
+- Accesibilidad y lectura de pantalla: la sintesis en CPU y el bajo consumo de memoria (1360 MB en L4 con `hojo_rt`) permiten desplegar TTS en entornos con recursos limitados, incluidos dispositivos sin GPU.
+- Localizacion de material formativo y e-learning: la lectura fiable de cifras, unidades y fechas (WER de 1,15% medio en el conjunto de evaluacion) es adecuada para cursos tecnicos y sanitarios.
+- Prototipado rapido de productos TTS: el repositorio incluye dos motores (`hojo_vi` y `hojo_rt`) con API identica salvo el import, lo que permite pasar de prototipo a produccion sin reescribir codigo.
 
 ## Benchmarks y rendimiento
-Evaluación del autor con el código del Open TTS Leaderboard (ASR: Qwen3-ASR-1.7B; SIM: WavLM-Large + ECAPA-TDNN), clonación de voz, sobre una NVIDIA L4 y ajustes por defecto del paquete (3 o 9 lecturas por frase, se conserva una). No son resultados oficiales del leaderboard.
+Resultados medidos por el autor con el codigo del Open TTS Leaderboard (ASR: Qwen3-ASR-1.7B; SIM: WavLM-Large + ECAPA-TDNN), clonacion de voz, en una NVIDIA L4, con los ajustes por defecto (3 o 9 lecturas por frase, se conserva una). No son resultados oficiales del leaderboard.
 
-| Conjunto (vietnamita), una semilla | Frases | WER ↓, voz clonada | SIM ↑, voz clonada | WER ↓, voz incluida |
-|---|--:|--:|--:|--:|
-| MiniMax multilingual | 100 | 0,45 % | 74,85 | 0,31 % |
-| ZTTS2-Eval Mini, limpio | 149 | 1,84 % | 78,14 | 2,03 % |
-| **Media** | 249 | **1,15 %** | **76,50** | **1,17 %** |
+| Conjunto (vietnamita) | Frases | WER ↓ voz clonada | SIM ↑ voz clonada | WER ↓ voz incluida |
+|---|---:|---:|---:|---:|
+| MiniMax multilingual | 100 | 0,45% | 74,85 | 0,31% |
+| ZTTS2-Eval Mini, clean | 149 | 1,84% | 78,14 | 2,03% |
+| **Media** | 249 | **1,15%** | **76,50** | **1,17%** |
 
-Con lotes de 32 frases en la L4, el cómputo fue de un segundo por cada 3,6 segundos de audio generado, incluyendo todas las lecturas.
+Rendimiento de los motores (160 frases, 32 por llamada, todas las lecturas incluidas):
 
-Conjuntos de prueba propios del autor, WER medio de tres semillas (seis para los conjuntos con palabras extranjeras), no usados en entrenamiento:
+| Hardware | `hojo_vi` | `hojo_rt` |
+|---|---|---|
+| NVIDIA L4 | 187,3 s, 1519 MB | 19,6 s, 1360 MB |
+| NVIDIA T4 | 279,1 s, 2023 MB | 37,8 s, 1404 MB |
 
-| Conjunto de prueba | Frases | WER ↓ | SIM ↑ | WER de grabaciones reales | WER del modelo base |
-|---|--:|--:|--:|--:|--:|
-| Vietnamita, voces de referencia sintéticas | 200 | 1,18 % | 84,1 | 1,10 % | no disponible |
-| Vietnamita, voces de referencia humanas | 72 | 1,77 % | 76,8 | 3,97 % | no disponible |
-| Vietnamita, frases cortas (2 a 8 palabras) | 30 | 0,46 % | 56,8 | no disponible | no disponible |
-| Vietnamita con palabras inglesas cotidianas | 60 | 1,40 % | 70,5 | no disponible | no disponible |
-| Vietnamita con términos médicos | 60 | 3,03 % | 77,3 | 19,26 % | no disponible |
-| Inglés, conjunto 1 | 48 | 1,68 % | 59,2 | no disponible | 1,82 % |
-| Inglés, conjunto 2 | 141 | 1,06 % | 56,2 | no disponible | 1,83 % |
+En 559 frases de desarrollo el WER fue 2,05% con `hojo_rt` y 1,99% con `hojo_vi` (diferencia dentro del error de medida: intervalo del 95% de -0,13 a +0,25 puntos). Con 32 frases por lote en L4, el modelo tarda un segundo de computo por cada 3,6 segundos de habla, incluidas todas las lecturas. La model card menciona tambien tablas de conjuntos de prueba propios con WER y SIM medios de tres semillas, pero los valores detallados no aparecen completos en la informacion proporcionada.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible explícitamente; el repo ocupa 1,0 GB en safetensors, por lo que cabe en GPU consumidora con holgura según el framework.
-- GPU recomendadas: el autor reporta pruebas en una NVIDIA L4; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU consumidora: sí, previsiblemente en cualquier GPU con suficiente VRAM para un modelo de menos de 1 GB más los entornos de ejecución; no hay cifras concretas publicadas.
-- Opciones de despliegue: el paquete se ejecuta con PyTorch 2.7.1 y torchaudio 2.7.1 (CUDA 12.8), transformers 4.57.3, peft 0.19.1, lightning 2.6.6 y dependencias como soundfile y safetensors, mediante el módulo `hojo_vi.HojoVi` incluido en el snapshot; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: con lotes de 32 frases en una L4, un segundo de cómputo por cada 3,6 segundos de habla generada, incluyendo todas las lecturas; el pipeline usa de media 4,6 lecturas por frase en el leaderboard, unas cinco veces el coste de una lectura.
+- Con `hojo_rt`: 1360 MB de VRAM en NVIDIA L4 y 1404 MB en NVIDIA T4 para lotes de 32 frases.
+- Con `hojo_vi`: 1519 MB en L4 y 2023 MB en T4, aproximadamente 10 veces mas lento que `hojo_rt` en los mismos lotes.
+- Cabe en cualquier GPU consumer con al menos unos 2 GB de VRAM libres, asi como en CPUs (segun indica la documentacion de `hojo_rt`).
+- GPUs recomendadas: NVIDIA L4 o T4 para despliegue en servidor; GPUs consumer para uso local.
+- Opciones de despliegue: `hojo_vi` (basado en transformers 4.57.3, peft, lightning 2.6.6) y `hojo_rt` (motor propio con streaming, batching en una GPU y soporte de CPU). No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia en streaming con `hojo_rt`: 4 ms hasta el primer sonido en L4 y 7 ms en T4 una vez registrada la voz de referencia.
+- Rendimiento: un segundo de computo por 3,6 segundos de habla con 32 frases por lote en L4 (todas las lecturas).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto / referencia | Idiomas | Licencia | Rendimiento reportado | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hojo-TTS-Light-V2-Vietnamese | no disponible (repo 1,0 GB) | primeros 8 s de referencia | vi, en (code-switching) | Apache-2.0 | WER 1,15 %, SIM 76,50 en 249 frases | Hugging Face, 0 descargas |
-| HojoAI/Hojo-TTS-Light-V2 (base) | no disponible | no disponible | en, zh | no disponible en la información | WER en inglés 1,82 % y 1,83 % en los conjuntos del autor | Hugging Face, como base del fine-tune |
-| Otros TTS vietnamita open source | no disponible | no disponible | vi | no disponible | no disponible | no disponible |
-
-No se dispone de datos de modelos comparables adicionales en la información proporcionada. La comparación directa disponible es frente al modelo base en los conjuntos de inglés, donde el fine-tune obtiene 1,68 % y 1,06 % de WER frente a 1,82 % y 1,83 % del base, aunque el modelo base no cubre vietnamita.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia interna, la model card alude a una columna "WER of the base model" en sus tablas de test sets propios, pero los valores no estan disponibles en el material suministrado. La variante Tiny (Hojo-TTS-Light-V2-Vietnamese-Tiny, 98 MB) es la unica alternativa comparable de la misma familia y no se aportan sus metricas.
 
 ## Limitaciones y advertencias
-- Riesgo de errores en términos médicos: 3,03 % de WER en frases con términos médicos, y el propio reconocedor de evaluación comete errores con términos médicos (su WER sobre grabaciones reales de esas mismas frases es del 19,26 %), por lo que las métricas en ese dominio deben interpretarse con cautela.
-- La similitud de hablante es más baja en inglés (59,2 y 56,2) y en frases cortas (56,8) que en vietnamita con voces sintéticas (84,1).
-- Las referencias humanas reales producen peor resultado que las sintéticas: 1,77 % frente a 1,18 % de WER y 76,8 frente a 84,1 de SIM.
-- Sesgos conocidos: no se documentan sesgos específicos en la model card.
-- Riesgo de alucinación: no es aplicable como en LLM de texto, pero sí hay riesgo de pronunciación incorrecta o de lecturas que no terminan; el modelo mitiga esto con reintentos (hasta cuatro) y verificación con ASR interno.
-- Los conjuntos de prueba del autor se puntuaron tras varias rondas iterativas de entrenamiento, por lo que los resultados pueden estar parcialmente optimizados hacia esas frases; el autor lo advierte explícitamente.
-- Al usar `readings=1` se desactiva la verificación múltiple y "the scores below then no longer apply", según la model card; las frases con caracteres desconocidos para el reconocedor (como dígitos con `normalize=False`) se leen una sola vez.
-- El coste computacional por defecto es unas cinco veces superior a una sola lectura (4,6 lecturas por frase en el leaderboard).
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los datasets de entrenamiento tienen licencias propias (Apache-2.0, CC BY 4.0) que conviene revisar para producción, especialmente LSVSC y DongLaoAudio-Vi-En-2000h.
-- El modelo lo publica una cuenta de terceros (qnaug) como fine-tune del base de HojoAI; no es una publicación oficial de HojoAI.
+- Los resultados del leaderboard estan medidos por el autor y no son oficiales; los conjuntos de prueba propios se puntuaron tras varias rondas de iteracion y pueden estar parcialmente sobreajustados.
+- El reconocedor auxiliar comete errores sobre grabaciones reales, especialmente con terminos medicos, por lo que las metricas pueden estar sesgadas.
+- La voz de referencia se limita a los primeros 8 segundos de audio; no se aprovecha audio mas largo.
+- Las frases de hasta 8 palabras y las frases vietnamitas con palabras extranjeras se leen entre 3 y 9 veces, con coste de computo, porque fallan con mas frecuencia; `readings=1` elimina este mecanismo y mejora la velocidad a costa de la calidad de los resultados publicados.
+- Algunas lecturas pueden no terminar o resultar implausiblemente largas; el sistema reintenta hasta cuatro veces, pero el problema no esta eliminado del todo (5,5% de reintentos fallidos en las pruebas realizadas).
+- Las referencias muy bajas en volumen (< -28 dBFS) se normalizan automaticamente a unos -20 dBFS, salvo que se desactive con `level_refs=False`.
+- Faltan datos sobre sesgos linguisticos y sobre el comportamiento del modelo con dialectos vietnamitas no representados en los datasets de entrenamiento.
+- Licencia apache-2.0: permite uso comercial, pero se recomienda revisar las condiciones de los datasets de origen antes de redistribuir derivados.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/qnaug/Hojo-TTS-Light-V2-Vietnamese
+- Hugging Face: https://huggingface.co/qnaug/Hojo-TTS-Light-V2-Vietnamese
 - Modelo base: https://huggingface.co/HojoAI/Hojo-TTS-Light-V2
-- Open TTS Leaderboard (código de evaluación): https://github.com/huggingface/open-tts-leaderboard
-- Dataset DongLao/DongLaoAudio-Vi-5000h: https://huggingface.co/datasets/DongLao/DongLaoAudio-Vi-5000h
-- Dataset DongLao/DongLaoAudio-Vi-En-2000h: https://huggingface.co/datasets/DongLao/DongLaoAudio-Vi-En-2000h
-- Dataset LSVSC (mirror): https://huggingface.co/datasets/doof-ferb/LSVSC
-- Artículo LSVSC: https://www.mdpi.com/2079-9292/13/5/977
-- Dataset doof-ferb/fpt_fosd: https://huggingface.co/datasets/doof-ferb/fpt_fosd
-- Dataset tensorxt/ViMedCSS: https://huggingface.co/datasets/tensorxt/ViMedCSS
-- Dataset mythicinfinity/libritts_r: https://huggingface.co/datasets/mythicinfinity/libritts_r
-- LibriTTS-R (OpenSLR): https://www.openslr.org/141/
+- Variante Tiny: https://huggingface.co/qnaug/Hojo-TTS-Light-V2-Vietnamese-Tiny
+- Open TTS Leaderboard: https://github.com/huggingface/open-tts-leaderboard

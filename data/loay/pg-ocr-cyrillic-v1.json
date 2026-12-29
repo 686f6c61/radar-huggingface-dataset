@@ -66,6 +66,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (12 Cyrillic langs)",
+      "metric": "Overall (12 Cyrillic langs)",
+      "value": 56.9
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (12 Cyrillic langs)",
+      "metric": "Text Edit Distance",
+      "value": 0.142
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (12 Cyrillic langs)",
+      "metric": "Reading Order Edit",
+      "value": 0.024
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (12 Cyrillic langs)",
+      "metric": "Table TEDS",
+      "value": 27.99
+    }
+  ],
   "sources": []
 }

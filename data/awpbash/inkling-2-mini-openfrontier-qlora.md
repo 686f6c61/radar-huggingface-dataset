@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Inkling-2-Mini-OpenFrontier-qlora es un adaptador LoRA/QLoRA de rango 8 publicado por el usuario awpbash sobre el checkpoint base `unsloth/Inkling-2-Mini`. El adaptador se entrena con supervisión (SFT) sobre una selección de 472 ejemplos de codigo verificados y 16 de desarrollo extraidos del dataset `aimar00/OpenFrontier-10K`, con el objetivo de mejorar la capacidad del modelo base para resolver tareas de reparacion de repositorios en un entorno de agente.
+Inkling-2-Mini-OpenFrontier-qlora es un adaptador LoRA (entrenado con QLoRA en 4 bits) sobre el checkpoint base Inkling-2-Mini, publicado por el usuario awpbash en Hugging Face. El adaptador está orientado a reparación de repositorios y tareas de ingeniería de software: se entrenó con 472 ejemplos verificados de código del dataset OpenFrontier-10K, con 16 ejemplos adicionales de desarrollo. No es un modelo completo, sino un conjunto de pesos PEFT que se aplica sobre el modelo base `unsloth/Inkling-2-Mini`.
 
-El autor lo presenta como una alternativa mas economica en memoria que un LoRA nativo: entrenando con el backbone cuantizado a 4 bits mediante bitsandbytes y autocast BF16, el pico de asignacion de GPU baja a 24,90 GiB frente a los 28,64 GiB del LoRA nativo, con un entrenamiento completo de 118 actualizaciones en 17 minutos y 16 segundos sobre una RTX 5090 de 32 GB. El adaptador se exporta ademas en el esquema de nombres nativo de vLLM para servirlo junto al checkpoint congelado.
+Su relevancia práctica es acotada pero instructiva: el autor documenta que el adaptador pasa de resolver 6/50 incidencias de repositorio con el modelo base a 12/50 (24 %) en una muestra local de SWE-bench Verified, a costa de empeorar en la muestra local de Terminal-Bench 2.0 (de 5/20 a 1/20). El entrenamiento completo de 118 actualizaciones llevó 17 minutos y 16 segundos en una única GPU RTX 5090 de 32 GB, con un pico de asignación de 24,90 GiB, lo que da una idea clara del coste computacional.
 
-La relevancia practica esta en el resultado medido por el propio autor: en un subconjunto local de 50 incidencias de SWE-bench Verified, el adaptador resuelve 12 frente a las 6 del modelo base, aunque empeora en el subconjunto de 20 tareas de Terminal-Bench 2.0 (1 frente a 5). El repositorio no tiene descargas ni likes y no publica licencia.
+El repo pesa 0,0 GB según Hugging Face, es decir, contiene únicamente los tensores del adaptador (192 tensores PEFT, 3.342.336 parámetros entrenables de rango 8) y material de receta y evaluación, sin los pesos del modelo base. Las especificaciones del modelo base no se detallan en la información disponible y se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA de rango 8) sobre backbone MoE cuantizado de Inkling-2-Mini; se aplica a las proyecciones query, key, value y output de 24 capas |
-| Parametros totales | 3.342.336 parametros entrenables en el adaptador (el backbone base no se especifica en la informacion disponible) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA/PEFT (QLoRA 4 bits) sobre transformer Inkling-2-Mini; detalles de la arquitectura base no disponibles |
+| Parametros totales | 3.342.336 parámetros entrenables del adaptador (rango 8); total del base no disponible |
+| Parametros activos | No aplica (no se indica que el modelo base sea MoE en la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Entrenamiento QLoRA en 4 bits con bitsandbytes; exportacion del adaptador en BF16 para vLLM; cuantizacion del backbone base no detallada |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | QLoRA en 4 bits (bitsandbytes) durante el entrenamiento; backbone Inkling con expertos cuantizados; el adaptador se sirve en BF16 sobre el checkpoint de inferencia original |
+| Idiomas soportados | Inglés (en) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT: `adapter_model.safetensors` + `adapter_config.json`); exportacion nativa BF16 para vLLM con 192 tensores renombrados |
+| Formato de pesos | safetensors (PEFT); tensores convertidos a nombres nativos de vLLM para despliegue; `adapter_model.safetensors` y `adapter_config.json` en la raíz |
+| Libreria | peft |
+| Modelo base | unsloth/Inkling-2-Mini (checkpoint fijado por hash de commit) |
+| Dataset de entrenamiento | aimar00/OpenFrontier-10K (472 ejemplos de código verificados y 16 de desarrollo seleccionados) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre `unsloth/Inkling-2-Mini`, un modelo base con expertos ya cuantizados. Durante el entrenamiento, el loader desquantiza los expertos y los recuantiza a 4 bits con bitsandbytes, manteniendo el backbone congelado y entrenando unicamente 3.342.336 parametros LoRA de rango 8 repartidos en las proyecciones query, key, value y output de 24 capas. El regimen de entrenamiento fue idéntico al del LoRA nativo en orden de entradas, tokens supervisados y tasas de aprendizaje, con 118 actualizaciones en total y un pico de 24,90 GiB de asignacion de GPU.
+El adaptador aplica LoRA de rango 8 sobre las proyecciones query, key, value y output de 24 capas del modelo base Inkling-2-Mini, con el backbone congelado. El entrenamiento se realizó en una única RTX 5090 de 32 GB con QLoRA: el cargador desquantizó los expertos de Inkling y recuantizó los pesos con bitsandbytes en modo 4 bits, lo que redujo el pico de asignación de GPU en 3,73 GiB frente a un entrenamiento LoRA nativo (24,90 GiB frente a 28,64 GiB). Se mantuvieron idénticos el orden de entrada, el número de tokens supervisados y las tasas de aprendizaje entre las 118 actualizaciones del adaptador QLoRA y su equivalente nativo.
 
-Los datos provienen de `aimar00/OpenFrontier-10K`: se seleccionaron 472 ejemplos de codigo verificados y 16 de desarrollo, conservando el razonamiento completo del profesor y las respuestas finales, enmascarando los prompts y verificando los ficheros de tokens reconstruidos con SHA-256. La perdida media de desarrollo baja de 0,82446 a 0,73525 nats por token supervisado, si bien el autor advierte de que la mayor parte de la brecha entre curvas ya existia antes de la primera actualizacion. La exportacion a vLLM convierte los 192 tensores PEFT a la nomenclatura nativa de Inkling y valida cada conversion a BF16; la comparativa se ejecuta contra el mismo checkpoint congelado con un adaptador cero para que el modelo base use la misma ruta de inferencia.
+Los datos provienen de 472 ejemplos verificados de código y 16 de desarrollo extraídos de OpenFrontier-10K, conservando el razonamiento del profesor y las respuestas finales, con máscara sobre los prompts y verificación por SHA-256 de los ficheros de tokens reconstruidos. El entrenamiento completo (incluyendo carga, validación y guardado) tardó 17 minutos y 16 segundos, y la pérdida media de desarrollo bajó de 0,82446 a 0,73525 nats por token supervisado. Para el despliegue, los 192 tensores PEFT se convirtieron a los nombres nativos de vLLM y se verificaron todas las conversiones a BF16, sirviendo los adaptadores contra el mismo checkpoint congelado.
 
 ## Capacidades
 
-- Generacion de codigo y edicion de codigo orientada a reparacion de repositorios (inspect, editar ficheros y ejecutar tests).
-- Razonamiento en multiples pasos dentro de un flujo de agente con una unica tentativa por tarea en la evaluacion reportada.
-- Produccion de parches de codigo: el agente genero un parche no vacio en 16 de las 50 incidencias frente a 10 del modelo base.
-- Ajuste con datos de maestro que incluyen razonamiento completo y respuesta final, lo que favorece respuestas con traza razonada.
-- Integracion con vLLM 0.36.0 mediante exportacion nativa BF16 y con Unsloth/PEFT para carga y reentrenamiento.
-- Capacidad multilingue: solo ingles declarado.
-- Tool calling y function calling: no se documenta de forma explicita, aunque el entorno de evaluacion ejecuta herramientas de inspeccion, edicion y test.
-- Capacidades de vision o audio: no disponible.
+- Generación y edición de código orientada a la reparación de repositorios y tareas de ingeniería de software.
+- Ejecución agéntica en un bucle con inspección de ficheros, edición de código y ejecución de pruebas, con un intento por tarea en la evaluación documentada.
+- Producción de parches (patches) que un evaluador posterior valida contra el estado final del repositorio.
+- Formato compatible con PEFT/Unsloth para carga del adaptador y con vLLM 0.36.0 para inferencia nativa sobre Inkling.
+- Capacidad de razonamiento del modelo base no detallada en la información disponible.
+- Soporte de tool calling: no disponible explícitamente, aunque la evaluación agéntica implica interacción con herramientas.
+- Capacidades multilingües: limitadas a inglés según la etiqueta `language: en`.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Reparacion automatica de incidencias en repositorios Python: el adaptador se evalua sobre Django y SymPy resolviendo issues a partir de un prompt de problema; es adecuado como punto de partida para pipelines de auto-reparacion con un agente que inspecciona ficheros y ejecuta tests.
-- Agente de codigo con presupuesto de memoria reducido: al poder entrenarse con un pico de 24,90 GiB, permite iterar adaptadores en una GPU de 32 GB y desplegar despues el adaptador sobre el checkpoint base sin duplicar el backbone.
-- Servicio de inferencia con vLLM: la exportacion BF16 con nomenclatura nativa y el adaptador cero para el modelo base facilitan comparar base y adaptador en la misma ruta de inferencia, util para despliegues con control de versiones de adaptadores.
-- Generacion asistida de parches en CI: con un adaptador de rango 8 y 3,34 millones de parametros, es viable mantener varias versiones especializadas por tarea y servirlas bajo demanda desde el mismo checkpoint.
-- Investigacion en tecnicas QLoRA sobre backbones MoE ya cuantizados: el repo documenta receta, log de entrenamiento, comprobaciones de adaptador y script de replay sin cargar pesos, lo que sirve como referencia reproducible.
-- Evaluacion y regresion de agentes: el script `evaluation/replay.py` verifica los resultados guardados usando solo la libreria estandar de Python, util para auditoria de resultados en entornos sin GPU.
-- Prototipado de herramientas de desarrollo en Python: el ejemplo de generacion ejecuta el modelo y devuelve una respuesta sin ejecutar codigo generado, adecuado para pruebas de integracion previas a produccion.
+- Reparación automatizada de incidencias en repositorios: el adaptador se aplica sobre Inkling-2-Mini y se ejecuta en un agente que inspecciona ficheros, edita código y lanza pruebas, tal como se validó en la muestra local de SWE-bench Verified con 12/50 incidencias resueltas.
+- Asistente de corrección de errores en entornos de desarrollo con recursos limitados: al entrenarse en 4 bits y con pico de 24,90 GiB, resulta viable en una GPU de 32 GB, permitiendo iterar adaptadores específicos por dominio sin clúster.
+- Evaluación comparativa de técnicas de ajuste: el repo incluye receta, registro de entrenamiento y script `evaluation/replay.py` para reproducir resultados sin cargar pesos, útil como referencia de metodología QLoRA frente a LoRA nativo.
+- Integración en pipelines de código con vLLM: los tensores convertidos a nombres nativos permiten servir el adaptador junto al checkpoint base congelado en un despliegue vLLM 0.36.0 y mantener consistente la ruta de inferencia mediante un adaptador cero.
+- Generación de funciones Python aisladas: el script de ejemplo `examples/generate.py` muestra cómo pedir funciones concretas (por ejemplo, eliminar duplicados preservando orden) sin ejecutar el código generado, útil para prototipado asistido.
+- Investigación sobre sobreajuste en adaptadores de código: los resultados documentados (mejora en reparación de repositorios, regresión en tareas de terminal) sirven como caso de estudio de transferencia y regresión entre dominios.
+- Experimentos de ajuste de bajo coste en ingeniería de software: el coste de 17 minutos en una RTX 5090 y 472 ejemplos permite prototipar adaptadores específicos antes de escalar a estudios mayores.
+- Banco de pruebas para evaluación agéntica en espacios aislados: el diseño de episodios con verificación del estado final por el evaluador sirve como plantilla para validar agentes de código.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en subconjuntos locales de SWE-bench Verified (50 incidencias) y Terminal-Bench 2.0 (20 tareas), con una tentativa por tarea y el mismo checkpoint de inferencia e interfaz de herramientas:
-
-| Modelo | Incidencias de repositorio resueltas | Tareas de terminal resueltas | Pico de asignacion en entrenamiento |
+| Modelo | Incidencias de repositorio resueltas | Tareas de terminal resueltas | Pico de asignación en entrenamiento |
 |---|---:|---:|---:|
 | Base Inkling | 6/50 (12 %) | 5/20 (25 %) | — |
 | QLoRA (este adaptador) | 12/50 (24 %) | 1/20 (5 %) | 24,90 GiB |
-| LoRA nativo | 13/50 (26 %) | 3/20 (15 %) | 28,64 GiB |
+| Native LoRA | 13/50 (26 %) | 3/20 (15 %) | 28,64 GiB |
 
-Detalles adicionales: el agente produjo parche no vacio en 16 incidencias frente a 10 del base (cuatro parches fallaron el grader en ambos runs); QLoRA resolvio siete incidencias antes falladas y perdio una que el base resolvia; 34 intentos no modificaron el repositorio. Entre QLoRA y LoRA nativo solo difieren tres veredictos. La perdida media de desarrollo paso de 0,82446 a 0,73525 nats por token supervisado. No se publican resultados de MMLU, HumanEval ni GSM8K.
+Notas de la evaluación ofrecida por el autor: las muestras son subconjuntos locales de SWE-bench Verified y Terminal-Bench 2.0, con el mismo checkpoint de inferencia y la misma interfaz de herramientas para las tres ejecuciones y un intento por tarea. El agente produjo parches no vacíos en 16 incidencias frente a 10 con el modelo base; ambos produjeron cuatro parches que fallaron el evaluador; QLoRA resolvió siete incidencias que el base no resolvió y perdió una que el base sí resolvía; 34 intentos dejaron el repositorio sin cambios. Los dos adaptadores difirieron en solo tres veredictos de repositorio. La muestra cubre únicamente Django y SymPy. La pérdida media de desarrollo bajó de 0,82446 a 0,73525 nats por token supervisado en 118 actualizaciones. En el estudio posterior mencionado en la model card (3 adaptadores LoRA nativos nuevos, 4.468 ejemplos en ocho dominios, 253 tareas y 718 preguntas de respuesta directa), el base resolvió 161/253 tareas y el adaptador escalado 53/253; esos pesos no están en este repositorio.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: 24,90 GiB de pico de asignacion de GPU con QLoRA (4 bits en bitsandbytes y autocast BF16), sobre una unica RTX 5090 de 32 GB; 28,64 GiB para LoRA nativo.
-- Inferencia: se sirve con vLLM 0.36.0 sobre el checkpoint base `unsloth/Inkling-2-Mini`; la VRAM de inferencia no esta cuantificada en la informacion disponible.
-- GPU de consumo: la unica medicion aportada es la RTX 5090 de 32 GB durante el entrenamiento; no hay datos de inferencia en GPUs de consumo.
-- Opciones de despliegue: vLLM (exportacion nativa BF16), Unsloth y PEFT para carga del adaptador, y script de generacion con dependencia de vLLM y soporte GPU nativo de Inkling. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput de inferencia: no disponible. El entrenamiento completo (carga, validacion y guardado incluidos) tardo 17 minutos 16 segundos.
+- El adaptador por sí solo ocupa espacio mínimo: el repo en Hugging Face marca 0,0 GB y contiene 192 tensores PEFT con 3.342.336 parámetros entrenables, por lo que el requisito real lo marca el modelo base Inkling-2-Mini, cuyo tamaño no está detallado en la información disponible.
+- Entrenamiento: validado en una única GPU RTX 5090 de 32 GB con QLoRA 4 bits, con pico de asignación de 24,90 GiB (frente a 28,64 GiB para LoRA nativo). No se han facilitado requisitos para A100, H100 u otras GPUs.
+- Inferencia: se recomienda vLLM 0.36.0 con soporte de GPU para Inkling nativo; el script de ejemplo descarga el checkpoint base fijado en el primer uso o acepta `--base /path/to/checkpoint`. No se especifican VRAM mínima ni modelos de GPU concretos para inferencia.
+- Cabe en GPU de consumo: sí, al menos en RTX 5090 de 32 GB durante el entrenamiento; para inferencia no se dan cifras concretas.
+- Opciones de despliegue: vLLM 0.36.0 (conversión a nombres nativos de Inkling), carga mediante Unsloth y PEFT; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo informa de una duración de entrenamiento de 17 minutos y 16 segundos incluyendo carga, validación y guardado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Incidencias SWE-bench (subset local) | Tareas Terminal-Bench (subset local) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Base Inkling (`unsloth/Inkling-2-Mini`) | No disponible | No disponible | 6/50 | 5/20 | No disponible | Checkpoint publico en HF |
-| QLoRA OpenFrontier (este adaptador) | 3,34 M entrenables | No disponible | 12/50 | 1/20 | No disponible | Repo HF sin descargas |
-| LoRA nativo OpenFrontier (`awpbash/Inkling-2-Mini-OpenFrontier-native-lora`) | No disponible | No disponible | 13/50 | 3/20 | No disponible | Repo HF del mismo autor |
+| Modelo | Tipo | Parámetros del adaptador | Incidencias resueltas (muestra local SWE-bench Verified) | Terminal-Bench 2.0 (muestra local) | Licencia |
+|---|---|---:|---:|---:|---|
+| Inkling-2-Mini (base) | Modelo completo | No aplica | 6/50 (12 %) | 5/20 (25 %) | No disponible |
+| Inkling-2-Mini-OpenFrontier-qlora | Adaptador QLoRA 4 bits | 3.342.336 (rango 8) | 12/50 (24 %) | 1/20 (5 %) | No disponible |
+| Inkling-2-Mini-OpenFrontier-native-lora | Adaptador LoRA nativo | No disponible | 13/50 (26 %) | 3/20 (15 %) | No disponible |
+
+Comparativa con otros modelos de la misma categoría (adaptadores LoRA para reparación de código): no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Muestra muy pequena y sesgada: 472 ejemplos de entrenamiento y evaluacion sobre solo Django y SymPy; el autor recomienda probar en repositorios nuevos antes de usar en produccion.
-- Regresion severa en tareas de terminal: 1/20 frente a 5/20 del base; no conviene sustituir el base en flujos de linea de comandos sin medir.
-- El adaptador se entrena con backbone cuantizado a 4 bits pero se sirve sobre el checkpoint original, lo que cambia la representacion congelada que percibe el adaptador; el rendimiento en produccion puede diferir del esperado.
-- Solo ingles declarado; no hay evaluacion multilingue.
-- Sin licencia publicada: riesgo legal para uso comercial o redistribucion. Debe verificarse la licencia del modelo base y del dataset antes de desplegar.
-- Riesgo de alucinacion y de codigo incorrecto propio de modelos de codigo; el script de ejemplo no ejecuta codigo generado y recomienda revisar la salida y aislar el entorno de ejecucion.
-- No se documentan longitudes de contexto ni limites de ventana; puede afectar al analisis de repositorios grandes.
-- El repositorio tiene 0 descargas y 0 likes, con un unico autor sin validacion externa; los resultados no son reproducidos por terceros.
+- Regresión clara en tareas de terminal: el adaptador baja de 5/20 a 1/20 en la muestra local de Terminal-Bench 2.0.
+- Muestra de evaluación muy pequeña (50 y 20 tareas) y limitada a Django y SymPy; el autor aconseja probar los adaptadores en repositorios nuevos antes de elegir uno para producción.
+- La evaluación emplea un único intento por tarea y el propio autor indica que solo hay tres veredictos de diferencia entre QLoRA y LoRA nativo, lo que refuerza la incertidumbre estadística de la comparación.
+- El conjunto de desarrollo tiene solo 16 ejemplos y se puntúa con la representación de entrenamiento de cada ejecución; la mayor parte de la brecha entre curvas ya estaba presente antes de la primera actualización.
+- Licencia no declarada: no se puede asumir uso comercial hasta verificarla con el autor y con la licencia del modelo base `unsloth/Inkling-2-Mini`.
+- El adaptador se entrenó con un backbone cuantizado en 4 bits y se evaluó sobre el checkpoint de inferencia original, de modo que la representación congelada que ve en despliegue difiere de la de entrenamiento.
+- Solo inglés: los prompts en castellano u otros idiomas no están cubiertos.
+- Riesgo de alucinación y de parches incorrectos: cuatro de los parches generados fallaron el evaluador y 34 intentos no modificaron el repositorio.
+- Riesgo de seguridad al ejecutar código generado: el autor recomienda revisar el código y usar entornos aislados para la ejecución de herramientas.
+- El ejemplo de inferencia no ejecuta el código generado; no es un entorno agéntico llave en mano.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora
-- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini/tree/78ac8edb76a2b7379a97067be7f1c4ac86d11c99
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora
+- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini
+- Checkpoint base fijado: https://huggingface.co/unsloth/Inkling-2-Mini/tree/78ac8edb76a2b7379a97067be7f1c4ac86d11c99
 - Receta de entrenamiento: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/recipe/README.md
-- Evaluacion y resultados: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/evaluation/README.md
-- LoRA nativo de comparacion: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-native-lora
-- Dataset: https://huggingface.co/datasets/aimar00/OpenFrontier-10K
-- Exportacion vLLM: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/tree/main/vllm
-- Script de generacion: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/examples/generate.py
-- Log de entrenamiento: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/recipe/training.json
-- Comprobacion del adaptador: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/recipe/check_adapter.py
+- Registro de entrenamiento: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/recipe/training.json
+- Evaluación y resultados: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/evaluation/README.md
+- Script de ejemplo de generación: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-qlora/blob/main/examples/generate.py
+- Estudio general posterior: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-native-lora/blob/main/studies/general/README.md
+- Comparativa con LoRA nativo: https://huggingface.co/awpbash/Inkling-2-Mini-OpenFrontier-native-lora
+- Dataset OpenFrontier-10K: https://huggingface.co/datasets/aimar00/OpenFrontier-10K

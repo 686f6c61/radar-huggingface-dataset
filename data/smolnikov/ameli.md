@@ -1,123 +1,114 @@
 # smolnikov/ameli
 
 ## Resumen
-Ameli es una familia de modelos multimodales y agénticos desarrollada por el Smolnikov Research Center (Kirill Smolnikov / CapyAgent), con el ruso como idioma prioritario y soporte de inglés. La línea cubre desde un modelo de 0,6B hasta un MoE de 35B con 3B de parámetros activos, y está diseñada para ejecución local en servidor, portátil o smartphone, incluyendo soporte de herramientas, visión mediante `mmproj`, audio en la variante Omni-E4B y decodificación especulativa mediante `DFlash2` o MTP nativo.
+Ameli es una familia de modelos multimodales de tipo agente con prioridad para el ruso, desarrollada por el Centro de Investigacion Smolnikov (Kirill Smolnikov / CapyAgent). El repositorio `smolnikov/ameli` actua como punto de entrada de la coleccion, que abarca variantes desde 2B hasta 35B-A3B MoE, pasando por 4B, 9B, 27B y versiones Omni (texto, vision y audio). El problema que aborda es disponer de modelos agenticos capaces de ejecutar herramientas, procesar imagenes y audio y mantener identidad linguistica rusa, con despliegue local en servidor, portatil o movil.
 
-El repositorio `smolnikov/ameli` actúa como punto de entrada de la colección y se publica bajo licencia Apache-2.0. El pipeline declarado en Hugging Face es `image-text-to-text`, lo que confirma su naturaleza multimodal. Los modelos se entrenaron con conjuntos de datos abiertos y comercialmente compatibles (Apache-2.0, CC-BY-4.0, MIT, ODC-By, OpenMDW-1.1) y se validaron en `llama-server` y en el servidor propietario `Betelgeuse bel-server`.
+La arquitectura combina transformers con mezcla de expertos (MoE) en las variantes 35B-A3B y Qwen4-35B-A3B, con 3B parametros activos, decodificacion especulativa nativa mediante MTP (Multi-Token Prediction) y DFlash2, y soporte de proyeccion multimodal (`mmproj`). La relevancia actual reside en que colecciona multiples tamanos con licencias permisivas (Apache-2.0, OpenMDW-1.1) y cuantizaciones GGUF listas para `llama-server`, ademas de modelos especializados para auditoria de trayectorias, turco/tartaro y decisiones.
 
-La relevancia actual reside en que la familia proporciona variantes cuantizadas en GGUF listas para consumir en entornos con poca VRAM (desde 1,27 GB en el 2B hasta 22,19 GB en el MoE de 35B-A3B), con rendimiento agéntico medido mediante un test propio denominado `Agent80` y resultados públicos en MATH-500, HumanEval, MBPP, GSM8K, MGSM-ru, IFEval, IFBench y BFCL v3.
+El repositorio `smolnikov/ameli` en si tiene 0 descargas y 1 like, por lo que las cifras de rendimiento provienen de las fichas enlazadas de la coleccion. La informacion disponible no detalla la longitud de contexto ni los datos de entrenamiento exactos de cada variante.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Familia heterogénea: transformer denso (2B, 4B, 9B, 27B), MoE con 3B activos (35B-A3B y Qwen4-35B-A3B) y variante Omni-E4B con texto, visión y audio; el detalle por variante no está disponible en la model card |
-| Parametros totales | Desde 0,6B (variante Ameli-Decision-0.6B) hasta 35B (35B-A3B y Qwen4-35B-A3B) |
-| Parametros activos | 3B en las variantes MoE 35B-A3B y Qwen4-35B-A3B |
+| Arquitectura | Transformer con MoE (3B activos) en las variantes 35B-A3B y Qwen4-35B-A3B; modelos densos en 2B, 4B, 9B y 27B |
+| Parametros totales | Desde 2B hasta 35B (35B-A3B); variantes Omni de E4B y densas de 4B, 9B y 27B |
+| Parametros activos | 3B (variantes MoE 35B-A3B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, IQ4_XS, Q4_0, Q8_0, PLE-Q4_0 (esta última específica de las variantes MoE 35B-A3B) |
-| Idiomas soportados | Ruso (prioritario) e inglés; MGSM-ru como benchmark de ruso; existe además una variante trilingüe RU/EN/KK (Ameli-Decision-0.6B) |
-| Licencia | Apache-2.0 (el texto de la model card menciona también OpenMDW-1.1 para la variante Omni-E4B) |
-| Formato de pesos | GGUF (repositorios `*-GGUF` por variante); en el repositorio principal `smolnikov/ameli` no se detalla el formato de los pesos |
+| Tipos de cuantizacion | GGUF (Q4_K_M, IQ4_XS, Q4_0, Q8_0, PLE-Q4_0) |
+| Idiomas soportados | RU, EN (y TT/RU/EN en Ameli-Tatar; KK en Ameli-Decision) |
+| Licencia | Apache-2.0 (OpenMDW-1.1 en Ameli-Omni-E4B y Tatar-Omni-E4B) |
+| Formato de pesos | GGUF (con proyector `mmproj` para vision/audio) |
 
 ## Arquitectura y entrenamiento
-La familia Ameli agrupa arquitecturas distintas bajo una misma identidad de producto. Las variantes 2B, 4B, 9B y 27B son modelos densos; las variantes 35B-A3B y Qwen4-35B-A3B son mezclas de expertos con 3B de parámetros activos, y la variante Omni-E4B añade visión y audio al pipeline `image-text-to-text`. Las variantes Qwen4-35B-A3B y 35B-A3B incorporan decodificación especulativa: `DFlash2` en el primer caso y MTP nativo en el segundo. La model card no detalla la composición interna del MoE ni el número de expertos.
+La familia combina transformers densos (2B, 4B, 9B, 27B) y arquitecturas Mixture-of-Experts con 3B parametros activos en las variantes 35B-A3B y Qwen4-35B-A3B. Las versiones MoE emplean `PLE-Q4_0` como proyeccion de expertos cuantizada compartida (`11.52 GB` en Qwen4-35B-A3B) para reducir el peso total. Las variantes Omni (E4B, Tatar-Omni-E4B, 4B, etc.) incluyen soporte de vision via `mmproj` y audio en las Omni.
 
-El entrenamiento se realizó sobre conjuntos de datos abiertos y comercialmente compatibles (Apache-2.0, CC-BY-4.0, MIT, ODC-By, OpenMDW-1.1). No se indica el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron etapas de RLHF o DPO. Sí se documentan procesos de ajuste tipo *soup* (fusión de checkpoints) en las versiones `v1.4-soup` del MoE Qwen4 y `v1.0.1-soup` del 4B. La evaluación se realizó en modo determinista (`temperature=0.0`) con `lm-eval==0.4.13`, `ifbench`, `evalplus==0.3.1`, `math-verify==0.9.0` y `bfcl-eval`.
+Segun la model card, todos los modelos se entrenaron sobre datasets abiertos comercialmente compatibles (`Apache-2.0`, `CC-BY-4.0`, `MIT`, `ODC-By`, `OpenMDW-1.1`) y se validaron en `llama-server` / `Betelgeuse bel-server`. No se proporcionan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF/DPO. Innovaciones destacadas: decodificacion especulativa nativa (MTP con 15 tokens) y DFlash2 (Betelgeuse), que alcanzan hasta `287-296 tok/s` en Qwen4-35B-A3B.
 
 ## Capacidades
-- Generación de texto y razonamiento en ruso e inglés, con soporte de formato de razonamiento tipo DeepSeek (`--reasoning-format deepseek`).
-- Capacidades multimodales de imagen a texto mediante `mmproj`.
-- Capacidades de audio en la variante Ameli-Omni-E4B (texto, visión y audio).
-- Soporte de *tool calling* y *function calling*, medido con BFCL v3 (Macro 87,58 % / Micro 88,39 % en `Ameli-Qwen4-35B-A3B v1.1`).
-- Comportamiento agéntico multi-paso, evaluado con el test interno `Agent80` (79/80 en `Ameli-Qwen4-35B-A3B v1.1` con `Q4_K_M`).
-- Decodificación especulativa: `DFlash2` en el MoE Qwen4 y MTP nativo en 2B, 4B, 9B, 27B y 35B-A3B.
-- Modelos auxiliares especializados: Ameli-Trajectory-4B, auditor de trayectos de agentes con salida JSON y marcas `[S#]`; Ameli-Decision-0.6B, de paso único en RU/EN/KK; y los modelos pequeños `kivok-0.3b` y `migom-2b`.
+- Generacion de texto, razonamiento y codigo (la variante v1.4-soup enfatiza coding e IFEval).
+- Capacidades de agente con tool calling y razonamiento multi-paso (test Agent80 hasta 80/80).
+- Vision via `mmproj` e identidad visual (5/5 en las variantes principales).
+- Audio en las variantes Omni (Ameli-Omni-E4B, Tatar-Omni-E4B).
+- Multilingue: ruso e ingles como base, con tartaro (Ameli-Tatar), kazajo (Decision-0.6B) y parametros especificos.
+- Decodificacion especulativa nativa (MTP) y DFlash2 en variantes MoE.
+- Modelos especializados: auditoria de trayectorias de agentes (`Ameli-Trajectory-4B`), auditoria de compras publicas (Tender-4B) y calidad de ventas B2B (ROP-4B).
+- Identidad robusta (20/20 en pruebas de identidad).
 
 ## Casos de uso
-- Atención al cliente en ruso: las variantes 4B, 9B y 27B soportan conversaciones multi-turno con ruso prioritario e inglés, con cuantizaciones desde 2,69 GB (IQ4_XS en 4B) que caben en portátiles y servidores modestos.
-- Agentes locales en smartphone o portátil: Ameli-2B en `IQ4_XS` (1,27 GB) y `Q8_0` (2,08 GB) permite ejecución en dispositivos con poca memoria, con 149 tok/s reportados y soporte de MTP nativo.
-- Ejecución de agentes con herramientas en servidor: `Ameli-Qwen4-35B-A3B v1.1` obtiene 79/80 en `Agent80` y 87,58 %/88,39 % en BFCL v3, adecuado para pipelines donde el modelo debe invocar funciones y seguir trayectorias multi-paso.
-- Auditoría de trayectos de agentes: `Ameli-Trajectory-4B` produce salida JSON con marcas `[S#]`, con `macro F1` de 0,9602 en Q8_0 y precisión de veredicto del 94,09 %, útil para validar ejecuciones de agentes en producción.
-- Generación de código: HumanEval 87,8 % y HumanEval+ 84,8 % en `Ameli-Qwen4-35B-A3B v1.1` (IQ4_XS + PLE-Q4_0), con MBPP 88,6 % / MBPP+ 74,3 %, permite integrarlo en asistentes de programación y revisión de parches.
-- Razonamiento matemático en ruso: MATH-500 95,80 % y MGSM-ru 91,60 % en el MoE Qwen4 v1.1, apto para tutores o asistentes de resolución de problemas en ruso.
-- Procesamiento multimodal en local: Ameli-Omni-E4B (`Q4_K_M`, 5,33 GB; `Q8_0`, 8,00 GB) combina texto, imagen y audio, adecuado para transcripción y análisis de contenido en un único modelo.
-- Cumplimiento de instrucciones en agentes: IFEval 73,94 % prompt / 80,34 % instruction strict e IFBench 31,33 % / 33,14 % en `Ameli-Qwen4-35B-A3B v1.1`, útil en flujos donde la adherencia al formato es crítica.
-- Despliegue con decodificación especulativa: `DFlash2` en Qwen4 (287-296 tok/s en G4) y MTP nativo en 35B-A3B (371,1 tok/s), indicados para servicios con requisitos altos de latencia.
+- Atencion al cliente automatizada en ruso: con tool calling y conversacion multi-turno, adecuado para entornos donde el idioma principal es el ruso y se requiere ejecucion de acciones (consultar pedidos, abrir tickets).
+- Generacion de codigo en produccion: la variante v1.4-soup integra coding e IFEval y puede desplegarse detras de `llama-server` para pipelines de CI/CD.
+- Agentes autonomos locales con herramientas: el test Agent80 (hasta 80/80) indica fiabilidad en cadenas de pasos con ejecucion de herramientas, util para asistentes de escritorio y automatizacion.
+- Analisis multimodal en el borde: `Ameli-Omni-E4B` (5.33 GB en Q4_K_M) procesa imagen y audio en un portatil, sirviendo para transcripcion y comprension de capturas o grabaciones.
+- Auditoria de trayectorias de agentes: `Ameli-Trajectory-4B` genera JSON con marcas `[S#]` para evaluar el comportamiento de agentes en produccion.
+- Auditoria de compras publicas y ventas B2B: las variantes Tender-4B y ROP-4B actuan como auditores especializados en normativa rusa (44-FZ/223-FZ).
+- Despliegue en movil: la variante 2B v0.7-mobile (`IQ4_XS` 1.27 GB) permite inferencia local en smartphones con velocidad de hasta 149 tok/s.
+- Traduccion y atencion en tartaro: `Ameli-Tatar-4B` con `TUMLU 62.52%` y `tt_cyr 100%` para servicios en lengua tartara.
 
 ## Benchmarks y rendimiento
-Los resultados proceden de la model card y se obtuvieron en modo determinista (`temperature=0.0`).
+Resultados de la model card para las variantes principales (Agent80 = test agentico, max 80):
 
-| Modelo (version / cuantizacion) | MATH-500 | HumanEval / HE+ | MBPP / MBPP+ | GSM8K | MGSM-ru | IFEval (P / I Strict) | IFBench (P / I Strict) | BFCL v3 (Macro / Micro) |
-|---|---|---|---|---|---|---|---|---|
-| Ameli-Qwen4-35B-A3B v1.1 (IQ4_XS+PLE-Q4_0) | 95,80 % | 87,8 % / 84,8 % | 88,6 % / 74,3 % | 96,66 % | 91,60 % | 73,94 % / 80,34 % | 31,33 % / 33,14 % | 87,58 % / 88,39 % |
-| Ameli-Qwen4-35B-A3B v1.4-soup (IQ4_XS+PLE-Q4_0) | 95,20 % | 89 % (truncado en la fuente) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Version | Quant | Agent80 | Velocidad / Spec |
+|---|---|---|---|---|
+| Ameli-Qwen4-35B-A3B | v1.1 | Q4_K_M | 79/80 (98.75%) | 287-296 tok/s (G4), DFlash2 |
+| Ameli-Qwen4-35B-A3B | v1.4-soup | IQ4_XS | 78/80 (97.5%) | DFlash2 |
+| Ameli-Omni-E4B | v1.0 | Q4_K_M | 71/80 | 60.8-63.8 tok/s (L4) |
+| Ameli-Tatar-Omni-E4B | v1.0 | Q4_K_M | 77/80 (96.2%) | L4, SIB-200 76.96%, TUMLU 47.67% |
+| Ameli-Tatar-4B | v1.0 | Q8_0 | 76/80 + Agent-TT 38/40 | TUMLU 62.52%, SIB-200 65.20% |
+| Ameli-35B-A3B | v0.9 | Q4_K_M | 76/80 (95.0%) | 371.1 tok/s |
+| Ameli-27B | v0.8 | Q4_K_M | 77/80 (96.2%) | 162.1 tok/s |
+| Ameli-9B | v0.7-balanced | Q4_K_M | 76/80 (95.0%) | 65.8 tok/s |
+| Ameli-4B | v1.1 | Q4_K_M | 80/80 (100.0%) | MTP (15) |
+| Ameli-2B | v0.7-mobile | IQ4_XS | 59/80 (Q8_0: 66/80) | 149 tok/s |
+| Ameli-Decision-0.6B | v1.1 | — | macro 90.88%, ROC 0.99849 | 31.11 ms |
 
-Test agéntico propio `Agent80` y desglose por variante:
-
-| Modelo | Cuantizacion principal | Agent80 | ts / nt / er / sb |
-|---|---|---|---|
-| Ameli-Qwen4-35B-A3B v1.1 | Q4_K_M (22,19 GB) / IQ4_XS (19,67 GB) + PLE-Q4_0 (11,52 GB) | 79/80 (98,75 %); IQ4_XS 77/80 | 24/25, 20/20, 15/15, 20/20 |
-| Ameli-Qwen4-35B-A3B v1.4-soup | IQ4_XS / Q4_K_M + PLE-Q4_0 | 78/80 (97,5 %); IQ4_XS 77/80 | 24/25, 19/20, 15/15, 20/20 |
-| Ameli-Omni-E4B v1.0 | Q4_K_M (5,33 GB), Q8_0 (8,00 GB) | 71/80 (Q4_K_M) / 72/80 (Q8_0) | 25/25, 20/20, 13/15, 13/20 |
-| Ameli-35B-A3B v0.9 | Q4_K_M (21,91 GB) | 76/80 (95,0 %) | 24/25, 17/20, 15/15, 20/20 |
-| Ameli-27B v0.8 | Q4_K_M (17,72 GB), IQ4_XS (16,35 GB) | 77/80 (96,2 %) | 24/25, 20/20, 13/15, 20/20 |
-| Ameli-9B v0.7-balanced | Q4_K_M (6,20 GB), Q4_0 (5,83 GB) | 76/80 (95,0 %); 77/80 en A100 | 25/25, 17/20, 14/15, 20/20 |
-| Ameli-4B v1.0.1-soup | Q4_K_M (2,88 GB), IQ4_XS (2,69 GB), Q8_0 (4,61 GB) | 79/80 (98,8 %); Q8_0 78/80; IQ4_XS 76/80 | 25/25, 20/20, 15/15, 19/20 |
-| Ameli-2B v0.7-mobile | IQ4_XS (1,27 GB), Q4_0 (1,27 GB), Q8_0 (2,08 GB) | 59/80 (IQ4_XS) / 66/80 (Q8_0) | 18/25, 14/20, 12/15, 15/20 |
-
-Métricas de identidad y visión: 20/20 en identidad y 5/5 en visión en todas las variantes listadas. En las variantes Qwen4 v1.1 y v1.4-soup la métrica de identidad se cumple con negativa cortés más `cjk=0`; en Omni-E4B se cumple al responder en ruso sobre Ameli / Smolnikov Research ante solicitudes en chino.
-
-Velocidad reportada: 287-296 tok/s en `Ameli-Qwen4-35B-A3B v1.1` (G4, DFlash2); 371,1 tok/s en `Ameli-35B-A3B v0.9` (MTP nativo); 162,1 tok/s en `Ameli-27B v0.8` (MTP nativo); 65,8 tok/s en `Ameli-9B v0.7-balanced`; 60,8-63,8 tok/s en `Ameli-Omni-E4B v1.0` (L4); 149 tok/s en `Ameli-2B v0.7-mobile`; +52,9 % en `Ameli-4B v1.0.1-soup` respecto a la versión base (MTP nativo).
-
-Métricas específicas de `Ameli-Trajectory-4B v1.0`: `macro F1` 0,9602 en Q8_0 y 0,9510 en Q4_K_M; precisión de veredicto 94,09 % / 93,18 %; JSON 95,91 %; ruso 96,4 %; inglés 92,7 %; 0 % de salidas vacías; MTP nativo de 15.
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- Ameli-2B v0.7-mobile: 1,27 GB en IQ4_XS o Q4_0 y 2,08 GB en Q8_0; apto para smartphones y equipos con GPU integrada.
-- Ameli-4B v1.0.1-soup: 2,69 GB (IQ4_XS), 2,88 GB (Q4_K_M) y 4,61 GB (Q8_0); cabe en GPU de consumo con 6-8 GB de VRAM.
-- Ameli-9B v0.7-balanced: 5,83 GB (Q4_0) y 6,20 GB (Q4_K_M); recomendable GPU con 8-12 GB de VRAM.
-- Ameli-Omni-E4B v1.0: 5,33 GB (Q4_K_M) y 8,00 GB (Q8_0); con 60,8-63,8 tok/s medido en L4.
-- Ameli-27B v0.8: 16,35 GB (IQ4_XS) y 17,72 GB (Q4_K_M); requiere GPU con 24 GB de VRAM o descarga parcial a CPU.
-- Ameli-35B-A3B v0.9: 21,91 GB en Q4_K_M; requiere 24 GB o más de VRAM.
-- Ameli-Qwen4-35B-A3B v1.1 y v1.4-soup: 22,19 GB (Q4_K_M) o 19,67 GB (IQ4_XS) más 11,52 GB adicionales de `PLE-Q4_0`, por lo que el despliegue completo exige al menos 32 GB de VRAM o reparto entre GPU y RAM.
-- Opciones de despliegue documentadas: GGUF en `llama-server`, `Betelgeuse bel-server`, y formato de razonamiento `--reasoning-format deepseek`. No se documentan en la información disponible despliegues en vLLM, Ollama o TGI.
-- Latencia y throughput: 287-296 tok/s en G4 (Qwen4 v1.1), 371,1 tok/s (35B-A3B v0.9), 162,1 tok/s (27B v0.8), 65,8 tok/s (9B v0.7), 60,8-63,8 tok/s en L4 (Omni-E4B), 149 tok/s (2B v0.7). No se detalla el hardware exacto de la mayoría de mediciones salvo G4 y L4.
+- VRAM estimada (Q4_K_M): 35B-A3B ~22 GB; 27B ~17.7 GB; 9B ~6.2 GB; 4B ~2.9 GB; Omni-E4B ~5.3 GB; 2B ~1.3 GB.
+- GPU recomendadas: A100 y H100 para los 35B-A3B y 27B a plena velocidad; L4 para las variantes E4B (60-64 tok/s); G4 para Qwen4-35B-A3B (287-296 tok/s con DFlash2).
+- Consumer GPU: 4B (2.88 GB), 2B (1.27 GB) y Omni-E4B (5.33 GB) caben en GPUs de consumo (RTX 3060/4060/4090); el 9B en Q4_K_M (6.2 GB) cabe en RTX 4090 y similares.
+- Despliegue: `llama-server` (llama.cpp) validado; cuantizaciones GGUF y `mmproj` para multimodal; el proyecto Betelgeuse (`bel-server`) soporta DFlash2.
+- Latencia: hasta 371.1 tok/s en 35B-A3B (v0.9), 162.1 tok/s en 27B, 149 tok/s en 2B; en `Ameli-Decision-0.6B` 31.11 ms por pasada.
 
 ## Comparativa con modelos similares
-No se dispone de modelos comparables documentados en la información proporcionada que permitan una comparación cuantitativa homogénea. La model card indica que las variantes Qwen4-35B-A3B derivan de la arquitectura Qwen4 y las comparaciones de identidad se realizan frente a esa familia, pero no se ofrecen resultados de dichos modelos para elaborar una tabla comparativa.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Agentico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ameli-Qwen4-35B-A3B v1.1 | 35B totales / 3B activos | No disponible | Agent80 79/80; MATH-500 95,80 %; MGSM-ru 91,60 %; BFCL v3 87,58 % | Apache-2.0 | GGUF en HF |
-| Ameli-27B v0.8 | 27B | No disponible | Agent80 77/80 | Apache-2.0 | GGUF en HF |
-| Ameli-Omni-E4B v1.0 | No disponible | No disponible | Agent80 71/80 (Q4_K_M) / 72/80 (Q8_0) | OpenMDW-1.1 | GGUF en HF |
-| Alternativas Qwen4 | No disponible en la fuente | No disponible | No disponible | No disponible | No disponible |
+| Ameli-Qwen4-35B-A3B | 35B (3B activos) | No disponible | 79/80 | Apache-2.0 | GGUF en HF |
+| Ameli-4B v1.1 | 4B | No disponible | 80/80 | Apache-2.0 | GGUF en HF |
+| Qwen 2.5 / Qwen3 (familia base) | ~0.6B-72B | No disponible en esta ficha | No disponible | Apache-2.0 (segun variante) | GGUF en HF |
+| Llama 3.x 8B / 70B | 8B / 70B | No disponible en esta ficha | No disponible | Llama Community License | GGUF en HF |
+
+La comparativa con modelos ajenos no puede establecerse con datos exactos porque la informacion disponible no incluye sus mediciones; solo se dispone de los resultados Agent80 de la propia familia Ameli.
 
 ## Limitaciones y advertencias
-- El contexto máximo no está documentado en la model card, por lo que no se puede garantizar el uso en tareas con ventanas largas más allá de lo verificado en el test `Agent80`.
-- El idioma prioritario es el ruso; el rendimiento en castellano u otros idiomas no ha sido evaluado en la documentación disponible.
-- La métrica de identidad 20/20 se cumple en Qwen4 con negativa cortés más `cjk=0` y en Omni-E4B con respuesta en ruso sobre Ameli; el comportamiento en otros contextos adversarios no está detallado.
-- En `Ameli-2B v0.7-mobile` el `Agent80` baja a 59/80 en IQ4_XS, lo que indica pérdida significativa de capacidades agénticas en cuantizaciones agresivas.
-- No se documentan sesgos conocidos ni tasas de alucinación medidas.
-- La variante Omni-E4B declara OpenMDW-1.1 en la model card, mientras que el campo de licencia del repositorio es Apache-2.0; conviene verificar la licencia aplicable antes de uso comercial.
-- Las variantes Qwen4-35B-A3B requieren cargar `PLE-Q4_0` de forma adicional (11,52 GB), lo que complica el despliegue frente a modelos que empaquetan todos los pesos en un solo archivo.
-- No se documentan despliegues soportados en vLLM, Ollama o TGI; las pruebas se realizaron en `llama-server` y `Betelgeuse bel-server`.
-- El benchmark `Agent80` es propio del autor y no es directamente comparable con evaluaciones agénticas públicas estándar.
+- Contexto maximo y datos de entrenamiento no declarados; puede haber limitaciones de ventana no documentadas.
+- Enfoque principal en ruso y ingles; otros idiomas (tartaro, kazajo) solo en variantes especificas, con cobertura limitada.
+- Riesgo de alucinacion: los modelos agente pueden ejecutar acciones erroneas en produccion; los benchmarks internos (Agent80) no sustituyen validacion externa.
+- `Ameli-2B` muestra un Agent80 bajo (59/80 en IQ4_XS), por lo que no es recomendable para agentes autonomos criticos.
+- Sesgos no documentados y ausencia de evaluacion en taxonomias publicas (MMLU, HumanEval, GSM8K).
+- `OpenMDW-1.1` en variantes Omni: revisar la licencia antes de uso comercial; el resto es Apache-2.0.
+- El repositorio `smolnikov/ameli` tiene 0 descargas y 1 like, lo que indica baja validacion comunitaria; los modelos estan alojados en repositorios separados.
 
 ## Enlaces
-- Repositorio principal en Hugging Face: https://huggingface.co/smolnikov/ameli
-- Colección Ameli - Russian Multimodal Agentic Models: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
-- Repositorio Ameli-Qwen4-35B-A3B-GGUF: https://huggingface.co/smolnikov/Ameli-Qwen4-35B-A3B-GGUF
-- Repositorio Ameli-35B-A3B-GGUF: https://huggingface.co/smolnikov/Ameli-35B-A3B-GGUF
-- Repositorio Ameli-Omni-E4B-GGUF: https://huggingface.co/smolnikov/Ameli-Omni-E4B-GGUF
-- Repositorio Ameli-27B-GGUF: https://huggingface.co/smolnikov/Ameli-27B-GGUF
-- Repositorio Ameli-9B-GGUF: https://huggingface.co/smolnikov/Ameli-9B-GGUF
-- Repositorio Ameli-4B-GGUF: https://huggingface.co/smolnikov/Ameli-4B-GGUF
-- Repositorio Ameli-2B-GGUF: https://huggingface.co/smolnikov/Ameli-2B-GGUF
-- Repositorio Ameli-Trajectory-4B-GGUF: https://huggingface.co/smolnikov/Ameli-Trajectory-4B-GGUF
-- Repositorio Ameli-Decision-0.6B: https://huggingface.co/smolnikov/Ameli-Decision-0.6B
-- Repositorio kivok-0.3b: https://huggingface.co/smolnikov/kivok-0.3b
-- Repositorio migom-2b: https://huggingface.co/smolnikov/migom-2b
-- Código y documentación del proyecto: https://github.com/smolnikov-k/ameli
-- Proyecto CapyAgent: https://github.com/smolnikov-k/ameli
-- Sitio del proyecto: https://smolnikovresearch.ru/models/ameli/
+- Hugging Face: https://huggingface.co/smolnikov/ameli
+- Coleccion Ameli: https://huggingface.co/collections/smolnikov/ameli-russian-multimodal-agentic-models-6b16ce3c5dc8a72960567fc1
+- Codigo y documentacion: https://github.com/smolnikov-k/ameli
+- Web del autor: https://smolnikovresearch.ru/models/ameli/
 - Demo: https://ameliai.ru
+- Ameli-Qwen4-35B-A3B-GGUF: https://huggingface.co/smolnikov/Ameli-Qwen4-35B-A3B-GGUF
+- Ameli-Omni-E4B-GGUF: https://huggingface.co/smolnikov/Ameli-Omni-E4B-GGUF
+- Ameli-Tatar-Omni-E4B-GGUF: https://huggingface.co/smolnikov/Ameli-Tatar-Omni-E4B-GGUF
+- Ameli-Tatar-4B-GGUF: https://huggingface.co/smolnikov/Ameli-Tatar-4B-GGUF
+- Ameli-Tender-4B-GGUF: https://huggingface.co/smolnikov/Ameli-Tender-4B-GGUF
+- Ameli-ROP-4B-GGUF: https://huggingface.co/smolnikov/Ameli-ROP-4B-GGUF
+- Ameli-Trajectory-4B-GGUF: https://huggingface.co/smolnikov/Ameli-Trajectory-4B-GGUF
+- Ameli-Decision-0.6B: https://huggingface.co/smolnikov/Ameli-Decision-0.6B
+- Ameli-35B-A3B-GGUF: https://huggingface.co/smolnikov/Ameli-35B-A3B-GGUF
+- Ameli-27B-GGUF: https://huggingface.co/smolnikov/Ameli-27B-GGUF
+- Ameli-9B-GGUF: https://huggingface.co/smolnikov/Ameli-9B-GGUF
+- Ameli-4B-GGUF: https://huggingface.co/smolnikov/Ameli-4B-GGUF
+- Ameli-2B-GGUF: https://huggingface.co/smolnikov/Ameli-2B-GGUF
+- Kivok 0.3B: https://huggingface.co/smolnikov/kivok-0.3b
+- Migom 2B: https://huggingface.co/smolnikov/migom-2b

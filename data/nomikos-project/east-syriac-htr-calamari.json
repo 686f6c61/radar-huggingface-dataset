@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "nomikos-project/east-syriac-htr-calamari",
+  "slug": "nomikos-project-east-syriac-htr-calamari",
+  "author": "nomikos-project",
+  "url": "https://huggingface.co/nomikos-project/east-syriac-htr-calamari",
+  "created_at": "2026-12-29T20:22:51.000Z",
+  "updated_at": "2026-12-29T20:22:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-text",
+  "library": "calamari",
+  "languages": [
+    "syr"
+  ],
+  "tags": [
+    "calamari",
+    "onnx",
+    "handwritten-text-recognition",
+    "bibocr",
+    "ocr",
+    "syriac",
+    "image-to-text",
+    "syr",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 21264898,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test CER (v2)",
+      "value": 0.11
+    },
+    {
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test WER (v2)",
+      "value": 0.3528
+    },
+    {
+      "task": "Handwritten text recognition",
+      "dataset": null,
+      "metric": "Test exact match (v2)",
+      "value": 0.2449
+    }
+  ],
+  "sources": []
+}

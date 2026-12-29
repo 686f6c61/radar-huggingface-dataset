@@ -2,90 +2,119 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-FITQ2-2.60bpw es una cuantización del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` realizada por el usuario Morrowmake con el formato propietario FITQ 2.0, con un peso medio efectivo de 2,60 bits por peso (bpw). El modelo base es un modelo multimodal de DeepSeek con capacidad de entrada imagen-texto y salida de texto, orientado a conversación.
+DeepSeek-V4.1-Flash-1214-FITQ2-2.60bpw es una cuantización de precisión mixta del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario Morrowmake mediante su herramienta FITQ 2.0. El checkpoint cuantizado incluye el modelo de texto, un componente de visión (0,34 GiB en pesos GPU) y un drafter MTP (26,50 GiB), lo que indica una arquitectura multimodal imagen-texto-a-texto con decodificación especulativa integrada. El repositorio ocupa 358,9 GB en disco repartidos en 54 shards y declara 99.471.996.564 parámetros en los metadatos del Hub.
 
-La ficha corresponde a una compresión agresiva pensada para reducir el espacio en disco y la memoria de pesos de un modelo de gran tamaño: el repositorio ocupa 334,22 GB totales en disco según la model card, con 195,41 GB de pesos en GPU (de los cuales 0,34 GB son visión y 26,50 GB corresponden a un drafter MTP) y 138,76 GB en tablas en host. El formato mezcla 14 códigos de cuantización distintos, desde 0,75 bpw hasta 8 bpw, asignando más bits a los tensores más sensibles.
+La propuesta es reducir el modelo base a una media de 2,60 bits por peso mediante códigos FITQ de distinta precisión (de 0,75 a 6,00 bpw según el tensor), usando además una tabla de búsqueda Engram comprimida a 6 bits que reside en RAM del host y no en VRAM. El objetivo es ejecutar un modelo de casi 100.000 millones de parámetros en un único nodo sin perder fidelidad distribucional: el autor reporta una KL forward agrupada de 0,01679 y un acuerdo top-1 del 96,26 % frente al BF16 exacto.
 
-Es relevante ahora porque permite ejecutar una versión comprimida de un modelo de la familia DeepSeek V4.1 en configuraciones de memoria mucho menores que el modelo original, aunque el estado de publicación es parcial: existe un aviso de subida en curso y el autor indica que no se descargue hasta que desaparezca, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
+Es relevante ahora porque demuestra que la cuantización de baja precisión por tensor, combinada con cuantización dinámica de activaciones A8 en bloques de 128, permite servir modelos de esta escala con TP=1 y un incremento de perplexidad de solo el 0,25 %. Para desarrolladores e investigadores ofrece una alternativa documentada y verificable a las cuantizaciones uniformes de 2 o 3 bits, aunque exige una cantidad de memoria de host muy elevada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la información proporcionada (etiqueta de arquitectura `deepseek_v41`; el modelo base es multimodal imagen-texto) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FITQ 2.0 con códigos fq0p75, fq1, fq1p25, fq1p5, fq1p75, fq2, fq2p5, fq3, fq3p5, fq4, fq5, fq5p5, fq6 y plain8; media de 2,60 bpw; cuantización de activaciones bloque-128 dinámica A8 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | no disponible en detalle (identificador deepseek_v41; transformer multimodal con drafter MTP y tablas Engram) |
+| Parametros totales | 99.471.996.564 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la evaluación incluye documentos de 16K bajo la categoría long_context) |
+| Tipos de cuantizacion | FITQ 2.0 de precisión mixta, media de 2,60 bpw; códigos fq0p75, fq1, fq1p25, fq1p5, fq1p75, fq2, fq2p5, fq3, fq3p5, fq4, fq5, fq5p5, fq6 y plain8; activaciones A8 dinámica en bloques de 128; tablas Engram en packedrow (fq6) a 6 bits en RAM de host |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FITQ 2.0, 54 shards) |
-| Tamaño en disco | 334,22 GB |
-| Pesos de texto en GPU | 168,56 GB |
-| Pesos totales en GPU | 195,41 GB (0,34 GB visión + 26,50 GB drafter MTP) |
-| Tablas en host | 138,76 GB (packedrow fq6) |
-| Compatibilidad nativa TP | TP=1 |
+| Formato de pesos | safetensors (54 shards) |
+| Almacenamiento en disco | 334,22 GiB (358,9 GB) |
+| Pesos en GPU | 195,41 GiB totales (168,56 GiB de texto + 0,34 GiB de visión + 26,50 GiB de drafter MTP) |
+| Tablas en RAM de host | 138,76 GiB (packedrow fq6) |
+| Compatibilidad de tensor parallelism | TP=1 nativa |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base en la información proporcionada más allá de la etiqueta `deepseek_v41` y del hecho de que es un modelo multimodal con pipeline `image-text-to-text`. Tampoco hay datos sobre número de parámetros, ventana de contexto, composición del dataset de entrenamiento ni técnicas de alineación como RLHF o DPO.
+El checkpoint es una cuantización del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, no un entrenamiento nuevo, por lo que los datos de preentrenamiento, la composición del dataset y el uso de RLHF o DPO no aparecen en la información disponible. Lo que sí se documenta es la estructura de la exportación: 54 shards safetensors con 168,56 GiB de pesos de texto en GPU, 0,34 GiB de pesos de visión y 26,50 GiB de un drafter MTP que habilita decodificación especulativa en el propio paquete. También incorpora tablas de búsqueda Engram de 138,76 GiB que se cargan en la memoria del host en lugar de la VRAM.
 
-La innovación destacable documentada es el esquema de cuantización FITQ 2.0. El autor reporta una asignación no uniforme de bits por tensor: los bloques más sensibles reciben 3,00 bpw (34,8% de los pesos) o 2,50 bpw (36,1%), mientras que un pequeño porcentaje se mantiene en precisión más alta (plain8 en el 0,4%, fq6 en el 0,5%) y un 16,3% se comprime por debajo de 2,50 bpw. La model card incluye también un drafter MTP de 26,50 GB, lo que sugiere decodificación especulativa con predicción multi-token, aunque no se detalla su funcionamiento. La verificación de integridad se realiza con la herramienta `fitq verify .`.
+La innovación técnica está en el esquema FITQ 2.0. En lugar de aplicar una precisión uniforme, asigna un código de bits a cada tensor o grupo de tensores: el grueso del modelo usa fq2p5 (36,1 % del peso) y fq3 (34,8 %), con un 10,0 % en fq2 y solo un 1,3 % por encima de 4 bpw. Esta asignación se valida con un benchmark propio de 84 documentos disjuntos en 8 dominios (72 de 4K y 12 de 16K, 90.115 tokens evaluados, batch_size=1, sin solapamiento de calibración), frente al BF16 exacto. La técnica de activaciones A8 dinámica en bloques de 128 y la máscara KL automática completan el pipeline de cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional (`conversational` si se cumplen las etiquetas del repositorio).
-- Entrada multimodal imagen-texto (`image-text-to-text`), con un componente de visión de 0,34 GB en los pesos reportados.
-- Compatibilidad con el formato safetensors mediante la herramienta FITQ del autor.
-- Decodificación especulativa mediante el drafter MTP incluido (26,50 GB), según los datos de la model card.
-- No hay información disponible sobre: razonamiento explícito, modo de etiquetas think, tool calling, uso como agente, capacidades de código, matemáticas o audio.
-- Idiomas soportados: no disponibles.
+- Generación de texto multimodal: el pipeline declarado es image-text-to-text y el paquete incluye pesos de visión, por lo que acepta imágenes junto a texto como entrada.
+- Conversación y chat: etiquetado como conversational; la evaluación de cuantización cubre un dominio de chat específico.
+- Razonamiento y conocimiento STEM: el benchmark de fidelidad incluye un dominio stem con 17.092 tokens puntuados, el segundo más grande.
+- Generación de código: dominio code evaluado con el mejor resultado relativo (KL forward 0,00426 y acuerdo top-1 del 98,69 %).
+- Salidas estructuradas: dominio structured con KL forward 0,00510 y acuerdo top-1 del 98,70 %.
+- Flujos agénticos: dominio agentic evaluado con 10.969 tokens, con acuerdo top-1 del 96,89 %.
+- Contexto largo: validado en documentos de 16K con acuerdo top-1 del 96,37 %.
+- Multilingüismo: existe un dominio multilingual en la evaluación, aunque la lista de idiomas no está publicada.
+- Decodificación especulativa: incluye un drafter MTP de 26,50 GiB que puede acelerar la generación.
+- Soporte de tool calling y function calling: no disponible de forma explícita en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado de aplicaciones multimodales en una sola GPU: el paquete reduce el peso en GPU a 195,41 GB frente al modelo sin cuantizar, lo que permite desplegar en nodos con memoria agregada inferior y sin tensor parallelism (TP=1 nativo).
-- Pruebas de inferencia con decodificación especulativa: el drafter MTP incluido en el repositorio permite evaluar ganancias de latencia frente a la decodificación autoregresiva directa en el mismo entorno.
-- Despliegue con memoria heterogénea GPU/host: las tablas empaquetadas fq6 (138,76 GB) se mantienen en host, un patrón compatible con entornos que combinan VRAM y RAM del sistema para modelos de gran tamaño.
-- Evaluación de calidad de cuantización agresiva en investigación: el repositorio documenta la distribución exacta de bits por tensor, lo que permite comparar el impacto de cada nivel de bpw frente al modelo base sin cuantizar.
-- Pipeline de visión y texto en entornos académicos: la licencia MIT y el tamaño reducido respecto al base facilitan el uso en experimentos de investigación; no hay datos de benchmarks publicados en la información disponible para justificar un caso de producción.
-- Validación de integridad y reproducibilidad de artefactos: la herramienta `fitq verify` permite auditar los 54 shards antes de su uso en entornos controlados.
+- Despliegue en un único nodo con tensor parallelism igual a 1: el checkpoint está construido para TP=1, de modo que puede servirse en una configuración de una sola GPU o nodo sin sharding de tensor, simplificando la operación frente a los despliegues TP=8 habituales en modelos de casi 100.000 millones de parámetros.
+- Atención al cliente multimodal: con entrada de imagen y texto y ancho de contexto suficiente para documentos de 16K, el modelo puede gestionar conversaciones multi-turno donde el usuario adjunta capturas, facturas o documentación y el modelo responde con contexto acumulado.
+- Asistencia a programación en repositorios: el dominio code es el de mejor fidelidad tras la cuantización (98,69 % de acuerdo top-1, incremento de perplexidad del 0,18 %), lo que lo hace adecuado para autocompletado y revisión de código en pipelines de CI/CD.
+- Extracción y transformación de datos estructurados: el dominio structured mantiene un acuerdo top-1 del 98,70 % y un ΔPPL del −0,24 %, útil para generación de JSON, informes y reconciliación de registros.
+- Análisis de documentos largos: la evaluación valida casos de 16K con acuerdo top-1 del 96,37 %, apto para resumen y extracción sobre contratos o informes de varias decenas de miles de tokens.
+- Investigación en cuantización: el paquete publica el desglose por dominio, los códigos por tensor y el script de verificación, por lo que sirve como punto de partida reproducible para estudiar el impacto de la precisión mixta en modelos de gran escala.
+- Servicio de chat multilingüe: el dominio multilingual presenta el segundo mayor incremento de perplexidad (+0,81 %) pero mantiene un 96,21 % de acuerdo top-1, suficiente para atención en varios idiomas con un único checkpoint.
+- Reducción de huella en VRAM frente al BF16: pasar a 195,41 GiB de pesos en GPU permite liberar alrededor de dos tercios del espacio que ocuparía el modelo en BF16, siempre que se disponga de la memoria de host necesaria para las tablas Engram.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los únicos datos publicados corresponden a la evaluación de fidelidad de la cuantización frente al modelo BF16 exacto con `fitq eval`, no a benchmarks clásicos como MMLU, HumanEval o GSM8K. No se han publicado resultados de benchmarks de tareas en la información disponible.
+
+| Metrica | Valor |
+|---|---|
+| KL geometrica por dominio | 0,01146 (núcleo de 7 dominios: 0,01048) |
+| KL forward agrupada | 0,01679 (macro por documento: 0,01637; macro por dominio: 0,01515) |
+| KL reverse agrupada | 0,01702 |
+| Acuerdo top-1 | 96,26 % |
+| Acuerdo top-5 | 99,93 % |
+| Volteos de alta confianza (p ≥ 0,90) | 14 / 58.771 (0,024 %) |
+| Perplejidad (BF16 → FITQ 2.0) | 1,974 → 1,979 (+0,25 %) |
+
+| Dominio | Documentos | Tokens puntuados | KL forward | Acuerdo top-1 | ΔPPL |
+|---|---:|---:|---:|---:|---:|
+| code | 10 | 7.322 | 0,00426 | 98,69 % | +0,18 % |
+| structured | 10 | 5.068 | 0,00510 | 98,70 % | −0,24 % |
+| stem | 10 | 17.092 | 0,00647 | 97,92 % | +0,08 % |
+| agentic | 11 | 10.969 | 0,01012 | 96,89 % | +0,14 % |
+| long_context (16K) | 12 | 11.420 | 0,01300 | 96,37 % | +0,56 % |
+| multilingual | 10 | 15.724 | 0,01728 | 96,21 % | +0,81 % |
+| chat | 11 | 7.591 | 0,02133 | 94,20 % | −0,04 % |
+| raw_anchor | 10 | 14.929 | 0,04367 | 92,90 % | +0,02 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 195,41 GB de pesos en GPU según la model card (168,56 GB de texto + 26,50 GB de drafter MTP + 0,34 GB de visión), más overhead de activaciones, cuya cuantización dinámica de bloque-128 A8 no viene con cifras de memoria adicional documentadas.
-- RAM del host: 138,76 GB para las tablas `packedrow (fq6)`.
-- Almacenamiento: 334,22 GB en disco (54 shards) para el repositorio completo; el autor indica que la subida total prevista era de aproximadamente 359 GB y que no se descargue hasta que finalice.
-- GPU recomendadas: no disponibles. No hay información sobre modelos concretos (A100, H100, RTX 4090, etc.).
-- GPU de consumo: no parece viable en GPU de consumo individual, dado que solo los pesos en GPU suman 195,41 GB; no se indica soporte para dividir la carga entre varias GPUs de consumo.
-- Opciones de despliegue: la model card solo documenta la herramienta FITQ (`fitq verify .`) y el repositorio en GitHub `Morrowmake/fitq`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato FITQ 2.0 no es safetensors estándar para carga directa en esos motores.
-- Latencia y throughput estimados: no disponibles.
-- Compatibilidad nativa con tensor parallelism: TP=1 según la model card.
+- VRAM para pesos: 195,41 GiB repartidos en 168,56 GiB de texto, 0,34 GiB de visión y 26,50 GiB de drafter MTP. A esto hay que añadir la caché KV y las activaciones, no cuantificadas en la información disponible.
+- Memoria de host: 138,76 GiB adicionales en RAM para las tablas Engram comprimidas a 6 bits, que no ocupan VRAM.
+- GPU recomendadas: no disponibles. Con 195,41 GiB de pesos en GPU no cabe en ninguna tarjeta de consumo; requiere memoria agregada de varios aceleradores o nodos con esa capacidad, y el checkpoint solo declara compatibilidad nativa con TP=1.
+- Cabeza en GPU de consumo: no. En una RTX 4090 (24 GB) no entra ni la décima parte de los pesos de texto.
+- Opciones de despliegue: la información proporcionada solo referencia la herramienta FITQ (`fitq verify`, `fitq eval`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Throughput y latencia: no disponibles. Existe un drafter MTP integrado orientado a decodificación especulativa, pero no se publican cifras de tokens por segundo ni latencia.
+- Mejora opcional de calidad: sustituir las tablas Engram de 6 bits por las versiones sin comprimir del modelo base o reconvertir con `--table exact`, siempre que la RAM del host lo permita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | Contexto | Tamaño en disco | Acceso | Notas |
-|---|---|---|---|---|---|
-| Morrowmake/DeepSeek-V4.1-Flash-1214-FITQ2-2.60bpw | MIT | No disponible | 334,22 GB | Público, sin descargas ni likes en la consulta | Cuantización FITQ 2.0, 195,41 GB en GPU, TP=1 |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base model) | No disponible en esta ficha | No disponible | No disponible | Máximo centro de referencia | Modelo base sin cuantizar según la model card |
-| No disponible | — | — | — | — | No hay información sobre otras alternativas en la información proporcionada |
+| Modelo | Parametros | Precision | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-FITQ2-2.60bpw (este) | 99,47 B | FITQ 2.0, media 2,60 bpw | MIT | Repo público, 241 descargas, 8 likes |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 99,47 B (metadatos) | BF16 exacto | no disponible en la información | Modelo base oficial en Hugging Face |
+| Cuantizaciones uniformes del mismo base (a 2 o 3 bpw) | no disponible | no disponible | no disponible | no disponible en la información |
+
+La comparativa se limita al propio modelo base y a la hipótesis de cuantizaciones uniformes, para las que no se han encontrado datos publicados en la información disponible. No se dispone de alternativas de terceros de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Repositorio en estado de subida: la model card indica explícitamente "Upload in progress" y pide esperar a que desaparezca el aviso antes de descargar; el tamaño del repositorio (198,2 GB) no coincide con el tamaño total declarado (334,22 GB), por lo que la descarga puede estar incompleta.
-- Sin benchmarks: no hay datos publicados comparando esta cuantización con el modelo base; el impacto de la compresión a 2,60 bpw sobre la calidad no está medido en la información disponible.
-- Formato no estándar: FITQ 2.0 no es un formato safetensors estándar y requiere la herramienta específica del autor (`fitq`) para verificar y cargar; no se documenta compatibilidad con motores de inferencia habituales.
-- Sin datos de idiomas ni de sesgos: la ficha del repositorio marca idiomas como no disponibles, por lo que no se puede verificar cobertura lingüística ni riesgos de sesgo.
-- Riesgo de alucinación: sin evaluación publicada, no hay medición del efecto de la cuantización en la fiabilidad factual.
-- Licencia MIT en los metadatos del repositorio, pero el modelo base se distribuye desde el repositorio de DeepSeek con su propia licencia no verificada en esta ficha; conviene revisar la licencia del modelo base antes de un uso comercial.
-- Sin restricciones de uso adicionales documentadas en la model card.
-- Sin información sobre funcionamiento en producción: no hay latencia, throughput ni consumo de memoria en activaciones documentados.
+- Es una cuantización, no un modelo entrenado: hereda las limitaciones, sesgos y capacidad de alucinación del modelo base, que no se documentan en la información proporcionada.
+- La mayor degradación se concentra en el dominio raw_anchor (KL forward 0,04367, acuerdo top-1 del 92,90 % y 13 de los 14 volteos de alta confianza), es decir, texto sin formato estructural. El chat es el dominio con menor acuerdo top-1 (94,20 %).
+- Las tablas Engram se han comprimido a 6 bits únicamente para caber en los límites de RAM del autor; el propio autor recomienda sustituirlas por las versiones sin comprimir si el host tiene memoria suficiente.
+- El requisito conjunto de 195,41 GiB en GPU y 138,76 GiB en RAM de host limita el despliegue a infraestructura de gama alta; no es viable en estaciones de trabajo de consumo.
+- No se documenta la longitud de contexto real del modelo ni la lista de idiomas soportados, solo que se han evaluado muestras de 16K y de varios idiomas.
+- Aunque la licencia del repositorio es MIT, la licencia y las restricciones de uso comercial del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 no aparecen en la información disponible y deben verificarse antes de un uso en producción.
+- Los números de calidad publicados proceden de un benchmark propio del autor (`default_eval`, 84 documentos y 90.115 tokens) sin solapamiento de calibración; no equivalen a una evaluación externa de tareas.
+- El drafter MTP añade 26,50 GiB de pesos: si no se desea decodificación especulativa, conviene comprobar si puede omitirse para reducir el consumo de memoria.
+- La compatibilidad con motores de inferencia habituales no está declarada, por lo que la integración en producción requiere validación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Morrowmake/DeepSeek-V4.1-Flash-1214-FITQ2-2.60bpw
-- Modelo base en Hugging Face: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio FITQ: https://github.com/Morrowmake/fitq
+- Repositorio en Hugging Face: https://huggingface.co/Morrowmake/DeepSeek-V4.1-Flash-1214-FITQ2-2.60bpw
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Herramienta FITQ: https://github.com/Morrowmake/fitq

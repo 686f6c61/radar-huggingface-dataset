@@ -5,8 +5,8 @@
   "author": "raiti-il",
   "url": "https://huggingface.co/raiti-il/tamlul",
   "created_at": "2026-12-28T10:31:20.000Z",
-  "updated_at": "2026-12-28T10:31:37.000Z",
-  "license": "apache-2.0",
+  "updated_at": "2026-12-29T11:22:25.000Z",
+  "license": "mixed-apache-2.0-mit-and-cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
   "library": "transformers.js",
@@ -14,15 +14,13 @@
     "he"
   ],
   "tags": [
-    "transformers.js",
     "onnx",
-    "whisper",
     "hebrew",
     "automatic-speech-recognition",
     "he",
-    "base_model:ivrit-ai/whisper-large-v3",
-    "base_model:quantized:ivrit-ai/whisper-large-v3",
-    "license:apache-2.0",
+    "base_model:asfberlin/fast-hebrew-asr",
+    "base_model:quantized:asfberlin/fast-hebrew-asr",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
@@ -30,10 +28,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3539843607,
-  "storage_human": "3.5 GB",
+  "storage_bytes": 4487787077,
+  "storage_human": "4.5 GB",
   "context_length": null,
-  "base_model": "ivrit-ai/whisper-large-v3, showf/hebstt-he-v11-ct2",
+  "base_model": "kolai-he/KolAI-STT, ttv20/zipformer2-he-personal-v5, asfberlin/fast-hebrew-asr",
   "formats": [
     "onnx"
   ],

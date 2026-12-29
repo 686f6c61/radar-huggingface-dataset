@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Ternary-Bonsai-2-2B es la version para LiteRT-LM del modelo Bonsai 2 de Prism ML, un modelo multimodal de imagen-texto a texto de 2.000 millones de parametros cuantizado en formato ternario (int2 e int4). Litert-community, la comunidad de Google AI Edge, publica dos archivos `.litertlm` listos para ejecutar en dispositivos: una variante int2 de 1,68 GB (solo GPU) y una variante int4 de 2,15 GB (GPU y CPU). El modelo base es `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit` y la arquitectura deriva de la familia Qwen3.5, segun las etiquetas del repositorio.
+Ternary-Bonsai-2-2B es un modelo multimodal de 2.000 millones de parametros desarrollado por Prism ML y empaquetado por litert-community para el runtime LiteRT-LM de Google. Se trata de una version cuantizada a ternario (int2) a partir de `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit`, pensada para ejecucion en dispositivo (on-device) en telefonos Android (Galaxy S26, Pixel 11 Pro XL) y en Mac. El modelo base declara como arquitectura derivada de Qwen 3.5 segun los tags del repositorio, y acepta imagen y texto como entrada y produccion de texto como salida (pipeline `image-text-to-text`).
 
-El modelo resuelve el problema de ejecutar un modelo multimodal de 2B en telefonos Android y equipos de escritorio con recursos limitados, manteniendo la capacidad de entender imagenes junto con texto. La cuantizacion ternaria reduce el peso de los pesos a 2 bits por parametro en la variante int2, lo que permite que el archivo completo ocupe menos de 2 GB y se ejecute en la GPU de un Galaxy S26, un Pixel 11 Pro XL via Google AI Edge Gallery o un Mac con chip M4 Max.
+Su relevancia actual reside en que combina cuantizacion ternaria extrema (pesos de 2 bits) con capacidades de vision y una ventana de contexto de 2.048 tokens, todo en un paquete de 1,68 GB (int2, solo GPU) o 2,15 GB (int4, GPU y CPU), lo que permite inferencia local en movil sin conexion a la nube. El repositorio se publico el 19 de diciembre de 2026 y se actualizo el 28 de diciembre de 2026, con licencia Apache 2.0.
 
-Es relevante ahora porque muestra la viabilidad de modelos multimodales ternarios en produccion movil: la variante int2 reproduce las respuestas de una referencia en 8 de 8 preguntas y ambas imagenes en el Mac M4 Max, y 11 de 11 salidas identicas en la GPU del Galaxy S26. La licencia Apache 2.0 facilita su uso comercial e integracion en aplicaciones on-device.
+No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni resultados de benchmarks estandar, por lo que esos apartados quedan explicitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (derivada de Qwen3.5, segun tags), no se detalla en la model card |
-| Parametros totales | 2B (2.000 millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 2.048 tokens (limite escrito en ambos archivos) |
-| Tipos de cuantizacion | Ternaria int2 (solo GPU) e int4 (GPU y CPU) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (el tag `qwen3.5` sugiere derivacion de la familia Qwen 3.5; sin confirmar en la model card) |
+| Parametros totales | 2B (2.000 millones, segun el nombre del modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 2.048 tokens (limite declarado en ambos ficheros; no se probaron contextos mayores) |
+| Tipos de cuantizacion | Ternario (int2) y int4; el repo contiene `Ternary-Bonsai-2-2B_int2_gpu.litertlm` y `Ternary-Bonsai-2-2B_int4.litertlm` |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM): `Ternary-Bonsai-2-2B_int2_gpu.litertlm` (1.679.376.384 bytes) y `Ternary-Bonsai-2-2B_int4.litertlm` (2.149.400.576 bytes) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en MLX 2-bit |
+| Tareas | `image-text-to-text` (imagen + texto -> texto) |
+| Libreria | `litert-lm` |
+| Tamano de los ficheros | int2: 1.679.376.384 bytes (1,68 GB); int4: 2.149.400.576 bytes (2,15 GB) |
+| Tamano total del repo | 3,8 GB |
+| Modelo base | `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit` (relacion: cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna ni el proceso de entrenamiento. Las etiquetas indican que el modelo deriva de Qwen3.5 y que es un modelo multimodal de tipo `image-text-to-text`, con torre de vision que acepta imagenes junto con texto y genera respuestas en texto. El modelo base es `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit`, es decir, una version cuantizada en formato MLX de 2 bits que Litert-community ha convertido a LiteRT-LM.
+La model card no documenta la arquitectura interna, los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF, DPO o similares) ni innovaciones tecnicas del modelo base. Los tags del repositorio incluyen `qwen3.5`, lo que sugiere que la arquitectura deriva de la familia Qwen 3.5, pero este extremo no se confirma en el texto de la card y debe tratarse como indicio y no como dato verificado.
 
-No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. La cuantizacion ternaria (pesos en {-1, 0, 1} escalados) es la innovacion principal: en la variante int2 el archivo pesa 1,68 GB, y en la referencia usada en Galaxy S26 se empleo una build int4 con una escala por cada 32 pesos. En el Mac la referencia fue una build con activaciones en float32. No se documenta decodificacion especulativa ni atencion lineal.
+Lo que si documenta la card son detalles de cuantizacion y despliegue. El fichero int2 corresponde a pesos ternarios (2 bits), y el fichero int4 a una cuantizacion de 4 bits. En las comparativas internas se menciona un build de referencia "int4 con una escala por 32 pesos" en Galaxy S26 y "float32 activations" en Mac, lo que indica el esquema de granularidad de escalas usado en la verificacion. La Ficha no aporta informacion sobre decodificacion especulativa, atencion lineal u otras tecnicas.
 
 ## Capacidades
 
-- Generacion de texto y comprension de imagenes (entrada imagen + texto, salida en texto).
-- Descripcion de imagenes y respuesta a preguntas sobre el contenido visual; en las pruebas del autor se describieron dos fotos y se respondieron ocho preguntas cortas.
-- Conversacion multi-turno: en las pruebas se ejecuto un chat de tres turnos que mantuvo los hechos del primer turno en el Mac M4 Max.
-- Modo de razonamiento ("thinking") opcional: la plantilla de chat lo activa solo si `enable_thinking` es true; viene desactivado por defecto. El autor advierte que el modo thinking puede consumir mas de 3.000 tokens, por encima del contexto de 2.048 tokens de estos archivos.
-- Ejecucion on-device en Android (Galaxy S26, Pixel 11 Pro XL con Google AI Edge Gallery) y en macOS (M4 Max) mediante LiteRT-LM.
-- Soporte de backend GPU y, en la variante int4, tambien CPU.
-- No se documentan capacidades de tool calling, function calling, agentes ni audio.
+- Generacion de texto a partir de texto y de imagen + texto (pipeline `image-text-to-text`).
+- Descripcion de imagenes: en las pruebas del autor se describieron dos fotos y las descripciones coincidieron con la referencia en los objetos principales.
+- Conversacion multiturno: en las pruebas se ejecuto un chat de tres turnos que conservo los hechos del primer turno en Mac e int2.
+- Modo thinking (etiquetas think) opcional mediante `enable_thinking=true` en la plantilla de chat; desactivado por defecto y no probado en estos ficheros. El autor advierte que el razonamiento puede superar los 3.000 tokens, por encima del contexto de 2.048.
+- Ejecucion en dispositivo: GPU de Galaxy S26, GPU de Pixel 11 Pro XL (via Google AI Edge Gallery 1.0.25) y GPU de Mac; el fichero int4 tambien funciona en CPU.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta soporte multilingue especifico.
 
 ## Casos de uso
 
-- Asistente visual en aplicaciones Android: el modelo recibe una foto y una pregunta en texto y responde en el dispositivo; la variante int2 ocupa 1,68 GB y corre en la GPU de un Galaxy S26 o un Pixel 11 Pro XL, sin enviar imagenes a la nube.
-- Descripcion automatica de imagenes para accesibilidad: generar descripciones en una frase de objetos principales de una foto, como en la prueba de la model card ("describe the main objects in one sentence").
-- Clasificacion y etiquetado visual en el borde: procesar fotos en lotes en un Mac M4 Max o en un telefono para generar etiquetas o respuestas cortas, aprovechando que las 8 respuestas de la variante int2 coincidieron con la referencia.
-- Chat multimodal de tres turnos en movil: conversaciones breves con contexto visual donde el usuario hace preguntas de seguimiento sobre una imagen, dentro del limite de 2.048 tokens.
-- Prototipado de funciones de vision en escritorio con CPU: la variante int4 responde correctamente en CPU x86-64 Linux con `litert-lm` 0.20.1 y con una build nightly (8 de 8 respuestas coincidentes con la referencia).
-- Evaluacion de cuantizacion ternaria para investigacion: comparar las salidas de int2 e int4 frente a una referencia float32 o int4 con escala por cada 32 pesos, usando los scripts de LiteRT-LM.
-- Integracion en Google AI Edge Gallery: desplegar el archivo int2 en la aplicacion de Google AI Edge para probar el modelo en un dispositivo Tensor G6 (Pixel 11 Pro XL).
+- Descripcion de imagenes en movil sin nube: la entrada imagen + texto y el paquete de 1,68 GB en int2 permiten clasificar y describir fotos en el GPU de un telefono Android (Galaxy S26 o Pixel 11 Pro XL) sin enviar la imagen a un servidor, util para privacidad de datos de usuario.
+- Escaneo de folletos y extracion de eventos: la app de ejemplo "Flyer to Calendar" usa el fichero int2 en el GPU del Galaxy S26 mediante la API Kotlin de LiteRT-LM para convertir imagen de folleto en entrada de calendario.
+- Asistente local de tres turnos con contexto corto: el chat de tres turnos conservo los hechos del primer turno, adecuado para dialogos breves de peticion-respuesta con menos de 2.048 tokens.
+- Uso en entornos sin conectividad: el fichero int4 corre en CPU, lo que permite desplegar en equipos x86-64 Linux sin GPU para tareas de vision + texto con respuestas greedy y verificabilidad.
+- Prototipado rapido de aplicaciones LiteRT-LM: la API Python (`lm.Engine`, `lm.Backend.GPU()`, `max_num_tokens=2048`) y la CLI `litert-lm run` permiten arrancar inferencias en Mac y Linux en pocos minutos.
+- Evaluacion de cuantizacion ternaria int2 frente a int4: el repo incluye los dos ficheros del mismo modelo fuente, lo que permite medir degradacion de calidad a igualdad de tarea (por ejemplo, describir imagenes y comparar con la referencia).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta comparaciones de fidelidad frente a builds de referencia:
-
-| Entorno | Runtime | int2 | int4 |
-|---|---|---|---|
-| Galaxy S26 (SM-S942Q), GPU | LiteRT-LM v0.20.2 CLI | 11 de 11 salidas identicas a la referencia | 10 de 11 identicas; una descripcion difiere en la ultima palabra |
-| Galaxy S26 (SM-S942Q), CPU | LiteRT-LM v0.20.2 CLI | sin respuesta ("Failed to allocate tensors") | 10 de 11 identicas a la referencia GPU |
-| Pixel 11 Pro XL (Tensor G6), GPU | Google AI Edge Gallery 1.0.25 | respuestas no comparadas | sin resultado publicado |
-| Mac M4 Max, GPU | litert-lm 0.20.1, API Python | 8 de 8 respuestas iguales; imagenes con los mismos objetos | igual que int2 |
-| x86-64 Linux, CPU | litert-lm 0.20.1 CLI | falla al iniciar el motor ("An error occurred", codigo de salida 0) | responde bien, codigo de salida 0 |
-| x86-64 Linux, CPU | litert-lm 0.21.0 CLI | falla en el primer mensaje (codigo de salida 0) | responde bien; 1.174 lineas ERROR en stderr |
-| x86-64 Linux, CPU | build nightly de LiteRT-LM | no ejecutado | 8 de 8 respuestas coinciden con la referencia |
+No se han publicado resultados de benchmarks en la informacion disponible. La card no incluye MMLU, HumanEval, GSM8K ni metricas equivalentes; solo ofrece tablas de coincidencia cualitativa entre los ficheros cuantizados y una referencia del mismo modelo fuente en distintas plataformas.
 
 ## Requisitos de hardware
 
-- Tamano en disco: 1,68 GB (int2) y 2,15 GB (int4); el repositorio completo ocupa 3,8 GB.
-- Memoria para inferencia: no se publica cifra de VRAM/RAM; por el tamano de los archivos, la variante int2 requiere algo mas de 1,7 GB de memoria de GPU y la int4 algo mas de 2,15 GB, aunque no se detalla el overhead del runtime.
-- GPUs/dispositivos recomendados: GPU de Galaxy S26 (SM-S942Q), GPU Tensor G6 de Pixel 11 Pro XL, GPU de Mac M4 Max. No se mencionan GPU de escritorio como RTX 4090, A100 o H100.
-- CPU: la variante int4 funciona en CPU de Galaxy S26 y en CPU x86-64 Linux (con avisos en litert-lm 0.21.0); la int2 no funciona en CPU.
-- Opciones de despliegue: LiteRT-LM (`litert-lm` desde PyPI, versiones 0.20.1, 0.21.0 y nightly), API Python `litert_lm` con backend GPU, programa de linea de comandos Android `litert_lm_advanced_main` (LiteRT-LM v0.20.2), y Google AI Edge Gallery 1.0.25 en Android. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se proporcionan datos.
+- VRAM/almacenamiento: 1,68 GB para el fichero int2 (solo GPU) y 2,15 GB para el int4 (GPU y CPU); el repo completo ocupa 3,8 GB.
+- GPU validadas: GPU de Galaxy S26 (SM-S942Q) con LiteRT-LM v0.20.2 CLI; GPU de Pixel 11 Pro XL (Tensor G6) con Google AI Edge Gallery 1.0.25; GPU de Mac M4 Max con litert-lm 0.20.1 y litert-lm-api 0.21.0.
+- Consumidor: cabe en un telefono movil de gama alta (Galaxy S26, Pixel 11 Pro XL) y en un Mac M4 Max; no se documenta compatibilidad con RTX, A100 ni H100.
+- CPU: el fichero int4 funciona en CPU (x86-64 Linux con litert-lm 0.20.1 y 0.21.0, exit code 0, respuesta correcta); con litert-lm 0.21.0 el int4 emite 1.174 lineas ERROR en stderr (`allow_blockwise was not true.`), aunque la respuesta es correcta. El fichero int2 falla en CPU ("Failed to allocate tensors") en las tres ejecuciones reportadas.
+- Despliegue: `litert-lm` desde PyPI (CLI y API Python), app Kotlin de Android, Google AI Edge Gallery. No se mencionan vLLM, llama.cpp ni TGI.
+- Latencia y throughput: no disponibles. La unica indicacion de coste es la ventana de 2.048 tokens y el aviso de que el modo thinking puede rebasar 3.000 tokens, incompatible con este contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada. Se comparan a continuacion las dos variantes publicadas del propio modelo:
-
-| Variante | Parametros | Tamano | Contexto | Cuantizacion | Licencia | Backends |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Vision | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Ternary-Bonsai-2-2B int2 | 2B | 1,68 GB | 2.048 | Ternaria int2 | Apache 2.0 | Solo GPU |
-| Ternary-Bonsai-2-2B int4 | 2B | 2,15 GB | 2.048 | int4 (escala cada 32 pesos en la referencia) | Apache 2.0 | GPU y CPU |
-| Modelo base `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit` | 2B | no disponible | no disponible | 2 bits (MLX) | no disponible | MLX |
+| Ternary-Bonsai-2-2B (litert-community) | 2B | 2.048 | int2 / int4 | Apache 2.0 | Si | LiteRT-LM, Android, Mac |
+| prism-ml/Ternary-Bonsai-2-2B-mlx-2bit | 2B | No disponible | 2 bits (MLX) | No disponible en la informacion provided | No disponible | MLX (modelo base) |
+| Otras variantes de la familia Bonsai 2 | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelos de vision on-device de 2B (Qwen 3.5/3 VL) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas; la unica relacion documentada es el modelo base `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit`.
 
 ## Limitaciones y advertencias
 
-- La variante int2 no funciona en CPU: fallo en tres pruebas ("Failed to allocate tensors"), y en CPU x86-64 el comando imprime "An error occurred" en stdout pero termina con codigo de salida 0, lo que puede enmascarar errores en scripts.
-- Con litert-lm 0.21.0 en CPU x86-64, la variante int4 imprime 1.174 lineas ERROR en stderr (mayoritariamente "allow_blockwise was not true"); la respuesta es correcta y el codigo de salida 0.
-- El contexto esta limitado a 2.048 tokens y no se probaron contextos mas largos.
-- El modo thinking viene desactivado por defecto y no se probo activado; el autor advierte que puede consumir mas de 3.000 tokens, excediendo el contexto disponible.
-- Las pruebas del autor no compararon las salidas de Android con el modelo fuente original, sino con una build de referencia int4 con una escala por cada 32 pesos.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento, idiomas soportados ni tasas de alucinacion.
-- No se documenta soporte de tool calling ni uso en agentes; el pipeline es unicamente imagen-texto a texto.
-- La licencia Apache 2.0 permite uso comercial, pero no se detallan terminos adicionales del modelo base `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit`.
+- La ventana de contexto es de 2.048 tokens, tanto para texto como para imagen; contextos mayores no se probaron. En la practica limita conversaciones largas y descripciones extensas.
+- El modo thinking (etiquetas think) desactivado por defecto; si se activa, el razonamiento puede superar los 3.000 tokens y exceder el contexto. No se probo con thinking activado.
+- El fichero int2 es solo para GPU: en CPU falla en todas las pruebas reportadas ("Failed to allocate tensors"). En x86-64 CPU con int2, la CLI imprime "An error occurred" en stdout y termina con exit code 0, por lo que scripts que solo comprueban el codigo de salida detectan exito falso.
+- Con litert-lm 0.21.0, el fichero int4 emite 1.174 lineas ERROR en stderr (`allow_blockwise was not true.`) aunque la respuesta es correcta; conviene fijar litert-lm 0.20.1 si se necesita stderr limpio.
+- En Galaxy S26 y Mac, la comparacion no se hizo contra el modelo fuente, sino contra builds de referencia del mismo modelo fuente (int4 con una escala cada 32 pesos en movil; float32 activations en Mac); no hay evaluacion cuantitativa contra benchmarks publicos.
+- En Galaxy S26, GPU, el int4 difiere de la referencia en la ultima palabra de una descripcion de imagen (10 de 11 salidas identicas); en CPU, una descripcion difiere en dos palabras.
+- La cuantizacion ternaria int2 puede degradar calidad frente a int4/float; solo se valida cualitativamente con prompt cortos y dos fotos.
+- No se documenta con que idiomas se evaluo; la card esta en ingles.
+- Licencia Apache 2.0 permite uso comercial segun los terminos de la licencia, pero no se especifican condiciones adicionales del modelo base.
+- No se documenta soporte de tool calling, agentes ni function calling: no adecuado para pipelines que dependan de estas capacidades.
+- Riesgo de alucinacion no medido: no hay evaluaciones de fidelidad, sesgo ni toxicidad en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/Ternary-Bonsai-2-2B
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Ternary-Bonsai-2-2B
 - Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-mlx-2bit
-- Hilo con resultados en Pixel 11 Pro XL (autor xThr45hx): https://huggingface.co/xThr45hx
-- Google AI Edge Gallery: no disponible enlace concreto
-- LiteRT-LM (PyPI `litert-lm`): no disponible enlace concreto
-- Paper, demo y blog: no disponibles en la informacion proporcionada
+- App de ejemplo "Flyer to Calendar" (Galaxy S26, API Kotlin): https://github.com/john-rocky/LiteRT-Models/releases/tag/flyer-to-calendar-0.1
+- Codigo de la app `Reader.kt`: https://github.com/john-rocky/LiteRT-Models/blob/flyer-to-calendar-0.1/flyer-to-calendar/app/src/main/java/io/github/johnrocky/flyertocalendar/Reader.kt

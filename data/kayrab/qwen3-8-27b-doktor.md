@@ -1,91 +1,82 @@
 # kayrab/Qwen3.8-27B-Doktor
 
 ## Resumen
+Qwen3.8-27B-Doktor es un fine-tuning del modelo base Qwen3.8-27B (de la serie Qwen3, en su versión distribuida por Unsloth) realizado por el usuario kayrab sobre un corpus turco de preguntas y respuestas entre pacientes y médicos. El modelo está ajustado para responder a consultas de salud en turco con el estilo de un médico, tanto en formato conversacional de una sola vuelta como en diálogos cortos.
 
-Qwen3.8-27B-Doktor es un ajuste fino supervisado del modelo base unsloth/Qwen3.8-27B, publicado por el usuario kayrab en Hugging Face. El modelo está especializado en responder preguntas de salud en turco adoptando el registro de un médico, y se ha entrenado sobre un conjunto de datos de pares pregunta-respuesta paciente-doctor en turco con 267.922 filas de entrenamiento. La licencia declarada es MIT y el idioma soportado es únicamente el turco.
+El autor publica el modelo con licencia MIT y un aviso ético explícito: no sustituye el consejo médico, el diagnóstico ni el tratamiento, y requiere supervisión profesional en cualquier uso real. Su relevancia actual reside en la proliferación de modelos de dominio médico ajustados sobre bases generales de gran tamaño (27.781 millones de parámetros), lo que permite explorar el rendimiento de asistentes sanitarios multilingües con pesos abiertos y despliegue local.
 
-El modelo parte de una arquitectura transformer de tipo Qwen3.5 con 27.781.427.952 parámetros totales (unos 27,8 mil millones), según los pesos en safetensors. El ajuste se realizó mediante QLoRA de 4 bits con la librería Unsloth, con rango de LoRA r=32, y el resultado se distribuye en formato safetensors dentro de un repositorio de 77,9 GB. La etiqueta de pipeline es text-generation, aunque los tags del repositorio incluyen image-text-to-text, lo que sugiere que el modelo base conserva capacidad multimodal.
-
-Su relevancia es doble: por un lado, demuestra un flujo de especialización vertical de subida rápida con Unsloth sobre un modelo grande; por otro, los ejemplos publicados en la propia model card muestran respuestas clínicamente arriesgadas (recomendación de antibióticos ante fiebre, indicación de amoxicilina-clavulanato, afirmaciones categóricas sobre seguridad de fármacos en embarazo). Se trata por tanto de un modelo de investigación y demostración, no de un asistente clínico.
+Los metadatos de Hugging Face indican que es un modelo `qwen3_5` de arquitectura transformer con capacidades de imagen-texto-a-texto y tokens especiales de audio y vídeo heredados de la base; sin embargo, la model card se centra exclusivamente en generación de texto en turco para preguntas médicas. La ventana de contexto no se detalla en la documentación disponible.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 (modelo base unsloth/Qwen3.8-27B) |
-| Parámetros totales | 27.781.427.952 |
+| Arquitectura | Transformer Qwen3.5 (tag `qwen3_5`), multimodal en metadatos (image-text-to-text) |
+| Parámetros totales | 27.781.427.952 (27,78 mil millones) |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | QLoRA 4-bit durante el entrenamiento; pesos publicados en safetensors (cuantizaciones GGUF no disponibles) |
-| Idiomas soportados | Turco (tr) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors de precisión completa; repo de 77,9 GB) |
+| Idiomas soportados | turco (`tr`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería `transformers`), `endpoints_compatible` |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `unsloth/Qwen3.8-27B`, una distribución del Qwen3.8-27B base en formato compatible con `transformers`. Los metadatos del Hub indican 27.781.427.952 parámetros y un repo de 77,9 GB, lo que sugiere pesos de alrededor de bf16 (dos bytes por parámetro más sobrecarga). El nombre del tag `qwen3_5` y la presencia de tokens especiales de imagen, audio y vídeo (`image_pad`, `audio_pad`, `video_pad`, `vision_start`/`vision_end`) indican que la arquitectura subyacente es multimodal, aunque la model card solo documenta generación de texto.
 
-El modelo es un ajuste fino del checkpoint unsloth/Qwen3.8-27B, un transformer denso de la familia Qwen3.5 con aproximadamente 27,8 mil millones de parámetros. No se dispone de información sobre la composición exacta del corpus de preentrenamiento del modelo base, ni sobre el uso de RLHF o DPO en el modelo original. El ajuste específico se realizó con QLoRA de 4 bits sobre Unsloth, con rango de LoRA r=32, y la pérdida se calculó únicamente sobre la parte de respuesta (el turno del asistente), no sobre la pregunta del usuario.
-
-El conjunto de datos de ajuste es kayrab/patient-doctor-qa-tr-297929, con 267.922 filas de entrenamiento en turco. La plantilla de chat reutiliza la del modelo base: el sistema no se emplea, la pregunta va en el rol user y la respuesta del doctor en el rol assistant. El prefijo de respuesta incluye etiquetas think vacías antes del contenido, un detalle relevante para quien integre el modelo en producción. La model card no documenta innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El fine-tuning se realizó sobre el conjunto de datos `kayrab/patient-doctor-qa-tr-297929` (267.000 filas approximately según la tabla de entrenamiento, cortada en el texto extraído). Las preguntas se formatean con rol `user` y las respuestas del médico con rol `assistant`, sin mensaje de sistema, y la pérdida se calcula únicamente sobre el segmento de respuesta (loss masking). El texto de la card menciona que se usó `enable_thinking=False` en la inferencia de ejemplo y que el prompt de producción incluye etiquetas think vacías, lo que indica que el modelo base conserva el modo de razonamiento de Qwen3 pero fue ajustado sin él. No se especifican hiperparámetros de entrenamiento, número de épocas ni tipos de cuantización realizados.
 
 ## Capacidades
-
-- Generación de texto conversacional en turco con registro de médico.
-- Respuesta a preguntas de salud de pacientes (síntomas, medicación, embarazo, análisis clínicos).
-- Razonamiento clínico básico estructurado en listas numeradas en algunos casos.
-- Soporte de plantilla de chat con roles user y assistant.
-- Etiquetas think presentes en el formato de respuesta (bloque vacío en los ejemplos publicados).
-- Tokens especiales de audio, imagen y vídeo definidos en el tokenizador del modelo base, aunque no se documenta su uso efectivo en este ajuste.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte explícito de agentes o razonamiento multi-paso.
-- Capacidad multilingüe: limitada al turco según la model card.
+- Generación de texto conversacional en turco centrada en preguntas y respuestas médicas.
+- Respuesta en estilo clínico/doctor para consultas de pacientes (síntomas, medicación, dudas sobre enfermedades).
+- Formato de chat compatible con el template de Qwen (`<|im_start|>`/`<|im_end|>`), con soporte de roles `user` y `assistant`.
+- Compatibilidad con el ecosistema `transformers` (`AutoModelForCausalLM`, `apply_chat_template`, `generate`).
+- Infraestructura de tokens multimodal heredada de la base (imagen, audio, vídeo), aunque la card no documenta uso efectivo de estas modalidades tras el fine-tuning.
+- No se documenta soporte explícito de tool calling, function calling ni de agentes multi-paso.
+- No se documenta capacidad de razonamiento encadenado activo (`enable_thinking=False` en los ejemplos).
 
 ## Casos de uso
-
-- Investigación sobre ajuste fino vertical de modelos grandes: sirve como caso de estudio reproducible de QLoRA con Unsloth sobre un modelo de ~28B, útil para equipos que quieran replicar el pipeline con otros dominios.
-- Generación de datos sintéticos de conversación sanitaria en turco: el modelo puede producir borradores de pares pregunta-respuesta para revisión posterior por profesionales, nunca para uso directo.
-- Evaluación de riesgos en asistentes sanitarios: los ejemplos publicados permiten construir suites de test sobre alucinaciones y recomendaciones peligrosas (antibióticos, embarazo, oncología) y medir la tasa de respuestas inseguras.
-- Prototipado de interfaz de triaje conversacional en turco: con supervisión humana y derivación obligatoria a profesionales, para estudiar flujos de conversación multi-turno.
-- Traducción y adaptación de material divulgativo sanitario: reformulación de textos médicos a un registro cercano al paciente en turco, con revisión editorial.
-- Benchmarking de modelos médicos en turco: comparar el comportamiento de este ajuste frente a modelos generalistas en preguntas clínicas controladas.
-- Docencia y formación de profesionales: uso como ejemplo de por qué un modelo de lenguaje no sustituye el juicio clínico, analizando sus respuestas erróneas en clase.
+- Atención al paciente en turco: responder a consultas iniciales de pacientes sobre síntomas comunes (fiebre, dolor de garganta) con un primer cribado orientativo, siempre advirtiendo de que no sustituye a un médico.
+- Asistente de triaje pedagógico: ayudar a estudiantes de medicina o enfermería en turco a practicar respuestas clínicas simulando el rol de paciente y médico.
+- Sistemas de FAQ médicas en turco: generar respuestas conversacionales a partir de un corpus de preguntas reales de pacientes, útil para portales de salud con contenido informativo.
+- Investigación en NLP sanitario en turco: disponer de un modelo base abierto de 27B ajustado a un dominio específico para estudiar sesgos, alucinaciones y calidad de respuesta.
+- Prototipos de chatbot de salud mental o primera orientación (con supervisión profesional): el modelo mantiene contexto en conversaciones de varias vueltas, aunque no se documenta la ventana máxima.
+- Evaluación comparativa de fine-tunings: servir como referencia para comparar el efecto de un dataset específico (267k pares Q&A) sobre un modelo Qwen3.5 de 27B.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye cinco ejemplos cualitativos de pregunta y respuesta generados con decodificación greedy (`max_new_tokens=512`), pero no reporta métricas cuantitativas como MMLU, HumanEval, GSM8K ni evaluaciones específicas de precisión médica (por ejemplo, MedQA).
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los ejemplos muestran un comportamiento heterogéneo: algunas respuestas son razonablemente prudentes (el caso de la glucosa de 140 mg/dL recomienda HbA1c y consulta con endocrinología) mientras que otras son potencialmente peligrosas (recomendar amoxicilina-clavulanato 625 mg sin evaluación médica o afirmar que «parasetamol es seguro en cualquier momento del embarazo»). Esto refuerza el aviso ético del autor.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp16/bf16: en torno a 55-60 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 80 GB para comodidad.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 28-30 GB de pesos, más overhead.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 15-16 GB de pesos, más overhead; cabe en GPUs de consumo de 24 GB con margen ajustado.
-- GPU recomendadas: A100 80 GB o H100 80 GB para precisión completa; RTX 4090 (24 GB) o RTX 3090 (24 GB) solo con cuantización de 4 bits y contexto moderado.
-- Despliegue: transformers (snippet incluido en la model card), vLLM y TGI para serving en GPUs de datacenter; llama.cpp u Ollama requerirían conversión a GGUF, no publicada en el repositorio.
+- Pesos completos en `safetensors` (bf16/fp16): ~77,9 GB en disco; requiere al menos 80 GB de VRAM para inferencia en GPU (A100 80GB, H100 80GB) o varios GPU en paralelo.
+- Cuantización a 8 bits (por ejemplo, bitsandbytes): aproximadamente 28-30 GB de VRAM; cabe en una RTX 4090 24GB solo en cuantizaciones más agresivas.
+- Cuantización a 4 bits (GPTQ, AWQ, GGUF Q4): aproximadamente 14-16 GB de VRAM; cabe en GPUs consumer como RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 3090 (24 GB).
+- Despliegue: compatible con `transformers` (librería declarada). No se documenta explícitamente soporte de vLLM, llama.cpp, Ollama ni TGI, aunque al estar en `safetensors` y ser compatible con `transformers` se puede convertir a otros formatos; los metadatos del Hub incluyen `endpoints_compatible`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Idioma principal | Disponibilidad |
 |---|---|---|---|---|---|
-| kayrab/Qwen3.8-27B-Doktor | 27,8B | no disponible | Turco | MIT | Hugging Face, 505 descargas |
-| unsloth/Qwen3.8-27B (base) | 27,8B | no disponible | Multilingüe (modelo base) | según modelo base | Hugging Face |
-| Modelos médicos en turco de tamaño comparable | no disponible | no disponible | Turco | no disponible | no disponible |
+| Qwen3.8-27B-Doktor | 27,78B | no disponible | MIT | turco (médico) | Hugging Face |
+| Qwen3.8-27B (base) | ~27B | no disponible | MIT (probable, no confirmado) | multilingüe | Hugging Face (unsloth) |
+| Meditron-70B / Meditron-7B (Mistral base) | 7B / 70B | 4k típico | Llama 2 / Mistral | inglés | Hugging Face |
+| BioMistral-7B | 7B | 4k-8k típico | Apache 2.0 / CC-BY-NC | inglés | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este ajuste con alternativas de la misma categoría.
+La información disponible no permite comparar con modelos médicos en turco de referencia. Los comparables internacionales (Meditron, BioMistral) están orientados al inglés y tienen tamaños o licencias distintos, por lo que la comparación directa no está soportada por datos de la ficha.
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte que el modelo no sustituye el consejo médico, el diagnóstico ni el tratamiento, y que no debe usarse sin supervisión.
-- Los ejemplos publicados contienen recomendaciones clínicamente peligrosas: indicar antibióticos ante fiebre y prescribir amoxicilina-clavulanato 625 mg, o afirmar que el paracetamol es seguro durante todo el embarazo sin matices.
-- Riesgo alto de alucinación en dosis, pautas y diagnósticos; el modelo responde con seguridad incluso cuando la información es insuficiente.
-- El conjunto de datos se recopiló de plataformas sanitarias en línea y puede contener sesgos, restos de datos personales y errores médicos.
-- Idioma limitado al turco; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- No se documenta la longitud de contexto efectiva del ajuste.
-- Aunque la licencia es MIT, el uso comercial en entornos sanitarios exige evaluación regulatoria adicional y supervisión profesional; la licencia permisiva no exime de responsabilidad clínica.
-- El modelo se distribuye con 0 likes y 505 descargas en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
-- En caso de emergencia, la model card remite a los servicios de urgencia (112 en Turquía), no al modelo.
+- El propio autor advierte de que el modelo no sustituye consejo médico, diagnóstico ni tratamiento y no debe usarse sin supervisión profesional.
+- Los ejemplos publicados muestran recomendaciones farmacológicas concretas (antibióticos, dosis) que pueden ser incorrectas o peligrosas: alto riesgo de alucinación y error clínico.
+- El dataset de entrenamiento procede de plataformas sanitarias online; puede contener sesgos, residuos de datos personales y errores médicos propagados en las respuestas.
+- Cobertura lingüística limitada al turco: no hay garantía de comportamiento adecuado en otros idiomas, incluido el castellano.
+- La ventana de contexto no está documentada en la model card, lo que impide garantizar el manejo de conversaciones largas.
+- Es un fine-tuning sobre un modelo multimodal, pero solo se documenta el uso de texto; no hay garantía de que las capacidades de imagen/audio/vídeo sigan operativas tras el ajuste.
+- La licencia MIT permite uso comercial sin restricción explícita por parte del autor, pero el aviso ético de la card debe tenerse en cuenta en cualquier implantación.
+- El uso en contextos reales de salud requiere revisión clínica, evaluación humana y trazabilidad regulatoria que este modelo abierto no ofrece por sí mismo.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/kayrab/Qwen3.8-27B-Doktor
 - Modelo base: https://huggingface.co/unsloth/Qwen3.8-27B
-- Conjunto de datos de ajuste: https://huggingface.co/datasets/kayrab/patient-doctor-qa-tr-297929
+- Dataset de entrenamiento: https://huggingface.co/datasets/kayrab/patient-doctor-qa-tr-297929
+- Perfil del autor: https://huggingface.co/kayrab

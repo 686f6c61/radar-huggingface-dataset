@@ -2,86 +2,89 @@
 
 ## Resumen
 
-`iamonyx/gabarits-porte-3d` no es un modelo de inteligencia artificial, sino un repositorio de codigo y documentacion publicado por el usuario iamonyx. Contiene plantillas de medicion ("gabarits") y scripts de Blender para validar modelos 3D de un personaje ficticio llamado Onyx, la "peluche virtual de Montreal" del proyecto. El objetivo declarado es someter cada iteracion de un modelo 3D candidato a una "puerta" de validacion con umbrales escritos de antemano: proporciones normalizadas, rasgos faciales y color del pelaje.
+`iamonyx/gabarits-porte-3d` no es un modelo de lenguaje ni una red neuronal: es un repositorio de herramientas y documentación para validar modelos 3D de personajes antes de integrarlos en un pipeline de producción. Lo publica el usuario `iamonyx` (el "atelier" mencionado en la model card) y contiene scripts de Blender, especificaciones de medición y guiones de test de armadura (rigging) aplicados al personaje Onyx, usado tanto en Unreal Engine 5 como en renders del taller.
 
-El repositorio incluye tres piezas principales: `mesurer_porte.py`, un script de Blender en modo sin interfaz que mide proporciones, desviaciones respecto a una carta de referencia y color medio en delta E; `MODEL-SHEET-SPEC.md`, especificacion de vistas de referencia del personaje; y `test_armature.py` junto con `planches.py`, utilidades para probar el rigging o "armature" sobre un borrador desechable. Los umbrales de la puerta estricta son proporciones menores o iguales al 3 %, rasgos menores o iguales al 2 % y colores conformes a la carta.
+El problema que resuelve es la ausencia de criterios objetivos para aceptar un modelo 3D generado: el repositorio define una "porte 3D" (puerta de validación) con umbrales escritos de antemano —proporciones ≤ 3 %, rasgos ≤ 2 % y colores conformes a la carta de referencia en ΔE— y proporciona el script `mesurer_porte.py` para medir automáticamente un candidato `.glb` en modo headless de Blender.
 
-Su relevancia es limitada fuera del proyecto: no hay pesos, no hay pipeline de inferencia y no se publican los activos del personaje. Es material de referencia para quien disene pipelines de control de calidad geometrico en Blender, no un recurso para desarrolladores que busquen un modelo desplegable.
+Es relevante como ejemplo de evaluación reproducible de activos 3D generados: cuantifica desviaciones que la inspección visual no detecta (el primer borrador medido fallaba con −13 % en el ancho de piernas y ΔE 13,5 en color) y documenta un fallo silencioso de skinning por "bone heat" con un repliegue funcional a skinning por envolventes sobre 20 huesos con 0 vértices sin peso. La licencia es MIT para código y documentación; el personaje y sus mallas no se publican.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un conjunto de scripts de Blender y documentacion) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | frances (documentacion y codigo) |
-| Licencia | MIT (codigo y documentacion); el personaje Onyx y sus modelos no se incluyen y siguen siendo propiedad del taller |
-| Formato de pesos | no disponible (entrada: modelos 3D en `.glb`; salida: informes de medicion) |
+| Arquitectura | No aplica: repositorio de scripts de Blender (Python) y documentación de validación de activos 3D |
+| Parámetros totales | No disponible (no es un modelo de IA) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Francés (`fr`) en la documentación |
+| Licencia | MIT (código y documentación); el personaje Onyx y sus mallas quedan excluidos |
+| Formato de pesos | No disponible; los activos de entrada son `.glb` |
 
 ## Arquitectura y entrenamiento
 
-No aplica: el repositorio no contiene una red neuronal ni un proceso de entrenamiento. La "arquitectura" tecnica es un pipeline de validacion ejecutado con Blender en modo headless (`blender --background --python mesurer_porte.py`), que carga un modelo candidato en formato `.glb` y calcula metricas geometricas y cromaticas.
+No hay arquitectura de red neuronal ni entrenamiento asociado. El repositorio se organiza en cuatro componentes: `mesurer_porte.py`, un script de Blender ejecutado con `blender --background` que mide proporciones normalizadas respecto a la altura total H (ancho de cabeza / H, distancia entre ojos / H, alturas de segmentos), calcula desviaciones porcentuales frente al modelo de referencia de la carta y compara el color medio de zonas del pelaje en ΔE; `FICHE-MESURE-PORTE.md`, que documenta definiciones, constantes, tolerancias y su estado; `MODEL-SHEET-SPEC.md`, que especifica las vistas de referencia del personaje (fronto, perfil, espalda y tres cuartos; busto y cuerpo entero) con encuadres y proporciones en unidades T (altura de cabeza) y reglas de coherencia entre vistas; y `test_armature.py` más `planches.py`, que generan un esqueleto con nomenclatura normalizada (convención VRM más las orejas `onyx_ear.L/R`), aplican skinning, poses testigo y planchas de control.
 
-Las mediciones se normalizan usando la altura total H como unidad: anchura de cabeza dividida por H, distancia entre ojos dividida por H, alturas de segmentos, etc. Las desviaciones se expresan en porcentaje respecto al modelo de referencia de la carta, y el color se compara en delta E. El autor documenta que el primer borrador medido fallo en la anchura de las piernas (-13 %) y en color (delta E de 13,5), lo que ilustra el proposito del sistema: cuantificar defectos que la inspeccion visual no detecta.
-
-En la parte de rigging, `test_armature.py` genera un esqueleto con nombres normalizados segun la convencion VRM, mas los huesos de orejas `onyx_ear.L` y `onyx_ear.R`, aplica skinning, ejecuta poses de prueba y produce laminas de control. El veredicto registrado es que el skinning por "bone heat" falla de forma silenciosa en este tipo de malla, y que el respaldo adoptado es skinning por envolventes sobre un armature reducido de 20 huesos, con 0 vertices sin peso.
+La innovación técnica destacable es metodológica: la puerta 3D traslada a geometría el enfoque de la "porte de fidélité" de imágenes del repositorio `porte-fidelite`, con umbrales fijados de antemano y medición automatizada en cada iteración. El plan completo de la vía 3D (etapas 0 a 6, de la ficha de modelo al modelo que pasa la puerta estricta) se documenta en el repositorio `documentation-atelier` (`PLAN-VOIE-3D-V1.md`).
 
 ## Capacidades
 
-- Medicion automatizada de proporciones normalizadas de un modelo 3D candidato en `.glb`.
-- Calculo de desviaciones porcentuales respecto a un modelo de referencia de la carta.
-- Comparacion de color medio por zonas del pelaje en delta E.
-- Generacion de informes de medicion en un directorio de salida.
-- Especificacion de vistas de referencia del personaje (frontal, perfil, espalda, tres cuartos; busto y cuerpo entero) con encuadres, proporciones en unidades T (altura de cabeza) y reglas de coherencia entre vistas.
-- Pruebas de rigging: generacion de esqueleto con convencion VRM, skinning, poses de prueba y laminas de control.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues.
+- Medición automatizada de proporciones normalizadas de un modelo 3D candidato en formato `.glb`.
+- Cálculo de desviaciones porcentuales frente a un modelo de referencia con umbrales de aceptación definidos (proporciones ≤ 3 %, rasgos ≤ 2 %).
+- Comparación de color por zonas de pelaje frente a la carta de referencia mediante ΔE.
+- Especificación de vistas de referencia para modelado 3D con proporciones en unidades T y reglas de coherencia.
+- Generación de esqueletos con nomenclatura normalizada (convención VRM más `onyx_ear.L/R`).
+- Test de skinning mediante poses testigo y planchas de control.
+- Ejecución headless de Blender para integrar la validación en un pipeline automatizado.
+- Capacidades de generación de texto, razonamiento, código general, visión, tool calling, agentes o multilingüismo: no disponibles (no es un modelo de IA).
 
 ## Casos de uso
 
-- Control de calidad en un pipeline de produccion 3D: integrar `mesurer_porte.py` como paso de CI que rechace automaticamente cualquier modelo `.glb` cuyas proporciones superen el 3 % de desviacion o cuyos rasgos superen el 2 %, evitando revisiones manuales subjetivas.
-- Estandarizacion de personajes en una franquicia: usar `MODEL-SHEET-SPEC.md` como contrato de diseno para que distintos artistas o herramientas generativas produzcan modelos coherentes entre si en unidades T.
-- Validacion de color en flujos de texturizado: medir el delta E de cada zona del pelaje contra la carta para detectar derivas cromaticas introducidas por cambios de iluminacion, shaders o conversiones de formato.
-- Pruebas de rigging antes de invertir en el modelo definitivo: ejecutar `test_armature.py` sobre un borrador desechable para decidir el metodo de skinning (bone heat frente a envolventes) sin comprometer el activo final.
-- Generacion de laminas de control para revision humana: `planches.py` produce imagenes de control que acompanan al informe numerico, utiles para que un director de arte confirme visualmente las metricas.
-- Reproducibilidad de iteraciones: al fijar umbrales por escrito, cada iteracion del modelo queda auditada con las mismas metricas, lo que permite comparar versiones y justificar decisiones de aceptacion o rechazo.
-- Referencia para otros equipos que quieran montar una puerta de validacion geometrica en Blender: los scripts son reutilizables bajo licencia MIT como plantilla para sus propios personajes.
+- Validación de activos 3D antes de publicación: ejecutar `blender --background --python mesurer_porte.py -- --input modele-candidat.glb --outdir mesures/` sobre cada borrador y comparar la ficha de medición con los umbrales de la puerta estricta, evitando aprobar por inspección visual.
+- Control de calidad en un pipeline de generación automática de personajes: el script, al no requerir interfaz gráfica, puede lanzarse en CI para rechazar candidatos que superen los umbrales de 3 % en proporciones o 2 % en rasgos.
+- Coherencia de color en producciones con carta de personaje: la medición en ΔE permite detectar derivas de color del pelaje entre iteraciones que a simple vista no se aprecian (el borrador inicial registró ΔE 13,5).
+- Especificación de referencias para artistas y generadores: `MODEL-SHEET-SPEC.md` fija encuadres, proporciones en unidades T y reglas de coherencia entre frente, perfil, espalda y tres cuartos.
+- Prototipado de armaduras (rigging) sobre borradores desechables: `test_armature.py` y `planches.py` generan esqueleto, skinning y poses testigo antes de comprometer el modelo definitivo.
+- Selección de técnica de skinning en mallas problemáticas: la documentación registra que el skinning por "bone heat" falla silenciosamente en este tipo de malla y que el repliegue por envolventes sobre 20 huesos dio 0 vértices sin peso.
+- Integración entre el pipeline de imágenes y el de geometría: reutilizar el mismo concepto de puerta de calidad que `porte-fidelite` para unificar criterios de aceptación en el taller.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El unico dato cuantitativo registrado en la model card corresponde a un borrador concreto del proyecto: desviacion de -13 % en la anchura de las piernas y delta E de 13,5 en color, ambos por encima de los umbrales de la puerta estricta. No se trata de un benchmark comparable con otros sistemas.
+No se han publicado resultados de benchmarks en la información disponible. Como datos empíricos de evaluación del propio proceso, la model card consigna: el primer borrador medido fallaba con −13 % en el ancho de piernas y ΔE 13,5 en color; el skinning por envolventes sobre armadura reducida de 20 huesos produjo 0 vértices sin peso.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no hay inferencia de red neuronal. El recurso necesario es CPU y, opcionalmente, GPU para el renderizado de las laminas de control en Blender.
-- GPU recomendadas: no disponible. Cualquier GPU compatible con Blender acelera el renderizado de las planchas de control; el calculo de metricas geometricas y de color es ligero y puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, cualquier GPU capaz de ejecutar Blender, aunque no es un requisito para la medicion.
-- Opciones de despliegue: Blender en modo headless (`blender --background --python mesurer_porte.py -- --input modelo-candidato.glb --outdir mesures/`). No aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Dependen del tamano de la malla y de si se renderizan laminas de control.
+- VRAM estimada para inferencia: no aplica (no hay inferencia de un modelo de IA).
+- GPU recomendadas: no disponible; los scripts se ejecutan en Blender en modo `--background`, sin requisitos de GPU documentados.
+- Ejecución en GPU de consumo: no disponible; la medición y los tests de armadura son operaciones de geometría y no dependen de aceleración por GPU según la información publicada.
+- Opciones de despliegue: Blender en modo headless (`blender --background --python ...`); el plan de la vía 3D apunta a integrar la puerta en el pipeline del taller documentado en `documentation-atelier`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada alternativas comparables; el repositorio es una utilidad de validacion especifica de un proyecto, no una categoria de modelos con competidores directos.
+| Herramienta | Tipo | Enfoque de validación | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `iamonyx/gabarits-porte-3d` | Scripts de Blender + documentación | Umbrales fijados de antemano: proporciones ≤ 3 %, rasgos ≤ 2 %, color en ΔE; test de armadura | MIT (activos excluidos) | Hugging Face |
+| `porte-fidelite` (repositorio del mismo taller) | Validación de imágenes | Puerta de fidelidad de imágenes | No disponible en la información | Mencionado en la model card |
+| `documentation-atelier` | Documentación de plan | Plan de la vía 3D, etapas 0 a 6 (`PLAN-VOIE-3D-V1.md`) | No disponible en la información | Mencionado en la model card |
+| Herramientas genéricas de validación 3D | No disponible | No disponible en la información | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe evaluarse como tal ni esperar capacidades de generacion, razonamiento o inferencia.
-- Los activos del personaje Onyx, sus vistas de referencia y sus modelos 3D no se publican; los scripts no son ejecutables de extremo a extremo sin esos ficheros maestros.
-- La licencia MIT cubre codigo y documentacion, pero el personaje y sus modelos siguen siendo propiedad del taller, lo que restringe su reutilizacion comercial.
-- La documentacion esta integramente en frances y no se ha localizado version en castellano.
-- El skinning por "bone heat" falla de forma silenciosa en este tipo de malla segun el propio autor; cualquier pipeline que lo use sin verificacion de vertices sin peso puede producir errores no detectados.
-- Los umbrales (3 % en proporciones, 2 % en rasgos) son especificos de la carta de este personaje y no son transferibles sin recalibrar.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, sin senales de mantenimiento comunitario ni de uso extendido.
-- No hay evidencia de pruebas con modelos 3D ajenos al proyecto; la robustez de las mediciones fuera de ese dominio es desconocida.
+- No es un modelo de IA: no genera texto, código ni imágenes; quien busque un modelo de lenguaje o de visión no encontrará pesos ni pipeline en este repositorio.
+- El personaje Onyx, sus vistas de referencia y sus modelos no están publicados y siguen siendo propiedad del taller; el repositorio solo incluye código y documentación bajo MIT.
+- Las mallas de prueba de los scripts de armadura no se publican, por lo que la reproducibilidad de los resultados documentados (0 vértices sin peso, fallo de "bone heat") requiere aportar mallas propias.
+- Los umbrales de la puerta estricta (≤ 3 % en proporciones, ≤ 2 % en rasgos, color conforme a la carta) están calibrados para el personaje Onyx y su carta de referencia; su transferencia a otros personajes no está documentada.
+- El script `mesurer_porte.py` depende de Blender en modo `--background` y de un modelo de referencia para calcular las desviaciones; sin referencia no pueden interpretarse las métricas.
+- La documentación está en francés, único idioma declarado en los tags y en la model card.
+- La licencia MIT cubre código y documentación; el uso comercial de los scripts parece permitido por la licencia, pero no hay declaración explícita sobre uso comercial en la model card.
+- El repositorio registra 0 descargas y 1 like en el momento de la consulta, por lo que no existe comunidad de usuarios ni soporte contrastado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/iamonyx/gabarits-porte-3d
-- `FICHE-MESURE-PORTE.md` (definiciones de medidas, constantes y tolerancias): referenciado en la model card dentro del repositorio
-- `MODEL-SHEET-SPEC.md` (especificacion de vistas de referencia): referenciado en la model card dentro del repositorio
-- `mesurer_porte.py`, `test_armature.py`, `planches.py` y `LICENCE.md`: referenciados en la model card dentro del repositorio
-- Repositorios citados por el autor: `porte-fidelite` (puerta de fidelidad de imagenes) y `documentation-atelier` (`PLAN-VOIE-3D-V1.md`); no se proporcionan URL directas en la informacion disponible
+- [Hugging Face: iamonyx/gabarits-porte-3d](https://huggingface.co/iamonyx/gabarits-porte-3d)
+- `FICHE-MESURE-PORTE.md` (referenciado en la model card; ficha de medición de la puerta 3D)
+- `MODEL-SHEET-SPEC.md` (referenciado en la model card; especificación de vistas de referencia)
+- Repositorio `porte-fidelite` (referenciado en la model card; puerta de fidelidad de imágenes del mismo taller)
+- Repositorio `documentation-atelier`, archivo `PLAN-VOIE-3D-V1.md` (referenciado en la model card; plan completo de la vía 3D)
+- `LICE​NCE.md` (referenciado en la model card; licencia MIT del código y la documentación)

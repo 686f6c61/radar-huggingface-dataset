@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "alfiwillianz/KVLoop",
+  "slug": "alfiwillianz-kvloop",
+  "author": "alfiwillianz",
+  "url": "https://huggingface.co/alfiwillianz/KVLoop",
+  "created_at": "2026-12-21T14:03:36.000Z",
+  "updated_at": "2026-12-29T15:19:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 9,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 450840419851,
+  "storage_human": "450.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

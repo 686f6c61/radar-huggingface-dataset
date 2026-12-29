@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Tensor Pascal Image es una release de codigo fuente (no de pesos) publicada por Tensor Games que adapta stable-diffusion.cpp y su libreria ggml para acelerar modelos actuales de generacion de imagenes sobre tarjetas NVIDIA Tesla P100 de arquitectura Pascal (sm_60). La motivacion es concreta: la P100 carece de instruccion de producto entero con enteros, de modo que los modelos cuantizados en 4 y 8 bits caian en una emulacion lenta; este fork ejecuta esos productos en la aritmetica FP16 rapida de la tarjeta y permite que dos P100 calculen conjuntamente la misma imagen.
+Tensor Pascal Image es un conjunto de parches y kernels CUDA publicados por Tensor Games (bajo el identificador de build `pascal-image-v1.0`) para el proyecto stable-diffusion.cpp y su librería ggml. No es un modelo de IA en sentido estricto: no incluye pesos ni binarios, sino el código fuente y los parches necesarios para que modelos de generación de imágenes cuantizados en INT8 y W4A8 se ejecuten de forma eficiente en tarjetas NVIDIA Tesla P100, una GPU Pascal que carece de instrucciones nativas de producto punto entero y, por tanto, empeora el rendimiento de las cargas de 4 y 8 bits.
 
-El proyecto se identifica con el build `pascal-image-v1.0`, se distribuye bajo licencia MIT y se apoya en el trabajo previo del fork Kmic-68/llama.cpp, del que incorpora los kernels "fold" en FP16 y su codigo maquina. Sobre esa base, Tensor Games anade productos INT8 exactos en FP16 con guarda de exactitud en tiempo de ejecucion, el reparto de una imagen entre dos tarjetas, el intercambio de filas K/V de 8 bits solapado con el computo y la conexion de los kernels fold con pesos INT8 y W4A8.
+El problema que resuelve es concreto: el hardware P100 (arquitectura `sm_60`) no dispone de las instrucciones de dot product entero introducidas posteriormente en arquitecturas NVIDIA, de modo que los modelos cuantizados en 4 y 8 bits acaban recurriendo a emulación lenta. Tensor Pascal Image reimplementa esos productos en aritmética FP16 nativa de la tarjeta y añade la posibilidad de repartir el cálculo de una misma imagen entre dos P100, lo que reduce el tiempo por imagen de MiniMax-H3-Image (W4A8, 960x1216, 6 pasos) de 304 segundos con la versión estándar a 66,3 segundos con dos tarjetas y todas las optimizaciones activas.
 
-La relevancia practica es acotada pero clara: equipos con P100 de 16 GB (muy abundantes en infraestructura heredada) pueden reducir de 304 a 66,3 segundos por imagen de 960x1216 en MiniMax-H3-Image W4A8 con el modo de dos tarjetas, frente al stock de stable-diffusion.cpp. Al tratarse de una release de codigo, el repositorio tiene tamano 0.0 GB y no contiene binarios ni pesos.
+La relevancia actual es de nicho pero muy marcada para quienes conservan infraestructura Pascal: permite seguir utilizando P100 (16 GB) en flujos de generación de imágenes modernos con un factor de aceleración aproximado de 4,6x respecto a la implementación estándar en el caso medido. La licencia es MIT, se soporta Linux x86-64 con CUDA 12.x (CUDA 13 eliminó el soporte de Pascal) y el alcance de los modelos tratados se limita a MiniMax-H3-Image y Qwen-Image 2.1 Turbo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: es un parche de kernels sobre stable-diffusion.cpp/ggml para modelos de difusion de imagen (MiniMax-H3-Image, Qwen-Image 2.1 Turbo) |
-| Parametros totales | no disponible (el repositorio no incluye pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8, W4A8; productos ejecutados en FP16 exacto con guarda de exactitud |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica (proyecto de kernels CUDA y parches para stable-diffusion.cpp/ggml, no un modelo neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8, W4A8 (soportados mediante productos exactos en FP16 y kernels "fold") |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no incluye pesos; los modelos soportados se usan en `.safetensors` con GGUF/ggml como backend de ejecucion |
+| Formato de pesos | No aplica: es una release de código fuente (`.tar.gz`, `.patch`), sin pesos; los modelos compatibles se cargan en `.safetensors` (p. ej. `minimax_h3_image_pruned_w4a8.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-Tensor Pascal Image no entrena ningun modelo. Es un conjunto de parches para leejet/stable-diffusion.cpp (commit upstream `da36a8e`) y su ggml (commit `9bad7ce3328d8e28bf989c8589cbcf82eb9fa429`) que modifica la ruta de computo de productos matriciales y atencion en CUDA para `sm_60`. Dado que Pascal no dispone de instrucciones DP4A/IMMA, los productos cuantizados de 4 y 8 bits se emulaban; este fork los reorienta a FP16. Los kernels "fold" de matrix product y de atencion, incluido su codigo maquina colocado a mano, proceden del fork Kmic-68/llama.cpp y Tensor Games los porta y adapta a stable-diffusion.cpp.
+No es un modelo entrenado. Se trata de un fork/parche de stable-diffusion.cpp y ggml con kernels CUDA escritos a mano para `sm_60` (Pascal). Los componentes principales son: productos exactos INT8 calculados en FP16 con un guardia de exactitud en tiempo de ejecución y un modo de comprobación; una partición en dos tarjetas de una misma imagen; intercambio de filas K/V en 8 bits solapado con la computación; y la conexión de los kernels "fold" (procedentes de [Kmic-68/llama.cpp](https://github.com/Kmic-68/llama.cpp)) a pesos INT8 y W4A8.
 
-Las aportaciones propias del autor son: productos INT8 exactos en FP16 con una guarda de exactitud en tiempo de ejecucion y un modo de comprobacion; el reparto en dos tarjetas de una misma imagen; el intercambio de filas K/V de 8 bits solapado con el computo; y la integracion de los kernels fold con pesos INT8 y W4A8. El modo de dos tarjetas esta disenado especificamente para MiniMax-H3-Image, mientras que el producto INT8 beneficia a pesos INT8 y W4A8 en general y el kernel de atencion a cualquier modelo con formas compatibles.
+La división de contribuciones distingue dos bloques: upstream (stable-diffusion.cpp y ggml) aportan modelos, samplers, formatos y backends; el fork Kmic-68/llama.cpp aporta el producto matricial "fold" en FP16, la atención "fold" y el código máquina de ambos, que constituyen la mayor parte de las líneas añadidas. Tensor Games adapta y conecta esos kernels en stable-diffusion.cpp y aporta el resto de piezas anteriores. No existen datos de entrenamiento, número de tokens, RLHF/DPO ni innovaciones de tipo decodificación especulativa o attention linear en la información proporcionada.
 
 ## Capacidades
 
-- Aceleracion en CUDA de productos matriciales cuantizados (INT8 y W4A8) sobre Tesla P100 mediante FP16 en lugar de emulacion.
-- Ejecucion distribuida en dos P100 de una misma generacion de imagen (reparto del trabajo entre tarjetas).
-- Kernel de atencion Pascal ("fold attention") aplicable a modelos de difusion con formas compatibles.
-- Intercambio de filas K/V en 8 bits solapado con el computo entre las dos tarjetas.
-- Modo de comprobacion y guarda de exactitud para validar los productos INT8 ejecutados en FP16.
-- Generacion de imagenes condicionada por texto via stable-diffusion.cpp (`sd-cli`, `--diffusion-fa`, muestreo euler, sigmas especificos del modelo).
-- Soporte multi-GPU (2x P100) para el modelo MiniMax-H3-Image.
-- No es un modelo generativo en si: no ofrece tool calling, agentes, razonamiento multilingue ni modalidades de texto/audio.
+- Ejecución de modelos de generación de imágenes (difusión) cuantizados en INT8 y W4A8 sobre GPU Tesla P100.
+- Generación de una misma imagen repartida entre dos P100 (`--backend "diffusion=cuda0,te=cuda1,vae=cuda1"`).
+- Atención "fold" acelerada para modelos con formas compatibles (`--diffusion-fa`).
+- Productos exactos INT8 en FP16 con guardia de exactitud en runtime y modo de verificación de igualdad bit a bit.
+- Solapamiento del intercambio de filas K/V en 8 bits con la computación.
+- Proporciona tiempos medidos para MiniMax-H3-Image (W4A8, 960x1216, 6 pasos) y Qwen-Image 2.1 Turbo.
+- No ofrece: generación de texto, razonamiento, tool calling, agentes ni capacidades multilingües (no aplica).
 
 ## Casos de uso
 
-- Inferencia de MiniMax-H3-Image en flotas heredadas de P100: permite generar imagenes 960x1216 en 66,3 s con dos P100 frente a 304 s con el stock de stable-diffusion.cpp, sin necesidad de renovar hardware.
-- Prototipado y desarrollo de aplicaciones creativas en entornos academicos: universidades y laboratorios con servidores P100 pueden ejecutar modelos de difusion modernos con una sola tarjeta y una reduccion de ~40 % en tiempo por imagen (180,5 s frente a 304 s con productos FP16 exactos).
-- Servicios de generacion de imagenes por lotes en instalaciones con tarjetas Pascal: el reparto de una misma imagen entre dos P100 permite optimizar el uso de servidores con GPU antiguas que no admiten CUDA 13.
-- Validacion de cuantizacion W4A8 e INT8 en produccion: el modo de comprobacion y la guarda de exactitud permiten verificar que las imagenes generadas coinciden bit a bit con la referencia FP16 antes de pasar al modo rapido con PSNR de 36,5 a 39,1 dB.
-- Integracion en pipelines locales de generacion de imagen con `sd-cli`: el fork mantiene la interfaz de linea de comandos de stable-diffusion.cpp, por lo que se puede invocar desde scripts de automatizacion en Linux x86-64 con CUDA 12.x.
-- Evaluacion comparativa de kernels para modelos de difusion: el parche de atencion mejora Qwen-Image 2.1 Turbo de 157,8 s a 139,5 s, util para quienes investigan optimizaciones especificas de arquitectura Pascal.
-- Recuperacion de equipamiento de segundo uso: organizaciones con Quadro GP100 o P100 SXM2 (arquitectura identica, aunque no probada oficialmente) pueden desplegar generacion de imagen sin migrar a Ampere o superior.
+- Inferencia de generación de imágenes en parques de tarjetas P100: el modo de dos tarjetas permite reducir por debajo de 70 segundos la generación de imágenes de 960x1216 con MiniMax-H3-Image (W4A8) en hardware Pascal, frente a los 304 segundos del stable-diffusion.cpp estándar.
+- Migración de pipelines existentes en CUDA 12.x: proyectos que ya operan con stable-diffusion.cpp y P100 pueden aplicar los parches sobre los commits upstream `da36a8e` y `9bad7ce` sin reescribir su stack de inferencia.
+- Investigación en cuantización de modelos de difusión: el modo de comprobación de exactitud permite validar que los productos INT8 en FP16 son idénticos bit a bit y separar el efecto de cada optimización en las métricas de PSNR.
+- Documentación de rendimiento comparativo en hardware antiguo: el directorio `docs/PERFORMANCE.md` y el `docs/CONTRIBUTIONS.md` sirven como referencia reproducible de tiempos y contribuciones por componente.
+- Despliegue en infraestructura de bajo coste: tarjetas P100 de segunda mano con 16 GB pueden sostener cargas de imagen con Qwen-Image 2.1 Turbo (reducción de 157,8 a 139,5 segundos con el kernel de atención) sin migrar a GPU más recientes.
+- Validación de calidad visual frente a velocidad: la documentación reporta PSNR de 36,5 a 39,1 dB cuando se activa el modo más rápido frente a las salidas idénticas bit a bit, lo que permite fijar niveles de calidad aceptables en producción.
 
 ## Benchmarks y rendimiento
 
-| Medicion (MiniMax-H3-Image W4A8, 960x1216, 6 pasos, P100-PCIE-16GB) | Segundos por imagen |
-|---|---|
-| stable-diffusion.cpp stock, una P100 | 304 |
-| Productos FP16 exactos de este fork, una P100 | 180,5 |
-| Dos P100 sobre la misma imagen (productos exactos) | 121,8 |
-| Tensor Pascal Image completo, dos P100 | 66,3 |
+Medidos en Tesla P100-PCIE-16GB con MiniMax-H3-Image (W4A8), 960x1216 píxeles y 6 pasos:
 
-Las tres primeras filas producen imagenes identicas bit a bit. La ultima fila sacrifica esa identidad a cambio de velocidad, con PSNR de 36,5 a 39,1 dB contra ellas y la misma persona, ropa, colores y pose a simple vista. El parche de atencion redujo Qwen-Image 2.1 Turbo de 157,8 s a 139,5 s. Los detalles completos estan en `docs/PERFORMANCE.md` del repositorio.
+| Configuracion | Segundos por imagen | Nota de calidad |
+|---|---|---|
+| stable-diffusion.cpp estándar, una P100 | 304 | Salida de referencia |
+| Productos FP16 exactos de Tensor Pascal Image, una P100 | 180,5 | Idéntica bit a bit a la referencia |
+| Dos P100 cooperando en la misma imagen | 121,8 | Idéntica bit a bit a la referencia |
+| Tensor Pascal Image completo, dos P100 | 66,3 | PSNR de 36,5 a 39,1 dB frente a las anteriores |
+
+Otro dato reportado: Qwen-Image 2.1 Turbo pasa de 157,8 a 139,5 segundos con el kernel de atención. No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval u otros (no aplican, al tratarse de un proyecto de kernels y no de un modelo de lenguaje).
 
 ## Requisitos de hardware
 
-- GPU principal: dos Tesla P100-PCIE-16GB (`sm_60`), la configuracion desarrollada, probada y usada por el autor.
-- Una sola P100 funciona pero es mas lenta (180,5 s por imagen en MiniMax-H3-Image W4A8).
-- Tesla P100 SXM2 y Quadro GP100: misma arquitectura, no probado. Otras Pascal (GTX 10 series, P40, P4) no estan soportadas porque `sm_61` tiene FP16 lento.
-- Las GPU NVIDIA mas recientes, AMD, Intel y Apple no deben usar este fork; el proyecto recomienda el stable-diffusion.cpp stock.
-- VRAM: no disponible como cifra especifica; los modelos de ejemplo se reparten entre `diffusion=cuda0, te=cuda1, vae=cuda1`, lo que implica dos tarjetas de 16 GB.
-- Software: Linux x86-64, driver NVIDIA serie 580, CUDA 12.x (probado con 12.9). CUDA 13 elimino Pascal.
-- Compilacion con CMake y Ninja: `cmake -DSD_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60`. CUTLASS se incluye solo como cabeceras.
-- Opciones de despliegue: `sd-cli` del propio fork, o el programa propio del autor (sus ejecuciones no pasan por `sd-cli`). No se indica soporte de vLLM, Ollama o TGI.
-- Putting en produccion: los tiempos arriba sirven como referencia de latencia en MiniMax-H3-Image W4A8 a 6 pasos; el throughput en otros modelos no esta publicado.
+- GPU soportadas: dos Tesla P100-PCIE-16GB (`sm_60`), que es la configuración desarrollada, probada y usada; una P100 funciona pero es más lenta; Tesla P100 SXM2 y Quadro GP100 son de la misma arquitectura pero no están probadas; el resto de Pascal (GTX serie 10, P40, P4) no está soportado porque `sm_61` tiene FP16 lento.
+- GPU recomendadas: Tesla P100 (PCIe o SXM2) para este proyecto; para GPU NVIDIA más recientes, AMD, Intel o Apple se recomienda usar el stable-diffusion.cpp estándar.
+- VRAM: depende del modelo cargado, no se especifica una cifra fija; los modelos de ejemplo son MiniMax-H3-Image (W4A8) y Qwen-Image 2.1 Turbo con VAE FP16 y text encoder INT8.
+- No cabe en GPU de consumo NVIDIA del rango soportado (las GTX 10 no son compatibles); no hay datos de consumo en Ampere/Ada RTX 4090 porque no aplica el proyecto.
+- Requisitos de software: Linux x86-64, driver NVIDIA serie 580, CUDA 12.x (probado con 12.9); CUDA 13 eliminó el soporte de Pascal. Compilación con `cmake -DCMAKE_CUDA_ARCHITECTURES=60`.
+- Despliegue: build con CMake y Ninja; ejecución mediante `sd-cli` con los flags `--diffusion-model`, `--vae`, `--llm`, `--backend`, `--params-backend`, `--diffusion-fa`, `--steps 6 --sampling-method euler --sigmas minimax-h3-image`.
+- Latencia y throughput: aproximadamente 66,3 segundos por imagen en modo completo con dos P100 (MiniMax-H3-Image, W4A8, 960x1216, 6 pasos); el modo exacto bit a bit tarda 121,8 segundos con dos tarjetas.
 
 ## Comparativa con modelos similares
 
-| Solucion | Plataforma | Cuantizacion | Contexto/velocidad | Licencia | Notas |
-|---|---|---|---|---|---|
-| Tensor Pascal Image (este fork) | 2x Tesla P100 sm_60 | INT8, W4A8 con productos FP16 | 66,3 s/imagen MiniMax-H3-Image 960x1216 | MIT | Release de codigo, sin pesos ni binarios |
-| stable-diffusion.cpp stock | Multitud de GPU NVIDIA/AMD/Intel/Apple | ggml (incluye Q4/Q8 con emulacion en Pascal) | 304 s/imagen en P100 | MIT | Referencia upstream; no optimiza Pascal |
-| Kmic-68/llama.cpp (fork Pascal) | Tesla P100 y otras Pascal | FP16 "fold" | Provee los kernels fold, sin cifras de imagen publicadas | no disponible | Fuente de los kernels fold y de su codigo maquina |
-| Qwen-Image 2.1 Turbo en stock | GPU modernas | W4A8 | 157,8 s en stock, 139,5 s con el parche de atencion en P100 | no disponible | Modelo base distinto, util como control de optimizacion |
+| Proyecto | Tipo | Hardware objetivo | Optimizaciones clave | Licencia |
+|---|---|---|---|---|
+| Tensor Pascal Image (`pascal-image-v1.0`) | Parches y kernels sobre stable-diffusion.cpp/ggml | Tesla P100 (`sm_60`) | Productos INT8 exactos en FP16, split de dos tarjetas, kernel de atención fold | MIT |
+| stable-diffusion.cpp estándar | Implementación de inferencia de difusión | GPU NVIDIA variadas | Backend CUDA general, sin kernels específicos Pascal | MIT (según el proyecto upstream) |
+| Kmic-68/llama.cpp | Fork con kernels Pascal | Tesla P100 (`sm_60`) | Producto matricial "fold" en FP16, atención "fold", código máquina a mano | No disponible en la información proporcionada |
+
+No disponible en la información proporcionada: comparativas frente a otros frameworks como ComfyUI, Diffusers o TensorRT, ni frente a modelos generativos alternativos en términos de calidad.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos ni binarios: solo arboles de codigo fuente y parches. El repositorio ocupa 0.0 GB y hay que compilarlo y conseguir los modelos por separado.
-- Solo soporta Pascal `sm_60` (P100, Quadro GP100). Otras Pascal `sm_61` (GTX 10, P40, P4) no funcionan por su FP16 lento.
-- CUDA 13 ya no soporta Pascal; queda atado a CUDA 12.x y drivers de la serie 580.
-- No es un fork oficial de stable-diffusion.cpp, ggml, MiniMax, Qwen ni NVIDIA; los autores piden no reportar problemas a esos proyectos.
-- El modo de dos tarjetas esta disenado unicamente para MiniMax-H3-Image; su aplicacion a otros modelos no esta cubierta.
-- El modo rapido con dos P100 renuncia a la identidad bit a bit: las imagenes tienen 36,5 a 39,1 dB de PSNR frente a las exactas, lo que puede no ser aceptable en flujos con requisitos de reproducibilidad.
-- P100 SXM2 y Quadro GP100 no estan probados a pesar de compartir arquitectura.
-- Las propias pruebas del autor se ejecutan con su programa, no con `sd-cli`, por lo que los resultados con `sd-cli` pueden variar.
-- El proyecto no publica datos de sesgos, alucinacion o idiomas, porque no es un modelo generativo ni un modelo de lenguaje.
-- Licencia MIT sin restricciones de uso comercial explicitas, pero debe respetarse la licencia de los modelos base (MiniMax-H3-Image, Qwen-Image) y de las dependencias (CUTLASS, ggml), no detalladas aqui.
+- La release no incluye pesos ni binarios: es solo código fuente (`.tar.gz` y parches), por lo que el usuario debe obtener los modelos aparte.
+- El modo más rápido (66,3 s) no es bit a bit idéntico a la referencia: sacrifica exactitud a cambio de velocidad con PSNR de 36,5 a 39,1 dB. Solo las tres primeras filas de la tabla de resultados producen salidas idénticas bit a bit.
+- Soporte de hardware muy restringido: solo dos P100-PCIE-16GB es la configuración probada; SXM2 y Quadro GP100 no están probados; otras Pascal no funcionan por su FP16 lento; GPU modernas, AMD, Intel y Apple no están soportadas por este fork (usar el upstream).
+- Requiere CUDA 12.x: CUDA 13 eliminó el soporte de Pascal, por tanto no es viable con versiones posteriores.
+- El modo de dos tarjetas solo aplica a MiniMax-H3-Image; los productos INT8 aplican a pesos INT8 y W4A8 en general; el kernel de atención aplica a modelos con formas apropiadas.
+- Alcance de modelos validado limitado a MiniMax-H3-Image y Qwen-Image 2.1 Turbo.
+- Es un fork independiente no afiliado ni respaldado por stable-diffusion.cpp, ggml, MiniMax, Qwen ni NVIDIA; los problemas deben reportarse a sus autores y no a esos proyectos.
+- La ejecución de referencia del autor usa su propio programa, no `sd-cli`, por lo que el ejemplo con `sd-cli` no reproduce necesariamente los mismos tiempos.
+- No hay datos sobre sesgos, porque no es un modelo. Riesgo de alucinación no aplica (no es un LLM).
+- El número de descargas y likes del repositorio es 0 y el tamaño del repo es 0,0 GB, por lo que el proyecto no tiene aún tracción ni validación de la comunidad en el momento de redactar esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image
-- Sitio del proyecto: https://arcade.tensorgames.org
-- Repositorio base: https://github.com/leejet/stable-diffusion.cpp
-- Fork aportante de kernels: https://github.com/Kmic-68/llama.cpp
-- Documento de rendimiento: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/blob/main/docs/PERFORMANCE.md
-- Contribuciones detalladas: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/blob/main/docs/CONTRIBUTIONS.md
-- Descarga completa: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/resolve/main/pascal-image-v1.0-src.tar.gz
+- Sitio de Tensor Games: https://arcade.tensorgames.org
+- Repositorio upstream: https://github.com/leejet/stable-diffusion.cpp
+- Fork de kernels Pascal: https://github.com/Kmic-68/llama.cpp
+- Documentación de rendimiento: [docs/PERFORMANCE.md](https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/blob/main/docs/PERFORMANCE.md)
+- Documentación de contribuciones: [docs/CONTRIBUTIONS.md](https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/blob/main/docs/CONTRIBUTIONS.md)
+- Archivo de código fuente: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/resolve/main/pascal-image-v1.0-src.tar.gz
 - Parche para stable-diffusion.cpp: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/resolve/main/patches/pascal-image-v1.0-stable-diffusion.cpp.patch
 - Parche para ggml: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/resolve/main/patches/pascal-image-v1.0-ggml.patch
-- Arbol de codigo fuente: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/tree/main/source
 - Checksums: https://huggingface.co/Elorenzojr/Tensor-Pascal-Image/resolve/main/SHA256SUMS

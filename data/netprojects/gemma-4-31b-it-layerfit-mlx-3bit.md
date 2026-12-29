@@ -1,113 +1,104 @@
 # netprojects/gemma-4-31B-it-LayerFit-MLX-3bit
 
 ## Resumen
+`gemma-4-31B-it-LayerFit-MLX-3bit` es una cuantización de precisión mixta de 3 bits del modelo denso `google/gemma-4-31B-it` de Google, con capacidad de entrada de imagen y texto. La ha publicado NetProjects (Paris Michalas) para ejecución en Apple Silicon mediante la librería MLX y `mlx-vlm`. El objetivo es comprimir un modelo de 31.000 millones de parámetros hasta 14,6 GB en disco (13,4 GB de pesos de lenguaje) manteniendo la mayor fidelidad posible respecto al original en bf16.
 
-Gemma 4 31B it LayerFit MLX 3bit es una cuantizacion de precision mixta del modelo multimodal google/gemma-4-31B-it de Google, publicada por NetProjects (Paris Michalas) para ejecucion en Apple Silicon mediante la libreria MLX y mlx-vlm. El modelo base es un transformer denso de 31.000 millones de parametros con entrada de texto e imagen, orientado a conversacion e instrucciones.
+La innovación es LayerFit: en lugar de aplicar el mismo número de bits a todas las capas, un búsqueda por capa decide dónde gastar más bits (atención, MLP, embeddings, torre de visión) dentro de un presupuesto de tamaño fijo. En la evaluación del autor, con los mismos 13,4 GB de pesos de texto, LayerFit 3 bits obtiene un 88,8 % de coincidencia top-1 con el bf16 frente al 84,9 % de una cuantización estándar de 3 bits, y una divergencia KL de 0,2640 frente a 0,4465.
 
-La particularidad de esta build es LayerFit, un procedimiento de busqueda por capa que asigna presupuestos de bits distintos a atencion, MLP, embeddings y torre de vision en funcion de cuanto sufre cada componente al cuantizar. El resultado ocupa 14,6 GB en disco (13,4 GB de pesos del modelo de lenguaje, mas torre de vision y embeddings en bf16) y esta pensado para Mac con 24 GB de memoria unificada.
+Es relevante porque permite ejecutar un modelo visual-lenguaje de 31B en Macs de 24 GB de memoria unificada, una franja de hardware donde las cuantizaciones uniformes pierden bastante calidad. No es un modelo nuevo: hereda arquitectura, capacidades y modo de pensamiento del Gemma 4 original; lo que cambia es el empaquetado para Apple Silicon.
 
-Es relevante porque permite ejecutar un modelo de 31B con vision en portatiles Apple sin renunciar por completo a la calidad del bf16: segun la model card, la build mantiene un 88,8 % de acuerdo top-1 con el bf16 original frente al 84,9 % de una cuantizacion 3-bit estandar del mismo tamano.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto e imagen), modelo base google/gemma-4-31B-it |
-| Parametros totales | 31B (segun el nombre del modelo base; recuento sin verificar) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 3-bit con precision mixta por capa (LayerFit); builds alternativas 4-bit, 2.5-bit y TCQ 2.5-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso multimodal (texto e imagen); el modelo original se describe como denso de 31B |
+| Parámetros totales | 31.000 millones (según el nombre del modelo base; no verificado) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | 3 bits con precisión mixta por capa (LayerFit); reparto exacto en `layerfit-recipe.json` |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX), libreria mlx / mlx-vlm |
+| Formato de pesos | MLX safetensors (repo de 14,6 GB; pesos de lenguaje 13,4 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo base `google/gemma-4-31B-it` es un transformer denso de 31B con torre de visión y ajuste por instrucciones, de Google. No dispongo de datos detallados sobre número de tokens de entrenamiento, composición del dataset ni si se usaron RLHF o DPO: no disponibles. Consta como "it", es decir, ajustado para conversación.
 
-El modelo base es un transformer denso de 31B con capacidad de entrada de imagen (pipeline image-text-to-text) y modo conversacional con etiquetas think, segun remite la model card original. Esta build no reentrena el modelo: es una conversion cuantizada del checkpoint google/gemma-4-31B-it realizada con MLX.
-
-La innovacion tecnica es LayerFit: en lugar de aplicar el mismo numero de bits a todas las capas, se mide la degradacion de cada componente (atencion, expertos y MLP de cada capa, embeddings) a baja precision y se distribuye un presupuesto fijo de bits donde mas ayuda. La receta exacta se publica en layerfit-recipe.json. Los pesos del modelo de lenguaje se cuantizan a 3 bits efectivos (13,4 GB), mientras que la torre de vision y los embeddings se conservan en bf16, lo que explica que la descarga total (14,6 GB) sea mayor que el peso del modelo de lenguaje.
+Esta versión no reentrena el modelo. Aplica un proceso de búsqueda de precisión por capa que mide la degradación de cada subcomponente (atención, MLP, embeddings, torre de visión) a baja precisión y asigna el presupuesto de bits donde más reduce el error. La torre de visión y los embeddings se mantienen en bf16, por eso el tamaño descargado (14,6 GB) es mayor que el de los pesos de texto (13,4 GB). El autor documenta la receta exacta en `layerfit-recipe.json`. Se recomienda fijar la configuración de muestreo y el modo de pensamiento según la model card original.
 
 ## Capacidades
-
-- Generacion de texto conversacional con plantilla de chat e instrucciones.
-- Entrada de imagen: el pipeline es image-text-to-text y mlx_vlm.generate admite el parametro --image.
-- Modo de razonamiento con etiquetas think (heredado del modelo base; la model card remite a la original para su configuracion).
-- Razonamiento matematico: la model card reporta 47/50 en GSM8K con thinking desactivado sobre el conjunto held-out (items 20-69).
-- Generacion de codigo: el ejemplo de uso de la model card es la escritura de una funcion Python.
-- Servidor compatible con OpenAI mediante python -m mlx_vlm.server.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Tool calling y uso como agente: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno en modalidad instrucción ("it").
+- Entrada de imagen (pipeline `image-text-to-text`): descripción, preguntas sobre imágenes y razonamiento visual-textual mediante `--image` en `mlx_vlm.generate`.
+- Modo de pensamiento heredado del original (el autor remite a la model card de Google para su uso).
+- Razonamiento matemático y de sentido común moderado: en GSM8K obtiene 47/50 en datos apartados, igual que el bf16 de referencia.
+- Generación de código: el ejemplo de la card es una función Python; no hay métricas de código publicadas.
+- No se documentan tool calling, function calling ni uso explícito de agentes; no disponibles.
+- Idiomas: no disponibles (no se documentan).
 
 ## Casos de uso
-
-- Asistente conversacional local en Mac: con 14,6 GB en disco y 24 GB de memoria unificada recomendados, el modelo puede ejecutarse integramente en un MacBook Pro con Apple Silicon sin conexion a la nube, usando mlx_vlm.generate o el servidor compatible con OpenAI.
-- Analisis de imagenes en local: al conservar la torre de vision en bf16 y aceptar --image, es adecuado para describir capturas, extraer texto de imagenes o responder preguntas sobre diagramas sin enviar datos a terceros.
-- Generacion de codigo en el editor: el modelo puede servirse en el puerto 8080 con mlx_vlm.server y conectarse a clientes compatibles con la API de OpenAI para autocompletar o explicar funciones Python.
-- Resolucion de problemas matematicos paso a paso: el modo think del modelo base y el 47/50 en GSM8K held-out lo hacen util para tutoria o verificacion de ejercicios aritmeticos en local.
-- Prototipado de aplicaciones multimodales: investigadores que quieran validar pipelines image-text-to-text en Apple Silicon antes de desplegar en GPU pueden usar esta build como sustituto cercano al bf16 con un 88,7 % de acuerdo top-1.
-- Evaluacion de tecnicas de cuantizacion: al publicar la receta LayerFit y comparativas frente a builds estandar y de unsloth, sirve como referencia reproducible para estudiar el impacto de la precision mixta por capa.
-- Despliegue en entornos con requisitos de privacidad: al ser Apache-2.0 y ejecutarse en local, encaja en escenarios donde no se permite el envio de texto o imagenes a APIs externas.
+- Asistente local en Mac: desplegar como servidor OpenAI-compatible con `python -m mlx_vlm.server` en un MacBook de 24 GB para consultas de texto y análisis de capturas, sin depender de la nube.
+- Análisis de documentos y pantallazos: pasar una imagen (gráfico, captura de terminal o tabla) a `mlx_vlm.generate --image` y pedir explicaciones o extracción de datos; conviene porque la torre de visión se conserva en bf16.
+- Programación asistida offline: pipear fragmentos de código con el servidor local del endpoint `/v1/chat/completions` para generar funciones o explicar errores, útil en entornos sin conexión a APIs.
+- Resolución de problemas matemáticos sencillos: GSM8K en modo sin pensamiento rinde al nivel del bf16 del original (47/50), suficiente para utilidades educativas o revisión aritmética.
+- Evaluación comparativa de cuantizaciones: investigadores que miden distintas builds de Gemma 4 (3 bits LayerFit, 4 bits, TCQ) sobre los mismos prompts con `layerfit-recipe.json`.
+- Prototipado de aplicaciones agenticas multimodales en investigación local: usar el modelo como generador local de una aplicación más grande durante el desarrollo, ya que reduce costes de hardware frente a bf16.
+- Generación de documentación técnica con descripciones de diagramas: combinar la capacidad de imagen y texto para producir resúmenes de diagramas de arquitectura o flow charts.
 
 ## Benchmarks y rendimiento
+Datos del autor sobre el modelo (la métrica "Top-1 vs bf16" mide coincidencia con el original, no una prueba de aptitud; GSM8K es una prueba de aptitud, sin modo de pensamiento).
 
-Datos de la model card (arnes propio del autor, pesos del modelo de lenguaje frente a su conversion bf16 en MLX, plantilla de chat, acuerdo top-1 y KL sobre tokens de respuesta, GSM8K con thinking desactivado, medido en MacBook Pro M5 Max el 29 de noviembre de 2026):
-
-| Build (mismo test: respuestas de chat) | Pesos de texto | Top-1 vs bf16 | Error (KL) | GSM8K |
+| Build | Pesos de texto | Top-1 vs bf16 | KL | GSM8K |
 |---|---|---|---|---|
-| LayerFit 3-bit (esta build) | 13,4 GB | 88,8 % | 0,2640 | 20/20 |
-| 3-bit estandar (mismos bits en todas las capas) | 13,4 GB | 84,9 % | 0,4465 | 20/20 |
-| unsloth/gemma-4-31b-it-UD-MLX-3bit | 19,5 GB | 90,6 % | 0,1851 | 20/20 |
+| LayerFit 3 bits (esta build) | 13,4 GB | 88,8 % | 0,2640 | 20/20 |
+| Estándar 3 bits (mismo tamaño) | 13,4 GB | 84,9 % | 0,4465 | 20/20 |
+| `unsloth/gemma-4-31b-it-UD-MLX-3bit` | 19,5 GB | 90,6 % | 0,1851 | 20/20 |
 
-| Test held-out (chats nuevos + GSM8K 50) | Pesos de texto | Top-1 vs bf16 | Error (KL) | GSM8K |
+Conjunto apartado (chats reales de ultrachat test_sft y GSM8K 20-69, nunca vistos en la búsqueda ni el ajuste):
+
+| Build | Pesos de texto | Top-1 vs bf16 | KL | GSM8K (50) |
 |---|---|---|---|---|
-| LayerFit 3-bit (esta build) | 13,4 GB | 88,7 % | 0,1433 | 47/50 |
-| unsloth/gemma-4-31b-it-UD-MLX-3bit | 19,5 GB | 91,5 % | 0,0801 | 47/50 |
-| bf16 original (referencia) | No disponible | 100 % | 0 | 47/50 |
+| LayerFit 3 bits (esta build) | 13,4 GB | 88,7 % | 0,1433 | 47/50 |
+| `unsloth/gemma-4-31b-it-UD-MLX-3bit` | 19,5 GB | 91,5 % | 0,0801 | 47/50 |
+| bf16 original (referencia) | no disponible | 100 % | 0 | 47/50 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, etc.) para esta build; la model card remite a la del modelo original para las puntuaciones publicadas.
+Medido en un MacBook Pro M5 Max el 29 de noviembre de 2026, con harness propio (pesos de lenguaje frente a la conversión bf16 propia, texto con plantilla de chat, top-1 y KL en tokens de respuesta). No hay resultados publicados de MMLU, HumanEval ni de la versión original de Google en la información disponible; consultar la card original para los benchmarks oficiales.
 
 ## Requisitos de hardware
-
-- Memoria recomendada: 24 GB de memoria unificada en Mac (la model card sugiere 24 GB para esta build; la 4-bit necesita 24 GB justos o 32 GB).
-- Tamano en disco: 14,6 GB totales; 13,4 GB corresponden a los pesos del modelo de lenguaje.
-- GPU compatibles: exclusivamente Apple Silicon (tags apple-silicon, mlx, mlx-vlm). No hay soporte indicado para CUDA, A100, H100 ni RTX.
-- Cabe en GPU de consumo: si, en Mac con chip de la serie M y 24 GB o mas de memoria unificada; no esta soportado en GPUs consumer NVIDIA.
-- Hardware de referencia: MacBook Pro M5 Max con mlx-vlm 0.7.11.
-- Opciones de despliegue: mlx-vlm (CLI y servidor compatible con OpenAI), con instalacion previa via pip install -U mlx-vlm. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Universidad Apple Silicon con MLX; no apto para GPUs NVIDIA/AMD con los frameworks habituales sin conversión.
+- Memoria sugerida según el autor: 24 GB de memoria unificada para esta build de 14,6 GB en disco.
+- Otras builds del mismo repositorio: 4 bits (18,4 GB, 24 GB justo o 32 GB); 2,5 bits (14,1 GB, 24 GB); TCQ de 4/3/2,5 bits entre 16,6 y 11,1 GB, requieren `--trust-remote-code`.
+- GPU recomendadas (por categoría equivalente): Mac con 24 GB o más (M-series Pro/Max, M5 Max evaluado); en equipos de escritorio con GPU dedicadas habría que reconvertir, no disponible.
+- Despliegue: `mlx-vlm` 0.7.11 o superior; `mlx_vlm.generate` para CLI y `mlx_vlm.server` para servidor compatible con OpenAI en el puerto 8080; no se documenta soporte de llama.cpp, Ollama, vLLM ni TGI para este formato.
+- Latencia y throughput: no disponibles. Solo se indica que se probó en un MacBook Pro M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Top-1 vs bf16 (held-out) | KL (held-out) | Licencia | Plataforma |
+| Modelo | Tamaño (pesos de texto) | Top-1 vs bf16 | KL | GSM8K apartado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| netprojects/gemma-4-31B-it-LayerFit-MLX-3bit | 31B (base) | No disponible | 88,7 % | 0,1433 | Apache-2.0 | Apple Silicon (MLX) |
-| unsloth/gemma-4-31b-it-UD-MLX-3bit | 31B (base) | No disponible | 91,5 % | 0,0801 | No disponible en la informacion | Apple Silicon (MLX) |
-| netprojects/gemma-4-31B-it-LayerFit-MLX-4bit | 31B (base) | No disponible | No disponible | No disponible | Apache-2.0 | Apple Silicon (MLX) |
-| netprojects/gemma-4-31B-it-LayerFit-MLX-2.5bit | 31B (base) | No disponible | No disponible | No disponible | Apache-2.0 | Apple Silicon (MLX) |
-| google/gemma-4-31B-it (bf16) | 31B | No disponible | 100 % (referencia) | 0 | Apache-2.0 | Multiplataforma |
+| Esta build (LayerFit 3 bits) | 13,4 GB | 88,7 % | 0,1433 | 47/50 | Apache-2.0 | HF, MLX |
+| Estándar 3 bits MLX | 13,4 GB | 84,9 % (conjunto original) | 0,4465 | no evaluado apartado | no disponible | no disponible |
+| `unsloth/gemma-4-31b-it-UD-MLX-3bit` | 19,5 GB | 91,5 % | 0,0801 | 47/50 | no disponible | HF, MLX |
+| `google/gemma-4-31B-it` bf16 | no disponible (original) | 100 % | 0 | 47/50 | Apache-2.0 | HF |
 
-La build de unsloth obtiene mejor fidelidad al bf16 pero ocupa 19,5 GB de pesos de texto frente a 13,4 GB de LayerFit 3-bit. La 4-bit de LayerFit ocupa 18,4 GB y la 2.5-bit 14,1 GB.
+Frente a Unsloth 3 bits, esta build ocupa 6,1 GB menos con 2,8 puntos de top-1 menos en datos apartados y el mismo resultado en GSM8K. La ganancia de LayerFit es relativa: mejora a la cuantización estándar al mismo presupuesto de bits, pero no supera a una build de 19,5 GB.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion a 3 bits implica perdida de fidelidad: 88,7 % de acuerdo top-1 y KL de 0,1433 en held-out frente al bf16, por debajo de la build de unsloth (91,5 % y 0,0801).
-- Los benchmarks reportados son del arnes propio del autor con un conjunto limitado (GSM8K items 20-69 y chats de ultrachat test_sft); no sustituyen a evaluaciones estandar.
-- El recuento de parametros del repo no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
-- Exclusividad de plataforma: la build es MLX y esta pensada para Apple Silicon; no es desplegable directamente en CUDA ni en frameworks como vLLM o llama.cpp.
-- La model card declara Apache-2.0 igual que el modelo base, pero recomienda consultar la del modelo original para condiciones y detalles de uso; conviene verificar la licencia del modelo base antes de uso comercial.
-- El modelo base tiene modo de razonamiento con etiquetas think; el comportamiento y los ajustes de muestreo deben consultarse en la model card original.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- La torre de vision y los embeddings se mantienen en bf16, por lo que el consumo de memoria no se reduce proporcionalmente en tareas con imagen.
-- Herramienta y marcas: LayerFit es una marca registrada de NetProjects; la build no esta afiliada a Google.
+- Hereda los sesgos y limitaciones de `google/gemma-4-31B-it`; no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación presente como en cualquier LLM; la cuantización a 3 bits puede aumentar errores en tareas de precisión.
+- No hay datos sobre idiomas soportados; el uso en castellano no está verificado en la card.
+- No hay datos de longitud de contexto, tool calling ni uso en agentes: no asumir estas capacidades en producción sin probar.
+- Dependencia de MLX y Apple Silicon: no portable directamente a CUDA; los ejemplos y tests solo cubren macOS.
+- La build TCQ requiere `--trust-remote-code`, con el riesgo de ejecución de código remoto que implica; esta build no lo requiere según la card, pero conviene revisar los ficheros al descargar.
+- Métricas de calidad del autor obtenidas con su harness propio sobre pesos de texto; no sustituyen evaluaciones independientes.
+- Tamaño del repo de 14,6 GB: la descarga incluye torre de visión y embeddings en bf16 que no se cuantizan, por lo que el ahorro de espacio es menor que en los pesos de lenguaje.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-3bit
+- Modelo: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-3bit
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Build 4-bit: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-4bit
-- Build 2.5-bit: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-2.5bit
-- Build TCQ 2.5-bit: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-2.5bit
-- Build comparable de unsloth: https://huggingface.co/unsloth/gemma-4-31b-it-UD-MLX-3bit
-- Coleccion LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Build 4 bits: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-4bit
+- Build 2,5 bits: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-2.5bit
+- Build TCQ 4 bits: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-4bit
+- Build TCQ 3 bits: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-3bit
+- Build TCQ 2,5 bits: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-2.5bit
+- Colección LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Comparativa Unsloth 3 bits: https://huggingface.co/unsloth/gemma-4-31b-it-UD-MLX-3bit
 - Autor: https://netprojects.com

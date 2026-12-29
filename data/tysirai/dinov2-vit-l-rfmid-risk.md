@@ -2,110 +2,100 @@
 
 ## Resumen
 
-DINOv2-ViT-L-RFMiD-Risk es un clasificador de imagen médica multiclase publicado por TysirAI (usuario `tysirai`) que evalúa el riesgo de enfermedad retiniana en imágenes de fondo de ojo del dataset RFMiD (Retinal Fundus Multi-disease Image Dataset). El modelo combina un encoder DINOv2 ViT-L/14 preentrenado de forma auto-supervisada sobre LVD-142M (imágenes naturales) y congelado, junto con una cabeza lineal de regresión logística ajustada específicamente sobre el split de entrenamiento oficial de RFMiD (1.920 imágenes), lo que lo convierte en un ejemplo de adaptación lineal (*linear probing*) eficiente sobre un backbone visual de propósito general.
+DINOv2-ViT-L-RFMiD-Risk es un clasificador binario de riesgo retiniano (normal o anormal) publicado por TysirAI sobre el dataset RFMiD. No es un modelo entrenado desde cero: se trata de un linear probe (regresion logistica con estandarizacion de caracteristicas) ajustado sobre el encoder congelado `tysirai/DINOv2-ViT-L@v1`, a su vez derivado de los pesos timm `vit_large_patch14_dinov2.lvd142m`. El objetivo es etiquetar imagenes de fondo de ojo como sanas o con patologia de riesgo, tarea relevante para cribado oftalmologico automatizado.
 
-La tarea resuelta es la clasificación binaria de riesgo (normal frente a anormal) en retinografía, una pregunta clínica de cribado que antecede a la clasificación fina de las 46 patologías de RFMiD. Su relevancia práctica radica en que ofrece métricas de referencia publicadas y trazables en el board `Retina-RFMiD-Risk-Leaderboard-results` (AUROC 0,971; accuracy 0,916), junto con un contrato de interfaz estable (`images` como entrada; `cls:logits`, `cls:probs` y `cls:label` como salidas) y pesos bajo licencia Apache-2.0.
+El modelo se distribuye como un grafo "hosted" en la libreria `tysirai`: el repositorio contiene unicamente la cabeza lineal; los pesos del encoder se cargan en tiempo de ejecucion desde `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1ca`, con verificacion de SHA-256. La interfaz es de clasificacion de imagen (`images` como entrada; `cls:logits`, `cls:probs` y `cls:label` como salidas).
 
-El modelo se distribuye como un paquete `hosted` en la librería `tysirai`: el repositorio de Hugging Face contiene únicamente la cabeza lineal (tamaño de repo reportado: 0,0 GB), mientras que el encoder ViT-L se carga en tiempo de ejecución desde `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1cafbf45415e77074bb0cb42dba76c8684a`, con verificación de SHA-256. Está marcado explícitamente como uso exclusivo de investigación y no apto para diagnóstico.
+Su relevancia actual radica en el resultado declarado sobre el split de test de RFMiD (protocolo `retina/rfmid-risk@v1`): AUROC 0.971 con un intervalo del 95 % de 0.959 a 0.981, y accuracy 0.916. Un resultado competitivo obtenido con un ajuste muy barato (encoder congelado, 1.920 imagenes de entrenamiento, regresion logistica). El uso esta restringido a investigacion y no es apto para diagnostico clinico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-L/14 (DINOv2, patch 14, resolución nativa 142M de LVD-142M) congelado + cabeza lineal (regresión logística estandarizada, C = 0,01) |
-| Parametros totales | No disponible (el backend DINOv2 ViT-L/14 corresponde al checkpoint `vit_large_patch14_dinov2.lvd142m` de timm; el recuento no está verificado por el autor) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de visión; resolución de entrada no especificada en la información proporcionada) |
-| Tipos de cuantizacion | No disponible (no se documentan variantes FP16/INT8/GGUF) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Apache-2.0 para código y pesos; datos de entrenamiento RFMiD bajo CC-BY-4.0 (pesos del dataset no públicos) |
-| Formato de pesos | safetensors (cabeza lineal en el repo; encoder externo en safetensors de timm) |
+| Arquitectura | Vision Transformer (DINOv2 ViT-L, patch 14, `lvd142m`) congelado + cabeza de regresion logistica lineal (probe/1) |
+| Parametros totales | no disponible en el repo (solo se aloja la cabeza lineal; el encoder se carga externamente desde timm) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion de imagen; entrada `image` RGB) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tarea de vision, sin componente de texto) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no publicos, RFMiD bajo CC-BY-4.0 |
+| Formato de pesos | safetensors (cabeza lineal en el repo; encoder externo en `model.safetensors` de timm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo está compuesto por dos bloques: un encoder DINOv2 ViT-L/14 preentrenado de forma auto-supervisada sobre LVD-142M (imágenes naturales, sin supervisión) y una cabeza lineal de clasificación. El encoder se mantiene congelado y su extracción de características se alimenta a una regresión logística multinomial con estandarización de características doblada dentro de la cabeza, regularización `C = 0,01`, seleccionada por AUROC sobre el split de validación oficial. El ajuste de la cabeza se realizó sobre las 1.920 imágenes del split de entrenamiento oficial de RFMiD.
+El pipeline consta de dos piezas. Primero, un encoder DINOv2 ViT-L (`vit_large_patch14_dinov2.lvd142m`) preentrenado por Meta con el metodo DINOv2 de aprendizaje auto-supervisado (Oquab et al., TMLR 2024) sobre LVD-142M, un corpus de 142 millones de imagenes naturales. Este encoder se congela y se usa como extractor de caracteristicas (`enc:features`). Segundo, una regresion logistica entrenada con scikit-learn sobre caracteristicas estandarizadas (la estandarizacion queda plegada en la cabeza), con regularizacion C = 0.01 seleccionada por AUROC sobre el split de validacion entre el conjunto {1e-05, 0.0001, 0.001, 0.01, 0.1, 1, 10}.
 
-La receta está registrada como `probe/1` en `src/tysirai/packs/retina/recipes/dinov2-vitl-rfmid-risk-v1.yaml`. El protocolo de evaluación corresponde a `retina/rfmid-risk@v1`. No se menciona RLHF, DPO ni ajuste fino del backbone: la única adaptación al dominio médico es el *linear probe* sobre características DINOv2. La fidelidad numérica del grafo está especificada con tolerancias `atol = 0,01` para `cls:logits` y `atol = 0,001` para `cls:probs`, con `rtol = 0` en ambos casos.
+El ajuste se realizo sobre las 1.920 imagenes del split oficial de entrenamiento de `tysirai/RFMiD-Cls@v1`, con semilla 0 y seleccion de C sobre 640 imagenes de validacion (AUROC 0.9457 en validacion). El hardware de entrenamiento fue una NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16. No se aplico RLHF, DPO ni ajuste fino del encoder; el coste de entrenamiento es minimo y la receta (`probe/1`) esta publicada en el repositorio de TysirAI.
 
 ## Capacidades
 
-- Clasificación multiclase binaria de riesgo retiniano (normal o anormal) sobre imágenes de fondo de ojo.
-- Extracción de características visuales de propósito general mediante el backbone DINOv2 ViT-L/14 congelado.
-- Interfaz de entrada/salida tipada: entrada `images` (tipo `image`); salidas `cls:logits` (`Tensor(B, C)`), `cls:probs` (`Tensor(B, C)`, opcional) y `cls:label` (`Tensor(B)`, int64, opcional).
-- Evaluación reproducible con métricas AUROC, accuracy, balanced accuracy y macro F1 sobre el protocolo `rfmid-risk@v1`.
-- Cargado en runtime mediante `tysirai.load("hf://tysirai/DINOv2-ViT-L-RFMiD-Risk@v1")` con verificación de integridad SHA-256 del encoder externo.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, matemáticas, audio ni diálogo multilingüe.
+- Clasificacion binaria de imagenes de fondo de ojo: normal frente a anormal (riesgo retiniano), con salida de logits, probabilidades y etiqueta.
+- Extraccion de caracteristicas visuales de alta calidad mediante el encoder DINOv2 ViT-L, reutilizable para otras tareas de vision si se accede a `enc:features`.
+- Inferencia por lotes: las salidas `cls:logits` y `cls:probs` tienen forma `Tensor(B, C)`, por lo que admite batches.
+- Integracion via la libreria `tysirai` con carga por referencia `hf://tysirai/DINOv2-ViT-L-RFMiD-Risk@v1` y verificacion de integridad del encoder externo.
+- No soporta tool calling, agentes, razonamiento multi-paso, generacion de texto, audio ni capacidades multilingues: es un clasificador de imagen puro.
+- No dispone de modo thinking ni de componentes de vision-lenguaje.
 
 ## Casos de uso
 
-- Cribado automático preliminar de retinografía en investigación oftalmológica: el modelo devuelve una probabilidad de riesgo (`cls:probs`) usable como primera etapa en pipelines de triaje de imágenes de fondo de ojo antes del análisis detallado de las 46 patologías de RFMiD.
-- Aprendizaje por transferencia (*transfer learning*) en nuevas cohortes minoritarias: al mantener el encoder congelado y ajustar solo una cabeza lineal, es posible reentrenar la capa de salida sobre pocos cientos de imágenes etiquetadas de una nueva clínica manteniendo las características robustas de DINOv2.
-- Evaluación reproducible de métodos: el protocolo `retina/rfmid-risk@v1` y las métricas publicadas (AUROC 0,971; accuracy 0,916) permiten usar el modelo como baseline en papers o estudios comparativos sobre clasificación de riesgo retiniano.
-- Integración en cuadernos de investigación con entrada directa de imágenes: la API `tysirai.load(...)` y la salida tipada `cls:logits`/`cls:probs`/`cls:label` simplifican la incorporación a pipelines de Python con `torch` y `scikit-learn` sin gestionar manualmente el backbone timm.
-- Auditoría de equidad de modelos médicos: con `balanced_accuracy = 0,873` y `f1_macro = 0,873` reportadas, el modelo puede servir como referencia para medir sesgos y diferencias por subgrupos al analizar el gap frente a la `accuracy` global de 0,916.
-- Benchmarking de backbones visuales para dominio médico: comparar el rendimiento del linear probe sobre DINOv2 ViT-L frente a otros encoders (por ejemplo, bio-médicos) en la misma tarea de clasificación de riesgo y con el mismo protocolo de evaluación.
-- Prototipado de sistemas de alerta en investigación clínica: mientras el modelo permanezca en uso exclusivo de investigación, puede integrarse en paneles experimentales de evaluación de riesgo retiniano para medir su concordancia con etiquetas expertas antes de cualquier validación regulatoria.
+- Cribado preliminar de retinopatia en investigacion: clasificar lotes de retinografias como normales o con riesgo antes de revision humana, aprovechando el AUROC de 0.971 declarado sobre RFMiD. Adecuado por su alta sensibilidad y bajo coste de inferencia al usar encoder congelado.
+- Priorizacion de colas en estudios epidemiologicos: ordenar imagenes por probabilidad (`cls:probs`) para que los oftalmologos revisen primero los casos con mayor puntuacion, reduciendo el tiempo de lectura de conjuntos de miles de imagenes.
+- Benchmark y reproduccion academica: servir como linea base reproducible para comparar tecnicas de linear probing, adapters o fine-tuning completo sobre el mismo encoder DINOv2 ViT-L y el protocolo `retina/rfmid-risk@v1`.
+- Validacion de pipelines de datos medicos: detectar imagenes mal etiquetadas o anomalias en conjuntos de retinografias contrastando la prediccion del modelo con la etiqueta original.
+- Prototipos de triaje en telemedicina (solo investigacion): integrar la inferencia por lotes en un servicio que reciba imagenes y devuelva probabilidades para estudio, sin uso diagnostico.
+- Evaluacion de robustez de encoders visuales: usar el modelo como sonda para medir la calidad de caracteristicas de distintos checkpoints DINOv2 sobre un dominio medico concreto.
+- Docencia en vision medica: ejemplo completo y ligero de como un linear probe sobre un encoder auto-supervisado resuelve una tarea clinica con solo 1.920 imagenes de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden del `model-index` declarado por el autor (no verificados de forma independiente).
+Resultados declarados por el autor en el model-index (no verificados de forma independiente; `verified: false`):
 
-| Métrica | Valor | Dataset / protocolo |
+| Dataset / protocolo | Metrica | Valor |
 |---|---|---|
-| AUROC | 97,13 % | RFMiD test split (tysirai/RFMiD-Cls@v1) |
-| Accuracy | 91,56 % | RFMiD test split (tysirai/RFMiD-Cls@v1) |
-| Balanced accuracy | 87,26 % | RFMiD test split (tysirai/RFMiD-Cls@v1) |
-| Macro F1 | 87,26 % | RFMiD test split (tysirai/RFMiD-Cls@v1) |
+| RFMiD (test, `tysirai/RFMiD-Cls`, rev. v1) | AUROC | 0.9713 (97.13) |
+| RFMiD (test) | Accuracy | 0.9156 (91.56) |
+| RFMiD (test) | Balanced accuracy | 0.8726 (87.26) |
+| RFMiD (test) | F1 macro | 0.8726 (87.26) |
+| `retina/rfmid-risk@v1` average (rev. 2026.1) | Accuracy / AUROC / Balanced accuracy / F1 macro | 91.56 / 97.13 / 87.26 / 87.26 |
 
-| Métrica (media del board 2026.1) | Valor |
-|---|---|
-| Accuracy, average | 91,56 % |
-| AUROC, average | 97,13 % |
-| Balanced accuracy, average | 87,26 % |
-| F1 macro, average | 87,26 % |
-
-Referencia adicional publicada en la model card: AUROC 0,971 con intervalo del 95 % de 0,959 a 0,981.
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+La model card anade que el AUROC en test es 0.971 con intervalo de confianza del 95 % de 0.959 a 0.981, y que en validacion el AUROC fue 0.9457. No hay resultados publicados de MMLU, HumanEval ni GSM8K porque el modelo no realiza tareas de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada (no se documentan cuantizaciones ni tamaño de pesos del encoder). El encoder DINOv2 ViT-L/14 de timm es un checkpoint de ~300 millones de parámetros visuales aproximados, pero el autor no confirma cifras y no debe inferirse VRAM a partir del recuento de parámetros.
-- GPU recomendadas: no disponible (no se especifican GPU objetivo en la información proporcionada).
-- Compatibilidad con GPU de consumo: no disponible; depende del checkpoint `vit_large_patch14_dinov2.lvd142m` cargado desde timm, cuyos requisitos no están documentados por el autor.
-- Opciones de despliegue: únicamente runtime `tysirai` vía `tysirai.load("hf://tysirai/DINOv2-ViT-L-RFMiD-Risk@v1")`. No se documentan exportaciones a vLLM, llama.cpp, Ollama, TGI ni ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en el repositorio. El repo ocupa 0.0 GB porque solo contiene la cabeza lineal; el consumo real depende de cargar el encoder DINOv2 ViT-L (~300 M de parametros, ~1.2 GB en fp32) desde timm.
+- GPU recomendadas: cualquier GPU con CUDA suficiente para ViT-L; el propio autor realizo el ajuste en una NVIDIA L4 (24 GB), con margen amplio. Tarjetas como A100, H100, L4 o RTX 4090 ejecutan la inferencia sin problemas.
+- GPU de consumo: cabe en GPUs de gama consumer modernas (RTX 4090, RTX 3090, RTX 4080) con holgura; tambien en GPUs con 8 GB si se procesa por lotes pequenos.
+- Opciones de despliegue: la via oficial es la libreria `tysirai` (`tysirai.load("hf://tysirai/DINOv2-ViT-L-RFMiD-Risk@v1")`). No hay confirmacion de soporte en vLLM, TGI, llama.cpp u Ollama; para ONNX o TensorRT habria que exportar manualmente el encoder y la cabeza.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Al tratarse de un ViT-L con cabeza lineal, la mayor parte del coste corresponde a una pasada del encoder por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento en RFMiD (riesgo) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DINOv2-ViT-L-RFMiD-Risk (este modelo) | No disponible (backbone ViT-L/14 de timm + cabeza lineal) | No disponible | AUROC 97,13; accuracy 91,56; balanced acc. 87,26; macro F1 87,26 | Apache-2.0 (código y pesos); datos RFMiD CC-BY-4.0 | Hugging Face (pesos de encoder externos en timm) |
-| DINOv2 ViT-L/14 (`timm/vit_large_patch14_dinov2.lvd142m`) | No disponible | No disponible | No disponible (checkpoint base, sin cabeza ajustada a RFMiD) | Apache-2.0 | timm / Hugging Face |
-| Otros modelos del board `Retina-RFMiD-Risk-Leaderboard-results` | No disponible | No disponible | No disponible en la información proporcionada | No disponible | Dataset de resultados en Hugging Face |
+No hay datos de otros modelos comparables en la informacion proporcionada. Como referencia estructural (sin cifras de rendimiento verificadas aqui):
 
-No se dispone de datos comparativos de otros clasificadores de riesgo retiniano (por ejemplo, basados en CNN) en la información proporcionada.
+| Modelo | Tipo | Encoder / tamano | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DINOv2-ViT-L-RFMiD-Risk (este) | Clasificador binario (linear probe) | DINOv2 ViT-L congelado + regresion logistica | Imagen RGB | Apache-2.0 (pesos y codigo) | Hugging Face + libreria tysirai |
+| vit_large_patch14_dinov2.lvd142m (timm) | Encoder visual base | ViT-L (~300 M) | Imagen RGB | Apache-2.0 | Hugging Face (timm) |
+| Clasificadores especificos de RFMiD publicados por terceros | Clasificacion multi-etiqueta / binaria | Arquitecturas diversas (CNN, ViT) | Imagen RGB | Variable | No disponible en esta busqueda |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo de investigación; la model card declara explícitamente "Research use only; not for diagnosis". No debe emplearse para diagnóstico clínico ni para toma de decisiones asistenciales.
-- La tarea implementada es clasificación binaria de riesgo (normal o anormal), no la identificación de las 46 patologías concretas de RFMiD.
-- El encabezado lineal se ajustó sobre 1.920 imágenes; con ese tamaño de muestra, la generalización a poblaciones con distinta prevalencia o diferentes equipos de retinografía no está garantizada.
-- El encoder DINOv2 se preentrenó sobre imágenes naturales (LVD-142M), no sobre imagen oftalmológica: la representación puede ser subóptima para lesiones retinianas sutiles y no se ha comparado con backbones especializados en dominio médico.
-- No se reportan sesgos por subgrupos (edad, etnia, diabetes, patología concomitante) más allá del `balanced_accuracy` y el `f1_macro` globales; el gap entre accuracy (0,916) y balanced accuracy (0,873) sugiere desequilibrio de clases que debe verificarse por subgrupo.
-- Riesgo de alucinación: no aplica en sentido de generación de texto; el modelo solo produce logits y probabilidades. Sin embargo, las salidas no deben interpretarse como un diagnóstico determinista.
-- Limitaciones de licencia: el dataset RFMiD es CC-BY-4.0 y los pesos de entrenamiento no son públicos; el uso comercial del modelo Apache-2.0 debe verificarse contra las condiciones de uso del dataset RFMiD y de la normativa aplicable a dispositivos médicos.
-- El repositorio no contiene los pesos del encoder: la inferencia depende de descargar `model.safetensors` de `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1cafbf45415e77074bb0cb42dba76c8684a`, con verificación SHA-256. Un cambio de red o de hash en ese repositorio rompería la carga.
-- Sin especificaciones de robustez: no se documentan tolerancias a compresión JPEG, rotaciones, cambios de iluminación o distinta resolución de retinografía.
-- El recuento de parámetros no está verificado por el autor y no debe usarse para inferir tamaño de pesos ni VRAM.
+- Uso exclusivamente de investigacion: la model card indica explicitamente "Research use only; not for diagnosis". No debe emplearse en decisiones clinicas.
+- Sesgos desconocidos: no se documenta la composicion demografica ni la distribucion de patologias del dataset RFMiD; el rendimiento puede degradarse en poblaciones o equipos de captura distintos.
+- Riesgo de alucinacion/clasificacion erronea: como cualquier clasificador, puede producir falsos positivos y falsos negativos; el balanced accuracy de 0.873 y el F1 macro de 0.873 muestran un margen considerable de error, especialmente en clases minoritarias.
+- Contexto y dominio: solo acepta imagenes RGB de fondo de ojo similares a RFMiD; no soporta texto, audio ni otras modalidades. No tiene capacidades multilingues.
+- Dependencia externa: los pesos del encoder no se alojan en el repo; la carga depende de `timm/vit_large_patch14_dinov2.lvd142m` en un commit concreto. Si ese repositorio cambia o desaparece, la inferencia falla salvo que se cachee previamente.
+- Licencia de datos: los datos de entrenamiento no son publicos; RFMiD esta bajo CC-BY-4.0, lo que exige atribucion en trabajos derivados.
+- Reproduccion: la receta de ajuste no registro un commit con su codigo, segun la propia model card; la reproducibilidad exacta del probe no esta garantizada.
+- Metricas no verificadas: todos los valores del model-index llevan `verified: false`; no han sido comprobados por un tercero.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-RFMiD-Risk
-- Dataset de resultados del board: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Risk-Leaderboard-results/tree/2026.1
-- Dataset de clasificación RFMiD: https://huggingface.co/datasets/tysirai/RFMiD-Cls
-- Checkpoint del encoder externo: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
-- Commit del encoder referenciado: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
-- Paper de DINOv2 (Oquab et al., TMLR 2024): https://arxiv.org/abs/2304.07193
-- Código original de DINOv2: https://github.com/facebookresearch/dinov2
-- Receta `probe/1` referenciada en la model card: `src/tysirai/packs/retina/recipes/dinov2-vitl-rfmid-risk-v1.yaml` (repositorio del paquete `tysirai`, no enlazado públicamente en la información disponible)
+- Encoder externo (timm): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
+- Commit del encoder: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
+- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Risk-Leaderboard-results/tree/2026.1
+- Receta de entrenamiento: https://github.com/tysirai/tysirai/blob/3597db0bee40d5711dae50bff8b0a9d1a791afef/src/tysirai/packs/retina/recipes/dinov2-vitl-rfmid-risk-v1.yaml
+- Ejemplos de la libreria tysirai: https://github.com/tysirai/examples/blob/samples-v1/samples/retina/diabetic-retinopathy.jpg
+- Paper DINOv2 (Oquab et al., TMLR 2024): no se proporciona URL en la informacion disponible
+- Codigo original DINOv2: https://github.com/facebookresearch/dinov2

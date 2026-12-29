@@ -2,96 +2,111 @@
 
 ## Resumen
 
-`RonTon05/shieldnet-phobert-03-mtl-1phase-full-s42` es un checkpoint de la familia RoBERTa publicado en Hugging Face por el usuario RonTon05. Los metadatos del Hub indican que se trata de un modelo basado en la arquitectura roberta (tag `roberta`, `transformers` y `safetensors`), con 136.385.033 parámetros almacenados en pesos completos y un tamaño de repositorio de 0,5 GB. Por nomenclatura, el identificador sugiere un modelo PhoBERT (BERT/RoBERTa preentrenado en vietnamita) con objetivo multitarea (`mtl`) y una sola fase de entrenamiento (`1phase`, `full`), aunque la model card no lo confirma.
+`RonTon05/shieldnet-phobert-03-mtl-1phase-full-s42` es un modelo de clasificacion de texto en vietnamita obtenido mediante fine-tuning de `vinai/phobert-base-v2` (RoBERTa) sobre un corpus de segmentos de dominios web, con el objetivo declarado de evaluar seguridad de dominios (*domain-security*). El autor, RonTon05, lo enmarca en el proyecto «shieldnet» y lo entrena en modo multitarea (*mtl*) durante una fase, con 136.385.033 parametros y una longitud maxima de contenido de 256 tokens.
 
-La model card asociada es la plantilla autogenerada estándar de Hugging Face y no contiene ninguna información técnica: todos los campos (autoría, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) aparecen como "[More Information Needed]". El repositorio no registra descargas ni "likes" en el momento de la consulta, y no declara licencia ni idioma.
+Resuelve dos tareas simultaneas a nivel de segmento: una clasificacion binaria (dominio peligroso o no peligroso) y una categorizacion en 7 clases. Ademas, documenta una agregacion a nivel de dominio (mediante `max`, `top2_mean` o `mean` de las puntuaciones por segmento) para obtener una decision unica por dominio, lo que resulta util si el objetivo final es filtrar sitios completos y no fragmentos individuales.
 
-Es relevante para desarrolladores e investigadores que rastreen checkpoints nuevos de la familia RoBERTa/PhoBERT con cabecera multitarea, pero debe considerarse un artefacto sin documentación: cualquier uso en producción exige inspeccionar el `config.json`, las cabeceras del modelo y los pesos antes de fiarse de él. No dispone de documentación de rendimiento, licencia ni aplicaciones previstas.
+Es relevante ahora porque la ficha incluye metricas de test sobre un conjunto *domain-disjoint* (dominios no vistos en entrenamiento), con Macro-F1 de 0,9205 en la tarea binaria y 0,8121 en la de 7 clases, lo que permite evaluar su generalizacion a dominios nuevos. El repositorio tiene 50 descargas y 0 likes, y no declara licencia ni pipeline, por lo que debe tratarse como un experimento de investigacion mas que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RoBERTa (tag `roberta`, biblioteca `transformers`) |
+| Arquitectura | Transformer tipo RoBERTa (base: `vinai/phobert-base-v2`) |
 | Parametros totales | 136.385.033 |
-| Parametros activos | no disponible (no es MoE hasta donde indican los metadatos) |
-| Longitud de contexto | no disponible (típica de RoBERTa, 512 tokens, no confirmado en la información) |
-| Tipos de cuantizacion | no disponible (solo `safetensors`, sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (`max_content_length` en la configuracion de entrenamiento) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | vietnamita (`vi`, segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamano del repo: 1,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos del Hub identifican la arquitectura como RoBERTa, un transformer de tipo encoder-only con normalización LayerNorm post-attention, entrenado originalmente con objetivo de enmascarado de tokens (MLM). El nombre del repositorio (`phobert`, `mtl`, `1phase`, `full`) sugiere un encoder derivado de PhoBERT (RoBERTa aplicado a vietnamita) con una cabecera de clasificación multitarea añadida, pero esta interpretación proviene únicamente del identificador y no está respaldada por la model card, que está vacía.
+El modelo parte de `vinai/phobert-base-v2`, un encoder tipo RoBERTa preentrenado en vietnamita, y anade cabeceras para dos tareas de clasificacion sobre la representacion del documento o segmento. El entrenamiento es multitarea en una sola fase (`mode: mtl`, `base_schedule: null`), con pesos iguales para ambas tareas (`w1: 1.0`, `w2: 1.0`), sin incertidumbre bayesiana (`uncertainty: false`), sin tasas de aprendizaje diferenciadas (`diff_lr: false`), sin congelado inicial (`freeze_epochs: 0`) y sin suavizado de etiquetas (`label_smoothing: 0.0`).
 
-No hay información sobre número de tokens de entrenamiento, composición del dataset, técnicas de ajuste (RLHF, DPO u otras), hiperparámetros de entrenamiento, infraestructura utilizada ni innovaciones técnicas. El tamaño de 136.385.033 parámetros es coherente con un encoder RoBERTa-base (~125M) más una o varias cabeceras de clasificación, pero no se puede confirmar sin inspeccionar la configuración.
+Los datos de entrenamiento son segmentos de dominios web: 61.654 filas de entrenamiento procedentes de 5.381 dominios, 9.322 filas de validacion de 1.152 dominios y 9.160 filas de test de 1.159 dominios, con particion *domain-disjoint*. La configuracion usada es batch de 64 con acumulacion de gradiente 2 (batch efectivo de 256), 10 epocas, tasa de aprendizaje 2e-5 y semilla 42. El entrenamiento completo duro 17.022 segundos (unas 4,7 horas) y la mejor Macro-F1 de validacion fue 0,8391204443320206. No se documenta el numero de tokens totales ni la composicion del corpus, ni si hubo RLHF o DPO (el modelo es un encoder de clasificacion, por lo que no aplica generacion ni alineacion conversacional).
 
 ## Capacidades
 
-- Codificación de texto bidireccional para tareas de comprensión (encoder-only, sin generación autoregresiva).
-- Potencial clasificación multitarea de secuencias, según el sufijo `mtl` del nombre del checkpoint (no documentado).
-- Extracción de embeddings y características a partir de la última capa oculta.
-- Posible etiquetado a nivel de token (NER, POS) si la cabecera multitarea lo incluye (no confirmado).
-- El procesamiento fonético o dialectal específico de vietnamita que suele asociarse a PhoBERT no está confirmado en la model card.
-- No disponible información sobre soporte de tool calling, agentes, matemáticas o visión (un encoder de este tipo no suele ofrecerlas por defecto).
+- Clasificacion binaria a nivel de segmento: determina si un fragmento (segmento de contenido de un dominio) es peligroso o no, con salida de probabilidad calibrada (Brier y ECE reportados).
+- Categorizacion en 7 clases a nivel de segmento, con probabilidades por clase.
+- Agregacion a nivel de dominio a partir de las puntuaciones de los segmentos (`max`, `top2_mean`, `mean`), pensada para emitir una etiqueta unica por dominio.
+- Procesamiento de texto en vietnamita; no se declara soporte multilingue.
+- Sin capacidades de generacion de texto, codigo, matematicas, vision, audio, *tool calling* ni razonamiento agente multi-paso: es un encoder de clasificacion.
+- No dispone de modo de razonamiento (*thinking*) ni de etiquetas think.
 
 ## Casos de uso
 
-- Clasificación de texto en producción: si la cabecera multitarea está bien entrenada, podría integrarse tras un servicio HTTP para tareas como detección de spam o categorización de contenidos; requiere validación previa de las etiquetas y métricas del checkpoint, ausentes en la documentación.
-- Extracción de embeddings para búsqueda semántica: la última capa oculta de un encoder RoBERTa puede utilizarse para indexar documentos y calcular similitud coseno en un sistema de recuperación; conviene comparar contra modelos RoBERTa/BERT públicos por falta de benchmarks del autor.
-- Etiquetado de secuencias (NER, entidades en textos): si la cabecera multitarea incluye token classification, es un candidato para pipelines de extracción de entidades; sin evaluaciones publicadas es necesario ejecutar un conjunto de validación propio antes de usarlo.
-- Filtrado de contenidos en plataformas: el nombre `shieldnet` sugiere un uso orientado a moderación o seguridad; podría emplearse en un clasificador de toxicidad si se confirma el dominio de entrenamiento.
-- Investigación sobre entrenamiento multitarea: el sufijo `mtl-1phase-full-s42` sugiere un experimento de una sola fase con semilla 42; puede servir como punto de comparación en estudios sobre estrategias multitarea frente a entrenamiento secuencial.
-- Destilación o adaptación a un dominio concreto: al ser un encoder de ~136M parámetros, es viable afinar el checkpoint en un dataset propio de etiquetado con GPU de gama media (ver sección de hardware) para crear un clasificador especializado.
-- Generación de características para modelos posteriores: extraer representaciones y alimentar un clasificador clásico (regresión logística, XGBoost) en escenarios con pocos datos etiquetados.
+- Filtrado de dominios maliciosos en un navegador o proxy corporativo: el modelo puntua segmentos de la pagina y, agregando con `top2_mean` por dominio, se obtiene una decision con F1 de peligro de 0,8806 y PR-AUC de 0,9403 sobre dominios no vistos.
+- Sistemas de reputacion de enlaces para producto web (buscadores, foros, marketplaces): cada URL nueva se evalua en el momento de la moderacion, sin depender de listas negras previas, gracias a que el test se hizo sobre dominios disjuntos.
+- Moderacion de contenido generado por usuarios en vietnamita: los segmentos de texto se clasifican en las 7 categorias (Accuracy 0,9550, Macro-F1 0,8121) para priorizar revision humana por categoria.
+- Enriquecimiento de alertas de seguridad (SOAR/SIEM): las probabilidades por segmento y la ECE baja (0,0174 en la tarea binaria) permiten umbrales fiables para automatizar bloqueos sin revisar manualmente todos los casos.
+- Analisis de riesgo en correos o mensajes entrantes: si el contenido sigue el formato de segmento usado en entrenamiento (maximo 256 tokens), puede puntuarse como paso previo al sandboxing o al cuarentena.
+- Priorizacion de auditorias de seguridad en un rango de dominios: ordenar los candidatos por la probabilidad agregada `top2_mean` y revisar solo el 5-10 % superior, con base en la recall de peligro de 0,9219 en esa agregacion.
+- Investigacion sobre clasificacion multitarea en vietnamita: el checkpoint y su configuracion completa permiten reproducir el experimento (semilla 42) y comparar estrategias de agregacion a nivel de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Tarea 1 — clasificacion binaria (nivel de segmento, test domain-disjoint):
 
-La model card no contiene ninguna tabla de evaluación (MMLU, GLUE, XNLI, F1 en NER, etc.) y el repositorio registra 0 descargas y 0 "likes", por lo que no existen cifras verificables de rendimiento frente a modelos comparables.
+| Accuracy | Macro F1 | Danger Precision | Danger Recall | Danger F1 | PR-AUC | Brier | ECE |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 0,9779 | 0,9205 | 0,8383 | 0,8681 | 0,8530 | 0,9332 | 0,0188 | 0,0174 |
+
+Tarea 1 — agregacion a nivel de dominio:
+
+| Agregacion | PR-AUC | Danger Precision | Danger Recall | Danger F1 | Macro F1 | ECE |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `max` | 0,9379 | 0,7625 | 0,9531 | 0,8472 | 0,9128 | 0,0341 |
+| `top2_mean` | 0,9403 | 0,8429 | 0,9219 | 0,8806 | 0,9325 | 0,0223 |
+| `mean` | 0,9189 | 0,8829 | 0,7656 | 0,8201 | 0,8997 | 0,0259 |
+
+Tarea 2 — categorizacion en 7 clases (nivel de segmento):
+
+| Accuracy | Macro F1 | Weighted F1 |
+| :---: | :---: | :---: |
+| 0,9550 | 0,8121 | 0,9541 |
+
+F1 por clase: clase 0 = 0,5517; clase 1 = 0,5590; clase 2 = 0,8000; clase 3 = 0,9468; clase 4 = 0,9254; clase 5 = 0,9272; clase 6 = 0,9746.
+
+No se han publicado resultados de benchmarks comparativos frente a modelos similares (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: alrededor de 0,55 GB solo de pesos (136,4M × 4 bytes), más overhead de activaciones para secuencias de 512 tokens, lo que sitúa el consumo total típico en 1,5-3 GB.
-- VRAM estimada en FP16: alrededor de 0,27 GB de pesos, inferior a 2 GB en total con activaciones para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia; RTX 3060 12 GB, RTX 4090 o A100 40/80 GB sobran para este tamaño.
-- Cabe en GPU de consumo (GTX 1650, RTX 3050, RTX 4060, Apple Silicon M-series) con margen amplio; incluso puede ejecutarse en CPU con latencia aceptable para lotes pequeños.
-- Opciones de despliegue: `transformers` con `AutoModel`/`AutoTokenizer` (formato principal del repositorio), servidores de inferencia como TorchServe o un endpoint compatible con Hugging Face (`endpoints_compatible` aparece en las etiquetas del Hub). No hay conversiones GGUF publicadas, por lo que llama.cpp/Ollama no funcionarían sin convertirlas.
-- Latencia y throughput estimados: no disponibles. En una RTX 4090 y secuencias de 512 tokens, un encoder de 136M parámetros suele procesar varios cientos de secuencias por segundo en FP16, pero es una estimación general de la clase de modelo y no un dato publicado para este checkpoint.
-- Requiere verificar la configuración de la cabecera multitarea antes de desplegar, ya que el número real de salidas (etiquetas) condiciona el `num_labels` y el preprocesado.
+- Inferencia en precision completa: 136,4 M de parametros en fp32 equivalen a unos 0,55 GB de pesos, mas activaciones y margen del runtime; en fp16/bf16 el modelo ronda los 0,27 GB de pesos. Los 1,6 GB del repositorio incluyen, previsiblemente, estado del optimizador y checkpoints, no solo los pesos de inferencia.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente para inferencia en bf16/fp16; A100, H100 o L4 estan sobredimensionadas, pero son adecuadas si se procesa en lotes muy grandes.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4070, RTX 4090 e incluso en CPU (la latencia dependera del numero de segmentos).
+- Opciones de despliegue: `transformers` (libreria declarada en el Hub); Inferencia por lotes con `vLLM` no aplica de forma estandar al ser un modelo de clasificacion tipo encoder (vLLM esta orientado a generacion); exportacion a ONNX o TorchScript es posible, pero no se documenta soporte en llama.cpp u Ollama al no haber pesos GGUF publicados.
+- Latencia y throughput: no disponibles en la informacion proporcionada. Como referencia de entrenamiento, el autor invirtio 17.022 s para 10 epocas con batch efectivo de 256 sobre 61.654 filas, pero no se reportan medidas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Documentación |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RonTon05/shieldnet-phobert-03-mtl-1phase-full-s42 | 136.385.033 | no disponible | no disponible | Hugging Face (0 descargas) | model card vacía |
-| vinai/phobert-base | ~135M | 256 tokens (oficial) | MIT | Hugging Face | model card detallada |
-| FacebookAI/roberta-base | ~125M | 512 tokens | MIT | Hugging Face | model card y paper |
-| vinai/phobert-large | ~370M | 256 tokens | MIT | Hugging Face | model card detallada |
+| `RonTon05/shieldnet-phobert-03-mtl-1phase-full-s42` | 136,4 M | 256 tokens | Macro-F1 binaria 0,9205; Macro-F1 7 clases 0,8121 (test domain-disjoint) | no disponible | Hugging Face, 50 descargas, 0 likes |
+| `vinai/phobert-base-v2` (modelo base) | ~135 M | 258 tokens (corta entradas mas largas que 256) | No aplicable: es un modelo preentrenado sin cabeceras de clasificacion especificas | Publicado por VinAI; consultar la ficha del modelo | Hugging Face, ampliamente usado |
+| `vinai/phobert-large` | ~370 M | 258 tokens | No comparable directamente: requiere fine-tuning propio | Consultar la ficha del modelo | Hugging Face |
+| `FacebookAI/xlm-roberta-base` | ~278 M | 512 tokens | No comparable directamente: multilingue, requiere fine-tuning | MIT (segun el modelo original) | Hugging Face |
 
-La tabla se apoya en el conocimiento general de la familia PhoBERT/RoBERTa; el único dato confirmado para el modelo evaluado es el conteo de parámetros (136.385.033) aportado por los metadatos del Hub. No hay información sobre benchmarks del checkpoint que permita comparar rendimiento numérico.
+La comparativa con modelos de *domain-security* especificos no esta disponible en la informacion proporcionada; no se dispone de evaluaciones directas contra otros detectores de dominios maliciosos.
 
 ## Limitaciones y advertencias
 
-- Model card autogenerada y vacía: no aporta información sobre autor, licencia, idiomas, datos de entrenamiento ni uso previsto.
-- Licencia no disponible: no puede confirmarse si se permite uso comercial; conviene contactar con el autor o asumir uso interno en investigación hasta que se aclare.
-- Sesgos conocidos: no disponible; los encoders entrenados en vietnamita (si es el caso) pueden presentar sesgos geográficos, culturales y lingüísticos no documentados.
-- Riesgo de alucinación: bajo en sentido estricto por ser un encoder sin generación, pero puede producir clasificaciones falsas o confianzas sobredimensionadas si la cabecera se calibró mal.
-- Limitación de contexto: si hereda la configuración típica de RoBERTa/PhoBERT, la ventana efectiva puede estar entre 256 y 512 tokens, aunque esto no está confirmado en la información proporcionada.
-- Idioma: no disponible; el nombre del repositorio sugiere vietnamita, por lo que el soporte real en castellano es incierto.
-- Repositorio con 0 descargas y 0 "likes": no hay comunidad que valide el checkpoint; el riesgo de que los pesos o la cabecera sean experimentales es alto.
-- Sin conversiones cuantizadas ni datos de latencia: el despliegue en producción requeriría hacer mediciones propias antes de comprometerse.
-- Requiere inspeccionar `config.json` y las etiquetas del tokenizer antes de usarlo, ya que la cabecera multitarea puede devolver etiquetas no documentadas.
-- No dispone de documentación sobre el dominio de entrenamiento ni sobre sesgos del dataset `shieldnet`, por lo que no se recomienda su uso en decisiones sensibles sin validación independiente.
+- Licencia: no declarada en el Hub; sin licencia explicita no hay autorizacion clara de uso comercial. Ademas, el modelo base `vinai/phobert-base-v2` tiene sus propias condiciones que conviene revisar.
+- Sesgos y dominio de aplicacion: el entrenamiento es sobre un corpus concreto de dominios web (5.381 dominios) y datos en vietnamita; el rendimiento fuera de ese tipo de contenido (correo, chat, documentos legales) no esta validado.
+- Clases minoritarias: las clases 0 y 1 de la tarea de 7 categorias tienen F1 comprometidos (0,5517 y 0,5590), por lo que su uso como etiqueta automatica sin revision humana es arriesgado.
+- Calibracion: la ECE reportada es baja en el test (0,0174 a nivel de segmento; 0,0223 a nivel de dominio con `top2_mean`), pero no hay garantia de que se mantenga con cambios de distribucion ni con otras agregaciones.
+- Longitud: `max_content_length` de 256 tokens obliga a trocear documentos largos en segmentos, lo que introduce dependencia de la estrategia de troceado no documentada por el autor.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si en falsos positivos y negativos en la clasificacion; Precision de peligro a nivel de segmento es 0,8383, es decir, en torno a un 16 % de los positivos son falsos positivos.
+- Reproducibilidad: el README no documenta el numero total de tokens de entrenamiento, la composicion del dataset, el pipeline (no disponible en el Hub) ni el procedimiento de tokenizacion por segmentos; conviene tratar el checkpoint como experimental.
+- Estado del repositorio: 0 likes y 50 descargas; no hay evidencia de mantenimiento ni de versiones posteriores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RonTon05/shieldnet-phobert-03-mtl-1phase-full-s42
-- Paper de RoBERTa: https://arxiv.org/abs/1907.11692
-- Paper de PhoBERT (referencia de la familia, no confirmado como base): https://arxiv.org/abs/2003.00744
-- Paper de cálculo de impacto ambiental referenciado en la model card: https://arxiv.org/abs/1910.09700
-- Calculadora de emisiones ML Impact: https://mlco2.github.io/impact
-- Repositorio de referencia de RoBERTa (Facebook Research): https://github.com/facebookresearch/fairseq/tree/main/examples/roberta
-- Repositorio de PhoBERT (VinAI Research): https://github.com/VinAIResearch/PhoBERT
+- Modelo en Hugging Face: https://huggingface.co/RonTon05/shieldnet-phobert-03-mtl-1phase-full-s42
+- Modelo base `vinai/phobert-base-v2`: https://huggingface.co/vinai/phobert-base-v2
+- Repositorio del proyecto «shieldnet»: no disponible
+- Paper o publicacion tecnica: no disponible
+- Demos o espacios: no disponible
+- Repositorio de codigo: no disponible

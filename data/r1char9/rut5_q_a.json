@@ -27,11 +27,10 @@
     "license:mit",
     "text-generation-inference",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 42,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": 237646080,
   "parameters_human": "237.6M",

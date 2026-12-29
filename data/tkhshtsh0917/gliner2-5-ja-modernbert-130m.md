@@ -2,104 +2,114 @@
 
 ## Resumen
 
-`gliner2.5-ja-modernbert-130m` es un modelo de extraccion de informacion en japones desarrollado por el usuario tkhshtsh0917, basado en la arquitectura GLiNER2.5 (de tipo boundary) sobre el encoder ModernBERT-Ja-130m de SB Intuitions. Implementa un enfoque de extraccion zero-shot con etiquetas definidas en tiempo de inferencia, lo que permite adaptar el modelo a dominios concretos sin reentrenamiento.
+`gliner2.5-ja-modernbert-130m` es un modelo comunitario de extraccion de informacion en japones basado en la arquitectura GLiNER2.5 (boundary) y entrenado sobre el encoder ModernBERT-Ja-130m de SB Intuitions. Lo publica el usuario tkhshtsh0917, no esta afiliado a fastino-ai (desarrolladores de GLiNER2) y se distribuye con licencia Apache 2.0. Con 136,3 millones de parametros, resuelve cuatro tareas con un unico modelo: reconocimiento de entidades, clasificacion de texto, extraccion de relaciones y extraccion estructurada en JSON, con etiquetas definidas en tiempo de inferencia.
 
-El modelo cubre cuatro tareas en una sola arquitectura: reconocimiento de entidades nombradas (NER), clasificacion de texto, extraccion de relaciones y extraccion estructurada en JSON, pudiendo combinarlas en una unica llamada. Esta especializado en el dominio laboral (consultas de busqueda, ofertas de empleo y curriculums), aunque incluye texto general japones en su entrenamiento. Con 136 millones de parametros, se presenta como una alternativa ligera capaz de ejecutarse en CPU con latencias de aproximadamente 85 ms por consulta en 8 nucleos.
+Su relevancia radica en que combina ese caracter zero-shot de etiquetas con un encoder optimizado para japones y con un consumo lo suficientemente bajo como para ejecutarse en CPU: segun el autor, aproximadamente 75 ms por consulta de busqueda en 8 nucleos sin GPU. El entrenamiento se realizo con unos 310.000 ejemplos sinteticos en japones, con enfasis en el dominio laboral (consultas de busqueda, ofertas de empleo y curriculos) y con texto general japones como parte del conjunto.
 
-Es relevante porque demuestra que la extraccion estructurada multietiqueta en japones puede resolverse con modelos de tamano base desplegables en entornos sin GPU, y porque su licencia Apache 2.0 facilita el uso comercial. Se trata de un modelo comunitario no oficial, no afiliado a fastino-ai.
+El modelo se encuentra en estado 0.x, en mejora activa, y la version documentada (0.4.0) exige gliner2 2.2.x y transformers 5 o superior. No es un modelo generativo: es un extractor de spans y estructuras, por lo que su uso esta acotado a tareas de etiquetado y extraccion, no a generacion libre.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLiNER2.5 (boundary), entrenada desde cero sobre el encoder ModernBERT-Ja-130m |
-| Parametros totales | 136.287.187 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en F32; no se documentan variantes GGUF o cuantizadas) |
+| Arquitectura | GLiNER2.5 (boundary), entrenado desde cero sobre el encoder ModernBERT-Ja-130m |
+| Parametros totales | 136.287.187 (136,3 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (limitacion documentada en documentos muy largos) |
+| Tipos de cuantizacion | no disponible (pesos publicados en F32, 0,55 GB) |
 | Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (0,55 GB en F32) |
+| Formato de pesos | safetensors |
+| Encoder base | sbintuitions/modernbert-ja-130m |
+| Segmentador de palabras | Sudachi (SplitMode.C, diccionario core) |
+| Libreria requerida | gliner2 2.2.x (2.2.2 o posterior) con transformers 5 o superior |
+| Tamano del repositorio | 2,7 GB |
+| Datos de entrenamiento | ~310.000 ejemplos sinteticos en japones (propietarios, no publicados) |
+| Estado | 0.x, en desarrollo activo |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura GLiNER2.5 de tipo boundary, entrenada desde cero sobre el encoder ModernBERT-Ja-130m de SB Intuitions. La segmentacion de palabras en japones se realiza con Sudachi (SplitMode.C, diccionario core), configuracion que debe replicarse en inferencia pasando un `word_splitter` personalizado; sin el, el texto se divide por espacios y los spans japoneses no se extraen correctamente.
+El modelo emplea la arquitectura GLiNER2.5 en su variante boundary, montada sobre el encoder ModernBERT-Ja-130m de SB Intuitions. Sobre ese encoder se entrena desde cero la cabeza de extraccion, que permite definir las etiquetas en el momento de la inferencia en lugar de fijarlas durante el entrenamiento. Un detalle operativo critico es el segmentador: el modelo se entreno con Sudachi en SplitMode.C y diccionario core, y sin pasar ese `word_splitter` el texto se divide por espacios en blanco, lo que impide extraer correctamente spans en japones.
 
-El entrenamiento se realizo sobre aproximadamente 310.000 ejemplos sinteticos en japones, de dominio propietario y no publicados. La version 0.3.0 se reentreno con ofertas de empleo y curriculums corregidos, lo que mejoro en unos 3 puntos los documentos largos de esos dominios en el split de test, a costa de perder unos 3 puntos en etiquetas no entrenadas sobre texto general (0,726 frente a 0,755 anterior). No se documenta el uso de RLHF ni DPO.
+El entrenamiento se realizo con aproximadamente 310.000 ejemplos sinteticos en japones, con especial atencion al dominio laboral (consultas de busqueda, ofertas de empleo y curriculos) aunque incluyendo tambien texto general japones. El dataset es propietario y no se ha publicado. La informacion disponible no detalla si hubo fases de RLHF, DPO u otro ajuste por preferencias, ni el numero total de tokens procesados. La version 0.4.0 introduce un cambio de interfaz: las etiquetas se escriben solo en japones (por ejemplo `職種` en lugar de `職種/occupation`), lo que obliga a modificar el codigo si se venia de la version 0.3.0.
 
 ## Capacidades
 
-- Reconocimiento de entidades nombradas (NER) con etiquetas definidas en tiempo de inferencia, incluyendo descripciones de etiqueta, puntuaciones de confianza y offsets de caracteres.
-- Clasificacion de texto con etiquetas arbitrarias.
+- Extraccion de entidades nombradas (NER) con etiquetas definidas en tiempo de inferencia, no fijadas en entrenamiento.
+- Clasificacion de texto.
 - Extraccion de relaciones entre entidades.
-- Extraccion estructurada en JSON.
-- Combinacion de las cuatro tareas en una unica llamada al modelo.
-- Enfoque zero-shot: permite definir etiquetas nuevas sin reentrenar, aunque con menor rendimiento en etiquetas no vistas durante el entrenamiento.
-- Especializacion en dominio laboral: consultas de busqueda, ofertas de empleo y curriculums, con texto general japones como parte del entrenamiento.
-- Ejecucion en CPU sin GPU, con latencias de aproximadamente 85 ms por consulta en 8 nucleos.
+- Extraccion estructurada con salida en JSON.
+- Combinacion de las cuatro tareas anteriores en una sola llamada.
+- Soporte especifico para el dominio laboral: consultas de busqueda, ofertas de empleo y curriculos.
+- Procesamiento de texto general en japones, con rendimiento inferior al del dominio especializado.
+- Ejecucion en CPU con latencias bajas (aproximadamente 75 ms por consulta de busqueda en 8 nucleos).
+- Soporte de tool calling y de agentes: no disponible; el modelo es un extractor, no un generador.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo de razonamiento o thinking: no disponible.
 
 ## Casos de uso
 
-- Extraccion de entidades en ofertas de empleo: el modelo puede identificar empresa, puesto, ubicacion y salario de anuncios en japones con etiquetas definidas en inferencia, gracias a su entrenamiento especifico en este dominio y a los 0,944 de micro F1 reportados en ofertas de empleo.
-- Procesamiento de curriculums: permite extraer habilidades, experiencia y formacion de CVs japoneses en formato estructurado JSON, con 0,962 de micro F1 en el dominio de curriculums.
-- Motores de busqueda con filtros estructurados: al procesar consultas de busqueda en japones (0,963 de micro F1), puede convertir texto libre en filtros de busqueda estructurados para un sistema de recuperacion.
-- Clasificacion documental en pipelines de RRHH: con la tarea de clasificacion integrada, puede etiquetar documentos por categoria sin necesidad de modelos separados.
-- Extraccion de relaciones en bases de conocimiento: la tarea de relaciones permite vincular entidades (por ejemplo, empresa-puesto-salario) para construir grafos de conocimiento a partir de texto japones.
-- Procesamiento en entornos sin GPU: al ejecutarse en CPU con 85 ms por consulta, es adecuado para servicios de extraccion en produccion sobre infraestructura economica o en el borde.
-- Enriquecimiento de datos para analitica: la extraccion JSON estructurada facilita convertir texto no estructurado en tablas o registros para su posterior analisis.
+- Indexacion de ofertas de empleo: el modelo extrae de forma estructurada campos como puesto, ubicacion, tipo de contrato o requisitos definiendo las etiquetas en tiempo de inferencia, y devuelve JSON directamente consumible por la base de datos.
+- Busqueda semantica sobre consultas de empleo: con unos 75 ms por consulta en CPU, resulta adecuado para enriquecer consultas de usuario con entidades y relaciones antes de pasarlas al motor de busqueda.
+- Filtrado y clasificacion de curriculos: permite clasificar candidatos y extraer relaciones entre puesto, experiencia y formacion en una unica pasada, con un F1 reportado de 0,967 en curriculos de datos sinteticos.
+- Procesamiento de datos a gran escala sin GPU: al ejecutarse en CPU y ocupar unos 0,55 GB de pesos en F32, puede desplegarse en flotas de servidores sin acelerador para pipelines de etiquetado masivo.
+- Normalizacion de consultas en buscadores internos: la extraccion de entidades y relaciones permite reescribir o expandir consultas en japones antes de la recuperacion.
+- Portales de empleo y agentes de RRHH: la extraccion estructurada en JSON facilita alimentar formularios y sistemas de gestion de candidatos con datos ya tipados.
+- Extraccion de informacion general en japones: para documentos no especializados el rendimiento baja (F1 de 0,905 en texto general segun el autor), por lo que solo es recomendable con etiquetas supervisadas o con expectativas moderadas.
 
 ## Benchmarks y rendimiento
 
-| Tarea / dominio | Micro F1 (held-out) |
-|---|---|
-| Consultas de busqueda | 0,963 |
-| Ofertas de empleo | 0,944 |
-| Curriculums | 0,962 |
-| Texto general | 0,895 |
-| Texto general, etiquetas no entrenadas (v0.3.0) | 0,726 |
-| Texto general, etiquetas no entrenadas (v0.2.0) | 0,755 |
+El autor publica micro F1 sobre conjuntos held-out de datos sinteticos del mismo tipo que los de entrenamiento. No hay resultados publicados de MMLU, HumanEval, GSM8K ni similares, dado que el modelo no es generativo.
 
-Nota del autor: las puntuaciones corresponden a datos sinteticos del mismo tipo que los de entrenamiento, por lo que deben interpretarse con cautela. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Tarea / dominio | Micro F1 |
+|---|---|
+| Consultas de busqueda | 0,962 |
+| Ofertas de empleo | 0,946 |
+| Curriculos | 0,967 |
+| Texto general | 0,905 |
+
+Adicionalmente, el autor indica que, en sus pequenos conjuntos de ejemplos dificiles (50 entradas por conjunto), la version 0.4.0 puntua entre 1,7 y 2,8 puntos por debajo de la 0.3.0 en consultas de busqueda, texto general y curriculos, y aproximadamente 2,2 puntos por debajo en un conjunto de 150 curriculos facilmente confundibles. La 0.4.0 mejora en extraccion estructurada: unos 0,5 puntos en ofertas de empleo y unos 1,7 puntos en curriculos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; los pesos en F32 ocupan 0,55 GB y la memoria pico del proceso de evaluacion es de aproximadamente 2,5 GB.
-- GPU recomendadas: no disponible; el modelo esta disenado para ejecutarse en CPU.
-- Cabe en GPU consumer: si, aunque no se documentan requisitos especificos de GPU; la memoria pico de 2,5 GB es compatible con cualquier GPU consumer moderna.
-- Opciones de despliegue: libreria `gliner2` 2.1.x con `transformers>=5` y `sudachipy==0.7.0`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: aproximadamente 85 ms por consulta de busqueda en CPU de 8 nucleos, una entrada a la vez; aproximadamente 160 ms para una oferta de empleo de unos 160 caracteres. El modelo de 310m tarda aproximadamente 2,5 veces mas.
+- Pesos en F32: 0,55 GB. Con memoria pico del proceso de evaluacion de unos 2,5 GB segun el autor (medido con gliner2 2.2.2).
+- Ejecucion en CPU: viable y es el escenario principal para el que esta optimizado. Aproximadamente 75 ms por consulta de busqueda y unos 140 ms en una oferta de empleo de 160 caracteres, sobre 8 nucleos sin GPU.
+- GPU: no disponible informacion de rendimiento en GPU. Dado el tamano de 136 M de parametros, cabe en cualquier GPU consumer moderna (por ejemplo RTX 3060 o superiores), aunque no constan medidas.
+- Opciones de despliegue: la via documentada es la libreria `gliner2` (2.2.x) con PyTorch y transformers 5 o superior, junto con sudachipy y sudachidict-core. No consta soporte para vLLM, TGI, Ollama ni llama.cpp, dado que el modelo no es un LLM generativo.
+- Alternativa de mayor tamano: el autor publica una variante de 310 M (pesos de 1,29 GB, memoria pico aproximada de 3,6 GB) orientada a relaciones en ofertas de empleo y a etiquetas no vistas en entrenamiento, con latencias aproximadamente 2,3 veces superiores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gliner2.5-ja-modernbert-130m | 136M | no disponible | micro F1 0,895-0,963 segun dominio | Apache 2.0 | Hugging Face |
-| gliner2.5-ja-modernbert-310m | no disponible | no disponible | mejor en ofertas y texto general, sobre todo relaciones | no disponible | Hugging Face |
-| ModernBERT-Ja-130m (encoder base) | 130M | no disponible | no disponible (encoder, no extractor) | no disponible | Hugging Face |
+| gliner2.5-ja-modernbert-130m | 136,3 M | no disponible | 0,905-0,967 en datos sinteticos | Apache 2.0 | Hub (modelo comunitario) |
+| gliner2.5-ja-modernbert-310m | no disponible en esta ficha | no disponible | no disponible en esta ficha; orientado a relaciones y etiquetas no vistas | Apache 2.0 | Hub, mismo autor |
+| sbintuitions/modernbert-ja-130m | 130 M aprox. (encoder) | no disponible | no disponible | no disponible | Hub; es el encoder base, no un extractor |
+| Alternativas NER japonesas especializadas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo de 310m del mismo autor es la alternativa directa: aproximadamente 2,5 veces mas lento (unos 200 ms por consulta), pesos de 1,29 GB en F32 y memoria pico de unos 3,6 GB, pero superior en ofertas de empleo, texto general y relaciones. El 130m se orienta a consultas cortas, baja latencia y entornos CPU o edge.
+La variante de 310 M del mismo autor es la alternativa mas directa: cuesta aproximadamente 2,3 veces mas tiempo de inferencia y ofrece mejor desempeno en relaciones y en etiquetas no entrenadas. Frente al encoder base, la diferencia es de tarea: el encoder solo no realiza extraccion estructurada con etiquetas arbitrarias.
 
 ## Limitaciones y advertencias
 
-- Rendimiento debil en etiquetas no entrenadas: aproximadamente 0,726 de micro F1 en texto general con etiquetas no vistas, frente a 0,895 con etiquetas entrenadas.
-- Clasificacion de texto general: el autor senala explicitamente que es un punto debil.
-- Documentos muy largos: el autor advierte de limitaciones en documentos de gran longitud.
-- Evaluacion sobre datos sinteticos: las puntuaciones de micro F1 provienen de datos sinteticos similares a los de entrenamiento, por lo que pueden sobreestimar el rendimiento en datos reales.
-- Modelo en estado 0.x: la configuracion y la model card pueden cambiar antes de la version 1.0.0.
-- Dependencia de versiones: requiere `transformers>=5` y `gliner2` 2.1.x; con gliner2 2.2.0 los resultados de extraccion estructurada cambian ligeramente.
-- Segmentacion japonesa obligatoria: sin pasar un `word_splitter` basado en Sudachi (SplitMode.C, diccionario core), los spans japoneses no se extraen correctamente.
-- Modelo comunitario no oficial: no esta afiliado ni respaldado por fastino-ai.
-- Datos de entrenamiento propietarios y no publicados, lo que limita la reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del encoder base ModernBERT-Ja-130m.
+- Rendimiento debil con etiquetas no vistas durante el entrenamiento, en clasificacion de texto general y en documentos muy largos; el propio autor lo señala como sus puntos flojos.
+- Las metricas publicadas proceden de datos sinteticos del mismo tipo que los de entrenamiento, por lo que pueden sobreestimar el rendimiento en produccion con texto real.
+- Modelo en estado 0.x: la interfaz puede cambiar. La version 0.4.0 exige etiquetas en japones unicamente, lo que rompe el codigo escrito para la 0.3.0.
+- Sin segmentador Sudachi configurado (SplitMode.C, diccionario core), la extraccion de spans en japones falla: no debe hacerse la inferencia por espacios en blanco.
+- Requiere transformers 5 o superior porque los ficheros del tokenizer se guardaron con esa version; transformers 4 no los lee.
+- Licencia Apache 2.0, permisiva para uso comercial, pero conviene revisar las condiciones de `sbintuitions/modernbert-ja-130m` como encoder base.
+- Es un modelo no oficial de la comunidad, sin afiliacion ni respaldo de fastino-ai.
+- No es un generador: no mantiene conversaciones, no hace razonamiento multi-paso ni funciona como agente parase mismo.
+- No hay datos publicados sobre sesgos especificos; al ser entrenado con datos sinteticos, el sesgo de generacion del dataset puede propagarse al etiquetado.
+- El repositorio ocupa 2,7 GB aunque los pesos en F32 son de 0,55 GB, presumiblemente por ficheros adicionales; a tener en cuenta en entornos con restricciones de almacenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tkhshtsh0917/gliner2.5-ja-modernbert-130m
-- Model card en japones: https://huggingface.co/tkhshtsh0917/gliner2.5-ja-modernbert-130m/blob/main/README.ja.md
+- Variante de 310 M: https://huggingface.co/tkhshtsh0917/gliner2.5-ja-modernbert-310m
+- README en japones: https://huggingface.co/tkhshtsh0917/gliner2.5-ja-modernbert-130m/blob/main/README.ja.md
 - Demo (Space): https://huggingface.co/spaces/tkhshtsh0917/gliner2.5-japanese-demo
 - Repositorio GLiNER2: https://github.com/fastino-ai/GLiNER2
-- Coleccion GLiNER2.5 Japanese: https://huggingface.co/collections/tkhshtsh0917/gliner25-japanese
-- Modelo de 310m: https://huggingface.co/tkhshtsh0917/gliner2.5-ja-modernbert-310m
 - Encoder ModernBERT-Ja-130m: https://huggingface.co/sbintuitions/modernbert-ja-130m
-- Sudachi (segmentador): https://github.com/WorksApplications/sudachi.rs
+- Coleccion gliner2.5-ja: https://huggingface.co/collections/tkhshtsh0917/gliner25-ja-japanese-information-extraction-6addf073c98334aeab4256e8
+- Segmentador Sudachi: https://github.com/WorksApplications/sudachi.rs
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

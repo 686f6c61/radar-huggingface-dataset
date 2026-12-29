@@ -1,103 +1,101 @@
 # RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
 
 ## Resumen
+HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon es una compresion agresiva en formato GGUF del modelo Qwen4-35B-A3B Chiseled, desarrollada por RagingGirlAI. El objetivo es ejecutar un modelo MoE de 35.000 millones de parametros totales en portatiles Snapdragon X con 16 GB de RAM bajo Linux/arm64, aprovechando la NPU Hexagon y dejando aproximadamente 4,5 GB libres para el sistema.
 
-HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon es una compresión del modelo Qwen4-35B-A3B Chiseled (un Qwen4 MoE «abliterated», es decir, sin censura, reajustado por WarCollarIndustries para consumir menos tokens), publicada por RagingGirlAI. No es un modelo nuevo: el autor describe un proceso de mejora recursiva (RSI) en el que un agente genera versiones comprimidas, las evalúa frente al original y usa el resultado para construir la siguiente; la build publicada, `RSI16-22`, es la número 22 y la más reciente data del 26 de diciembre de 2026, en una serie de 113 builds.
+La compresion se ha generado mediante un proceso de mejora recursiva automatizada (RSI) que ha producido 486 builds; la publicada es la `RSI16-486`, con una perdida de calidad del 2,8 % frente al original de 8 bits en 32 textos no usados en la busqueda y un 87 % de coincidencia en el siguiente token. El modelo ocupa 11,5 GB en RAM durante la inferencia porque una tabla de n-gramas de 11,5 GB permanece en SSD y se lee bajo demanda.
 
-El objetivo es ejecutar un MoE de 35B con menos de 16 GB de memoria en un portátil Snapdragon X con 16 GB de RAM: el modelo y el motor suman 9,4 GiB de RAM y ocupan 22,4 GB en disco frente a los 60,9 GB del original en 8 bits. Sin embargo, solo funciona con el motor HexaDragon-16GB para Linux incluido en el repositorio, y no con llama.cpp, LM Studio ni Ollama. Según la model card, la medición se hizo en un mini PC con 32 GB y no se ha probado todavía en un portátil de 16 GB, donde podría ser más lento.
+El repositorio incluye el motor de inferencia propio HexaDragon-16GB v2 (con codigo fuente), un proyector de vision, un modelo borrador para decodificacion especulativa y los pesos cuantizados en dos shards. La arquitectura es MoE con MTP y soporte de decodificacion especulativa, licencia Apache 2.0 y capacidades de imagen-texto-a-texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) derivada de Qwen4-35B-A3B, con soporte de MTP y decodificación especulativa; cuantización y compresión específicas del motor HexaDragon |
-| Parametros totales | 35B (20.480.458.752 parámetros de pesos en los metadatos del Hub) |
-| Parametros activos | «A3B» indica aproximadamente 3B activos; el desglose exacto no está disponible |
-| Longitud de contexto | No disponible de forma explícita; se han medido prompts de 32.768 tokens |
-| Tipos de cuantizacion | No disponible (GGUF comprimido con tabla n-gram de 11,5 GB integrada) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo de 22,4 GB; original 8-bit: 60,9 GB) |
+| Arquitectura | MoE (mezcla de expertos), sin detalle de capas en la informacion disponible |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | 3B (segun el identificador 35B-A3B; no se detalla el reparto por experto) |
+| Longitud de contexto | No disponible (se han medido prompts de hasta 32.768 tokens sin indicar el maximo) |
+| Tipos de cuantizacion | GGUF cuantizado agresivamente por capas (formato propietario "chiseled"); referencias a IQ1_M e IQ2_XXS en comparativas |
+| Idiomas soportados | Ingles, chino (en, zh); la evaluacion de lenguas cubre ingles, aleman y chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos shards) + proyector de vision GGUF + borrador `.hd16` |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen4-35B-A3B Chiseled, una variante de Qwen4 con arquitectura MoE, ajustada por WarCollarIndustries para usar menos tokens y sin censura ("abliterated"). Sobre esa base, RagingGirlAI aplica una compresion selectiva por capas y por expertos (rutas de formato distintas para gate/up y down en las 40 capas) que reduce los pesos de mas de 37 GB en RAM a 11,5 GB.
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B en la variante Chiseled de WarCollarIndustries, con etiquetas de MTP (multi-token prediction) y decodificación especulativa. RagingGirlAI no reentrena los pesos: aplica una búsqueda automatizada de compresión en la que un agente propone una build, la compara con el original en 8 bits mediante divergencia KL y métricas de calidad, y emplea ese resultado para la siguiente iteración. La build publicada (`RSI16-22`) alcanza una distancia KL de 0,141, con una pérdida de calidad del 4,0 % en 32 textos fuera del conjunto de búsqueda (2,0 % en la tabla de builds) y un 87 % de coincidencia en el siguiente token respecto al original; el ajuste es mejor en razonamiento y código (91,5 % de coincidencia) y peor en chino (82,2 %).
-
-El repositorio incluye además una tabla n-gram de 11,5 GB sobre los 22,4 GB totales, que el motor lee por filas desde SSD en lugar de cargarla en RAM. El modelo base es un Qwen4 «abliterated», es decir, sin censura, y las etiquetas del autor incluyen `recursive-self-improvement` y `image-text-to-text`, aunque la model card no detalla la parte multimodal. No hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
+La pieza tecnica diferenciadora es una tabla de n-gramas de 11,5 GB que reside en SSD y se consulta por filas bajo demanda, lo que evita cargarla en memoria. Se complementa con un modelo borrador de 0,2 GB y un decodificador especulativo (MTP) para acelerar la generacion. El proceso de seleccion de builds es un bucle de automejora recursiva: un agente construye variantes, mide su divergencia KL respecto al original y elige las mejores; la build publicada es la numero 486.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en inglés y chino, con el pipeline declarado `image-text-to-text` (capacidad de imagen no documentada en detalle).
-- Programación: el autor evalúa la retención de código con 80 tareas de programación, de las que resuelve 38 (el original en 8 bits, 46).
-- Predicción de múltiples tokens (MTP) y decodificación especulativa para acelerar la generación.
-- Inferencia en dispositivo (on-device) sobre NPU Hexagon de Snapdragon X, en Linux y arm64.
-- Modelo sin censura («abliterated»), lo que afecta al comportamiento ante peticiones sensibles.
-- Soporte de tool calling, function calling y modo agente: no disponible en la información proporcionada.
+- Generacion de texto conversacional multi-turno (pipeline `conversational`).
+- Razonamiento y generacion de codigo (se evalua especificamente la coincidencia en codigo, 90,8 % en la build publicada).
+- Capacidades multimodales de imagen-texto-a-texto mediante proyector de vision Q8_0 de 0,6 GB.
+- Soporte multilingue limitado a ingles y chino, con pruebas adicionales en aleman.
+- Decodificacion especulativa mediante modelo borrador MTP.
+- Ejecucion en dispositivos ARM64 con NPU Hexagon (Snapdragon X) y Linux.
+- Servidor HTTP local en `127.0.0.1:8080` con API compatible con OpenAI y Anthropic.
+- No se documenta tool calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
-
-- Asistente local en portátil Snapdragon X con 16 GB de RAM: es el caso diseñado, ya que el modelo y el motor ocupan 9,4 GiB y dejan margen para el sistema operativo y las aplicaciones.
-- Generación de código en local sin conexión: con una retención del 91,5 % de coincidencia en tokens de código frente al original, es adecuado para autocompletado y generación de utilidades donde no se puede enviar código a la nube.
-- Asistencia de razonamiento en el dispositivo: la tabla de builds sitúa el razonamiento entre las áreas con mejor retención (91,5 % en código, 82,2 % en idiomas), lo que permite análisis de texto y planificación local.
-- Procesado de documentos largos: el autor ha medido prompts de 32.768 tokens a 426 tokens/s de prefilling, útil para resumir o consultar documentos extensos en local.
-- Aplicaciones en chino e inglés en dispositivos sin conectividad, con la advertencia de que el chino es el idioma con mayor degradación respecto al original.
-- Prototipado y evaluación de cuantizaciones: el repositorio expone las 113 builds con métricas, lo que sirve como banco de pruebas para estudiar compresión de MoE y decodificación especulativa.
-- Despliegue en entornos Linux arm64 con NPU Hexagon: aplicaciones embebidas o de borde que necesiten un modelo de 35B (3B activos) sin GPU dedicada.
+- Asistente local en portatil Snapdragon X: ejecutar un modelo de 35B MoE en 16 GB de RAM con 11,5 GB dedicados al modelo y 4,5 GB libres para el sistema operativo, util en entornos sin GPU dedicada.
+- Generacion de codigo en desarrollo con privacidad de datos: la inferencia ocurre en local, sin enviar codigo a servicios externos, con una coincidencia del 90,8 % en el siguiente token respecto al original de 8 bits.
+- Asistencia multimodal ligera: el proyector de vision permite describir imagenes o responder preguntas sobre capturas y documentos en el mismo dispositivo.
+- Agentes conversacionales de contexto largo: los 32.768 tokens de prompt medidos a 405 tokens/s permiten mantener conversaciones extensas con historial completo en memoria.
+- Servidor de inferencia local con API compatible con OpenAI/Anthropic: integrar el modelo en herramientas que ya hablan esos protocolos sin reescribir clientes.
+- Prototipado e investigacion en cuantizacion: los 486 builds y las metricas KL/perdida de calidad permiten estudiar el compromiso entre tamano y fidelidad en un MoE.
+- Escritura asistida de texto en ingles y chino: generacion a 40-47 tokens/s en un portatil, adecuada para redaccion interactiva.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se reportan metricas propias de fidelidad frente al original de 8 bits y de velocidad:
 
-| Metrica | HexaDragon RSI16-22 | Original 8-bit |
-|---|---|---|
-| Distancia KL | 0,141 | 0 |
-| Pérdida de calidad, % | 4,0 | 0 |
-| Mismo siguiente token, % | 87 | 100 |
-| Mismo siguiente token en código, % | 91,5 | 100 |
-| Mismo siguiente token en idiomas, % | 82,2 | 100 |
-| Tareas de código resueltas (de 80) | 38 | 46 |
-| Velocidad de lectura (prefill) | 729 tok/s (426 en prompt de 32.768) | No disponible |
-| Velocidad de escritura (generación) | 57 tok/s | No disponible |
+| Metrica | Valor |
+|---|---|
+| Perdida de calidad vs. original (32 textos no vistos) | 2,8 % |
+| Perdida de calidad vs. original (32 textos de la busqueda) | 1,7 % |
+| Coincidencia de siguiente token | 87,0 % (codigo 90,8 %, lenguas 83,0 %) |
+| Distancia KL a la distribucion original | 0,146 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor advierte que las diferencias inferiores a 10 tareas en código pueden deberse al azar.
+| Prompt (tokens) | Lectura (tokens/s) | Escritura (tokens/s) | RAM (GB) |
+|---:|---:|---:|---:|
+| 512 | 636 | 47 | 11,2 |
+| 8.192 | 666 | 40 | 11,2 |
+| 32.768 | 405 | 45 | 11,5 |
 
 ## Requisitos de hardware
-
-- RAM estimada: 9,4 GiB en total entre modelo y motor; la tabla n-gram de 11,5 GB debe residir en SSD y no en RAM.
-- Almacenamiento: 22,4 GB en disco para el repositorio.
-- Plataforma: Linux arm64 con Snapdragon X y NPU Hexagon; no hay soporte GPU convencional documentado.
-- Consumer GPU (RTX 4090, etc.): no soportado según la model card; está pensado para NPU Snapdragon y motor propio.
-- Opciones de despliegue: únicamente el motor HexaDragon-16GB incluido en el repositorio; no funciona en llama.cpp, LM Studio, Ollama, vLLM ni TGI.
-- Rendimiento medido: 729 tok/s de prefill (426 tok/s con prompt de 32.768 tokens, 77 s de lectura) y 57 tok/s de generación en un mini PC con 32 GB.
-- Riesgo: no se ha probado en un portátil de 16 GB real, donde el autor anticipa mayor lentitud.
+- RAM: 11,5 GB para el modelo en ejecucion; se recomienda un equipo de 16 GB (4,5 GB libres para el sistema).
+- Almacenamiento: 24,0 GB de descarga; se necesita un SSD para la tabla de n-gramas (11,5 GB) que se lee bajo demanda.
+- CPU/plataforma: Linux ARM64 con Snapdragon X y NPU Hexagon; el motor HexaDragon-16GB v2 es propio y no se indica soporte para otras plataformas.
+- GPU dedicada: no se requiere; no se documenta compatibilidad con A100, H100 ni RTX 4090.
+- VRAM: no aplica en el escenario objetivo; no se proporcionan cifras para GPU.
+- Opciones de despliegue: motor HexaDragon-16GB v2 incluido en el repositorio, con API compatible con OpenAI y Anthropic en el puerto 8080 local; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Rendimiento: prefill de 405-666 tokens/s y generacion de 40-47 tokens/s segun la longitud del prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Valoración |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HexaDragon-16GB RSI16-22 | 35B MoE (~3B activos) | No disponible (medido a 32.768) | Apache-2.0 | GGUF + motor propio, solo Linux arm64/NPU | Retención del 87 % del original; 22,4 GB frente a 60,9 GB |
-| Qwen4-35B-A3B-Chiseled (original 8-bit) | 35B MoE (~3B activos) | No disponible | Apache-2.0 | GGUF estándar, 60,9 GB | Referencia de calidad; resuelve 46/80 tareas de código |
-| HexaDragon-32GB | 35B MoE (~3B activos) | No disponible | Apache-2.0 | Motor no publicado | Más próximo al original, según el autor |
-| llama.cpp / Ollama como alternativa de ejecución | — | — | — | — | No compatible con esta cuantización concreta |
+| HexaDragon-16GB RSI16-486 (esta ficha) | 55,5B totales / 3B activos | No disponible (evaluado hasta 32.768) | Coincidencia 87 % con el original; perdida 1,7-2,8 % | Apache 2.0 | Hugging Face, GGUF + motor propio |
+| Qwen4-35B-A3B Chiseled-GGUF (original 8 bits) | 55,5B totales | No disponible | Referencia de calidad (100 % coincidencia) | No disponible en la informacion | Hugging Face; 60,9 GB de descarga, >37 GB de RAM |
+| Qwen4-35B-A3B Chiseled (base) | 55,5B totales / 3B activos | No disponible | Base de la comparativa | No disponible en la informacion | Hugging Face (WarCollarIndustries) |
+
+No se dispone de datos en la informacion proporcionada para comparar con IQ1_M o IQ2_XXS de terceros mas alla de las cifras de perdida de calidad referenciadas (26,5 % y 14,0 % respectivamente).
 
 ## Limitaciones y advertencias
-
-- El modelo solo se ejecuta con el motor HexaDragon-16GB para Linux arm64; no es portable a llama.cpp, LM Studio, Ollama ni a GPUs convencionales.
-- No se ha validado en un portátil real de 16 GB; las cifras de rendimiento proceden de un mini PC con 32 GB.
-- La tabla n-gram de 11,5 GB debe mantenerse en SSD: cargarla en RAM rompe el presupuesto de memoria de 16 GB.
-- Degradación medida del 4,0 % de calidad y 13 % de divergencia en el siguiente token; el chino es el idioma más afectado (82,2 %).
-- El modelo base es «abliterated» (sin censura), lo que puede producir respuestas inapropiadas o no alineadas en producción.
-- No hay datos de sesgos, toxicidad ni evaluación de seguridad.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el motor tienen sus propias condiciones (el motor de HexaDragon-32GB no está publicado).
-- Riesgo de alucinación no documentado por el autor; la evaluación se limita a retención de tokens y tareas de código.
-- Repositorio con 0 descargas y 0 «likes» en el momento de la consulta, sin validación externa conocida.
+- La cuantizacion introduce una perdida medible de calidad (1,7-2,8 % segun el conjunto) y el 13 % de los siguientes tokens no coincide con el original; la mayor divergencia se observa en agentes de codigo.
+- El modelo base esta "abliterated" (sin censura), lo que reduce las barreras de seguridad frente a contenidos sensibles; requiere controles externos en produccion.
+- La tabla de n-gramas de 11,5 GB debe residir en SSD; colocarla en RAM desbordaria el presupuesto de memoria del dispositivo.
+- El motor de inferencia es especifico (HexaDragon-16GB v2) y de codigo abierto en el propio repositorio; no se documenta compatibilidad con runtimes estandar como llama.cpp, vLLM u Ollama.
+- Solo se soportan ingles y chino de forma oficial; otros idiomas pueden degradar la calidad.
+- Riesgo de alucinacion y sesgos del modelo base presentes en la informacion disponible; no se documentan evaluaciones de seguridad o sesgo.
+- La licencia del modelo base Qwen4-35B-A3B Chiseled no se detalla en la informacion; aunque los pesos publicados estan bajo Apache 2.0, conviene verificar las condiciones del modelo origen antes de uso comercial.
+- La inferencia esta orientada a Snapdragon X con NPU Hexagon y Linux ARM64; no hay confirmacion de funcionamiento en x86 u otras aceleradoras.
 
 ## Enlaces
-
-- https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
-- https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
-- https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled-GGUF
-- https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon
-- https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/resolve/main/assets/speed-map-RSI16-22.png
-- https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/resolve/main/assets/tradeoff.png
-- https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/blob/main/engine/README.md
-- https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/blob/main/candidates/all.md
-- https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/blob/main/candidates/RSI16-22.md
+- Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Modelo base Chiseled: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
+- GGUF original 8 bits: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled-GGUF
+- Imagen de rendimiento: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/resolve/main/assets/speed-map-RSI16-486.png
+- Grafica de compromiso (3D): https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/resolve/main/assets/tradeoff.png
+- Grafica de compromiso (cuadrante): https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/resolve/main/assets/tradeoff-quadrant.png
+- Recetas de cuantizacion: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/resolve/main/assets/recipes.png
+- Lista de builds: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/blob/main/candidates/all.md
+- Build publicada: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon/blob/main/candidates/RSI16-486.md

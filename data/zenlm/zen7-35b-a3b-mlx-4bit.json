@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit",
   "created_at": "2026-12-07T20:59:23.000Z",
-  "updated_at": "2026-12-27T01:19:07.000Z",
+  "updated_at": "2026-12-28T17:16:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,6 @@
     "agentic-coding",
     "mcp",
     "freehand",
-    "gguf",
     "text-generation",
     "conversational",
     "en",
@@ -39,8 +38,8 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 481,
+  "likes": 10,
+  "downloads_30d": 504,
   "trending_score": 0,
   "parameters": 55518000128,
   "parameters_human": "55.52B",
@@ -49,7 +48,6 @@
   "context_length": null,
   "base_model": "zenlm/zen7-35b-a3b",
   "formats": [
-    "gguf",
     "mlx",
     "safetensors"
   ],

@@ -2,103 +2,91 @@
 
 ## Resumen
 
-TIAToolbox-ResNet50-NCT-CRC es un modelo de clasificacion de imagenes histopatologicas, concretamente parches de tejido colorrectal tenido con hematoxilina y eosina (H&E), divididos en nueve clases tisulares. Lo publica tysirai como modelo de tipo "rebuild": reempaqueta los pesos ResNet50 originales de TIAToolbox (TIACentre) en el formato de su propia libreria (tysirai, version v2) para exponerlos con una interfaz unificada de entrada y salida.
+TIAToolbox-ResNet50-NCT-CRC v2 es un modelo de clasificación de imágenes histopatológicas publicado por TysirAI (usuario `tysirai`) que reconstruye un pipeline de TIAToolbox basado en ResNet-50. Clasifica parches de tejido colorrectal teñido con H&E en nueve clases tisulares (epitelio tumoral, estroma, linfocitos, mucina, músculo, tejido adiposo, fondo, detritos y tejido normal) a 224 x 224 píxeles y 0,5 mpp. Se entrenó con el conjunto NCT-CRC-HE-100K-NONORM (Kather et al., 2019).
 
-El modelo resuelve un problema concreto en patologia computacional: clasificar automaticamente un parche RGB de 224 x 224 pixeles a 0,5 mpp en una de nueve categorias (ADI, BACK, DEB, LYM, MUC, MUS, NORM, STR, TUM) segun la taxonomia de Kather et al. (2019). Los pesos fueron entrenados por TIAToolbox sobre NCT-CRC-HE-100K-NONORM, el conjunto de 100.000 parches sin normalizacion de color.
+El modelo no aporta pesos nuevos: es un paquete de reconstrucción que, en la primera carga, descarga los pesos originales de TIACentre (`resnet50-kather100k.pth`) y genera un `model.safetensors` con idéntico SHA-256. Su interés radica en la reproducibilidad y en la interfaz uniforme de la librería `tysirai` (entrada `images`, salidas `cls:logits`, `cls:probs`, `cls:label`), con fidelidad verificada frente al pipeline original (diferencia de probabilidades de 0,0e+00).
 
-Su relevancia es practica para quien ya trabaja con el ecosistema TysirAI: reproduce la salida del pipeline original de TIAToolbox con una fidelidad numerica documentada (diferencia maxima reportada de 0,0e+00 en el conjunto de fidelidad), lo que permite sustituir el cargador original por uno mas ligero sin cambiar los resultados. El repositorio ocupa aproximadamente 0,1 GB y la v2 elimina la copia duplicada de pesos: la primera carga descarga el archivo original desde Hugging Face y genera el mismo `model.safetensors`.
+Es relevante para equipos de patología computacional que necesitan un clasificador base de tejido colorrectal rápido de desplegar en CPU, con licencias permisivas (código Apache-2.0, pesos y datos CC-BY-4.0), siempre con fines de investigación y no de diagnóstico clínico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet50 (red neuronal convolucional) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 224 x 224 a 0,5 mpp) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC-BY-4.0 para los pesos y los datos de entrenamiento; Apache-2.0 para el codigo |
-| Formato de pesos | `model.safetensors` (generado a partir del `.pth` original de TIAToolbox); el repositorio incluye el cargador propio `tysirai` |
+| Arquitectura | ResNet-50 (CNN de 50 capas con conexiones residuales) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (imagen, entrada 224 x 224 RGB) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | CC-BY-4.0 para pesos y datos de entrenamiento; Apache-2.0 para código |
+| Formato de pesos | `model.safetensors` (generado al primer carga desde `resnet50-kather100k.pth` original) |
 
-Interfaz declarada en la model card:
-
-| Slot | Nombre | Tipo |
-|---|---|---|
-| Entrada | `images` | image |
-| Salida | `cls:logits` | `Tensor(B, C) [cls.logits]` |
-| Salida | `cls:probs` | `Tensor(B, C) [cls.probs]` (opcional) |
-| Salida | `cls:label` | `Tensor(B) int64 [cls.label]` (opcional) |
+Datos adicionales: tamaño del repositorio 0,1 GB, 716 descargas, pipeline `image-classification`, 9 clases de salida en el orden ADI, BACK, DEB, LYM, MUC, MUS, NORM, STR, TUM.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una ResNet50 estandar aplicada a clasificacion multiclase de parches. El modelo original fue entrenado por TIAToolbox y sus pesos se publican en `TIACentre/TIAToolbox_pretrained_weights` (revision `eb2f3115`), descargados originalmente desde el archivo `resnet50-kather100k.pth`. El conjunto de entrenamiento es NCT-CRC-HE-100K-NONORM; la model card precisa que el cargador de TIAToolbox usa el subconjunto `kather100k-train-nonorm-subset-20k` de la version sin normalizacion de color.
+ResNet-50, una red convolucional cuyos bloques con conexiones residuales mediante atajos de identidad permiten entrenar 50 capas sin degradación del gradiente. La cabeza de clasificación produce logits para nueve clases. El preprocesado definido por TIAToolbox escala los píxeles RGB a [0, 1] con `ToTensor` sin normalización; cualquier parche de otra dimensión se redimensiona (bilineal) y se recorta centralmente a 224 x 224.
 
-El preprocesado es el predefinido de TIAToolbox: parche RGB escalado a [0, 1] mediante ToTensor sin normalizacion posterior; los parches de otro tamano se redimensionan con interpolacion bilineal y se recortan al centro a 224 x 224. Un detalle importante es el orden de clases: las salidas de este reempaquetado siguen el orden de `histo/crc` (ADI, BACK, DEB, LYM, MUC, MUS, NORM, STR, TUM), mientras que TIAToolbox las entrega como BACK, NORM, DEB, TUM, ADI, MUC, MUS, STR, LYM. No se documenta el numero de epocas, la composicion exacta del dataset ni si se empleo ajuste fino, aumento de datos o tecnicas de regularizacion adicionales.
+El entrenamiento emplea NCT-CRC-HE-100K-NONORM (100 000 parches, 224 x 224, 0,5 mpp, sin normalización de tinción); la carga de TIAToolbox usa además una submuestra de 20 000 parches (`kather100k-train-nonorm-subset-20k`). Este modelo no incorpora pesos refinados: v2 elimina la copia local de los pesos originales de v1 y los descarga en la primera carga, produciendo el mismo `model.safetensors` (mismo SHA-256). La fidelidad frente al pipeline de TIAToolbox es exacta: tolerancia `atol` 1e-4 para logits y 1e-5 para probabilidades, con desviación medida de 0,0e+00.
 
 ## Capacidades
 
-- Clasificacion multiclase de parches histopatologicos H&E de tejido colorrectal en nueve clases tisulares.
-- Clasificacion por lotes: las salidas `cls:logits` y `cls:probs` tienen forma `(B, C)`, por lo que procesa un batch de imagenes.
-- Devolucion de logits, probabilidades (opcionalmente) y etiqueta predicha en una sola llamada.
-- Carga remota mediante `tysirai.load("hf://tysirai/TIAToolbox-ResNet50-NCT-CRC@v2")`.
-- Equivalencia numerica con el pipeline original de TIAToolbox, documentada con tolerancias `atol=0.0001` para logits y `atol=1e-05` para probabilidades.
-- No soporta generacion de texto, tool calling, razonamiento multipaso, agentes ni capacidades multilingues: es unicamente un clasificador de imagenes.
+- Clasificación multiclase de parches histopatológicos H&E de colon y recto en 9 clases tisulares: ADI (adiposo), BACK (fondo), DEB (detritos), LYM (linfocitos), MUC (mucina), MUS (músculo), NORM (tejido normal), STR (estroma) y TUM (epitelio tumoral).
+- Entrada de imagen RGB en formato tensor `(B, 3, H, W)`; salida de logits `(B, 9)`, probabilidades opcionales y etiqueta entera opcional.
+- Procesamiento por lotes (`batch` en la dimensión B).
+- Inferencia en CPU: los probados del autor se ejecutaron con `tysirai` 0.1.8 en CPU.
+- No dispone de capacidades de generación de texto, tool calling, agentes, razonamiento multi-paso ni multilingüe.
 
 ## Casos de uso
 
-- Clasificacion de parches en pipelines de patologia computacional: integracion directa de los logits o probabilidades en un sistema de tiles ya existente para asignar clase tisular a cada parche de 224 x 224 a 0,5 mpp y construir mapas de tejido a nivel de lamina.
-- Migracion de pipelines TIAToolbox a TysirAI: sustituir el cargador original por `tysirai.load` manteniendo resultados, ya que la fidelidad documentada es exacta (0,0e+00 en el conjunto de fidelidad) y el formato `model.safetensors` simplifica el empaquetado y la distribucion.
-- Investigacion sobre clasificacion de tejido colorrectal: reproducir experimentos de Kather et al. (2019) con pesos ya entrenados y sin necesidad de reentrenar, usando el conjunto de evaluacion CRC-VAL-HE-7K.
-- Seleccion de regiones en cohortes grandes: procesar por lotes miles de parches para filtrar tumores, estroma, mucina, musculo liso, debito, linfocitos, adiposo, fondo y normal antes de un analisis morfometrico mas costoso.
-- Generacion de etiquetas pseudo-supervisadas: producir probabilidades por parche como entrada para entrenar modelos posteriores (agregadores, modelos a nivel de lamina o clasificadores de subtipos) sin anotacion manual.
-- Control de calidad de tinciones: identificar parches de fondo (BACK) o de baja calidad tisular para descartarlos en el preprocesado, aprovechando que el modelo se entreno sobre tejido sin normalizacion cromatica.
-- Prototipado en cuadernos de investigacion: el repositorio de 0,1 GB y la API de dos lineas permiten cargar el modelo en entornos ligeros y obtener predicciones sin gestionar manualmente los archivos `.pth`.
+- Clasificación de parches en pipelines de investigación de patología computacional: como paso de segmentación tisular para cuantificar proporciones de estroma, linfocitos o epitelio tumoral en secciones digitalizadas.
+- Etiquetado automático de datasets histopatológicos: generar etiquetas preliminares de 9 clases sobre parches H&E para anotación posterior por patólogo humano.
+- Control de calidad de preparaciones: identificar clases de fondo (`BACK`) o artefactos/detritos (`DEB`) para descartar parches inválidos antes de análisis aguas abajo.
+- Análisis de infiltración inmune: extraer la proporción de parches `LYM` en regiones de interés para estudios correlacionales con biomarcadores.
+- Benchmarking y validación de librerías: el modelo sirve como referencia reproducible con grados de tolerancia definidos (atol 1e-4 en logits) para verificar implementaciones de TIAToolbox.
+- Prototipado en entornos sin GPU: al ejecutarse en CPU con pesos ligeros descargados bajo demanda, permite demostraciones y pruebas de concepto en portátiles o contenedores sin acelerador.
+- Base para fine-tuning: los pesos ResNet-50 preentrenados en NCT-CRC-HE-100K-NONORM pueden ajustarse a tareas histopatológicas adyacentes (por ejemplo, clasificación binaria tumor/no tumor).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es de fidelidad frente al pipeline original de TIAToolbox:
-
-| Salida | atol | rtol |
-|---|---|---|
-| `cls:logits` | 0.0001 | 0 |
-| `cls:probs` | 1e-05 | 0 |
-
-La model card indica que las probabilidades coinciden con el pipeline original dentro de 0,0e+00 en el conjunto de fidelidad.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente documenta una verificación de fidelidad numérica frente al pipeline original de TIAToolbox (coincidencia de probabilidades de 0,0e+00, `atol` 1e-4 en logits y 1e-5 en probabilidades). El ejemplo de la model card sobre una imagen individual no se presenta como evidencia de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 0,1 GB y una ResNet50 en precision de 32 bits de coma flotante es un modelo de decenas de millones de parametros; la model card advierte que el recuento de parametros no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por la arquitectura ResNet50 cabria esperar ejecucion en GPU consumer, pero no hay datos publicados que lo confirmen.
-- GPU consumer: no disponible.
-- Opciones de despliegue: cargador nativo `tysirai` (requiere una release posterior a v0.1.6 para cargar la v2). No se documenta soporte de vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Latencia y throughput: no disponibles.
+- Inferencia en CPU: validada por el autor con `tysirai` 0.1.8; viable para lotes pequeños y demostraciones.
+- VRAM estimada para GPU: no disponible; el tamaño del repositorio es de 0,1 GB (el contenedor, sin pesos hasta la primera carga) y el recuento de parámetros no está verificado en la información proporcionada.
+- GPU recomendadas: no disponibles; dada la arquitectura ResNet-50, cualquier GPU con soporte CUDA debería ejecutar inferencia, aunque no hay datos oficiales de latencia o throughput.
+- Opciones de despliegue: librería `tysirai` (carga desde Hugging Face con `tysirai.load("hf://tysirai/TIAToolbox-ResNet50-NCT-CRC@v2")`); no se documentan opciones para vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de visión).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Clases | Datos de entrenamiento | Licencia | Estado |
-|---|---|---|---|---|---|
-| tysirai/TIAToolbox-ResNet50-NCT-CRC | ResNet50 | 9 (orden histo/crc) | NCT-CRC-HE-100K-NONORM | CC-BY-4.0 (pesos) | Publicado, 435 descargas |
-| TIACentre/TIAToolbox_pretrained_weights (resnet50-kather100k) | ResNet50 | 9 (orden TIAToolbox) | NCT-CRC-HE-100K-NONORM | Segun los datos de entrenamiento (CC-BY-4.0) | Pesos originales, formato `.pth` |
-| Modelos de clasificacion de parches colorrectales de Kather et al. (2019) | CNN | 9 | NCT-CRC-HE-100K-NONORM | no disponible | Referencia original del benchmark |
+No se dispone de datos de rendimiento ni de fichas detalladas de modelos comparables en la información proporcionada, por lo que no es posible construir una tabla comparativa con cifras verificadas. Como referencias de linaje se citan:
 
-La primera opcion es un reempaquetado fiel del segundo: misma arquitectura, mismos pesos y mismas predicciones, con la diferencia del formato (`model.safetensors`) y del orden de las clases. No se dispone de datos para comparar rendimiento frente a terceros.
+| Modelo / referencia | Tipo | Datos de entrenamiento | Licencia | Estado comparativo |
+|---|---|---|---|---|
+| TIAToolbox-ResNet50-NCT-CRC (este) | Clasificador de tejidos colorrectal, 9 clases | NCT-CRC-HE-100K-NONORM | Pesos CC-BY-4.0, código Apache-2.0 | Modelo base de la comparativa |
+| Original TIAToolbox `resnet50-kather100k` | Mismo modelo, pesos originales | NCT-CRC-HE-100K-NONORM | Según licencia de los datos de TIAToolbox | Resultados no disponibles |
+| Otros clasificadores sobre NCT-CRC-HE-100K | Arquitecturas variables | NCT-CRC-HE-100K | Variables | No disponibles |
 
 ## Limitaciones y advertencias
 
-- Uso solo para investigacion; la model card declara explicitamente que no es apto para diagnostico.
-- Dominio muy estrecho: solo tejido colorrectal tenido con H&E a 0,5 mpp y parches de 224 x 224; cualquier otra modalidad, organo o escala queda fuera del entrenamiento.
-- Discrepancia de tincion en evaluacion: el conjunto de prueba CRC-VAL-HE-7K esta normalizado con Macenko, mientras que el entrenamiento usa parches sin normalizacion, de modo que los resultados pueden degradarse por diferencias de tincion.
-- Riesgo de desajuste de etiquetas: el orden de salida (histo/crc) no coincide con el de TIAToolbox; intercambiar los indices al interpretar la salida produce errores silenciosos.
-- Requiere version de la libreria `tysirai` posterior a v0.1.6 para cargar la v2; las versiones anteriores cargan la v1 y duplican los pesos.
-- El recuento de parametros no esta verificado y no debe usarse para estimar el tamano de los pesos.
-- Los sesgos conocidos, la tasa de alucinacion (no aplica a clasificacion) y el soporte multilingue no estan documentados; no hay datos publicados de robustez frente a artefactos de escaneo, tejido necrotico o coloraciones atipicas.
-- No se documentan requisitos de atribucion mas alla de la licencia CC-BY-4.0; conviene citar tanto a TIAToolbox como a Kather et al. (2019) en cualquier uso derivado.
+- Solo para investigación: la propia model card indica "research use only; not for diagnosis". No debe usarse para decisiones clínicas ni diagnóstico.
+- Desajuste de tinción en evaluación: el conjunto de entrenamiento no está normalizado (NCT-CRC-HE-100K-NONORM), mientras que el conjunto de validación de referencia de TIAToolbox (CRC-VAL-HE-7K) está normalizado con Macenko; el color difiere entre entrenamiento y prueba.
+- Orden de etiquetas distinto: las salidas siguen el orden de `histo/crc` (ADI, BACK, DEB, LYM, MUC, MUS, NORM, STR, TUM), mientras que TIAToolbox usa BACK, NORM, DEB, TUM, ADI, MUC, MUS, STR, LYM. Integrar el modelo sin remapear produce etiquetas mal interpretadas.
+- Preprocesado específico: el input debe escalarse a [0, 1] sin normalización; otros pipelines de normalización (media/desviación) alterarán los resultados.
+- Dependencia de descarga externa: v2 no incluye los pesos; la primera carga necesita acceso a Hugging Face para bajar `resnet50-kather100k.pth`. Entornos sin red o con restricciones de descarga quedarán bloqueados (v1 o releases de `tysirai` anteriores a v0.1.6 cargan v1).
+- Riesgo de alucinación en contexto clínico: como clasificador estadístico sobre parches aislados, puede producir etiquetas erróneas en artefactos, tinciones atípicas o tejidos fuera de la distribución de entrenamiento; no se documenta calibración ni umbral de confianza.
+- Sesgos conocidos: no se documentan en la información disponible; al entrenar solo con colorrectal H&E, el dominio aplicable queda restringido a ese tejido y modalidad.
+- Restricciones de licencia: pesos y datos CC-BY-4.0 permiten uso comercial con atribución; el código subyacente de TIAToolbox es Apache-2.0. La restricción de "solo investigación" procede de la model card del autor, no de la licencia CC en sí.
+- Sin garantías de rendimiento: no hay métricas publicadas (precisión, F1, AUC) en el conjunto NCT-CRC-HE-100K ni en CRC-VAL-HE-7K.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/TIAToolbox-ResNet50-NCT-CRC
-- Articulo de TIAToolbox (Pocock et al., Communications Medicine, 2022): https://www.nature.com/articles/s43856-022-00186-5
-- Codigo original de TIAToolbox: https://github.com/TissueImageAnalytics/tiatoolbox
+- Hugging Face: https://huggingface.co/tysirai/TIAToolbox-ResNet50-NCT-CRC
+- Paper de TIAToolbox: Pocock et al., "TIAToolbox as an end-to-end library for advanced tissue image analytics", Communications Medicine, 2022.
+- Código original de TIAToolbox: https://github.com/TissueImageAnalytics/tiatoolbox
 - Pesos originales: https://huggingface.co/TIACentre/TIAToolbox_pretrained_weights/resolve/eb2f3115704b53c8d96de18963d93d5bfc9545e6/resnet50-kather100k.pth
-- Documentacion de licencias de pesos de TIAToolbox: https://tia-toolbox.readthedocs.io/en/latest/pretrained.html
+- Documentación de licencias de pesos de TIAToolbox: https://tia-toolbox.readthedocs.io/en/latest/pretrained.html
+- Ejemplo de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/histo/colon.png
+- README de muestras y licencias: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

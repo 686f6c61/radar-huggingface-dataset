@@ -1,92 +1,95 @@
 # karwin7664/vx-p6-ko-dmtp-b16
 
 ## Resumen
-`vx-p6-ko-dmtp-b16` es un drafter de decodificación especulativa (MTP, multi-token prediction) de tipo DMTP ("Diffusion-MTP"), destilado de forma personalizada y entrenado para el modelo objetivo Qwen3.8-Flash-Next (125.7B MoE). Su función no es generar texto final, sino proponer bloques paralelos de tokens candidatos que el modelo objetivo verifica, acelerando la generación en motores compatibles con el ecosistema Xceed.
 
-Arquitectura de 5 capas con `block_size = 16`, estado condicionado por el primer token propuesto (`T1`), atención con 32 cabezas y 8 cabezas KV, dimensión oculta H = 2560 e intermedio 7680. Toma como entrada los estados ocultos de la capa MTP del modelo objetivo (`target_layer_ids = [5, 15, 25, 35, 45]`) y produce en una sola pasada las propuestas `T2..T15`.
+`vx-p6-ko-dmtp-b16` es un drafter (modelo borrador) de decodificación especulativa de 5 capas y 616 millones de parámetros, desarrollado por el usuario `karwin7664`, pensado para acelerar la inferencia de Qwen3.8-Flash-Next, un modelo base de tipo MoE de 125,7B parámetros. No es un modelo generativo completo: es un componente auxiliar que propone tokens en paralelo que después verifica el modelo grande, reduciendo el número de pasos de decodificación autoregresiva.
 
-Es relevante para despliegues en producción de Qwen3.8-Flash-Next en entornos bilingües coreano-inglés, donde reduce el coste por token generado, y se distribuye como un único archivo `mtp.vxd` con cuantizaciones compatibles con GGUF FITQ del modelo principal. El entrenamiento se orienta a alta tasa de aceptación de propuestas en coreano e inglés, con 82 descargas y 0 valoraciones.
+La innovación principal es su bloque de tamaño B=16 (18 predicciones en total por pasada: A, T1 y 14 máscaras) con condicionamiento en los estados ocultos T1 y `h_MTP` generados por el modelo base, lo que le permite proponer hasta 15 tokens de continuación en una sola pasada. Incluye vocabularios compactos en inglés y coreano (128K y 64K entradas) y viene empaquetado para el ecosistema de motores de inferencia Xceed (AmpereXceed, HopperXceed, BlackwellXceed y portes para Volta y Turing).
+
+Su relevancia radica en que la decodificación especulativa es hoy la técnica más eficaz para reducir la latencia de modelos grandes en producción. Un drafter especializado que consume 1,23 GB en BF16 y que se acopla a un modelo MoE de 125B permite multiplicar el throughput sin cambiar el modelo verificador ni precisar una GPU adicional de gran capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DMTP (Diffusion-MTP), transformer de 5 capas, block_size 16, condicionado por `T1` |
-| Parametros totales | 616.177.920 (metadatos Hub) |
-| Parametros activos | No disponible (no es un drafter MoE) |
+| Arquitectura | Transformer denso de 5 capas (DMTP, drafter de decodificacion especulativa); H=2560, intermediate=7680, 32 cabezas de atencion, 8 cabezas KV |
+| Parametros totales | 616.177.920 |
+| Parametros activos | No es MoE (el modelo verificador, Qwen3.8-Flash-Next, si es MoE de 125,7B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en BF16 según model card; motor destino soporta GGUF FITQ de 2.2–5.1 bpw para el modelo principal) |
-| Idiomas soportados | Coreano (ko), inglés (en) |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en el Hub) |
-| Formato de pesos | `safetensors` (84 tensores BF16) y `mtp.vxd` para motores Xceed |
-| Dimension oculta | 2560 |
-| Capas | 5 |
-| Cabezas de atencion / KV | 32 / 8 |
-| Directorio de salida | `intermediate = 7680` |
-| Target layer IDs | [5, 15, 25, 35, 45] |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (125.7B MoE) y karwin7664/vx-p6-ko-dmtp |
-| Tamano del repo | 1.2 GB |
+| Tipos de cuantizacion | BF16 (84 tensores); el modelo base objetivo se distribuye en FITQ entre 2,2 y 5,1 bpw |
+| Idiomas soportados | Coreano (ko) e ingles (en) |
+| Licencia | qwen-community-1.0 (etiqueta `license: other`) |
+| Formato de pesos | safetensors; los recursos auxiliares (vocabularios) en `.txt` |
+
+Capas objetivo del modelo base: `target_layer_ids = [5, 15, 25, 35, 45]`. Prefijo de condicionamiento: `mtp_prefix_conditioner`. Tamano del repo: 1,2 GB.
 
 ## Arquitectura y entrenamiento
-El modelo es un drafter paralelo DMTP: una red de 5 capas que condiciona toda la predicción en el estado del modelo objetivo cuando acepta la primera propuesta (`T1`), y genera en una sola pasada las posiciones `T2..T15`. Integra un módulo `mtp_prefix_conditioner` que fusiona las propuestas `T1` producidas por el archivo `mtp.vxd` del modelo principal con los estados ocultos `h_MTP` extraídos de las capas [5, 15, 25, 35, 45] de Qwen3.8-Flash-Next. La configuración `B = 16` (frente a `B = 8` de la versión previa `vx-p6-ko-dmtp`) aumen­ta la ventana de propuestas y reduce el número de verificaciones por tokens aceptados.
 
-Se distribuye con dos vocabularios auxiliares: `qwen38fn_enko_vocab128k_ids.txt` (128K tokens EN+KO) y `vocab64k_ko_en.txt` (64K KO+EN), de modo que el motor pueda seleccionar automáticamente una cabeza compacta según la configuración del modelo objetivo. Los detalles de composición del dataset de destilación, número de tokens de entrenamiento y si se aplicó RLHF/DPO no están publicados en la model card. El entrenamiento se presenta como "custom-distilled": se destila el comportamiento de generación especulativa de Qwen3.8-Flash-Next hacia una red auxiliar ligera, orientada a un idioma coreano-inglés con alta tasa de aceptación. No se ha publicado información sobre técnicas como decodificación especulativa combinada con atención lineal y sobre el tamaño de la cola MTP.
+El drafter sigue un esquema DMTP (Diffusion-MTP) con `block_size = 16`. En cada paso, recibe el prefijo condicionante `mtp_prefix_conditioner` y fusiona las propuestas T1 generadas por el modulo `mtp.vxd` del modelo base junto con sus estados ocultos `h_MTP`. A partir de ahi, genera de forma paralela las posiciones T2 a T15 dentro del bloque de 16. La arquitectura interna es un transformer de 5 capas con dimension oculta 2560, capa intermedia 7680, 32 cabezas de atencion y 8 cabezas KV (ratio GQA de 4:1).
+
+La destilacion procede de `Qwen/Qwen3.8-Flash-Next` y del iterado `karwin7664/vx-p6-ko-dmtp`, que operaba con `block_size = 8`. El autor describe el procedimiento como "custom-distilled", sin detallar el numero de tokens de entrenamiento ni la composicion del dataset en la informacion disponible. No se menciona el uso de RLHF, DPO ni otras tecnicas de alineacion, y tampoco se aportan detalles sobre la funcion de perdida o el esquema de teacher-forcing empleado en la destilacion. Los vocabularios compactos (`qwen38fn_enko_vocab128k_ids.txt` y `vocab64k_ko_en.txt`) se distribuyen con el modelo para seleccion automatica del cabezal segun el modo de idioma configurado en AmpereXceed.
 
 ## Capacidades
-- Generación especulativa paralela de bloques de 16 tokens candidatos para verificación por el modelo objetivo.
-- Condicionamiento sobre propuestas `T1` y estados ocultos `h_MTP` del modelo objetivo (integración con Capas [5, 15, 25, 35, 45]).
-- Soporte bilingüe coreano-inglés con dos vocabularios seleccionables (128K y 64K).
-- Compatible con co-localización Zero-Copy en la misma GPU, GPU auxiliar dedicada, NVLink TP/EP y Pure-PCIe Auto-TP (AmpereXceed v0.3.0+).
-- Pensado para servir como componente auxiliar de un motor de inferencia, no para generación final de texto.
+
+- Generacion de tokens borrador en paralelo para decodificacion especulativa: hasta 15 tokens de continuacion por pasada (`A`, `T1` y `14 x MASK`).
+- Condicionamiento explicito en `T1` y en `h_MTP` del modelo verificador, con seleccion de caracteristicas de las capas 5, 15, 25, 35 y 45.
+- Soporte de dos modos de vocabulario compacto: 128K EN+KO y 64K KO+EN.
+- Compatibilidad con configuraciones de despliegue Zero-Copy en la misma GPU, GPU auxiliar dedicada, tensor parallelism/experts parallelism sobre NVLink y Auto-TP sobre Pure-PCIe (AmpereXceed v0.3.0 o superior).
+- Integracion con el ecosistema Xceed: CUDAXceed (hub unificado), VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed y BlackwellXceed, con soporte para `sm_61..sm_121a`.
+- No es un modelo de proposito general: no ejecuta razonamiento, tool calling, generacion de codigo ni vision por si mismo. Sus capacidades se limitan a producir propuestas rapidas que el modelo verificador acepta o rechaza.
 
 ## Casos de uso
-- Servicio de inferencia de baja latencia con Qwen3.8-Flash-Next en cargas coreano-inglés: el drafter propone bloques de 16 tokens que el modelo principal verifica, reduciendo el tiempo por token en motores compatibles (AmpereXceed v0.3.0+).
-- Chat multilingüe en producción: al mantener alta tasa de aceptación en coreano e inglés, el precio por petición baja sin cambiar el modelo objetivo ni la calidad final (que depende del verificador).
-- Despliegue en GPUs Ampere (A100, CMP 170HX, RTX 30) con Pure-PCIe Auto-TP: el drafter cabe en `mtp.vxd` y permite acelerar en configuraciones sin NVLink.
-- Auto-hospedaje con una sola GPU: gracias a la co-localización Zero-Copy, el drafter se mantiene en memoria junto al modelo principal sin duplicar transferencias de KV.
-- Integración en pipelines de generación con cuantizaciones GGUF FITQ (2.2–5.1 bpw) del modelo principal: combina un objetivo comprimido con un drafter BF16 de 1.23 GB para un equilibrio de velocidad y calidad.
-- Experimentación en decodificación especulativa para investigadores: sirve como base para comparar `B = 8` frente a `B = 16` y medir latencias y tasas de aceptación en un entorno de código abierto.
+
+- Servicio de alto throughput sobre Qwen3.8-Flash-Next: cargando el drafter junto con el MoE de 125,7B mediante `--drafter ./models/flash-4.2bpw/mtp.vxd`, cada paso de verificacion cubre hasta 16 posiciones en vez de 1, reduciendo el coste por token generado.
+- Despliegue en cluster con NVLink TP/EP: el drafter ocupa apenas 1,23 GB en BF16 y puede residir en una GPU dedicada o convivir con el modelo verificador en Zero-Copy, lo que permite planificar particiones segun el hardware disponible.
+- Servicios en produccion con presupuesto de latencia estricto para coreano e ingles: el reparto de vocabularios 128K y 64K permite trabajar un modo bilingue sin penalizar el tamano del cabezal.
+- Prototipado de pipelines de decodificacion especulativa: util para investigar aceptacion de bloques (acceptance rate) y ajustar el tamano de bloque B, ya que el mismo modelo permite comparar B=8 (version anterior `vx-p6-ko-dmtp`) y B=16.
+- Integracion en motores de investigacion sobre arquitecturas CUDA antiguas: soporte explicito en sm_61 (Pascal), sm_70 (Volta) y sm_75 (Turing), poco frecuentes en drafter oficiales.
+- Inferencia local en tarjetas de gama media con MoE cuantizado FITQ: combinando el modelo base en 4,2 bpw y el drafter en BF16, el conjunto cabe en GPUs consumer con 24 GB si el MoE se coloca con llama.cpp/AmpereXceed.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona discusions y benchmarks en el repositorio CUDAXceed ([github.com/wjsghk7664/CUDAXceed/discussions](https://github.com/wjsghk7664/CUDAXceed/discussions)), pero no se ofrecen cifras concretas de tasa de aceptación, speedup ni latencia.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor referencia "Discussions & Benchmarks" en el repositorio de CUDAXceed, pero no se aportan cifras de aceptacion, throughput ni comparativas en la ficha del modelo.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el drafter ocupa ~1.23 GB en BF16 (84 tensores). Debe sumarse al modelo objetivo Qwen3.8-Flash-Next (125.7B MoE) y a su KV cache; no se dispone de cifras oficiales de memoria total.
-- GPU recomendadas: familia Ampere en CUDAXceed/AmpereXceed (A100, CMP 170HX, RTX 30). El ecosistema compatible también incluye Volta (V100, Titan V), Turing (Quadro RTX 6000/8000, 2080 Ti, T4), Ada Lovelace (RTX 40, L40S, RTX 6000 Ada) y Blackwell (B200, RTX PRO 6000, RTX 50, DGX Spark) mediante los forks correspondientes.
-- Cabe en GPU de consumo: el drafter sí, en cualquier GPU con ~1.5 GB libres (RTX 3060 en adelante). El modelo completo (125.7B MoE en GGUF FITQ) depende de la cuantización y del número de GPUs.
-- Opciones de despliegue: motores Xceed (CUDAXceed, AmpereXceed, VoltaXceed, TuringXceed, AdaXceed, BlackwellXceed), con `mp.vxd` y `vx serve`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles (no se publican cifras de speedup). El diseño apunta a `B = 16` para reducir verificaciones respecto a `B = 8`.
+
+- VRAM para el drafter: 1,23 GB en BF16 (84 tensores), independientemente del tamano del modelo verificador.
+- VRAM total: la restriccion real la impone Qwen3.8-Flash-Next (125,7B MoE). Segun la compresion FITQ (2,2 a 5,1 bpw), el modelo base puede ocupar entre aproximadamente 35 y 80 GB, no disponible un dato oficial.
+- GPU recomendadas para el drafter: practicamente cualquier NVIDIA compatible con el ecosistema Xceed (`sm_61..sm_121a`). Para el verificador se recomiendan A100 80 GB, H100/H200, B200, RTX PRO 6000 o configuraciones multi-GPU.
+- Cabida en consumer GPU: el drafter cabe en cualquier GPU consumer desde Pascal; el verificador MoE solo cabe en consumer si se sirve en bpw muy bajos y con tamano de contexto reducido.
+- Opciones de despliegue: AmpereXceed v0.3.0 o superior, con `vx pull` y `vx serve`; compatibles CUDAXceed, VoltaXceed, TuringXceed, AdaXceed, HopperXceed y BlackwellXceed.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| `vx-p6-ko-dmtp-b16` | Drafter especulativo para Qwen3.8-Flash-Next | 616,2 M (5 capas, B=16) | No disponible | qwen-community-1.0 | Hugging Face | Versión B=8 anterior: `vx-p6-ko-dmtp` |
-| `vx-p6-ko-dmtp` | Drafter especulativo para Qwen3.8-Flash-Next | No disponible (B=8) | No disponible | qwen-community-1.0 | Hugging Face | Misma familia; ventana de propuestas menor |
-| MTP nativo (`mtp.vxd` de Qwen3.8-Flash-Next) | Cabeza MTP incluida en el modelo | No disponible | No disponible | Qwen (misma licencia) | Incluido en el flujo del modelo | Se usa junto al drafter, no como alternativa |
-| Otros drafters especulativos de código abierto (p. ej. EAGLE, Medusa) | Decodificación especulativa | No disponible | No disponible | Varias | Varias | No se dispone de comparativas oficiales en la información proporcionada |
+| Modelo | Rol | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `vx-p6-ko-dmtp-b16` | Drafter DMTP B=16 para Qwen3.8-Flash-Next | 616M | no disponible | qwen-community-1.0 | Hugging Face, motores Xceed |
+| `vx-p6-ko-dmtp` | Drafter DMTP B=8 (version anterior del mismo linaje) | no disponible | no disponible | qwen-community-1.0 | Hugging Face |
+| Borradores MTP nativos en el ecosistema Qwen | Drafter MTP integrado | no disponible | no disponible | segun Qwen | modulos `mtp.vxd` / Qwen |
+| Drafters tipo EAGLE o Medusa para Llama/Qwen | Drafter generico | del orden de cientos de millones | no disponible | segun autor | amplia comunidad |
+
+No se dispone de cifras comparativas de aceptacion ni de throughput entre estos modelos en la informacion proporcionada. La diferencia principal frente a `vx-p6-ko-dmtp` es el tamano de bloque (16 frente a 8), que incrementa las posiciones propuestas por pasada. Frente a un MTP nativo de Qwen, este drafter aplica destilacion adicional y condicionamiento explicito en cinco capas concretas del verificador.
 
 ## Limitaciones y advertencias
-- El drafter está entrenado específicamente para Qwen3.8-Flash-Next; usarlo con otros modelos invalida su funcionalidad.
-- No genera texto final; la calidad de la salida depende del modelo objetivo. Un drafter con baja tasa de aceptación puede degradar el throughput en lugar de mejorarlo.
-- Solo se documenta soporte para coreano e inglés; no hay datos de rendimiento en otros idiomas.
-- No se han publicado benchmarks de tasa de aceptación, speedup ni latencia, por lo que las mejoras de rendimiento no pueden validarse a priori.
-- La licencia `qwen-community-1.0` (etiquetada como "other") imprime restricciones específicas de uso; debe revisarse el archivo `LICENSE` antes de uso comercial.
-- El modelo está vinculado a la infraestructura CUDAXceed y sus forks; no se documenta compatibilidad con otros motores de inferencia comunes.
-- La model card está redactada parcialmente en coreano e inglés; no hay información sobre datasets de destilación ni sesgos conocidos.
-- Riesgo de deriva con cuantizaciones extremas del modelo objetivo (2.2 bpw) que pueden reducir la tasa de aceptación del drafter.
+
+- El modelo no genera texto autonomamente: si se usa sin el modelo verificador Qwen3.8-Flash-Next y el modulo `mtp.vxd`, no produce salidas utiles.
+- La calidad dependera del ratio de aceptacion por bloque. Bloques mas grandes (B=16) suelen implicar tasas de aceptacion menores en los ultimos tokens, aunque el autor no publica datos al respecto.
+- Solo cubre coreano e ingles; otros idiomas pueden obtener tasas de aceptacion reducidas.
+- No se proporciona informacion sobre contexto maximo ni sobre el comportamiento en ventanas de contexto extremadamente largas.
+- Licencia `qwen-community-1.0`: es una licencia comunitaria derivada de Qwen y puede contener restricciones de uso comercial. Hay que leer el archivo `LICENSE` antes de desplegar en produccion.
+- El ecosistema Xceed y la ficha describen el modelo como orientado a inferencia rapida en Tensor Cores; no se detallan pruebas de estres, errores conocidos ni garantia de estabilidad en todas las arquitecturas listadas.
+- No se describen sesgos, riesgos de alucinacion ni filtros de contenido en la model card; los riesgos subyacentes son los del modelo verificador.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/karwin7664/vx-p6-ko-dmtp-b16
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Versión previa del drafter: https://huggingface.co/karwin7664/vx-p6-ko-dmtp
-- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Simulador y guía de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Repositorio CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuracion de GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (@CudaXceed): https://x.com/CudaXceed
-- Patrocinio: https://github.com/sponsors/wjsghk7664
+- Perfil en X: https://x.com/CudaXceed
+- Patrocinadores del autor: https://github.com/sponsors/wjsghk7664
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Modelo predecesor: https://huggingface.co/karwin7664/vx-p6-ko-dmtp

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-PG-OCR Bengali v1 es un modelo de OCR para texto impreso en bengalí (bangla) desarrollado por el usuario loay dentro de su familia de modelos PG-OCR (Pretty Good OCR). Se distribuye como modelo ONNX de inferencia pura sobre CPU, sin dependencias de PyTorch, CUDA ni GPU, con un peso de 21,54 MB en cuantización INT8 y un presupuesto de unos 18 millones de parámetros. Su objetivo es la digitalización de libros impresos, escaneos de archivo y documentos estructurados en bengalí con latencia sub-segundo por página (0,47 s/página en CPU).
+PG-OCR Bengali v1 es un modelo de reconocimiento óptico de caracteres (OCR) especializado en bengalí (bangla), desarrollado por el usuario loay como parte del proyecto personal Pretty Good OCR (PG-OCR). Se distribuye en formato ONNX y está diseñado para ejecutarse íntegramente en CPU mediante `onnxruntime`, sin necesidad de PyTorch, CUDA ni GPU. El modelo ocupa apenas 21,54 MB en su variante INT8 y procesa una página completa en 0,47 s/pg en CPU.
 
-El modelo es un lector de líneas basado en CTC que, combinado con el runtime compartido `loay/pg-ocr-shared-v1`, ofrece salida estructurada de página completa: detección de líneas, segmentación de layout, reconstrucción del orden de lectura, extracción de tablas a HTML y fórmulas en LaTeX. Además emite indicadores de calidad de página (`page_flags`) en unos 7 ms/página que permiten enrutar automáticamente páginas manuscritas o especialmente degradadas a un VLM mayor.
+El modelo resuelve la digitalización de libros impresos, escaneos de archivo y documentos estructurados en bengalí, un idioma con una ortografía compleja (conjuntos consonánticos o juktakkhor, matras y numerales propios) donde los motores genéricos como Tesseract cometen errores elevados. Según la model card, alcanza un CER mediano relativo del 1,10 % y un CER micro del 3,45 % en un conjunto de 80 páginas, frente al 9,86 % y 21,04 % de Tesseract 5.5.0.
 
-Su relevancia actual radica en que cubre un idioma con poca oferta de OCR de calidad (bengalí, con un sistema de escritura complejo de conjuntos y matras) con un coste de despliegue mínimo: cabe en cualquier CPU y se integra en pipelines de archivo sin infraestructura de GPU.
+Su relevancia actual radica en combinar precisión alta con un coste computacional mínimo: se integra con el runtime compartido `loay/pg-ocr-shared-v1` para detección de líneas, segmentación de layout, orden de lectura, extracción de tablas HTML y fórmulas LaTeX, e incluye un router CPU-to-VLM que emite flags de calidad de página (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) en unos 7 ms por página para derivar solo las páginas más difíciles a un VLM mayor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Lector de líneas CTC en ONNX (reconocimiento de texto por líneas; el layout y la segmentación los aporta el runtime compartido `pg-ocr-shared-v1`) |
-| Parametros totales | ~18M (según la model card) |
+| Arquitectura | Red neuronal CTC para reconocimiento de líneas de texto (image-to-text), inferencia en ONNX Runtime; entrada con altura fija H=80 y ancho dinámico hasta 2048 px |
+| Parametros totales | Aproximadamente 18M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen a texto; ancho dinámico de hasta 2048 px, H=80) |
-| Tipos de cuantizacion | INT8 (`model_int8.onnx`, 21,54 MB) y FP16 (`model_fp16.onnx`, 34,25 MB) |
-| Idiomas soportados | Bengalí (bn) |
+| Longitud de contexto | No aplica; ventana de entrada de imagen de hasta 2048 px de ancho y H=80 |
+| Tipos de cuantizacion | INT8 (`model_int8.onnx`, 21,54 MB, opción recomendada) y FP16 (`model_fp16.onnx`, 34,25 MB) |
+| Idiomas soportados | Bengalí (bangla, código `bn`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model_int8.onnx`, `model_fp16.onnx`), más `vocab.json` (336 clases) y `config.json` |
+| Formato de pesos | ONNX (`model_int8.onnx`, `model_fp16.onnx`); vocabulario en `vocab.json` (336 clases) y configuración en `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna de la red más allá de que es un modelo CTC de reconocimiento de líneas exportado a ONNX con 336 clases de salida (vocabulario de caracteres bengalíes, incluidos numerales y conjuntos). El pipeline de página completa combina este lector de líneas con el runtime compartido `loay/pg-ocr-shared-v1`, que se encarga de la detección de líneas, la segmentación de layout, el orden de lectura, la extracción de tablas a HTML y la transcripción de fórmulas a LaTeX. El modelo admite anchos dinámicos de hasta 2048 px con altura fija de 80 px.
+PG-OCR Bengali v1 es un modelo de reconocimiento de texto basado en CTC (Connectionist Temporal Classification) que opera sobre recortes de línea con altura fija de 80 píxeles y ancho dinámico de hasta 2048 píxeles. El vocabulario comprende 336 clases, suficiente para cubrir el alfabeto bengalí, los conjuntos consonánticos, las matras y los numerales. El modelo se exporta a ONNX en dos precisiones (INT8 y FP16) y se ejecuta con `onnxruntime` puro, sin dependencias de PyTorch.
 
-No se dispone de información sobre el número de tokens o páginas de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO (en OCR basado en CTC estos métodos no son habituales). El proyecto se presenta como un trabajo personal independiente del autor, no como un modelo entrenado por una organización grande.
+El modelo forma parte de un pipeline más amplio junto a `loay/pg-ocr-shared-v1`, que aporta detección de líneas, segmentación de layout, reconstrucción del orden de lectura, extracción de tablas en HTML y conversión de fórmulas matemáticas a LaTeX. Además, el runtime compartido incluye un router CPU-to-VLM que clasifica cada página en unos 7 ms mediante los flags `no_text`, `is_handwritten` y `hard_page_recommend_vlm`, permitiendo escalar solo el 5-10 % de páginas más difíciles a un VLM mayor. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en bengalí (bangla) a nivel de línea y de página completa.
-- Preservación de conjuntos bengalíes (`juktakkhor`), matras y numerales bengalíes.
-- Salida estructurada de página: Markdown, tablas en HTML y fórmulas en LaTeX (en combinación con el runtime compartido).
-- Detección de líneas, segmentación de layout y reconstrucción del orden de lectura (vía `pg-ocr-shared-v1`).
-- Enrutador CPU-a-VLM integrado mediante `page_flags` (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`), generado en ~7 ms/página.
-- Inferencia pura sobre CPU con `onnxruntime`, sin PyTorch ni GPU.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de OCR especializado, no un LLM.
+- Reconocimiento de texto impreso en bengalí (bangla) sobre recortes de línea y páginas completas.
+- Preservación de conjuntos consonánticos (juktakkhor), matras y numerales bengalíes.
+- Procesamiento de página completa con salida estructurada en Markdown, tablas HTML y fórmulas LaTeX cuando se combina con el runtime compartido.
+- Router de calidad de página integrado (`page_flags`) con detección de páginas sin texto, manuscritas o que requieren VLM.
+- Inferencia pura en CPU con `onnxruntime`, sin GPU ni frameworks de deep learning pesados.
+- Salida en JSON estructurado con flags de página y latencia.
+- No soporta tool calling, function calling ni razonamiento multi-paso; es un modelo especializado exclusivamente en OCR.
 
 ## Casos de uso
 
-- Digitalización de libros impresos en bengalí: el modelo procesa páginas a 0,47 s/página en CPU con un CER mediano del 1,10 %, lo que permite convertir lotes de escaneos de libros a texto editable sin infraestructura de GPU.
-- Archivo y preservación documental: bibliotecas y archivos con fondos en bengalí pueden extraer texto de escaneos históricos localmente, sin enviar material sensible a servicios en la nube.
-- Extracción de tablas de documentos administrativos: el runtime compartido convierte tablas impresas en HTML, útil para digitalizar formularios, registros y publicaciones estadísticas.
-- Transcripción de fórmulas matemáticas: la salida LaTeX del pipeline compartido sirve para digitalizar textos técnicos y académicos en bengalí.
-- Enrutado inteligente en pipelines híbridos: los `page_flags` permiten procesar el 90–95 % de páginas fáciles en CPU y escalar solo las páginas manuscritas o muy dañadas a un VLM mayor, reduciendo coste.
-- Procesamiento embebido o sin conexión: al ocupar 21,54 MB en INT8 y no requerir GPU, puede desplegarse en portátiles, servidores modestos o entornos air-gapped.
-- Integración en aplicaciones de lectura accesible: conversión de páginas escaneadas a Markdown para lectores de pantalla o para indexación y búsqueda de texto completo.
+- Digitalización de libros impresos en bengalí: el modelo procesa páginas completas en 0,47 s/pg en CPU y produce Markdown con orden de lectura reconstruido, adecuado para corpus de investigación y bibliotecas digitales.
+- Archivo y preservación documental: la combinación de bajo coste computacional y CER mediano del 1,10 % permite procesar grandes volúmenes de escaneos históricos en infraestructura sin GPU.
+- Extracción de tablas de documentos administrativos: mediante el runtime compartido se obtienen tablas en HTML a partir de formularios y registros impresos en bengalí.
+- Pipeline híbrido CPU-VLM para manuscritos: el router `page_flags` identifica páginas manuscritas o dañadas en unos 7 ms y solo esas se derivan a un VLM, reduciendo el coste total de procesamiento.
+- Digitalización de publicaciones con fórmulas matemáticas: el runtime compartido convierte fórmulas a LaTeX, útil para textos técnicos y académicos en bengalí.
+- Procesamiento en dispositivos sin GPU: al requerir solo `onnxruntime` y 21,54 MB en INT8, puede desplegarse en servidores modestos, portátiles o entornos embebidos.
+- Indexación y búsqueda de documentos escaneados: la salida JSON estructurada con flags de página facilita la ingesta automatizada en sistemas de recuperación documental.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (bengalí, n=80 páginas, inferencia en CPU):
+Resultados publicados en la model card (conjunto de 80 páginas en bengalí, inferencia en CPU):
 
-| Benchmark | Modelo / Motor | CER rel. mediano ↓ | CER rel. micro/media ↓ | CER estricto ↓ | Notas / velocidad |
-|---|---|---:|---:|---:|---|
-| Bengalí (n=80p) | PG-OCR Bengali v1 (INT8, CPU) | 1,10 % | 3,45 % | 4,32 % | 12,5 % WER · 0,47 s/pág. |
-| Bengalí (n=80p) | OCRia-nano-1.5.2 (CPU) | 5,19 % | 13,97 % | 14,92 % | 29,4 % WER · 0,86 s/pág. |
-| Bengalí (n=80p) | Tesseract-5.5.0 (CPU) | 9,86 % | 21,04 % | 22,00 % | 41,8 % WER · 0,58 s/pág. |
+| Modelo / motor | CER mediano rel. ↓ | CER micro / medio rel. ↓ | CER estricto ↓ | WER | Velocidad |
+|---|---:|---:|---:|---:|---:|
+| PG-OCR Bengali v1 (INT8, CPU) | 1,10 % | 3,45 % | 4,32 % | 12,5 % | 0,47 s/pg |
+| OCRia-nano-1.5.2 (CPU) | 5,19 % | 13,97 % | 14,92 % | 29,4 % | 0,86 s/pg |
+| Tesseract-5.5.0 (CPU) | 9,86 % | 21,04 % | 22,00 % | 41,8 % | 0,58 s/pg |
 
-No se han publicado resultados de benchmarks adicionales (p. ej. MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo) en la información disponible.
+Según la model card, el error es 4 veces menor que OCRia-nano-1.5.2 y 6 veces menor que Tesseract en CER mediano. No se publican resultados de benchmarks generales (MMLU, HumanEval, GSM8K), que no aplican a un modelo OCR.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente: `onnxruntime` en CPU, sin GPU, CUDA ni PyTorch.
-- Memoria: el modelo INT8 ocupa 21,54 MB; el FP16, 34,25 MB. El consumo total dependera del runtime compartido y del tamaño de imagen (hasta 2048 px de ancho).
-- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Cualquier CPU multinúcleo es adecuada.
-- Cabe holgadamente en dispositivos de consumo y en servidores modestos (incluidos portátiles y entornos embebidos).
-- Opciones de despliegue: `onnxruntime` (Python API `pg_ocr.ctc_model.OnnxLineReader` o CLI `infer.py`); no se mencionan soportes de vLLM, llama.cpp, Ollama o TGI, que no aplican a este formato.
-- Latencia y throughput: 0,47 s/página en CPU (INT8) y ~7 ms/página para la generación de `page_flags`.
+- VRAM estimada: 0 GB; el modelo está diseñado para inferencia exclusiva en CPU.
+- GPU recomendadas: no requiere GPU. Funciona en cualquier CPU estándar con `onnxruntime`.
+- Modelo INT8 de 21,54 MB y FP16 de 34,25 MB; el repositorio completo ocupa 0,1 GB, por lo que cabe en cualquier equipo.
+- Opciones de despliegue: `onnxruntime` (biblioteca declarada), con script `infer.py` para línea, página y salida JSON. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,47 s/pg en CPU para páginas completas y aproximadamente 7 ms/pg para el router de calidad de página.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / modalidad | CER rel. micro | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| PG-OCR Bengali v1 | ~18M | OCR de líneas + pipeline de página | 3,45 % | Apache-2.0 | ONNX CPU |
-| OCRia-nano-1.5.2 | No disponible | OCR en CPU | 13,97 % | No disponible | CPU |
-| Tesseract-5.5.0 | No disponible | OCR generalista | 21,04 % | Apache-2.0 (típicamente) | CPU |
+| Modelo | Tipo | Tamaño | CER mediano rel. (bengalí) | Velocidad CPU | Licencia |
+|---|---|---|---:|---:|---|
+| PG-OCR Bengali v1 | OCR CTC ONNX | ~18M params (21,54 MB INT8) | 1,10 % | 0,47 s/pg | Apache-2.0 |
+| OCRia-nano-1.5.2 | OCR CPU | No disponible | 5,19 % | 0,86 s/pg | No disponible |
+| Tesseract-5.5.0 | OCR clásico | No disponible | 9,86 % | 0,58 s/pg | Apache-2.0 |
+| VLMs GPU de 1B-5B | Vision-language | 1B-5B params | No disponible | Requiere GPU | Variable |
 
-PG-OCR Bengali v1 reduce el error micro relativo unas 4 veces respecto a OCRia-nano-1.5.2 y unas 6 veces respecto a Tesseract en su conjunto de evaluación de 80 páginas, siendo además más rápido por página que ambos. Los datos de parámetros y licencias de los comparadores no están detallados en la información proporcionada.
+La model card señala que los VLMs GPU de 1B-5B pueden superar a los modelos CTC puros en CPU en páginas gravemente degradadas donde el contexto semántico profundo ayuda a resolver tinta faltante.
 
 ## Limitaciones y advertencias
 
-- Diseñado para texto impreso y escaneos de archivo; no está pensado para escritura a mano libre o cursiva.
-- En páginas gravemente degradadas o con tinta perdida, los VLM de 1B–5B pueden superar a este modelo CTC puro; el enrutado mediante `page_flags` está pensado para cubrir ese caso.
-- Soporta únicamente bengalí (bn); no es multilingüe.
-- El rendimiento se ha medido sobre 80 páginas del propio autor; no hay evaluación independiente publicada.
-- Riesgo de error en vocabulario raro, tipografías ornadas o revistas decorativas, donde se recomienda escalar a un VLM.
-- Licencia Apache-2.0: permite uso comercial con atribución y sin restricciones copyleft significativas, pero se debe conservar el aviso de licencia.
-- Depende del runtime `loay/pg-ocr-shared-v1` para la funcionalidad de página completa; sin él solo ofrece reconocimiento de líneas.
-- Proyecto personal independiente, con cero descargas y cero likes en el momento de la ficha; no hay garantía de mantenimiento ni soporte comunitario.
+- Enfocado a texto impreso, escaneos de archivo y documentos estructurados; no está pensado para escritura manuscrita cursiva libre.
+- El modelo solo cubre bengalí (`bn`); no reconoce otros idiomas.
+- En páginas muy degradadas, los VLMs GPU de 1B-5B pueden obtener mejores resultados que este modelo CTC en CPU.
+- Riesgo de alucinación no documentado en OCR, pero el CTC puede producir caracteres espurios en regiones dañadas o con ruido.
+- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas.
+- Es un proyecto personal independiente; no hay garantías de soporte ni mantenimiento continuado.
+- La precisión del pipeline de página completa depende del runtime compartido `loay/pg-ocr-shared-v1`, que debe descargarse o referenciarse por separado.
+- El modelo tiene 53 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/loay/pg-ocr-bengali-v1
 - Runtime compartido: https://huggingface.co/loay/pg-ocr-shared-v1
-- Modelo multilingüe de la familia: https://huggingface.co/loay/pg-ocr-multilingual-v1
-- Colección completa de modelos OCR y layout: https://huggingface.co/collections/loay/open-vision-layout-and-ocr-models-by-loay
+- Modelo multilingüe: https://huggingface.co/loay/pg-ocr-multilingual-v1
+- Colección PG-OCR v1: https://huggingface.co/collections/loay/pretty-good-ocr-pg-ocr-v1
 - Perfil del autor: https://huggingface.co/loay

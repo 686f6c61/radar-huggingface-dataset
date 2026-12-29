@@ -2,47 +2,52 @@
 
 ## Resumen
 
-`waheeb711/smart-accounting-agent-model` es un artefacto publicado en Hugging Face por el usuario waheeb711 que documenta un agente contable inteligente en arabe. El repositorio no contiene pesos de un modelo entrenado: la model card describe un sistema que utiliza como LLM base `llama-3.3-70b-versatile` servido a traves de Groq, junto con un dataset propio (`waheeb711/smart-accounting-agent-dataset`) y un Space de demostracion (`waheeb711/smart-accounting-agent-space`).
+`waheeb711/smart-accounting-agent-model` no es un modelo de lenguaje con pesos publicados, sino un repositorio de configuracion y documentacion para un agente de contabilidad inteligente en arabe. Lo publica el autor independiente Waheeb Mohammed Mohsen (`waheeb711`) bajo licencia MIT y contiene un unico archivo relevante, `config.json`, que define la identidad del propietario, el modelo linguistico por defecto, las fuentes de datos y los controles de seguridad (guardrails) que restringen el comportamiento del agente.
 
-El problema que aborda es la automatizacion de tareas contables en lengua arabe mediante un agente orquestado sobre un modelo de terceros. Su relevancia es limitada fuera del proyecto: no se publican arquitectura propia, hiperparametros, datos de entrenamiento cuantificados ni resultados de evaluacion, y el repositorio no declara licencia.
+El diseno delega la inferencia linguistica en un proveedor externo, Groq, usando por defecto `llama-3.3-70b-versatile`, mientras que la clasificacion local de transacciones se apoya en un modelo LSTM separado (`waheeb711/Smart-Accounting-LSTM-Model`). El repositorio actua, por tanto, como capa de orquestacion y politicas: define el alcance contable, impone consultas SQL de solo lectura, exige anclaje estricto de cifras y nombres a los resultados de la base de datos y establece tres modos de respuesta (`db`, `web`, `hybrid`).
 
-Las etiquetas del repositorio (`accounting`, `agent`, `groq`, `ar`) confirman el caracter del proyecto. Toda la informacion disponible procede de la model card, que se limita a enlazar el dataset, el Space y el modelo base empleado.
+Su relevancia es limitada pero ilustrativa: muestra un patron de agente vertical para contabilidad en arabe con guardrails explicitos, pensado para reducir alucinaciones en dominios donde un numero o un nombre de cliente inventado tiene consecuencias reales. No aporta arquitectura, tamano ni ventana de contexto propios, porque no publica pesos de LLM. Cuenta con 77 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el artefacto no define arquitectura propia; el LLM subyacente declarado es `llama-3.3-70b-versatile`, servido via Groq) |
-| Parametros totales | No disponible |
+| Arquitectura | No disponible (repositorio de configuracion; el LLM subyacente es `llama-3.3-70b-versatile` servido por Groq) |
+| Parametros totales | No disponible (el repositorio no contiene pesos) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Arabe (`ar`) |
-| Licencia | No disponible |
-| Formato de pesos | No disponible |
+| Licencia | MIT |
+| Formato de pesos | No disponible (solo `config.json` y `README.md`; no hay safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe arquitectura de red neuronal, proceso de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO, etc.). El unico elemento arquitectonico mencionado es el LLM sobre el que se construye el agente: `llama-3.3-70b-versatile`, un modelo de terceros accedido mediante la API de Groq, lo que implica que la inferencia depende de un servicio externo y no de pesos distribuidos en este repositorio.
+El repositorio no describe ninguna arquitectura de red neuronal propia ni un proceso de entrenamiento. Su contenido es declarativo: un `config.json` con ajustes de sistema, guardrails y enlaces a recursos, y un `README.md` en arabe que documenta esos ajustes. La generacion de lenguaje se externaliza a Groq mediante el modelo `llama-3.3-70b-versatile`, y la clasificacion de transacciones se realiza con un modelo LSTM alojado en un repositorio hermano.
 
-Se referencia un dataset propio, `waheeb711/smart-accounting-agent-dataset`, cuyo contenido, tamano y metodo de construccion no se detallan en la informacion proporcionada. Tampoco se especifica si el proyecto realiza fine-tuning del modelo base o si unicamente aporta prompting y orquestacion de herramientas (tool calling) sobre Groq.
+Las innovaciones tecnicas destacables son de tipo operativo, no arquitectonico: consultas SQL restringidas a lectura (`READ_ONLY_SELECT_WITH`), anclaje estricto a resultados (`STRICT_GROUNDING`) para evitar cifras o nombres no presentes en la consulta, una regla de resolucion de entidades (`IsCustomer=false` implica proveedor; `IsCustomer=true` implica cliente) y separacion de fuentes en el modo hibrido. No se documentan volumenes de tokens de entrenamiento, composicion del dataset ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Gestion de tareas contables en arabe: segun las etiquetas y el titulo, el agente esta orientado a operaciones de contabilidad.
-- Orquestacion de agente: el proyecto se presenta como "agent", lo que sugiere ejecucion de pasos y uso de herramientas.
-- Integracion con Groq: llama al modelo `llama-3.3-70b-versatile` mediante la API de Groq.
-- Idioma: soporte declarado exclusivamente para arabe (`ar`).
-- Capacidades adicionales (vision, audio, razonamiento explicito, thinking mode, function calling concreto): no disponibles en la informacion proporcionada.
+- Generacion de texto en arabe orientada al dominio contable: tablas, clientes, proveedores, beneficios, perdidas, asientos y auditoria.
+- Rechazo explicito de consultas fuera de alcance, segun el guardrail de dominio.
+- Consulta de bases de datos mediante SQL de solo lectura, sin permitir comandos de modificacion.
+- Respuestas ancladas a resultados de consulta, con prohibicion de inferir cifras o nombres ausentes.
+- Tres modos de respuesta: `db` (solo resultado SQL), `web` (resumen de fuentes web) y `hybrid` (combinacion con separacion de fuentes).
+- Clasificacion local de transacciones mediante el modelo LSTM asociado.
+- Resolucion de entidades cliente frente a proveedor mediante la regla `IsCustomer`.
+- Soporte de RAG y guardrails, segun las etiquetas del repositorio.
+- No se documentan tool calling generico, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Automatizacion de registro contable en arabe: el agente podria interpretar descripciones de transacciones en arabe y clasificarlas en categorias contables, apoyandose en el LLM base de 70B servido por Groq.
-- Asistente de consultas contables: atencion de preguntas sobre normas o partidas contables en arabe mediante el modelo base, con la capa de agente a cargo del encadenamiento de pasos.
-- Extraccion y estructura de datos financieros: procesamiento de texto contable en arabe para convertirlo en registros estructurados usando el dataset del proyecto como referencia de formato.
-- Demostracion interactiva: el Space `waheeb711/smart-accounting-agent-space` permite probar el agente sin desplegar infraestructura propia.
-- Prototipo de integracion de agentes con Groq: util como plantilla para desarrolladores que quieran construir agentes sectoriales sobre la API de Groq y un modelo Llama 3.3 de 70B.
-- Conciliacion o revision de asientos en arabe: el agente puede asistir en la deteccion de inconsistencias en partidas descritas en arabe, siempre con supervision humana por la ausencia de evaluaciones publicadas.
+- Consulta de informes contables en arabe: el agente traduce preguntas en lenguaje natural a consultas SQL de solo lectura y devuelve cifras ancladas a la base de datos, lo que reduce el riesgo de importes inventados en cierres mensuales.
+- Clasificacion de transacciones: el modelo LSTM asociado etiqueta movimientos entrantes y salientes, y el agente aplica la regla `IsCustomer` para decidir si el movimiento corresponde a un cliente o a un proveedor.
+- Auditoria y conciliacion: en modo `db`, el agente responde unicamente con resultados de consulta, lo que facilita la trazabilidad de cada cifra hasta su origen en la base de datos.
+- Atencion a usuarios internos del area financiera: el guardrail de dominio rechaza preguntas ajenas a contabilidad, evitando que el asistente derive hacia temas no soportados.
+- Enriquecimiento con fuentes externas: en modo `hybrid`, el agente combina datos internos con informacion web manteniendo las fuentes separadas, util para contextualizar tipos de cambio o normativa.
+- Prototipado de agentes verticales: el repositorio sirve como plantilla de configuracion de guardrails, alcance y enrutado de modelos para equipos que construyan asistentes de dominio restringido.
+- Integracion con Groq como backend: al delegar la inferencia en `llama-3.3-70b-versatile`, el despliegue no requiere GPU propia para la parte linguistica.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No hay pesos en el repositorio, por lo que el requisito de VRAM local para el artefacto es no disponible.
-- La inferencia declarada se realiza a traves de la API de Groq con el modelo `llama-3.3-70b-versatile`, de modo que el cliente no necesita GPU local; requiere conexion a red y credenciales de Groq.
-- Si se quisiera ejecutar el modelo base `llama-3.3-70b-versatile` en local, seria necesario hardware de clase datacenter (por ejemplo, A100/H100 en cuantizacion de 8 bits o menor); no se proporcionan cifras especificas en la informacion disponible.
-- Opciones de despliegue del artefacto: Space de Hugging Face (`waheeb711/smart-accounting-agent-space`) y llamadas a Groq; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para inferencia: no disponible para el repositorio, que no contiene pesos. La inferencia linguistica se realiza en Groq, por lo que no consume VRAM local.
+- GPU recomendadas: no disponibles. El modelo LSTM asociado (`waheeb711/Smart-Accounting-LSTM-Model`) es de clasificacion y, por su naturaleza, cabe previsiblemente en CPU o en GPU consumer, aunque no se publican requisitos concretos.
+- GPU consumer: no se documenta compatibilidad ni tamano del LSTM; no hay datos para confirmarlo.
+- Opciones de despliegue: el LLM se sirve via API de Groq segun `config.json`; el LSTM asociado requeriria un runtime de inferencia local no especificado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
+No disponible. El repositorio no publica pesos ni metricas, y no se identifican en la informacion proporcionada alternativas comparables de agentes contables en arabe con guardrails documentados.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `waheeb711/smart-accounting-agent-model` | No disponible | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (0 descargas, 1 like) |
-| Alternativas especificas de agentes contables en arabe | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se identifican en la informacion proporcionada modelos comparables de la misma categoria (agentes contables en arabe sobre Groq). El componente subyacente es Llama 3.3 70B vía Groq, pero este repositorio no aporta metricas propias que permitan compararlo.
+| `waheeb711/smart-accounting-agent-model` | No disponible (sin pesos) | No disponible | No disponible | MIT | Hugging Face, 77 descargas |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no puede asumirse permiso de uso comercial ni de redistribucion.
-- Ausencia de pesos: el artefacto depende de la API de Groq y del modelo `llama-3.3-70b-versatile`, por lo que la disponibilidad y el comportamiento estan sujetos a cambios en ese servicio de terceros.
-- Sin evaluaciones publicadas: no hay datos de precision, alucinacion ni rendimiento en tareas contables, lo que impide validar su uso en produccion.
-- Idioma limitado al arabe (`ar`): no se documenta soporte para castellano ni otros idiomas.
-- Riesgo de alucinacion en ambito contable: al tratarse de un LLM generativo sin verificacion documentada, los asientos o cifras generados deben validarse por un profesional.
-- Repositorio con 0 descargas y creado/actualizado el mismo dia (2026-12-26): no hay evidencia de comunidad ni de mantenimiento.
-- Sin documentacion de seguridad, sesgos ni manejo de datos sensibles, aspecto critico en informacion financiera.
+- El repositorio no contiene pesos de LLM: no puede ejecutarse como modelo autonomo y depende del proveedor Groq y del modelo `llama-3.3-70b-versatile`.
+- Cobertura linguistica limitada al arabe (`ar`); no se documenta soporte de otros idiomas.
+- Riesgo de alucinacion mitigado solo por politica (`STRICT_GROUNDING`), no por entrenamiento; la eficacia real del guardrail no esta medida con benchmarks.
+- El alcance restringido a contabilidad provoca rechazo de consultas legitimas fuera de ese dominio.
+- Dependencia de un servicio externo (Groq) para la generacion de texto, con implicaciones de disponibilidad, coste y privacidad de datos contables.
+- La licencia MIT permite uso comercial, pero no se documentan garantias ni auditorias de seguridad sobre el tratamiento de datos financieros.
+- El proyecto tiene adopcion muy baja (77 descargas, 1 like) y no se ha validado en produccion segun la informacion disponible.
+- La documentacion esta redactada en arabe, lo que puede dificultar su mantenimiento por equipos no araboparlantes.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/waheeb711/smart-accounting-agent-model
-- Dataset: https://huggingface.co/datasets/waheeb711/smart-accounting-agent-dataset
-- Space: https://huggingface.co/spaces/waheeb711/smart-accounting-agent-space
-- Modelo base declarado (Groq): https://groq.com/ (LLM citado: `llama-3.3-70b-versatile`)
+- Repositorio en Hugging Face: https://huggingface.co/waheeb711/smart-accounting-agent-model
+- Dataset del agente: `waheeb711/smart-accounting-agent-dataset` (referenciado en la model card)
+- Dataset de clasificacion de transacciones: `waheeb711/Smart-Accounting-Dataset` (referenciado en la model card)
+- Modelo de clasificacion LSTM: `waheeb711/Smart-Accounting-LSTM-Model` (referenciado en la model card)
+- Proveedor LLM por defecto: Groq, modelo `llama-3.3-70b-versatile` (referenciado en la model card)

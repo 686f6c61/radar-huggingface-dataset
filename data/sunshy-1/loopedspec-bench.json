@@ -5,7 +5,7 @@
   "author": "sunshy-1",
   "url": "https://huggingface.co/sunshy-1/LoopedSpec-Bench",
   "created_at": "2026-12-25T12:19:40.000Z",
-  "updated_at": "2026-12-25T13:02:41.000Z",
+  "updated_at": "2026-12-29T02:15:56.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "speculative-decoding",
     "looped-transformers",
     "pytorch",
+    "arxiv:2612.41996",
     "base_model:ByteDance/Ouro-1.4B",
     "base_model:finetune:ByteDance/Ouro-1.4B",
     "region:us"

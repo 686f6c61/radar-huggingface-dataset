@@ -5,7 +5,7 @@
   "author": "sunshy-1",
   "url": "https://huggingface.co/sunshy-1/Ouro-1.4B-DFlash",
   "created_at": "2026-12-25T12:54:15.000Z",
-  "updated_at": "2026-12-25T12:55:37.000Z",
+  "updated_at": "2026-12-29T02:22:58.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,12 +18,13 @@
     "looped-transformers",
     "dflash",
     "pytorch",
+    "arxiv:2612.41996",
     "base_model:ByteDance/Ouro-1.4B",
     "base_model:drafter:ByteDance/Ouro-1.4B",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 28,
   "trending_score": 0,
   "parameters": 432052224,
   "parameters_human": "432.1M",
@@ -43,5 +44,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Box internet Essonne (91) : comparez et économisez en 2026 | Je …",
+      "url": "https://www.je-simule.fr/box-internet/essonne-91",
+      "snippet": "Comparer box internet & fibre dans l'Essonne en 2026 : critères à vérifier, budget constaté à Évry-Courcouronnes, Corbeil-Essonnes …"
+    }
+  ]
 }

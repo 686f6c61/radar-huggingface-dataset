@@ -2,92 +2,78 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino un conjunto de wheels (paquetes binarios de Python) no oficiales de Sage-Attention 2.2 & 3-1.0 compilados para Windows x64 con CUDA. Sage-Attention es una librería de kernels de atención optimizados (atención dispersa y cuantizada de bajo nivel) que acelera la inferencia de transformers y modelos de difusión sobre GPUs NVIDIA.
+Sage-Attention for Windows es un repositorio de paquetes precompilados (wheels) no oficiales de la librería Sage-Attention, una técnica de atención eficiente para modelos de difusión y transformers, empaquetados para entornos Windows x64 con CUDA 13.5 y Python 3.14. El repositorio lo mantiene el usuario `ussoewwin` y no contiene pesos de ningún modelo: su contenido son binarios compilados que habilitan la aceleración Sage-Attention en máquinas Windows.
 
-El paquete lo publica el usuario ussoewwin y resuelve un problema de disponibilidad: hasta la fecha no existían builds oficiales de Sage-Attention para Windows con las versiones recientes de CUDA y Python, lo que obligaba a compilar desde fuente o a usar WSL. La publicación incluye wheels para Python 3.14 (etiqueta `cp314`) y está etiquetada con CUDA 13.5 (aunque el tag del repositorio menciona `cuda132` como referencia histórica).
+La relevancia de este tipo de paquetes radica en que Sage-Attention no distribuye wheels oficiales para Windows, lo que obliga a compilar desde código fuente. Este repositorio elimina esa fricción y permite usar la atención cuantizada de Sage-Attention en herramientas de generación de imágenes como ComfyUI sin necesidad de configurar una cadena de compilación CUDA completa.
 
-Es relevante ahora porque desbloquea la aceleración de atención en flujos de trabajo de inferencia en Windows, en particular en ComfyUI mediante el gestor de memoria del propio autor, un caso de uso explícitamente enlazado en la model card.
+Conviene subrayar que se trata de un proyecto de terceros, no verificado por el equipo original de Sage-Attention, y que su fecha de actualización es reciente (diciembre de 2026), lo que indica mantenimiento activo aunque con muy pocas descargas registradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (paquete de kernels de atención; no es un modelo con pesos) |
-| Parametros totales | No disponible (no es un modelo parametrizado) |
+| Arquitectura | No aplica: paquete de librería de atención eficiente (no es un modelo de pesos) |
+| Parametros totales | No disponible (no es un modelo) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la librería incluye kernels de atención cuantizada, pero no se especifican formatos en la información disponible) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No aplica; formato de distribución: wheels de Python (`cp314`) |
-| Tamaño del repositorio | 1,2 GB |
-| Versión de Sage-Attention | 2.2 y 3-1.0 (build no oficial) |
-| Sistema operativo | Windows x64 |
-| CUDA | 13.5 (según la model card; tag `cuda132`) |
-| Python | 3.13 y 3.14 en tags; la model card declara soporte para 3.14 (`cp314`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Wheels de Python precompilados (no contiene pesos de modelo; el repo ocupa 1.2 GB en total) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en sentido estricto: este repositorio no contiene un modelo entrenado ni pesos. Contiene código compilado de Sage-Attention, una librería de kernels de atención para GPUs NVIDIA que implementa variantes optimizadas de atención dispersa y cuantizada orientadas a reducir el coste de memoria y cómputo de la atención en transformers visuales y de difusión.
+Este repositorio no contiene un modelo entrenado, sino artefactos de software: wheels de Python compilados para Windows x64 con CUDA 13.5 y Python 3.14 (`cp314`). La model card menciona explícitamente que cubre "Sage-Attention 2.2＆3-1.0", es decir, las versiones 2.2 y 3 de Sage-Attention empaquetadas en una build no oficial. Sage-Attention es una técnica de atención cuantizada y optimizada (combinación de cuantización INT8/FP8 con núcleos CUDA optimizados) pensada para acelerar la inferencia en modelos de difusión y transformers en GPUs NVIDIA.
 
-Los elementos técnicos destacables son la compilación contra CUDA 13.5 para Windows x64 y la distribución como wheels listas para instalar con Python 3.14 (`cp314`), evitando al usuario la compilación desde fuente. No se dispone de información sobre el proceso de compilación completo, dependencias exactas ni diferencias funcionales respecto a los builds oficiales de referencia.
+Los tags del repositorio confirman el entorno objetivo: `sage-attention`, `windows`, `cuda132`, `python3.13`, `python3.14`, si bien la model card indica que el build se compiló con CUDA 13.5 y soporta Python 3.14. No se documenta en la información disponible el método de compilación, las dependencias exactas ni los kernels incluidos. Tampoco se describe ningún proceso de entrenamiento ni de ajuste, porque no aplica.
 
 ## Capacidades
 
-- Aceleración de kernels de atención en Windows x64 sobre GPUs NVIDIA con CUDA 13.5.
-- Integración con ComfyUI, según el enlace a `ComfyUI-DistorchMemoryManager` incluido por el autor.
-- Uso con Python 3.14 (`cp314`); los tags mencionan también Python 3.13, pero la model card confirma solo 3.14.
-- Distribución como wheels precompilados, sin necesidad de compilar localmente.
-- No es un modelo generativo: no realiza generación de texto, razonamiento, visión ni tool calling por sí mismo.
+- Proporciona kernels de atención optimizados (Sage-Attention 2.2 y 3) para ejecutar en Windows x64 con GPUs NVIDIA mediante CUDA 13.5.
+- Permite acelerar modelos de difusión en ComfyUI, según el enlace al gestor de memoria `ComfyUI-DistorchMemoryManager` incluido en la model card.
+- Elimina la necesidad de compilar Sage-Attention desde código fuente en Windows, ofreciendo wheels instalables vía `pip`.
+- Orientado a acelerar transformers de atención rectificada y modelos de generación de imágenes que dependen de kernels de atención eficientes.
+- No contiene capacidades de generación de texto, razonamiento, visión ni tool calling, al no ser un modelo.
+- No se documentan capacidades multilingües ni modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Generación de imágenes en ComfyUI en Windows: instalar los wheels y el gestor de memoria enlazado para acelerar los bloques de atención de modelos de difusión sin recurrir a WSL.
-- Pipelines de inferencia en Windows con modelos transformer: usar los kernels de atención optimizados en lugar de la atención estándar para reducir el consumo de memoria activando variantes cuantizadas.
-- Entornos con Python 3.14 en Windows: disponer de kernels compatibles sin tener que esperar a builds oficiales.
-- Prototipado de atención eficiente: investigadores que quieran probar Sage-Attention en máquinas Windows locales con GPUs consumer.
-- Inferencia de baja latencia en equipos de sobremesa: aprovechar kernels de atención optimizados en GPUs Ampere o Ada para reducir el coste de atención en contextos largos.
-- Integración en flujos de vídeo o imagen (difusión): el paquete está pensado para acelerar modelos de difusión, donde la atención es un cuello de botella importante.
+- Generación de imágenes en Windows con ComfyUI: instalar el wheel y activar los kernels Sage-Attention para reducir el tiempo de atención en modelos de difusión. La model card enlaza directamente a la integración con `ComfyUI-DistorchMemoryManager`.
+- Puesta en marcha rápida en entornos Windows sin compilador CUDA: investigadores que no tienen Visual Studio ni las herramientas de compilación de NVIDIA pueden usar los wheels directamente y evitar horas de configuración.
+- Reproducción de experimentos con atención cuantizada: laboratorios con estaciones de trabajo Windows que quieran evaluar Sage-Attention 2.2 o 3 en sus pipelines sin migrar a Linux.
+- Integración con proyectos de difusión de terceros: desarrolladores que mantienen forks o extensiones (por ejemplo, sobre Diffusers) y necesitan una dependencia binaria de Sage-Attention disponible para Windows.
+- Benchmarks comparativos de atención cuantizada: permite medir el impacto de Sage-Attention frente a FlashAttention o SDPA estándar en Windows, comparando latencias y VRAM.
+- Automatización de entornos de pruebas en CI/CD sobre runners Windows con GPU: los wheels permiten fijar versiones reproducibles de la librería sin compilación dinámica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de latencia, throughput ni consumo de VRAM para las versiones 2.2 o 3 de Sage-Attention empaquetadas en este repositorio.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con soporte de CUDA 13.5 (no se especifica la arquitectura mínima; CUDA 13.x suele requerir drivers recientes).
-- VRAM estimada: no disponible; el consumo dependerá del modelo sobre el que se apliquen los kernels.
-- GPU recomendadas: no disponible; por el contexto (ComfyUI, difusión) el uso típico sería RTX 30/40/50 series o GPUs de datacenter.
-- Cabe en consumer GPU: no se puede confirmar con la información disponible.
-- Opciones de despliegue: instalación directa de wheels con `pip` en Windows x64 + Python 3.14; ComfyUI mediante el gestor de memoria enlazado.
-- Latencia y throughput: no disponibles.
+- GPU NVIDIA compatible con CUDA 13.5 (la model card no detalla qué arquitecturas de GPU cubre el build; CUDA 13 implica drivers recientes y, presumiblemente, GPUs Ampere, Ada o Blackwell, aunque no se confirma).
+- Entorno de software obligatorio: Windows x64, Python 3.14 (tag `cp314`) y los drivers de CUDA 13.5 correspondientes. Los tags del repo mencionan también `python3.13`, pero la model card solo especifica Python 3.14.
+- VRAM: no disponible, porque el repositorio no incluye pesos de modelo; el consumo dependerá del modelo de difusión o transformer al que se acople Sage-Attention.
+- Opciones de despliegue: instalación con `pip` sobre un entorno Python 3.14 en Windows; uso previsto desde ComfyUI o desde un script que importe la librería.
+- Throughput y latencia: no disponibles.
+- No se especifica soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo de lenguaje.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Sage-Attention for Windows (este repo) | Wheels oficiales de Sage-Attention | FlashAttention |
-|---|---|---|---|
-| Naturaleza | Build no oficial de kernels para Windows | Kernels oficiales (plataforma principal no disponible) | Kernels de atención optimizados |
-| SO | Windows x64 | No disponible | Linux principalmente (Windows no disponible) |
-| CUDA | 13.5 | No disponible | No disponible |
-| Python | 3.14 (y 3.13 en tags) | No disponible | No disponible |
-| Licencia | Apache-2.0 | No disponible | No disponible |
-| Mantenimiento | Publicado por ussoewwin, sin garantías | No disponible | No disponible |
-
-Los datos de las alternativas no están disponibles en la información proporcionada, por lo que la comparación se limita a los campos registrados en este repositorio.
+No disponible. Este repositorio no es un modelo y no existen alternativas equivalentes de "wheels no oficiales de Sage-Attention para Windows" documentadas en la información proporcionada. Como referencia conceptual, la alternativa principal sería compilar Sage-Attention desde el código fuente oficial en Windows, o usar los wheels oficiales para Linux, pero no se dispone de datos comparativos concretos en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Build no oficial: no hay garantía de soporte ni de paridad funcional con los builds oficiales de Sage-Attention.
-- Plataforma restringida a Windows x64; no sirve para Linux ni macOS.
-- Solo se declara soporte para Python 3.14 (`cp314`); los tags mencionan Python 3.13, pero la model card no lo confirma.
-- Dependencia estricta de CUDA 13.5 y de drivers NVIDIA recientes; con versiones anteriores no funcionará.
-- El repositorio ocupa 1,2 GB: descarga considerable para un conjunto de wheels.
-- Licencia Apache-2.0, pero el código fuente compilado y su procedencia exacta no se detallan; conviene auditar antes de usarlo en producción.
-- No es un modelo: no debe evaluarse con benchmarks de LLM ni usarse como alternativa a un modelo de lenguaje.
-- Riesgo de incompatibilidades con versiones de ComfyUI o de PyTorch no validadas por el autor.
+- Build no oficial y de terceros: el autor indica explícitamente que es "Unofficial Build", por lo que no está respaldada ni verificada por el equipo de Sage-Attention.
+- Sin datos de auditoría ni reproducibilidad del build: la model card no documenta flags de compilación, dependencias exactas ni hashes de verificación.
+- Restricción fuerte de entorno: solo Windows x64 y Python 3.14 según la model card; el tag `cuda132` del repositorio entra en conflicto con la mención de CUDA 13.5 en el texto, lo que puede generar confusión sobre los requisitos reales de driver.
+- Muy pocas descargas (0 registradas) y autor individual: bajo respaldo comunitario y riesgo de abandono o falta de soporte.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero al ser un empaquetado de terceros conviene verificar que su licencia cubra los artefactos sin restricciones adicionales (no se detalla en la información disponible).
+- No es un modelo: no permite hacer inferencia por sí solo; requiere un modelo compatible y la librería Sage-Attention cargada en tiempo de ejecución.
+- Sin información sobre sesgos, alucinaciones ni idiomas: no aplica a un paquete de software, pero tampoco se documenta ningún historial de vulnerabilidades ni parches de seguridad.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ussoewwin/Sage-Attention-for-Windows
-- Gestor de memoria para ComfyUI: https://github.com/ussoewwin/ComfyUI-DistorchMemoryManager
-- Imagen del repositorio: https://huggingface.co/ussoewwin/Sage-Attention-for-Windows/resolve/main/image.png
+- Integración con ComfyUI (gestor de memoria): https://github.com/ussoewwin/ComfyUI-DistorchMemoryManager
+- Imagen de referencia del proyecto: https://huggingface.co/ussoewwin/Sage-Attention-built-for-Windows/resolve/main/image.png

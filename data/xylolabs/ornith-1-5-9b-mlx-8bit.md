@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Ornith-1.5-9B-MLX-8bit es una cuantizacion en 8 bits del modelo Ornith-1.5-9B (desarrollado por ornith-ai), publicada por Xylolabs y empaquetada en formato MLX para su ejecucion con mlx-lm sobre Apple Silicon. El modelo base es un transformer de 9.000 millones de parametros orientado a generacion de texto y conversacion, y esta version cuantizada reduce el peso en disco a 9,805 GB manteniendo una fidelidad alta respecto al BF16 original.
+Ornith-1.5-9B-MLX-8bit es una cuantización de 8 bits del modelo Ornith-1.5-9B (propiedad de ornith-ai) publicada por Xylolabs y empaquetada específicamente para mlx-lm en Apple Silicon. El objetivo es ofrecer una versión reducida del modelo base que conserve la máxima fidelidad numérica respecto al BF16 original, de modo que pueda ejecutarse en equipos Mac con memoria unificada limitada sin degradar apenas la calidad de generación.
 
-Su relevancia practica radica en que ofrece un equilibrio muy favorable entre tamano y fidelidad: segun la model card, la concordancia media de siguiente token con BF16 es del 98,0 %, frente al 91,1 % del archivo de 4 bits o el 83,0 % del de 3 bits. La divergencia KL media es de 0,0018, lo que lo convierte en la opcion mas fiable del catalogo MLX de Xylolabs para quienes necesitan comportamiento casi identico al modelo original dentro de un presupuesto de memoria de 16 a 24 GB unificados.
+El artefacto se distribuye en formato safetensors y MLX, con pesos que ocupan 9,805 GB en disco. Frente a las cuantizaciones de 4 y 6 bits, esta versión de 8 bits alcanza un acuerdo de siguiente token del 98,0 % con el modelo BF16, con una divergencia KL media de 0,0018 sobre WikiText-2, chat y prosa reservada. Es relevante para desarrolladores que quieren usar el modelo base en local sobre Mac (16 GB para 8K de contexto, 24 GB o más para 32K) apoyándose en decodificación especulativa MTP mediante oMLX.
 
-El modelo esta pensado para desarrolladores que trabajan en macOS con chips Apple y quieren inferencia local de un LLM de gama media-alta, incluyendo decodificacion especulativa MTP mediante oMLX.
+La ficha describe una cuantización derivada: los parámetros de arquitectura, entrenamiento y capacidades corresponden al modelo base Ornith-1.5-9B, etiquetado como `qwen3_5` en los metadatos, y no todas esas especificaciones están detalladas en la documentación disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia qwen3_5 segun las etiquetas de Hugging Face) |
-| Parametros totales | 9B (segun nombre y modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la ficha; la model card recomienda 8K con 16 GB de memoria unificada y 32K con al menos 24 GB |
-| Tipos de cuantizacion | 8 bits (MLX) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle; metadatos lo etiquetan como `qwen3_5` (familia Qwen 3.5) |
+| Parametros totales | 9B nominales segun el nombre del modelo; sin verificar en la ficha |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8K con 16 GB de memoria unificada; 32K con 24 GB o mas (segun el autor) |
+| Tipos de cuantizacion | 8 bits (esta publicacion); el ecosistema ofrece tambien 3, 4 y 6 bits |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX); tamano del repo 9,8 GB; pesos de 9,805 GB |
+| Formato de pesos | Safetensors en formato MLX (libreria mlx-lm) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la informacion disponible detalles sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base Ornith-1.5-9B. Las etiquetas de Hugging Face lo asocian a la familia `qwen3_5` y el pipeline es `text-generation` con caracter conversacional. Por el nombre, el conteo de parametros de 9B y que no se declara como MoE, se trata previsiblemente de un transformer denso, pero no hay confirmacion explicita en la documentacion proporcionada.
+La información disponible no detalla la arquitectura interna del modelo base Ornith-1.5-9B ni sus datos de entrenamiento. Los metadatos etiquetan el modelo como `qwen3_5`, lo que sugiere la familia arquitectónica Qwen 3.5, y el tamaño nominal de 9B parámetros. El autor de la cuantización no documenta la composición del dataset, el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO.
 
-La contribucion tecnica de esta ficha concreta es el proceso de cuantizacion a 8 bits realizado por Xylolabs, que segun la card utiliza un metodo propio (los archivos de 3 y 4 bits emplean menos de 4,5 bits por peso). Se evaluo la degradacion con tres conjuntos: WikiText-2, datos de chat y prosa reservada, midiendo divergencia KL y concordancia Top-1 con BF16. Tambien se ofrece soporte de decodificacion especulativa MTP, activable con `mtp_enabled = true` en oMLX >= 0.8.6rc1.
+La innovación documentada en esta publicación se concentra en el proceso de cuantización. El autor reporta una divergencia KL media de 0,0018 frente al modelo BF16 y un acuerdo de siguiente token del 98,0 %, con métricas separadas para WikiText-2 (KL 0,0027), chat (KL 0,0011) y prosa reservada (KL 0,0015). También se documenta soporte de decodificación especulativa MTP en oMLX a partir de la versión 0.8.6rc1, activable con `mtp_enabled = true`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (etiqueta `conversational`).
-- Razonamiento y generacion de codigo: no se detallan capacidades especificas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: la card menciona uso con agentes de programacion, pero sin detallar capacidades de agente propias del modelo.
-- Multilingue: no disponible (no se listan idiomas).
-- Decodificacion especulativa MTP con oMLX >= 0.8.6rc1.
-- Sin vision ni audio documentados.
+- Generación de texto y conversación multi-turno según la etiqueta `conversational` del pipeline.
+- Razonamiento y código: capacidad esperada del modelo base, no documentada explícitamente en esta ficha.
+- Cuantización de 8 bits con fidelidad del 98,0 % en acuerdo de siguiente token frente a BF16.
+- Decodificación especulativa MTP en oMLX >= 0.8.6rc1 para acelerar la inferencia.
+- Ejecución nativa en Apple Silicon mediante mlx-lm y oMLX.
+- Idiomas soportados: no disponible.
+- Soporte de tool calling o function calling: no documentado en la ficha del autor.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales en Mac: con 8K de contexto y 16 GB de memoria unificada, el modelo puede gestionar dialogos multi-turno en un portatil Apple Silicon sin depender de la nube.
-- Copiloto de programacion integrado en el IDE: el peso de 9,8 GB y la fidelidad del 98,0 % con BF16 permiten ejecutar un modelo de 9B localmente manteniendo calidad casi identica al original, util para autocompletado y generacion de funciones.
-- Procesamiento de documentos de hasta 32K tokens: con 24 GB o mas de memoria unificada, se puede usar la ventana extendida para resumir informes, extraer informacion estructurada o responder preguntas sobre contratos largos.
-- Generacion de codigo en pipelines de desarrollo: al ejecutarse con mlx-lm, puede integrarse en scripts de CI locales en runners macOS (por ejemplo, para generar descripciones de cambios o pruebas unitarias), sin GPU dedicada.
-- Evaluacion de cuantizaciones y benchmarking de fidelidad: los datos de divergencia KL y Top-1 publicados permiten usar este archivo como referencia para comparar estrategias de cuantizacion frente a BF16.
-- Inferencia de baja latencia con decodificacion especulativa: activando MTP en oMLX se puede acelerar la generacion en servidores Apple, util para demos interactivas o prototipos en produccion.
-- Despliegue en entornos con restricciones de privacidad: al ser un modelo local con licencia MIT, encaja en escenarios donde los datos no pueden salir del dispositivo, como borradores legales o analisis interno.
+- Asistente conversacional local en Mac: el modelo puede gestionar conversaciones multi-turno con 8K de contexto en equipos de 16 GB de memoria unificada y 32K en equipos de 24 GB o más, destacable frente a alternativas cuantizadas de menor precisión.
+- Prototipado de aplicaciones en Apple Silicon: con `mlx_lm.generate --model Xylolabs/Ornith-1.5-9B-MLX-8bit` se dispone rápidamente de un modelo de 9B con calidad cercana a BF16 (98,0 % de acuerdo top-1) sin configuración de GPUs dedicadas.
+- Generación de código asistida en local: el modelo, orientado a conversación y etiquetado como familia Qwen 3.5, puede usarse como asistente de programación en editores sobre Mac, aunque el soporte específico de código no se documenta. Nota: el autor no confirma benchmarks de HumanEval ni tool calling.
+- Comparación de cuantizaciones y control de calidad: investigadores pueden medir degradación entre las versiones de 3, 4, 6 y 8 bits del mismo modelo con las métricas KL y top-1 publicadas y replicar el protocolo sobre sus propios textos.
+- Generación de prosa y resúmenes de documentos largos: con hasta 32K de contexto en Mac de 24 GB o más, es viable resumir informes o procesar documentos extensos en local.
+- Despliegue de bajo coste en macOS mediante oMLX: el servidor oMLX permite servir el modelo como API HTTP local a partir de un directorio de modelos descargado con `hf download`.
+- Inferencia acelerada con decodificación especulativa: activando `mtp_enabled = true` en oMLX, las aplicaciones sensibles a la latencia pueden beneficiarse de la decodificación MTP limitando la pérdida de fidelidad al 2 % respecto a BF16.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad respecto al BF16 original (divergencia KL y concordancia Top-1 media), pero no resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.).
+El autor publica métricas de fidelidad de la cuantización frente a BF16 (no benchmarks de tareas como MMLU o HumanEval):
 
-| Archivo | Tamano (GB) | KL media | KL WikiText-2 | KL chat | KL held-out | Top-1 media |
+| Fichero | Tamaño (GB) | KL media | KL WikiText-2 | KL chat | KL prosa reservada | Top-1 medio |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 3-bit | 4,126 | 0,1621 | 0,1716 | 0,1379 | 0,1769 | 83,0 % |
 | Xylolabs MLX 4-bit | 5,431 | 0,0417 | 0,0463 | 0,0328 | 0,0461 | 91,1 % |
 | ornith-ai MLX 6-bit | 7,276 | 0,0109 | 0,0135 | 0,0072 | 0,0119 | 95,6 % |
 | Xylolabs MLX 6-bit | 7,566 | 0,0045 | 0,0055 | 0,0032 | 0,0048 | 97,3 % |
-| **Xylolabs MLX 8-bit** | 9,805 | 0,0018 | 0,0027 | 0,0011 | 0,0015 | 98,0 % |
+| Xylolabs MLX 8-bit | 9,805 | 0,0018 | 0,0027 | 0,0011 | 0,0015 | 98,0 % |
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: los pesos ocupan 9,805 GB; la card recomienda 16 GB de memoria unificada para 8K de contexto y al menos 24 GB para 32K.
-- Hardware objetivo: Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra) mediante mlx-lm y oMLX.
-- GPU NVIDIA/CUDA: este archivo en formato MLX no esta pensado para GPU NVIDIA; requeriria otra cuantizacion en formato compatible (GGUF, safetensors estandar).
-- Opciones de despliegue: `mlx_lm.generate --model Xylolabs/Ornith-1.5-9B-MLX-8bit --prompt "Hello"`; descarga con `hf download`; servidor con `omlx serve --model-dir ./models`; decodificacion especulativa MTP con `mtp_enabled = true` en oMLX >= 0.8.6rc1.
-- Latencia y throughput: no disponible en la informacion proporcionada.
-- Requiere un Mac con al menos 16 GB de memoria unificada para 8K de contexto; 24 GB o mas para 32K.
+- Los pesos de esta cuantización ocupan 9,805 GB en disco.
+- Memoria unificada recomendada por el autor: 16 GB para 8K de contexto; 24 GB o más para 32K.
+- Pensado para Apple Silicon (unified memory); no se documentan requisitos para GPU NVIDIA o AMD.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate`) y oMLX (`omlx serve`), con decodificación especulativa MTP en oMLX >= 0.8.6rc1.
+- VRAM estimada: no disponible más allá de los 9,805 GB de pesos y las recomendaciones de memoria unificada indicadas.
+- Latencia y throughput: no disponibles; el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano (GB) | KL media | Top-1 media | Formato | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|---|
-| Xylolabs MLX 8-bit (este) | 9,805 | 0,0018 | 98,0 % | MLX safetensors | MIT | HF (Xylolabs) |
-| Xylolabs MLX 6-bit | 7,566 | 0,0045 | 97,3 % | MLX safetensors | MIT | HF (Xylolabs) |
-| ornith-ai MLX 6-bit | 7,276 | 0,0109 | 95,6 % | MLX safetensors | no disponible | HF (ornith-ai) |
-| Xylolabs MLX 4-bit | 5,431 | 0,0417 | 91,1 % | MLX safetensors | MIT | HF (Xylolabs) |
+| Modelo | Cuantizacion | Tamaño (GB) | KL media | Top-1 medio | Licencia |
+|---|---|---:|---:|---:|---|
+| Ornith-1.5-9B-MLX-8bit (Xylolabs) | 8 bits | 9,805 | 0,0018 | 98,0 % | MIT |
+| Ornith-1.5-9B-MLX-6bit (Xylolabs) | 6 bits | 7,566 | 0,0045 | 97,3 % | MIT |
+| Ornith-1.5-9B-MLX-4bit (Xylolabs) | 4 bits | 5,431 | 0,0417 | 91,1 % | MIT |
+| Ornith-1.5-9B-MLX-3bit (Xylolabs) | 3 bits | 4,126 | 0,1621 | 83,0 % | MIT |
+| Ornith-1.5-9B-MLX-6bit (ornith-ai) | 6 bits | 7,276 | 0,0109 | 95,6 % | no disponible en esta ficha |
 
-Los cuatro archivos derivan del mismo modelo base Ornith-1.5-9B. La comparativa se centra en fidelidad y tamano porque no hay datos de benchmarks de tarea ni modelos comparables de otros proveedores documentados en la ficha.
+La comparativa se limita a variantes de cuantización del mismo modelo base dentro del ecosistema MLX; no se dispone de datos comparativos frente a modelos de otros autores con la misma tarea.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos del modelo base ni del proceso de entrenamiento.
-- Riesgo de alucinacion: no documentado, pero inherente a los modelos de 9B; al ser una cuantizacion hay una degradacion minima (0,0018 de KL media) que puede afectar a tareas sensibles a exactitud numerica.
-- Contexto: la card no declara la longitud maxima del modelo; las recomendaciones de 8K/32K son orientativas segun memoria disponible.
-- Idiomas: no disponibles; no se puede garantizar buen rendimiento en castellano sin verificacion empirica.
-- Licencia MIT en este archivo derivado, pero la licencia del modelo base no esta documentada en la ficha; conviene verificar las condiciones de ornith-ai/Ornith-1.5-9B antes de un uso comercial en gran escala.
-- Dependencia de macOS/Apple Silicon: el formato MLX no se ejecuta en CUDA ni en CPU sin conversion previa.
-- La informacion de rendimiento (KL, Top-1) proviene de la propia model card del cuantizador y no de evaluacion independiente.
+- Cuantización: la fidelidad frente a BF16 es del 98,0 % en top-1, por lo que persiste una divergencia media KL de 0,0018; en tareas sensibles puede haber diferencias frente al modelo original.
+- La cuantización de 8 bits ocupa cerca del doble que la de 4 bits (9,805 GB frente a 5,431 GB) y requiere 24 GB de memoria unificada para el contexto máximo de 32K.
+- Restricción de plataforma: el formato MLX está orientado a Apple Silicon; no es directamente portable a CUDA.
+- Idiomas soportados no documentados en la ficha del autor.
+- No se documenta soporte de tool calling, agentes o razonamiento multi-paso; no debe asumirse su disponibilidad sin verificación sobre el modelo base.
+- Licencia MIT: permite uso comercial y modificación, pero debe conservarse el aviso de copyright correspondiente.
+- Riesgo de alucinación inherente a modelos generativos de 9B; no hay evaluación independiente publicada en esta ficha.
+- El tamaño de parámetros no figura verificado; el nombre indica 9B nominales.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/Ornith-1.5-9B-MLX-8bit](https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit)
-- [Modelo base: ornith-ai/Ornith-1.5-9B](https://huggingface.co/ornith-ai/Ornith-1.5-9B)
-- [Run guide de Xylolabs](https://modelzoo.xylolabs.com/m/ornith-1.5-9b-mlx-8bit/)
-- [BENCHMARKS.md en el repositorio](https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit/blob/main/BENCHMARKS.md)
-- Variantes relacionadas: [Xylolabs MLX 3-bit](https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-3bit), [Xylolabs MLX 4-bit](https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-4bit), [Xylolabs MLX 6-bit](https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit)
-- [Repositorio de Xylolabs en GitHub](https://github.com/XylolabsInc)
+- Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit
+- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/ornith-1.5-9b-mlx-8bit/
+- Variante MLX 3-bit: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-3bit
+- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-4bit
+- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-6bit
+- Repositorio de método de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Ornith-1.5-9B-MLX-8bit/blob/main/BENCHMARKS.md

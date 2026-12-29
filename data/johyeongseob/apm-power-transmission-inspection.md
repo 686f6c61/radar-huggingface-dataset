@@ -2,99 +2,104 @@
 
 ## Resumen
 
-`johyeongseob/apm-power-transmission-inspection` es un detector de objetos YOLOX-L entrenado con Intel Geti y exportado a formato OpenVINO IR en FP16. Su tarea es identificar tres defectos candidatos en aisladores de disco de porcelana de lineas de transmision electrica: `broken` (clase 0), `dirty-flashed` (clase 1) y `missing-disc` (clase 2). El modelo parte de pesos YOLOX-L preentrenados en COCO (OpenMMLab MMDetection) y se ajusto sobre un conjunto de 205 imagenes de entrenamiento, 27 de validacion y 22 de test.
+`johyeongseob/apm-power-transmission-inspection` es un modelo de deteccion de objetos derivado de YOLOX-L, entrenado con Intel Geti 3.3.1 y exportado a formato OpenVINO IR en FP16. Su tarea es identificar tres defectos candidatos en aisladores de disco de porcelana de lineas de transmision electrica: `broken` (0), `dirty-flashed` (1) y `missing-disc` (2). Lo publica el usuario johyeongseob en Hugging Face con licencia Apache-2.0 y el repositorio ocupa unos 0,1 GB.
 
-El problema que aborda es la inspeccion visual automatizada de infraestructura electrica, donde la revision manual de fotografias aereas de torres y aisladores es lenta y costosa. Al estar en OpenVINO IR, esta pensado para inferencia en CPU o GPU integrada Intel con el runtime de OpenVINO, lo que reduce los requisitos de hardware frente a un despliegue en GPU dedicada.
+El modelo soluciona un caso concreto de inspeccion aerea de lineas de alta tension: la deteccion automatica de danos visibles en aisladores a partir de fotografias aereas. Es relevante como ejemplo reproducible de un flujo completo de extremo a extremo con herramientas de Intel (Geti para el fine-tuning, OpenVINO para el despliegue), aunque el propio autor lo etiqueta como demostracion y no como herramienta validada para decisiones operativas, de ingenieria o de seguridad.
 
-La relevancia es limitada y acotada: la propia model card lo declara "demonstration only" y no validado para decisiones operativas, de ingenieria o de seguridad. Con 22 imagenes de test, un mAP@0.5 de 68 % y un mAP@0.5:0.95 de 24 %, debe tratarse como una prueba de concepto o una base para reentrenamiento, no como un detector listo para produccion.
+La informacion disponible sobre arquitectura, parametros y contexto es limitada: se trata de un detector de objetos, no de un modelo de lenguaje, por lo que varios campos de las especificaciones no aplican o no estan publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOX-L (detector de objetos one-stage, familia YOLOX de Megvii) |
+| Arquitectura | YOLOX-L (detector de objetos de una etapa, familia YOLOX) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 640x640) |
-| Tipos de cuantizacion | FP16 (OpenVINO IR); no se documentan otras variantes |
-| Idiomas soportados | no disponible (no aplica, modelo de vision) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | FP16 (pesos OpenVINO IR); no se documentan otras |
+| Idiomas soportados | no aplica (vision); no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (`model.xml` + binarios), FP16 |
+| Formato de pesos | OpenVINO IR (`model.xml` + binarios); tamano de repo 0,1 GB |
 
-Datos adicionales de la model card: entrada de 640x640 manteniendo relacion de aspecto con valor de padding 114; umbral de confianza sugerido de 0.45; el preprocesado, las etiquetas y los ajustes de NMS estan embebidos en `model.xml`. El NMS no forma parte del grafo del modelo, por lo que la aplicacion debe ejecutarlo con IoU 0.5. El tamano del repositorio es de aproximadamente 0.1 GB.
+Datos operativos adicionales publicados en la model card:
+
+| Item | Valor |
+|---|---|
+| Entrada | 640x640, manteniendo relacion de aspecto, padding a 114 |
+| Umbral de confianza sugerido | 0,45 |
+| NMS | Fuera del grafo; la aplicacion debe ejecutarlo (IoU 0,5) |
+| Preprocesado y etiquetas | Embebidos en `model.xml` |
 
 ## Arquitectura y entrenamiento
 
-YOLOX-L es un detector de objetos de una sola etapa (one-stage) de la familia YOLOX. La model card no detalla la arquitectura interna mas alla de indicar que parte de pesos YOLOX-L preentrenados en COCO procedentes de OpenMMLab MMDetection, ajustados con Intel Geti 3.3.1 (aplicacion de Windows) y convertidos posteriormente a OpenVINO IR. El grafo exportado incluye el preprocesado y las etiquetas, pero excluye el NMS.
+YOLOX-L es un detector de objetos de una etapa basado en la familia YOLOX de Megvii. En este caso los pesos de partida son YOLOX-L preentrenados en COCO desde OpenMMLab MMDetection (Apache-2.0), y se han afinado con Intel Geti 3.3.1 (aplicacion de escritorio en Windows) sobre un dataset especifico de aisladores. El resultado se ha convertido a OpenVINO IR en FP16 para inferencia sobre hardware Intel.
 
-El entrenamiento se realizo sobre un conjunto de 205 imagenes de entrenamiento, 27 de validacion y 22 de test, con entrada de 640x640, batch size 4, un maximo de 100 epocas con parada temprana en la epoca 71 (mejor epoca 41) y paciencia de 30. La tasa de aprendizaje fue 0.001 con reduccion por factor 0.1 al estancarse (paciencia 4) y weight decay 0.0001. Las aumentaciones aplicadas fueron mosaic, mixup, transformacion afin aleatoria, volteo horizontal y variacion de color. El entrenamiento se ejecuto en una GPU integrada Intel (XPU) en unos 38 minutos. No se documenta uso de RLHF, DPO ni tecnicas de refinamiento por preferencias, algo esperable en un detector de objetos.
+Los detalles de entrenamiento documentados son: 205 imagenes de entrenamiento, 27 de validacion y 22 de test; entrada de 640x640; batch size 4; maximo de 100 epocas con parada temprana en la 71 (mejor epoca 41), paciencia 30; learning rate 0,001 con reduccion a 0,1 del valor al estabilizarse (paciencia 4); weight decay 0,0001; aumento de datos con Mosaic, mixup, affine aleatorio, flip horizontal y color jitter. El entrenamiento se realizo sobre GPU integrada Intel (XPU) en unos 38 minutos. El dataset de origen es "Porcelain Disk type insulators (Classification and Detection task)" de Shafi Jiskani (Mendeley Data, 2026, doi:10.17632/5pwrd7gmw2.1, CC BY 4.0), con poligonos convertidos a bounding boxes, la clase `Insulator` eliminada y `Shaded` renombrada a `missing-disc`.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes aereas de lineas de transmision electrica de 500 kV.
-- Clasificacion de tres clases de defecto en aisladores de disco de porcelana: `broken` (0), `dirty-flashed` (1) y `missing-disc` (2).
-- Inferencia en formato OpenVINO IR con pesos FP16, orientada a CPU y GPU integrada Intel.
-- Preprocesado y etiquetas embebidos en `model.xml`, lo que simplifica la integracion en pipelines de OpenVINO.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No dispone de capacidades multilingues ni de procesamiento de audio o video; es exclusivamente un modelo de vision por imagen.
-- El NMS debe implementarse en la aplicacion (IoU 0.5), ya que no esta incluido en el grafo.
+- Deteccion de objetos en imagenes aereas de lineas de transmision electrica.
+- Clasificacion de tres defectos candidatos: `broken`, `dirty-flashed` y `missing-disc`.
+- Inferencia con pesos FP16 en OpenVINO IR, pensada para ejecucion optimizada en CPU/GPU Intel.
+- Flujo reproducible de fine-tuning con Intel Geti y exportacion a OpenVINO.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision generativa ni capacidad multilingue; es un detector discriminativo.
 
 ## Casos de uso
 
-- Inspeccion aerea asistida de lineas de alta tension: el modelo procesa fotografias capturadas por dron o helicoptero y marca posibles aisladores danados, sucios o con discos ausentes para que un inspector humano revise solo las regiones candidatas, reduciendo el volumen de imagenes a examinar manualmente.
-- Triaje previo en campanas de mantenimiento: con umbral de confianza 0.45, se pueden priorizar las torres con mayor numero de detecciones para programar visitas tecnicas, aunque las detecciones requieren siempre validacion humana.
-- Prueba de concepto para equipos que evaluan Intel Geti: el modelo sirve como referencia reproducible de un flujo completo (preentrenamiento COCO, ajuste con Geti, exportacion a OpenVINO) aplicado a un caso industrial concreto.
-- Inferencia en el borde con hardware Intel: al estar en OpenVINO IR FP16, puede ejecutarse en equipos con CPU o GPU integrada Intel sin GPU dedicada, por ejemplo en estaciones de campo o portatiles de inspeccion.
-- Base para reentrenamiento con datos propios: los pesos y la configuracion documentada (aumentaciones, hiperparametros, umbral) permiten reutilizar el pipeline con imagenes de otras regiones, tensiones o tipos de aislador.
-- Generacion de datos etiquetados asistida: las detecciones con confianza alta pueden servir como preetiquetado preliminar para construir un conjunto mayor, siempre con revision humana posterior.
-- Integracion en pipelines de analisis de imagenes con OpenVINO: el formato y el preprocesado embebido facilitan su inclusion en aplicaciones C++ o Python que ya usan el runtime de OpenVINO junto con un paso de NMS externo.
+- Inspeccion aerea de lineas de 500 kV: como primer filtro automatico sobre fotografias de dron para marcar regiones con aisladores danados que luego revisa un inspector cualificado.
+- Triage en plataformas de gestion de activos electricos: integrar la salida (cajas y confianza) en un backlog de mantenimiento para priorizar revisiones por defecto detectado y nivel de confianza.
+- Prototipado de pipelines de vision industrial con OpenVINO: base para medir latencias y costes de inferencia en CPU/GPU Intel antes de escalar a modelos mayores.
+- Educacion y demostracion tecnica: caso practico de un flujo Geti + OpenVINO para ensenar fine-tuning de deteccion y despliegue optimizado.
+- Benchmark interno de umbrales de confianza: el autor sugiere 0,45; sirve para calibraciones y analisis de compromiso entre precisión y recall en un dominio concreto.
+- Integracion en herramientas de anotacion asistida: sugerir cajas de candidatos para acelerar la etiquetacion de nuevos lotes de imagenes de aisladores.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor (test) | Notas |
-|---|---|---|
-| mAP@0.5 | 68 % | Reportado por Geti sobre 22 imagenes de test |
-| mAP@0.5:0.95 | 24 % | Reportado por Geti sobre 22 imagenes de test |
-| Umbral de confianza sugerido | 0.45 | A este umbral se pierden mas de la mitad de las marcas `dirty-flashed` del test |
+Resultados publicados en la model card (metrica mAP de deteccion):
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible. Las cifras anteriores provienen de la model card y deben interpretarse con cautela por el tamano reducido del conjunto de test.
+| Modelo | Entrada | mAP@0.5 validacion | mAP@0.5 test |
+|---|---|---|---|
+| YOLOX-S | 640x640 | 43% | 47% |
+| YOLOX-S | 800x800 | 39% | 52% |
+| YOLOX-L (este modelo) | 640x640 | 47% | 68% |
+
+La model card tambien indica para el modelo final YOLOX-L un `mAP@0.5` de 68% y `mAP@0.5:0.95` de 24% en test segun Geti. El autor advierte que las ejecuciones no constituyen una comparacion estricta: las de YOLOX-S partieron de un checkpoint previo de YOLOX-S de 10 epocas y variaron batch size y paciencia de parada temprana.
+
+No se han publicado resultados de benchmarks adicionales (no hay datos de MMLU, HumanEval, GSM8K ni equivalentes, por ser un modelo de vision) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio ocupa unos 0.1 GB y los pesos estan en FP16, por lo que la huella en memoria es pequena para un detector YOLOX-L.
-- GPU recomendadas: no se especifican; el entrenamiento se realizo en una GPU integrada Intel (XPU), y el formato OpenVINO IR esta orientado a CPU y GPU integrada Intel.
-- Compatibilidad con GPU de consumo: no se documenta; al ser OpenVINO IR, el despliegue natural es en hardware Intel, no en GPU NVIDIA.
-- Opciones de despliegue: runtime de OpenVINO (Python o C++), dado que la libreria declarada es `openvino`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia y throughput: no disponibles; la model card solo indica unos 38 minutos de entrenamiento en GPU integrada Intel, no tiempos de inferencia.
+- VRAM estimada: no disponible en la informacion proporcionada. El repositorio ocupa 0,1 GB en FP16, lo que sugiere huella reducida, pero no se publican cifras exactas.
+- GPU recomendadas: no se documentan; el entrenamiento se hizo en GPU integrada Intel (XPU). Para despliegue se espera compatibilidad con CPU, GPU integrada y aceleradores Intel mediante OpenVINO.
+- Cabe en GPU de consumo: no hay datos especificos, aunque el tamano del repo (0,1 GB) sugiere que si en la mayoria de GPUs modernas; no confirmado.
+- Opciones de despliegue: OpenVINO (libreria declarada del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | mAP@0.5 test (segun este repo) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `johyeongseob/apm-power-transmission-inspection` | YOLOX-L, OpenVINO IR FP16 | 640x640 | mAP@0.5 68 %, mAP@0.5:0.95 24 % (test de 22 imagenes) | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
-| YOLOX-L preentrenado en COCO (OpenMMLab) | YOLOX-L, deteccion generica | no disponible en esta ficha | No comparable directamente (clases COCO, no defectos de aislador) | Apache-2.0 | Repositorio MMDetection |
-| YOLOv8 / YOLO11 de Ultralytics | Detectores one-stage | 640x640 tipico | No disponible en la informacion proporcionada | AGPL-3.0 o licencia comercial | Ultralytics |
-| RT-DETR | Detector transformer | 640x640 tipico | No disponible en la informacion proporcionada | Apache-2.0 (segun version) | Repositorios oficiales |
+| YOLOX-L afinado (este modelo) | Detector | 640x640 | 68% | Apache-2.0 | Hugging Face (repo actual) |
+| YOLOX-S 640 | Detector | 640x640 | 47% | Apache-2.0 (YOLOX) | Referencia interna del repo |
+| YOLOX-S 800 | Detector | 800x800 | 52% | Apache-2.0 (YOLOX) | Referencia interna del repo |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la informacion proporcionada, por lo que la comparativa se limita a aspectos estructurales y de licencia.
+No se dispone de comparativas con otros modelos de deteccion de defectos en aisladores en la informacion proporcionada; los tres modelos comparados son variantes evaluadas por el propio autor en el mismo dominio, con las salvedades ya indicadas sobre la no estrictez de la comparacion.
 
 ## Limitaciones y advertencias
 
-- La model card indica explicitamente "demonstration only": no esta validado para decisiones operativas, de ingenieria o de seguridad, y las predicciones requieren revision humana cualificada.
-- El conjunto de test tiene solo 22 imagenes, por lo que las metricas (68 % mAP@0.5 y 24 % mAP@0.5:0.95) tienen alta incertidumbre.
-- En el umbral sugerido de 0.45 se pierden mas de la mitad de las marcas `dirty-flashed` del conjunto de test, lo que limita su uso para esa clase concreta.
-- Todas las imagenes son fotografias aereas de lineas de 500 kV de una unica region (Sindh, Pakistan); no hay evidencia de generalizacion a otras regiones, tensiones, condiciones de iluminacion o tipos de aislador.
-- El NMS no esta incluido en el grafo: si la aplicacion no lo implementa correctamente (IoU 0.5), las salidas seran incorrectas.
-- No se documentan sesgos especificos ni riesgos de alucinacion en el sentido de modelos generativos, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion.
-- La licencia Apache-2.0 permite uso comercial, pero debe respetarse la atribucion a YOLOX (Megvii), a OpenMMLab MMDetection y al conjunto de datos (Shafi Jiskani, Mendeley Data, CC BY 4.0, doi:10.17632/5pwrd7gmw2.1), cuyo autor no respalda este modelo.
-- El conjunto de datos no se distribuye en el repositorio.
-- El repositorio no tiene descargas ni likes, por lo que no hay evidencia de uso o validacion por parte de la comunidad.
+- El conjunto de test tiene solo 22 imagenes, por lo que las metricas son inciertas.
+- Con umbral 0,45, mas de la mitad de las marcas `dirty-flashed` del test se pierden.
+- Todas las imagenes son fotografias aereas de lineas de 500 kV de una sola region (Sindh, Pakistan); la generalizacion a otras geografias, condiciones de iluminacion o tipos de aislador no esta validada.
+- El autor la declara explicitamente como demostracion: no validada para decisiones operativas, de ingenieria o de seguridad, y requiere revision humana cualificada.
+- NMS no forma parte del grafo: la aplicacion debe ejecutarlo con IoU 0,5, so pena de resultados incorrectos.
+- El dataset de origen no se incluye en el repositorio y su autor no respalda este modelo.
+- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las atribuciones de YOLOX (Megvii), OpenMMLab y el dataset CC BY 4.0.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/johyeongseob/apm-power-transmission-inspection
-- YOLOX (Megvii): https://github.com/Megvii-BaseDetection/YOLOX
-- OpenMMLab MMDetection: https://github.com/open-mmlab/mmdetection
+- Hugging Face: https://huggingface.co/johyeongseob/apm-power-transmission-inspection
 - Intel Geti: https://github.com/open-edge-platform/geti
-- Conjunto de datos (Mendeley Data, doi:10.17632/5pwrd7gmw2.1): https://doi.org/10.17632/5pwrd7gmw2.1
-- Licencia CC BY 4.0 del conjunto de datos: https://creativecommons.org/licenses/by/4.0/
+- YOLOX: https://github.com/Megvii-BaseDetection/YOLOX
+- OpenMMLab MMDetection: https://github.com/open-mmlab/mmdetection
+- Dataset: https://doi.org/10.17632/5pwrd7gmw2.1 (Shafi Jiskani, Mendeley Data, V1, 2026)
+- Licencia CC BY 4.0 del dataset: https://creativecommons.org/licenses/by/4.0/

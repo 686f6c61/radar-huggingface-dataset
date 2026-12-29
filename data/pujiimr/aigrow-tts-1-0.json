@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "aigrow-labs-24/aigrow-tts-1.0",
+  "renamed_at": "2026-12-29T15:46:54.653Z",
   "benchmarks": [],
   "sources": []
 }

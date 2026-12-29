@@ -2,87 +2,108 @@
 
 ## Resumen
 
-SolvQ-DualFP es un modelo de aprendizaje automatico para quimica computacional que predice la energia libre de solvatacion (ΔGsolv) y la entalpia de solvatacion (ΔHsolv) de un soluto en un disolvente a 298,15 K, en kcal/mol, directamente a partir de cadenas SMILES de soluto y disolvente. Lo desarrolla Saud Al-Otaibi y se publica bajo el identificador sauLineon/SolvQ-DualFP en Hugging Face con version v1.0 (2026).
+SolvQ-DualFP es un modelo de aprendizaje automatico supervisado, desarrollado por Saud Al-Otaibi (usuario de Hugging Face sauLineon), que predice la energia libre de solvatacion (ΔGsolv) y la entalpia de solvatacion (ΔHsolv) de un soluto en un disolvente a 298,15 K, en kcal/mol, directamente a partir de cadenas SMILES de soluto y disolvente. No es un modelo de lenguaje ni un transformer generativo: es un ensemble de redes neuronales multicapa (MLP) sobre huellas moleculares y un modelo LightGBM, con 2,88 millones de parametros en total en su version servida de 3 semillas.
 
-El modelo emplea una arquitectura de doble codificador de huellas moleculares: cada molecula se representa con un fingerprint Morgan (ECFP4, 1024 bits) mas 21 descriptores fisicoquimicos de RDKit, procesados por MLP separados cuyas interacciones alimentan un tronco compartido con dos cabezas multitarea. Es relevante porque ofrece una inferencia extremadamente ligera (960.066 parametros por semilla) para una tarea de quimica cuantica costosa, pero su version v1.0 arrastra un problema conocido de emparejamiento de identidades de disolventes que afecta a la fiabilidad de las predicciones especificas por disolvente.
+La version v1.2, publicada el 27 de diciembre de 2026, corrige un error grave de la v1.0: la identidad de los disolventes estaba permutada respecto a los ficheros de datos. La correccion se reconstruyo resolviendo los nombres de disolvente contra PubChem (293 de 295 de forma automatizada y 2 manual), y mejoro especialmente la generalizacion a disolventes no vistos (MAE de ΔG en leave-solvent-out para LightGBM de 0,751 a 0,665 kcal/mol). El modelo es relevante para quimica computacional de bajo coste, ya que sustituye calculos COSMO-RS por inferencia en milisegundos.
+
+El repositorio ocupa 0,1 GB, tiene 0 descargas y 0 likes en el momento de la consulta, y se distribuye bajo licencia Apache 2.0 con los artefactos de inferencia en NumPy y PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Doble codificador de fingerprints (Morgan ECFP4 1024 bits + 21 descriptores RDKit) con MLP separados por soluto y disolvente, tronco compartido con dos cabezas multitarea; ensamblado de 3 semillas (0,75) combinado con LightGBM (0,25) |
-| Parametros totales | 960.066 por semilla; 2.880.198 en el ensamblado de 3 semillas |
+| Arquitectura | Dual fingerprint encoders (MLP separados para soluto y disolvente) + tronco compartido con dos cabezas multitarea (ΔG, ΔH); ensemble de 3 semillas mezclado con LightGBM (pesos 0,75 / 0,25) |
+| Parametros totales | 960.066 por semilla; 2.880.198 en el ensemble de 3 semillas |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (entrada: dos cadenas SMILES) |
-| Tipos de cuantizacion | No disponible (pesos NumPy y PyTorch en precision nativa) |
-| Idiomas soportados | Ingles (documentacion); la entrada es quimica (SMILES), no texto natural |
-| Licencia | Other (codigo y artefactos © Saud Al-Otaibi; datos de entrenamiento CC BY 4.0) |
-| Formato de pesos | NumPy `.npz`, PyTorch `.pt`, LightGBM `.txt` |
+| Longitud de contexto | No aplica (entrada: cadena SMILES de soluto y cadena SMILES de disolvente) |
+| Tipos de cuantizacion | No disponible (no se documenta cuantizacion; pesos en NumPy `.npz` y PyTorch `.pt`) |
+| Idiomas soportados | Ingles (etiqueta de idioma de la model card; la entrada real son SMILES) |
+| Licencia | Apache 2.0 (codigo y artefactos); datos de entrenamiento CC BY 4.0; identidades de disolvente de PubChem |
+| Formato de pesos | NumPy `.npz` (`solvq_final_seed{10,11,12}.npz`), PyTorch `.pt`, y LightGBM `.txt` (`lgbm_final_all_{G,H}.txt`) |
+
+Otros datos tecnicos relevantes: entrada featurizada como huella de Morgan ECFP4 de 1024 bits mas 21 descriptores fisicoquimicos de RDKit por molecula; caracteristicas de interaccion `[hs, hv, hs·hv, |hs−hv|]`; salida con incertidumbre calibrada 1σ (dispersion del ensemble de 3 semillas multiplicada por un factor ajustado en validacion) y estado de dominio de aplicabilidad (Tanimoto de Morgan frente a solutos de entrenamiento, umbral aproximado de 0,407).
 
 ## Arquitectura y entrenamiento
 
-Cada molecula (soluto o disolvente) se featuriza con Morgan ECFP4 de 1024 bits mas 21 descriptores fisicoquimicos calculados con RDKit. Dos MLP independientes generan representaciones latentes `hs` y `hv`, y las caracteristicas de interaccion `[hs, hv, hs·hv, |hs−hv|]` alimentan un tronco compartido con dos cabezas multitarea para ΔG y ΔH. El predictor servido combina un ensamblado de 3 semillas con un modelo Morgan + LightGBM (pesos 0,75/0,25). El modelo tambien produce una incertidumbre 1σ calibrada a partir de la dispersion del ensamblado (cobertura nominal del 90% ≈ 87% en validacion) y un estado de dominio de aplicabilidad basado en similitud Tanimoto de Morgan frente a los solutos de entrenamiento (umbral 0,407).
+La arquitectura consta de dos codificadores independientes que procesan soluto y disolvente: cada uno combina una huella de Morgan ECFP4 de 1024 bits con 21 descriptores fisicoquimicos calculados con RDKit, y se codifica mediante una MLP. Las representaciones resultantes se combinan en caracteristicas de interaccion `[hs, hv, hs·hv, |hs−hv|]` que alimentan un tronco compartido con dos cabezas multitarea que predicen ΔG y ΔH. El predictor servido es un ensemble de 3 semillas (ajustado con el 98 % de los datos de entrenamiento) mezclado con un modelo LightGBM sobre Morgan (pesos 0,75 / 0,25). El modelo incluye una estimacion de incertidumbre calibrada a 1σ y un indicador de dominio de aplicabilidad basado en la similitud de Tanimoto de Morgan.
 
-Los datos de entrenamiento proceden del conjunto QuantumPioneer de moleculas de capa cerrada (CC BY 4.0, Zenodo 20060606), con energias de solvatacion computadas mediante COSMO-RS a 298,15 K sobre 295 disolventes. Se tomo una muestra estratificada de 59.000 pares soluto–disolvente de los 44.818.350 disponibles. Las etiquetas son calculadas, no experimentales. Los descriptores de Abraham/LSER provienen del registro Zenodo 21271180 (CC BY 4.0). No se indica uso de RLHF o DPO, al ser un modelo de regresion molecular.
+El entrenamiento usa el conjunto QuantumPioneer de moleculas de capa cerrada y estado neutro (record de Zenodo 20060606, CC BY 4.0), con energias de solvatacion **calculadas con COSMO-RS** a 298,15 K sobre 295 disolventes. Se tomo una muestra estratificada de 59.000 pares soluto-disolvente de los 44.818.350 disponibles, con las mismas particiones que la v1.0. Los descriptores Abraham/LSER provienen del record de Zenodo 21271180 (CC BY 4.0). En la v1.2 se reconstruyeron las identidades de disolvente resolviendo cada nombre de fichero contra PubChem y se reentrenó la misma receta de ensemble DualFP/LightGBM sin otros cambios; los artefactos de la v1.0 se conservan en `archive_v1.0/`. Tambien se corrigio un bug de interseccion de Tanimoto en el codigo de servicio (XOR por AND del popcount), que solo afectaba al valor de similitud maxima y a la bandera de dominio, nunca a las predicciones energeticas.
 
 ## Capacidades
 
-- Prediccion de energia libre de solvatacion ΔGsolv en kcal/mol a 298,15 K.
-- Prediccion de entalpia de solvatacion ΔHsolv en kcal/mol a 298,15 K.
-- Inferencia directa desde cadenas SMILES de soluto y disolvente.
-- Estimacion de incertidumbre calibrada 1σ mediante dispersion del ensamblado.
-- Comprobacion de dominio de aplicabilidad (Tanimoto de Morgan contra solutos de entrenamiento, umbral 0,407).
-- Entrada limitada a moleculas neutras de capa cerrada (universo de solutos de entrenamiento: 2 a 21 atomos pesados).
-- No soporta tool calling, agentes ni capacidades multilingues de texto natural.
+- Prediccion de energia libre de solvatacion (ΔGsolv) en kcal/mol a 298,15 K.
+- Prediccion de entalpia de solvatacion (ΔHsolv) en kcal/mol a 298,15 K.
+- Prediccion directa desde SMILES de soluto y SMILES de disolvente, sin pasar por calculos cuanticos.
+- Intervalos de incertidumbre calibrados a 1σ a partir de la dispersion del ensemble de 3 semillas.
+- Evaluacion de dominio de aplicabilidad mediante similitud de Tanimoto de Morgan frente a los solutos de entrenamiento (umbral aproximado de 0,407).
+- Generalizacion a distinta combinacion de soluto y disolvente, incluidos disolventes fuera del conjunto de entrenamiento (split leave-solvent-out).
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no aplica; etiqueta de idioma en.
+- Modo de pensamiento o vision/audio: no disponible.
 
 ## Casos de uso
 
-- Cribado virtual de disolventes en quimica medicinal: el modelo permite evaluar rapidamente ΔGsolv de un soluto candidato frente a cientos de disolventes usando solo SMILES, reduciendo la necesidad de calculos COSMO-RS completos en primeras fases de exploracion.
-- Priorizacion de condiciones de reaccion: como apoyo para seleccionar disolventes en los que un intermediario sea mas o menos soluble, empleando ΔGsolv calculado en kcal/mol como proxy de afinidad del disolvente.
-- Estimacion de entalpias para analisis termodinamico preliminar: el modelo proporciona ΔHsolv junto con ΔGsolv, util para examinar tendencias de entalpia dentro de una serie quimica.
-- Filtrado previo en pipelines de descubrimiento: integrable como etapa ligera de filtro en estado de solucion para descartar combinaciones soluto-disolvente con valores extremos antes de llevar a cabo simulaciones mas costosas.
-- Identificacion de regiones fuera del dominio: gracias al estado de aplicabilidad, el modelo sirve para marcar solutos o disolventes no representados en el entrenamiento (por ejemplo, mas de 21 atomos pesados o especies cargadas), evitando extrapolaciones silenciosas.
-- Generacion de conjuntos de datos sinteticos con incertidumbre: los valores de ΔGsolv, ΔHsolv y σ calibrada pueden usarse para construir datasets etiquetados con confianza para entrenar o validar modelos posteriores.
-- Consulta de solvatacion en scripts de Python: con las dependencias numpy, rdkit y lightgbm, el modelo se ejecuta en CPU local para obtener predicciones sin infraestructura GPU.
+- Cribado virtual de disolventes: para una biblioteca de miles de solutos, predecir ΔGsolv y ΔHsolv en cientos de disolventes en segundos y filtrar los pares con mayor afinidad, en lugar de lanzar miles de calculos COSMO-RS.
+- Priorizacion de experimentos de solubilidad: predecir la energia libre de solvatacion de candidatos a farmacos en agua, etanol y otros disolventes habituales para ordenar que compuestos merecen sintetizarse y medirse en laboratorio.
+- Diseno de procesos quimicos: estimar la entalpia de solvatacion de intermedios de reaccion en disolventes de proceso (tolueno, acetona, DMSO) para hacer balances energeticos preliminares y escoger disolventes con menor consumo.
+- Formulacion de productos: evaluar rapidamente la compatibilidad soluto-disolvente de aditivos y excipientes en formulaciones liquidas, usando el indicador de dominio para descartar compuestos fuera del dominio de entrenamiento.
+- Analisis de datos de reactividad y cinetica: generar descriptores de solvatacion (ΔG, ΔH, incertidumbre) para alimentar modelos aguas abajo de prediccion de constantes de velocidad o selectividad en disolucion.
+- Construccion de conjuntos de datos curados: usar el ensemble con su incertidumbre y su bandera de dominio como filtro de calidad al generar etiquetas sinteticas de solvatacion para entrenar otros modelos.
+- Exploracion de tendencias por familia quimica: calcular perfiles ΔGsolv–ΔHsolv de series homologas de solutos (por ejemplo alcanoles o amidas) y detectar discontinuidades o familias con comportamiento anomalo antes de un estudio experimental.
 
 ## Benchmarks y rendimiento
 
-Resultados v1.0 con el emparejamiento de disolventes original (ver advertencia en limitaciones; en revalidacion):
+La model card publica MAE (kcal/mol) en test por split, con una sola semilla (semilla 42) para DualFP y LightGBM:
 
-| Division | MAE ΔG (kcal/mol) | MAE ΔH (kcal/mol) | R² ΔG | R² ΔH |
+| Split | DualFP ΔG | DualFP ΔH | LightGBM ΔG | LightGBM ΔH |
 |---|---|---|---|---|
-| Interpolacion | 0,558 | 0,895 | 0,907 | 0,903 |
-| Scaffold | 0,649 | 1,032 | 0,862 | 0,864 |
-| Leave-solvent-out | 0,687 | 1,018 | 0,852 | 0,867 |
-| Double-cold | 0,772 | 1,133 | 0,792 | 0,821 |
+| Interpolation | 0,544 | 0,875 | 0,636 | 1,015 |
+| Scaffold | 0,630 | 1,011 | 0,685 | 1,092 |
+| Leave-solvent-out | 0,591 | 0,935 | 0,665 | 1,056 |
+| Double-cold | 0,682 | 1,043 | 0,729 | 1,138 |
 
-La reproduccion limpia con NumPy y RDKit mostro una diferencia maxima de prediccion de ≈ 2×10⁻⁶ frente a las predicciones registradas. Las metricas completas estan en `metrics.json` del repositorio.
+El ensemble servido de 3 semillas mezclado con LightGBM alcanza en el split de interpolacion un MAE de 0,519 kcal/mol en ΔG y 0,834 kcal/mol en ΔH, con intervalos calibrados al 90 % que cubren entre el 87 % y el 88 % de los puntos de test. Para referencia, la v1.0 (con disolventes permutados) obtuvo 0,558/0,895 en interpolacion, 0,649/1,032 en scaffold, 0,687/1,018 en leave-solvent-out y 0,772/1,133 en double-cold; segun la model card, esas cifras se midieron contra el etiquetado permutado y no son directamente comparables.
+
+No se han publicado resultados de benchmarks frente a modelos externos (por ejemplo, baselines COSMO-RS o modelos de quimica grafica) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: minima; los pesos completos (3 semillas mas LightGBM) ocupan unos pocos megabytes (≈ 2,88 M de parametros en el ensamblado).
-- GPU recomendadas: no son necesarias; el modelo se ejecuta en CPU con numpy, rdkit y lightgbm, y tambien ofrece pesos PyTorch `.pt` para inferencia en GPU si se desea.
-- Cabe sobradamente en cualquier GPU consumer; de hecho, funciona en portatiles sin GPU dedicada.
-- Opciones de despliegue: script local `inference.py` del repositorio; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI (no procede para este tipo de modelo).
-- Latencia y throughput: no se proporcionan valores; por el tamano (960.066 parametros por semilla) cabe esperar inferencia muy rapida, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible en la model card; con 2,88 millones de parametros y entradas de 1045 bits, la inferencia cabe holgadamente en memoria RAM y CPU (decenas o cientos de MB contando RDKit y LightGBM).
+- GPU recomendadas: no se requieren; el modelo puede ejecutarse en CPU. No se publican recomendaciones de GPU.
+- GPU de consumo: si, cabe en cualquier GPU de consumo o incluso sin GPU; los pesos en NumPy y LightGBM admiten ejecucion en CPU.
+- Opciones de despliegue: inferencia directa con `inference.py` del repositorio (dependencias: numpy, RDKit, lightgbm); los pesos PyTorch `.pt` permiten ejecucion con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a esta arquitectura).
+- Latencia y throughput: no disponible; no se publican medidas.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible modelos comparables directos de prediccion de ΔGsolv/ΔHsolv a partir de SMILES con esta arquitectura de doble fingerprint y este tamano. Alternativas conocidas del area (modelos basados en COSMO-RS, QSPR o redes grafo) no aparecen referenciadas en la ficha proporcionada, por lo que no puede establecerse una comparativa cuantitativa fiable.
+No se han publicado comparativas en la informacion disponible frente a otros predictores de energias de solvatacion. Se resume a continuacion el propio modelo y los datos de referencia citados en la model card:
+
+| Modelo | Parametros | Contexto / entrada | Rendimiento (ΔG, kcal/mol) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SolvQ-DualFP v1.2 (ensemble DualFP + LightGBM) | 2.880.198 | SMILES de soluto y disolvente | MAE 0,519 (interpolation, ensemble servido) | Apache 2.0 (artefactos) | Hugging Face |
+| SolvQ-DualFP v1.0 (artefactos archivados) | No disponible | SMILES de soluto y disolvente | MAE 0,558 (interpolation, semilla 42) | Apache 2.0 | `archive_v1.0/` en el mismo repo |
+| QuantumPioneer / COSMO-RS (generador de etiquetas) | No disponible | Estructura molecular | No disponible | CC BY 4.0 (datos) | Zenodo 20060606 |
+
+No se dispone de otros modelos comparables identificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Problema conocido en v1.0: el emparejamiento de SMILES de disolventes con los 295 archivos de datos se realizo por matching hungaro de coeficientes LSER, y una auditoria interna hallo que las etiquetas `solvent_smiles` del registro Zenodo son inconsistentes con la identidad real de los disolventes en varios casos (por ejemplo, el archivo `h2o` se comporta como agua, pero su etiqueta emparejada no es agua; y la etiqueta "O" esta emparejada con el archivo `so2`). Las predicciones especificas por disolvente pueden, por tanto, corresponder a una identidad permutada. Hay un reentrenamiento correctivo en curso y la version se actualizara en el mismo repositorio.
-- Las metricas de interpolacion se midieron bajo el emparejamiento v1.0 y estan pendientes de revalidacion.
-- Solo moleculas neutras de capa cerrada y con 2 a 21 atomos pesados en el universo de entrenamiento; especies cargadas, solutos mayores y disolventes no vistos se marcan como fuera del dominio conocido.
-- No se modela la dependencia con la temperatura: solo 298,15 K.
-- Las etiquetas de entrenamiento son valores COSMO-RS computados, no experimentales; la concordancia con datos reales esta acotada por la precision del metodo cuantico subyacente.
-- La licencia "other" con copyright del autor exige revisar los terminos concretos antes de uso comercial; los datos de entrenamiento son CC BY 4.0 con atribucion obligatoria.
-- El modelo no incluye informacion textual en castellano; la documentacion disponible esta en ingles.
+- **Datos calculados, no experimentales:** las etiquetas de entrenamiento son valores COSMO-RS a 298,15 K, no medidas de laboratorio; el acuerdo con experimentos esta acotado por la precision de COSMO-RS.
+- **Solo moleculas neutras de capa cerrada:** el universo de solutos de entrenamiento abarca de 2 a 21 atomos pesados; especies cargadas, solutos mas grandes y disolventes no vistos se marcan como fuera del dominio conocido.
+- **Sin dependencia de temperatura:** solo valido a 298,15 K.
+- **Ambiguedad residual de identidad:** `2-butylbenzene` se asigno al isomero sec-butil (documentado en el articulo adjunto); los otros 294 disolventes se resolvieron contra registros de PubChem.
+- **Error historico corregido:** la v1.0 tenia las identidades de disolvente permutadas; las predicciones especificas por disolvente de la v1.0 son incorrectas. Debe usarse la v1.2.
+- **Riesgo de extrapolacion:** fuera del dominio de aplicabilidad (Tanimoto de Morgan por debajo de ~0,407) las predicciones no son fiables; se recomienda comprobar la bandera de dominio antes de usar la salida en produccion.
+- **Incertidumbre calibrada sobre test:** los intervalos al 90 % cubren entre el 87 % y el 88 % de los puntos de test, ligeramente por debajo del nivel nominal.
+- **Licencias de datos:** los datos de entrenamiento QuantumPioneer estan bajo CC BY 4.0 y la atribucion a Wu et al., JACS 2026, es obligatoria; las identidades de disolvente proceden de PubChem (NIH).
+- **Uso comercial:** el software y los artefactos tienen licencia Apache 2.0, por lo que se permite uso comercial, pero la redistribucion debe conservar la atribucion CC BY 4.0 de los datos y las licencias de RDKit (BSD-3-Clause), LightGBM (MIT), scikit-learn (BSD-3-Clause) y PyTorch (BSD-3-Clause).
+- **Trazabilidad escasa:** el repositorio tiene 0 descargas y 0 likes, y el articulo acompanante esta en LaTeX dentro del propio repo; no se refiere a una revisión por pares externa en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sauLineon/SolvQ-DualFP
-- Dataset QuantumPioneer (Zenodo 20060606): https://zenodo.org/record/20060606
-- Descriptores Abraham/LSER (Zenodo 21271180): https://zenodo.org/record/21271180
-- Paper: J. Am. Chem. Soc. 2026, 148(34), 37018–37033, doi:10.1021/jacs.6c10371 — https://doi.org/10.1021/jacs.6c10371
+- Dataset QuantumPioneer (Zenodo, record 20060606): https://zenodo.org/records/20060606
+- Descriptores Abraham/LSER (Zenodo, record 21271180): https://zenodo.org/records/21271180
+- Articulo de referencia: Wu et al., *J. Am. Chem. Soc.* 2026, 148(34), 37018-37033, doi:10.1021/jacs.6c10371
+- Codigo de inferencia y pesos: `inference.py`, `solvq_final_seed{10,11,12}.npz`, `solvq_final_seed{10,11,12}.pt`, `lgbm_final_all_{G,H}.txt`, `solvents_mapping.csv`, `serving_config.json`, `metrics.json` y articulo acompanante en `paper/`, todos dentro del repositorio de Hugging Face.

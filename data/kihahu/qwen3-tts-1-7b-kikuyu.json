@@ -59,12 +59,6 @@
     {
       "task": "Kikuyu Text-to-Speech",
       "dataset": "Kikuyu 12-Prompt Evaluation Suite (ex-p10 / All)",
-      "metric": "Single-Listener Blind Native Check (n=1, 12 prompts, 1-5)",
-      "value": 4.92
-    },
-    {
-      "task": "Kikuyu Text-to-Speech",
-      "dataset": "Kikuyu 12-Prompt Evaluation Suite (ex-p10 / All)",
       "metric": "Round-Trip ASR WER (MMS-1B, ex-p10)",
       "value": 28.38
     },

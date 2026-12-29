@@ -1,77 +1,85 @@
 # GanatullahKhaled/egypt-rag-arabic-llm-lora
 
 ## Resumen
-`egypt-rag-arabic-llm-lora` es un adaptador LoRA de PEFT publicado por GanatullahKhaled para el generador en arabe del proyecto Egypt RAG Chatbot, un sistema de preguntas y respuestas con recuperacion aumentada (RAG) centrado en patrimonio y artesania del antiguo Egipto. No es un modelo completo, sino un delta de pesos de aproximadamente 70 MB (~0,1 GB de repositorio) que debe cargarse sobre su modelo base.
+`GanatullahKhaled/egypt-rag-arabic-llm-lora` es un adaptador LoRA en arabe para generacion de respuestas fundamentadas en contexto recuperado (RAG) sobre patrimonio y artesania del antiguo Egipto. Lo desarrolla GanatullahKhaled como generador del proyecto Egypt RAG Chatbot y se construye sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct` mediante QLoRA.
 
-El adaptador esta desarrollado en colaboracion con la Facultad de Arqueologia de la Universidad de El Cairo y esta disenado para respuestas en arabe fundamentadas en contexto recuperado, es decir, con el objetivo de reducir alucinaciones en consultas sobre tematica historica. Su publicacion es reciente (creado el 26 de diciembre de 2026) y no registra descargas ni valoraciones en el momento de la consulta.
+El repositorio distribuye unicamente el adaptador (~70 MB), no los pesos completos, por lo que requiere cargar el modelo base y aplicar el adaptador con PEFT. Esta pensado para responder preguntas en arabe usando fragmentos recuperados, lo que resulta relevante porque permite especializar con un coste de entrenamiento bajo un modelo de 1.500 millones de parametros para un dominio muy concreto.
 
-El modelo base, la arquitectura exacta, el tamano de parametros, la longitud de contexto y el regimen de entrenamiento no se detallan en la model card ni en los metadatos de Hugging Face. Para conocer esos datos seria necesario consultar la ficha del modelo base o la version fusionada `GanatullahKhaled/egypt-rag-arabic-llm`.
+La informacion disponible es escasa y no incluye resultados de benchmarks, demos ni metricas de evaluacion. El ajuste se realizo con 1.053 pares pregunta-respuesta en arabe, lo que conviene tener en cuenta para valorar su cobertura y su capacidad de generalizacion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un LLM base no especificado |
-| Parametros totales | No disponible (adaptador de ~70 MB; parametros del modelo base no disponibles) |
-| Parametros activos | No aplica (no se indica que el modelo base sea MoE) |
+| Arquitectura | Transformer de solo decodificacion (modelo base Qwen2.5-1.5B-Instruct) con adaptador PEFT/LoRA |
+| Parametros totales | 1.500 millones en el modelo base; adaptador LoRA no detallado en parametros, repositorio de 0,1 GB |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Arabe (codigo `ar`) |
-| Licencia | other (sujeta a los terminos del modelo base) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | Entrenamiento con QLoRA 4-bit NF4, doble cuantizacion y calculo bf16; cuantizaciones de inferencia no disponibles |
+| Idiomas soportados | Arabe (`ar`) |
+| Licencia | `other`; el adaptador queda sujeto a los terminos del modelo base Qwen2.5-1.5B-Instruct (Apache 2.0) |
+| Formato de pesos | Adaptador LoRA en safetensors (libreria `peft`) |
+| Configuracion LoRA | `r=16`, `lora_alpha=32`, `lora_dropout=0.05`; modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
+| Pipeline | No disponible |
+| Descargas | 170 |
+| Likes | 0 |
+| Creado / actualizado | 2026-12-26 / 2026-12-27 |
+| Modelo relacionado | `GanatullahKhaled/egypt-rag-arabic-llm` (version fusionada) |
 
 ## Arquitectura y entrenamiento
-El artefacto distribuido es exclusivamente un adaptador LoRA, gestionado mediante la libreria PEFT, con pesos en formato safetensors y un tamano de repositorio de 0,1 GB. El adaptador se aplica al generador en arabe de un pipeline RAG: el modelo recibe un contexto recuperado (por ejemplo, fragmentos documentales sobre patrimonio egipcio) junto con la pregunta del usuario, y genera la respuesta final en arabe anclada en esa evidencia.
+El adaptador se aplica sobre Qwen2.5-1.5B-Instruct, un transformer de solo decodificacion de 1.500 millones de parametros. El ajuste fino se realizo con QLoRA: cuantizacion de 4 bits con NF4, doble cuantizacion y calculo en bf16. La configuracion LoRA emplea rango 16, alpha 32 y dropout 0,05 sobre los modulos de atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) y las capas MLP (`gate_proj`, `up_proj`, `down_proj`).
 
-No se han publicado en la informacion disponible el modelo base concreto, el rango y alphas del LoRA, el numero de tokens de entrenamiento, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.). Estos datos deberian figurar en la ficha del modelo base o en la del modelo fusionado.
+El conjunto de entrenamiento consta de 1.053 pares de pregunta y respuesta en arabe, repartidos en ocho categorias de patrimonio (949 ejemplos de entrenamiento y 104 de validacion). Se entrenaron 3 epocas con tamano de lote efectivo de 16, tasa de aprendizaje de 2e-4 con planificacion coseno, en una NVIDIA T4. Las perdidas finales fueron 1,664 en entrenamiento y 1,647 en validacion. No se documenta RLHF ni DPO.
 
 ## Capacidades
-- Generacion de texto en arabe orientada a respuestas fundamentadas en contexto recuperado (RAG).
-- Respuesta sobre tematica de patrimonio y artesania del antiguo Egipto, ambito declarado en la model card.
-- Integracion en un pipeline de recuperacion + generacion: el adaptador asume que se le entrega contexto relevante junto a la consulta.
-- Soporte multilingue limitado al arabe (`language: ar` en los metadatos).
-- Soporte de tool calling, function calling, agentes, vision, audio o modo de razonamiento extendido: no disponible en la informacion consultada.
-- Etiquetas think: no se mencionan en la model card.
+- Generacion de texto en arabe orientada a preguntas y respuestas fundamentadas en contexto recuperado (RAG) sobre patrimonio y artesania del antiguo Egipto.
+- Uso como generador dentro de una arquitectura RAG, integrando fragmentos recuperados en la respuesta.
+- El modelo base Qwen2.5-1.5B-Instruct proporciona generacion general en arabe y capacidad de instrucciones, aunque el adaptador no documenta capacidades adicionales.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte especifico de agentes ni de razonamiento multi-paso.
+- No se documentan capacidades de vision, audio ni modo de pensamiento.
+- Soporte multilingue limitado segun la model card al arabe.
 
 ## Casos de uso
-- Museo o centro cultural con consultas en arabe: un chatbot RAG sobre fichas de piezas, inscripciones y tecnicas artesanales permite responder visitantes en arabe con citas al contexto recuperado, usando el adaptador sobre el modelo base en un servidor modesto.
-- Guia educativa para estudiantes de arqueologia: combinado con una base vectorial de apuntes y catalogos, el modelo responde preguntas tecnicas en arabe manteniendo la respuesta anclada en las fuentes proporcionadas.
-- Atencion al visitante en sitios historicos: integrado en una aplicacion movil o quiosco con recuperacion sobre guias oficiales, el adaptador aporta un generador en arabe especifico del dominio sin necesidad de desplegar un modelo enorme si el base es pequeno y el adaptador se carga dinamicamente.
-- Documentacion interna para guias locales: un sistema RAG que permite consultar protocolos, descripciones de monumentos y notas de conservacion en arabe, con el modelo generando resumenes a partir de los documentos seleccionados.
-- Experimentacion academica con PEFT: al ser un adaptador de ~70 MB, sirve como caso de estudio reproducible para investigar adaptacion de dominio en arabe con RAG y medicion de fidelidad al contexto.
-- Generacion de material divulgativo con verificación humana: borradores de textos breves en arabe sobre artesania egipcia antigua extraidos de fichas catalograficas, siempre con revision posterior, aprovechando que el entrenamiento esta orientado a respuestas basadas en contexto.
-- Demo ligera y reutilizable en memoria: al cargarse por encima del modelo base comun, varios adaptadores de dominio distintos pueden convivir en el mismo servidor y activarse bajo demanda.
+- Asistente de consultas sobre patrimonio del antiguo Egipto: el modelo recibe fragmentos recuperados de una base documental y redacta respuestas en arabe; es adecuado porque el adaptador se entreno explicitamente para Q&A fundamentado en este dominio.
+- Integracion en un pipeline RAG de turismo cultural: el adaptador se aplica sobre Qwen2.5-1.5B-Instruct y responde preguntas de visitantes a partir de fichas de monumentos y objetos; su tamano reducido permite desplegarlo con requisitos modestos.
+- Clasificacion y explicacion de artesania historica: dado un conjunto de descripciones recuperadas, el modelo sintetiza la respuesta con referencias al contexto, lo que resulta util en bases de datos de oficios y tecnica.
+- Base para un bot de atencion en museos: se puede desplegar con el modelo base y el adaptador para responder en arabe a consultas frecuentes, siempre con contexto limitado a la documentacion disponible.
+- Prototipo de investigacion sobre adaptacion eficiente: el repositorio sirve como ejemplo reproducible de QLoRA (r=16, alpha=32) sobre un modelo de 1,5B con un dataset pequeno de 1.053 pares.
+- Generacion de respuestas en aplicaciones educativas: para preguntas literales sobre historia egipcia, el modelo puede reescribir fragmentos documentales en respuestas concisas en arabe.
+- Evaluacion de RAG en arabe: su uso como generador permite medir la fidelidad a la evidencia en conjuntos de validacion de 104 ejemplos.
 
 ## Benchmarks y rendimiento
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- El adaptador ocupa aproximadamente 0,1 GB, pero la VRAM real depende del modelo base, que no se especifica; no es posible estimarla de forma fiable con los datos disponibles.
-- En inferencia, la memoria necesaria sera la del modelo base en la cuantizacion elegida mas el pequeno delta del adaptador (~70 MB). Si el base permite cuantizacion (por ejemplo, 4 u 8 bits), el adaptador LoRA puede aplicarse sobre la version cuantizada con PEFT, aunque no se documenta en la model card si esa combinacion ha sido probada.
-- GPU recomendadas: no disponible; dependera del modelo base. Las opciones tipicas serian consumer GPU (RTX 3060/4070/4090) si el base es de 7-8B en 4 bits, o A100/H100 si el base es grande o se trabaja en fp16.
-- Opciones de despliegue: PEFT y Transformers (carga de adaptadores LoRA), y previsiblemente vLLM o TGI si el modelo base es compatible con varios adaptadores simultaneos (no verificado en la documentacion).
+- El adaptador LoRA se distribuye como repositorio de 0,1 GB; el modelo base Qwen2.5-1.5B-Instruct debe estar disponible para cargar el adaptador.
+- VRAM estimada para inferencia del modelo base: aproximadamente 3 a 4 GB en precision completa (bf16/fp16) y entre 1 y 2 GB con cuantizacion de 4 bits; el adaptador anade sobrecarga minima.
+- GPU recomendadas: NVIDIA T4 (usada para el entrenamiento), ademas de A100, H100, L4 o RTX 4090 para escenarios de mayor concurrencia.
+- Cabe en GPUs de consumo como RTX 3060/4060 de 8 GB o superiores, incluso sin cuantizacion, y en GPUs con 6 GB si se cuantiza a 4 bits.
+- Opciones de despliegue: PEFT con Transformers, vLLM, TGI, llama.cpp u Ollama (conversion previa a GGUF), y la version fusionada `GanatullahKhaled/egypt-rag-arabic-llm` si se prefiere un modelo listo para cargar.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| egypt-rag-arabic-llm-lora | Adaptador LoRA (PEFT) | No disponible (adaptador ~70 MB) | No disponible | other (sujeta al base) | Hugging Face, 0 descargas |
-| egypt-rag-arabic-llm (version fusionada del mismo proyecto) | Modelo completo | No disponible | No disponible | No disponible | Hugging Face |
-| Modelos arabes RAG de proposito general | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `GanatullahKhaled/egypt-rag-arabic-llm-lora` | 1,5B (base) + adaptador LoRA | No disponible | Sin benchmarks publicados; perdidas de validacion 1,647 | `other`, sujeta a Apache 2.0 del modelo base | Hugging Face (170 descargas) |
+| `Qwen/Qwen2.5-1.5B-Instruct` | 1,5B | No disponible en la informacion proporcionada | Modelo generalista de referencia | Apache 2.0 | Hugging Face |
+| `GanatullahKhaled/egypt-rag-arabic-llm` | 1,5B (fusionado) | No disponible | No disponible | Sujeta a Apache 2.0 del modelo base | Hugging Face |
 
-No se encontraron alternativas comparables documentadas en la informacion proporcionada. La comparativa natural es frente a la version fusionada del mismo proyecto, que elimina la dependencia de cargar el adaptador por separado. Para un analisis frente a otros modelos arabes del mercado seria necesario disponer de las especificaciones del modelo base.
+No se dispone de datos suficientes para comparar con otros modelos arabes especializados en patrimonio egipcio.
 
 ## Limitaciones y advertencias
-- Depende completamente de un modelo base no documentado en la model card: rendimiento, contexto y memoria no pueden evaluarse sin conocerlo.
-- Licencia `other` heredada del base: antes de un uso comercial es imprescindible revisar los terminos del modelo base, que pueden incluir restricciones.
-- Ambito muy acotado: esta entrenado para preguntas y respuestas con contexto recuperado sobre patrimonio egipcio; fuera de dominio el comportamiento es incierto.
-- Solo documenta arabe como idioma; no hay garantias de calidad en otras lenguas.
-- No hay metricas publicadas de fidelidad al contexto, exactitud o resistencia a alucinaciones; la finalidad RAG del adaptador no esta respaldada por evaluaciones en la ficha.
-- Sin descargas ni comunidad verificable en el momento de la consulta; el proyecto y el adaptador han sido creados el mismo dia de la actualizacion, por lo que la madurez y el mantenimiento son desconocidos.
-- Uso en produccion: el modelo fusionado es la opcion mas sencilla para servir; el adaptador es mas util si se quieren multiples adaptadores sobre el mismo base.
+- Dataset de entrenamiento muy pequeno (1.053 pares), por lo que la cobertura tematica y la generalizacion a nuevas preguntas son limitadas.
+- Es un adaptador LoRA: no funciona por si solo, requiere aplicar PEFT sobre Qwen2.5-1.5B-Instruct.
+- No hay benchmarks ni evaluacion publicada de fidelidad, exactitud o tasa de alucinacion.
+- El idioma documentado es unicamente el arabe (`ar`); el rendimiento en otros idiomas o en variantes dialectales no esta verificado.
+- No se documenta la longitud de contexto efectiva; las respuestas dependen de los fragmentos recuperados por el sistema RAG.
+- La licencia figura como `other` y remite a los terminos del modelo base Apache 2.0; deben revisarse antes de un uso comercial.
+- No se documenta soporte de tool calling, agentes ni funciones avanzadas de razonamiento.
+- Para produccion conviene validar el comportamiento con preguntas fuera de dominio y considerar como alternativa el modelo base sin adaptar o la version fusionada.
 
 ## Enlaces
 - Hugging Face del adaptador: https://huggingface.co/GanatullahKhaled/egypt-rag-arabic-llm-lora
 - Version fusionada: https://huggingface.co/GanatullahKhaled/egypt-rag-arabic-llm
-- Repositorio del proyecto: https://github.com/ganatullahkhaled/egypt-rag-chatbot
+- Repositorio del proyecto Egypt RAG Chatbot: https://github.com/ganatullahkhaled/egypt-rag-chatbot
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

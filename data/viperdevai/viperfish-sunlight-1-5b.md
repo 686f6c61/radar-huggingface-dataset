@@ -1,97 +1,94 @@
 # viperdevAI/Viperfish-Sunlight-1.5B
 
 ## Resumen
+Viperfish Sunlight 1.5B es un ajuste fino (fine-tune) de Qwen2.5-Coder-1.5B-Instruct orientado a generacion de codigo Swift y SwiftUI, desarrollado por viperdevAI. El modelo se presenta como la variante mas pequena de la familia Viperfish (junto a Twilight, Midnight y Hadal) y esta pensado para ejecutarse en Macs con Apple Silicon de 8 GB de memoria unificada.
 
-Viperfish Sunlight 1.5B es un ajuste fino (fine-tune) de Qwen2.5-Coder-1.5B-Instruct desarrollado por viperdevAI, orientado específicamente a la generación de código Swift y SwiftUI. Forma parte de la familia Viperfish de modelos de pesos abiertos, compuesta por Sunlight 1.5B, Twilight 3B, Midnight 7B y Hadal 14B, y se presenta como la variante mas pequena de la serie, disenada para ejecutarse en un Mac de 8 GB de RAM.
+El ajuste se realizo mediante LoRA sobre el modelo base de Qwen, con 6.164 pasos de entrenamiento y datos extraidos de The Stack v1 (deduplicado). En la practica, el modelo mejora la tasa de compilacion de respuestas SwiftUI respecto al base (31 frente a 16 sobre 60 prompts) a costa de un retroceso notable en Python: HumanEval baja de 67,7 % a 56,1 %.
 
-El modelo se distribuye en el repositorio como una build cuantizada a 4 bits en formato MLX (aproximadamente 840 MB), con el adaptador LoRA fusionado sobre el modelo base cuantizado. Su proposito es mejorar la generacion de vistas y logica SwiftUI respecto al modelo base original, sacrificando rendimiento en otras areas (especialmente Python) a cambio de mayor tasa de compilacion en Swift.
-
-Es relevante ahora porque demuestra un caso de uso muy concreto de fine-tuning ligero con LoRA sobre modelos pequenos de codigo, y porque ofrece una alternativa ejecutable en Apple Silicon para desarrolladores que trabajan con Swift y SwiftUI y quieren un asistente local sin depender de la nube.
+Esta ficha describe concretamente la build MLX en cuantizacion 4-bit (unos 840 MB), distribuida bajo licencia Apache-2.0 y con libreria mlx. Existe tambien una version GGUF publicada por el mismo autor para entornos sin Apple Silicon o para usar con Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen2, base Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.5B (nominal, segun nombre del modelo y base) |
+| Arquitectura | Transformer causal decoder-only (Qwen2, base Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1,5B (modelo base de referencia, no verificado en el recuento del repo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit (build MLX); existe version GGUF separada |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base; no confirmada) |
+| Tipos de cuantizacion | 4-bit (build MLX); existe build GGUF para mlx-lm alternativo |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX safetensors (4-bit, ~840 MB); GGUF en repo separado |
+| Formato de pesos | MLX (safetensors); build GGUF en repo separado |
+| Metodo de ajuste | LoRA (rango 8, escala 20, 16 capas), fusionado en el base 4-bit |
+| Tamano del repo | 0,9 GB |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1,5 mil millones de parametros con tokenizador Qwen2. Sobre esa base se aplico un ajuste LoRA de rango 8, escala 20 y cobertura de 16 capas, entrenado durante 6.164 pasos con batch size 1, longitud de secuencia 1024 y tasa de aprendizaje 5e-5 con decaimiento coseno. Posteriormente, el adaptador se fusiono en el modelo base cuantizado a 4-bit para producir la build MLX.
 
-El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer de 1.5B parametros entrenado para generacion de codigo y conversacion. Sobre el modelo base se aplico un ajuste fino con LoRA de rango 8, escala 20, aplicado a 16 capas, durante 6.164 pasos con batch size 1, longitud de secuencia 1024 y learning rate 5e-5 con decaimiento coseno. El adaptador resultante se fusiono en la base cuantizada a 4 bits para producir la build MLX distribuida.
-
-Los datos de entrenamiento consistieron en 6.164 ficheros de codigo fuente Swift y SwiftUI extraidos de The Stack v1 (deduplicado). El autor no redistribuye el dataset original; se aplican las licencias upstream. Este dataset se empleo como texto plano de codigo, no formateado como conversacion, lo que explica algunos comportamiento como el cierre incompleto de bloques de codigo en respuestas largas.
+Los datos de entrenamiento son 6.164 archivos de codigo Swift y SwiftUI extraidos de The Stack v1 (deduplicado). El dataset no se redistribuye y las licencias originales de los archivos siguen vigentes. El entrenamiento se realizo sobre codigo fuente en bruto, no sobre conversaciones con formato chat, lo que explica algunas peculiaridades de formato en las respuestas. No se ha indicado si se aplico RLHF, DPO o cualquier otra fase de alineamiento adicional.
 
 ## Capacidades
-
-- Generacion de texto y codigo en Swift y SwiftUI como foco principal.
-- Generacion de codigo en otros lenguajes (en menor medida; el rendimiento en Python empeora respecto al base).
-- Razonamiento y generacion conversacional basada en la plantilla de chat del modelo base.
-- Soporte de plantilla de chat con `apply_chat_template` segun la documentacion del salvoconducto.
-- Capacidad multilingua limitada al ingles como idioma declarado.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Generacion de codigo Swift y, especialmente, vistas SwiftUI.
+- Generacion de codigo en otros lenguajes heredada del base, aunque degradada respecto a Qwen2.5-Coder-1.5B-Instruct.
+- Uso conversacional (chat) gracias a la plantilla heredada del instruct base.
+- Ejecucion en Apple Silicon con mlx-lm (comando `mlx_lm.chat` y API Python).
+- Compatibilidad con cuantizacion 4-bit para consumo reducido de memoria.
+- Soporte de tool calling / function calling: no disponible en la informacion (no se documenta explicitamente).
+- Modo thinking o razonamiento explicito: no disponible.
+- Capacidades multimodales (vision, audio): no soportadas.
+- Idiomas distintos del ingles: no disponibles (solo se declara en).
 
 ## Casos de uso
-
-- Generacion de vistas SwiftUI: el modelo puede producir structs de View con bucles, estados y bindings a partir de una descripcion; el fine-tune mejora la tasa de compilacion con `swiftc` frente al base. Adecuado porque fue entrenado con ficheros SwiftUI reales.
-- Asistente local de desarrollo en Mac con 8 GB de RAM: al ser una build MLX de ~840 MB, puede cargarse en reposo en un Mac Apple Silicon y usarse con `mlx_lm.chat` para iterar rapidamente sobre snippets de UI. Adecuado porque no requiere GPU dedicada ni nube.
-- Prototipado de componentes UI en entornos sin conexion: al ejecutarse localmente con mlx-lm, permite generar codigo SwiftUI en entornos con restricciones de red o privacidad de datos. Adecuado para equipos con requisitos de confidencialidad.
-- Integracion en una app Swift con la libreria mlx via Python: el modelo puede invocarse desde scripts de automatizacion o pipelines de generacion de codigo para construir plantillas de vistas repetitivas. Adecuado por la compatibilidad con `mlx_lm.generate`.
-- Generacion de ejemplos de prueba para refactorizaciones SwiftUI: el modelo puede sugerir variantes de vistas para cubrir casos de estado, animaciones y listas. Adecuado por estar ajustado con patrones SwiftUI actuales (con las salvedades de idiomaticidad).
-- Uso como base para experimentos de fine-tuning adicional: al ser Apache-2.0 y con LoRA fusionado, sirve como punto de partida para otros ajustes sobre codigo Swift o para investigar el impacto de LoRA de rango bajo en modelos de 1.5B.
-- Documentacion tecnica en Swift: generar comentarios y cadenas de documentacion a partir de un fragmento de codigo, aunque el autor advierte que puede generalizar peor fuera de Swift.
+- Asistente de escritura de vistas SwiftUI en Xcode: el fine-tune produce respuestas que compilan mas a menudo que el base en prompts SwiftUI (31/60 frente a 16/60), lo que resulta util como autocompletado o generacion de boilerplate de interfaz.
+- Prototipado rapido en entornos macOS con 8 GB: la build MLX 4-bit ocupa unos 840 MB y se ejecuta via mlx-lm sin GPU discreta, adecuada para demos y desarrollo sobre un portatil Apple Silicon.
+- Integracion en herramientas CLI o apps nativas Swift: la libreria mlx y la naturaleza de solo texto en ingles facilitan la incorporacion a utilidades de generacion de codigo para ecosistema Apple.
+- Generacion offline de fragmentos de codigo para documentacion tecnica o ejemplos de SwiftUI en guias internas, donde se valida la compilacion antes de publicar.
+- Evaluacion comparativa de fine-tunes de codigo en dominios especificos: sirve como referencia metodologica para analizar el trade-off entre especializacion (Swift) y capacidad general (Python HumanEval).
+- Chatbot tecnico de codigo Swift en ingles para consultas puntuales, aceptando que las respuestas deben compilarse y revisarse por posibles APIs inventadas.
 
 ## Benchmarks y rendimiento
 
-| Modelo | SwiftUI (60 prompts, compilan con swiftc) | Plain Swift (33 prompts) | HumanEval (164, Python) |
+| Modelo | SwiftUI (60 prompts) | Swift plano (33 prompts) | HumanEval (164) |
 |---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct (4-bit) | 16 | 13 | 67.7% (111) |
-| Viperfish Sunlight 1.5B | 31 | 14 | 56.1% (92) |
+| Qwen2.5-Coder-1.5B-Instruct (4-bit) | 16 | 13 | 67,7 % (111) |
+| Viperfish Sunlight 1.5B | 31 | 14 | 56,1 % (92) |
 
-Los datos los publica el autor y proceden de sus propios conjuntos de prompts, de tamano reducido; deben interpretarse como indicativos. La mejora en SwiftUI es notable (de 16 a 31 respuestas que compilan), mientras que en Swift plano apenas cambia (13 a 14) y en Python retrocede (de 67.7% a 56.1%).
+Los datos proceden de la model card del autor y se midieron sobre conjuntos de prompts propios y pequenos; las respuestas Swift se evaluaron compilando con `swiftc` y HumanEval con el estandar de Python. Deben interpretarse como indicativos, no definitivos. No se han publicado benchmarks adicionales (MMLU, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: ~840 MB por los pesos MLX 4-bit; el repo ocupa 0.9 GB en total. El autor indica que funciona en un Mac de 8 GB de RAM.
-- GPU recomendadas: Apple Silicon (MLX). La version GGUF puede ejecutarse en CPU o GPU con llama.cpp, pero no se especifica hardware objetivo.
-- Cabe en una GPU de consumo: si, en Mac Apple Silicon de 8 GB o superiores. En cuanto a GPU NVIDIA/AMD de consumo, no hay datos especificos proporcionados; la build MLX no esta pensada para ese hardware.
-- Opciones de despliegue: mlx-lm (chat y generacion en Python), y llama.cpp/Ollama mediante la version GGUF publicada en el repo `viperdevAI/Viperfish-Sunlight-1.5B-GGUF`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada para inferencia: unos 840 MB en 4-bit (build MLX); entorno de 8 GB de memoria unificada suficiente en Apple Silicon segun el autor.
+- GPU recomendadas: Apple Silicon (M1, M2, M3 o superior) con mlx-lm. Alternativa GGUF para CUDA/CPU via llama.cpp u Ollama.
+- Cabe en consumer GPU: si, por el tamano (1,5B en 4-bit) cabe en GPUs con 4-8 GB de VRAM; no se documentan pruebas concretas con RTX 4090, etc.
+- Opciones de despliegue: mlx-lm (recomendada), build GGUF para llama.cpp/Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Viperfish Sunlight 1.5B | 1.5B | no disponible | Swift/SwiftUI | Apache-2.0 | HF MLX 4-bit + GGUF |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1.5B | no disponible | Codigo general | Apache-2.0 | HF |
-| Viperfish Twilight 3B | 3B (no confirmado en detalle) | no disponible | Codigo (familia Viperfish) | Apache-2.0 (no confirmado en detalle) | segun la familia |
-| Viperfish Midnight 7B | 7B (no confirmado en detalle) | no disponible | Codigo (familia Viperfish) | Apache-2.0 (no confirmado en detalle) | segun la familia |
+| Viperfish Sunlight 1.5B | 1,5B | no disponible | Swift/SwiftUI | Apache-2.0 | MLX 4-bit y GGUF |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | Codigo general | Apache-2.0 | Amplia (transformers, GGUF, MLX) |
+| Viperfish Twilight 4B | 4B (aprox., segun nombre) | no disponible | Swift/SwiftUI (familia) | no disponible en la info | Enlazado por el autor |
+| Viperfish Midnight 7B / Hadal 14B | 7B / 14B | no disponible | Swift/SwiftUI (familia) | no disponible en la info | En familia viperfish.dev |
 
-Los datos de contexto y benchmarks detallados de los modelos de la familia no estan disponibles en la informacion proporcionada. Frente al base Qwen2.5-Coder-1.5B-Instruct, Sunlight mejora SwiftUI a costa de Python.
+Frente al base Qwen2.5-Coder-1.5B-Instruct, Sunlight mejora SwiftUI pero degrada Python (HumanEval 67,7 % → 56,1 %). El resto de miembros de la familia Viperfish solo se mencionan por nombre y tamano, sin especificaciones tecnicas detalladas publicadas en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Regresion en Python: HumanEval baja de 67.7% a 56.1%. Para uso general de programacion conviene usar el modelo base, no este fine-tune.
-- Datos de entrenamiento en texto plano de codigo, no en formato conversacion: el modelo a menudo no cierra el bloque de codigo final y las respuestas largas pueden divagar.
-- Modelo de 1.5B: errores frecuentes, APIs inventadas e idiomatismos SwiftUI desactualizados. Es necesario compilar y revisar el codigo generado.
-- Solo entrenado con Swift/SwiftUI: puede no generalizar a otros lenguajes.
-- Los benchmarks son conjuntos propios y pequenos del autor; no son cifras definitivas.
-- Sin datos de contexto publicado en la informacion disponible: conviene no asumir ventanas largas.
-- Idioma declarado solo en ingles.
-- Licencia Apache-2.0, compatible con uso comercial, pero el dataset upstream de The Stack tiene sus propias licencias que no se redistribuyen.
-- No se documentan capacidades de tool calling, agentes ni vision.
+- Regresion en Python: HumanEval cae 11,6 puntos. Si se necesita un modelo de codigo generalista, conviene usar el base.
+- Datos de entrenamiento en codigo fuente sin formato chat: el modelo tiende a no cerrar el bloque final de codigo y puede extenderse en respuestas largas.
+- Tamano 1,5B: errores frecuentes, APIs inventadas e idiomas SwiftUI obsoletos; todo el codigo generado debe compilarse y revisarse.
+- Especializacion estricta en Swift/SwiftUI: no se garantiza la generalizacion a otros lenguajes.
+- Solo ingles declarado; no hay informacion de capacidades multilingues.
+- Los benchmarks son propios y pequenos; no constan evaluaciones independientes.
+- Licencia Apache-2.0: uso comercial permitido, pero conviene revisar tambien las licencias upstream de The Stack para datos de entrenamiento derivados.
+- Caveats de produccion: al ser 4-bit y sin tool calling documentado, no se recomienda como backend de agentes sin validar comportamiento previo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B
-- Version GGUF: https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B-GGUF
+- Hugging Face (build MLX 4-bit): https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B
+- Build GGUF: https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Modelo hermano 4B: https://huggingface.co/viperdevAI/Viperfish-Twilight-4B
 - Dataset The Stack v1 (dedup): https://huggingface.co/datasets/bigcode/the-stack
-- Web del autor por familia: https://viperfish.dev
-- Documentacion de uv: https://docs.astral.sh/uv/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Proyecto viperfish.dev: https://viperfish.dev
+- Documentacion de uv (entorno de ejecucion del quick start): https://docs.astral.sh/uv/

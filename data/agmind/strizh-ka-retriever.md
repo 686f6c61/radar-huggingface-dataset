@@ -2,109 +2,115 @@
 
 ## Resumen
 
-strizh-ka-retriever es un modelo de embeddings de frases desarrollado por AGmind, especializado en recuperación de información (retrieval) para georgiano, con soporte adicional para ruso. Se obtiene por destilación de conocimiento a partir de BAAI/bge-m3 como profesor y poda del modelo base intfloat/multilingual-e5-small, conservando solo los subconjuntos de vocabulario y seis de las doce capas necesarias para georgiano (en sus dos grafías) y ruso. El resultado es un modelo de 28,9 millones de parámetros que produce un vector de 384 dimensiones por texto.
+strizh-ka-retriever es un modelo de embeddings de frases (sentence-similarity) desarrollado por AGmind, especializado en recuperación de información en georgiano, incluyendo consultas escritas con caracteres latinos (transliteración informal). Deriva de intfloat/multilingual-e5-small mediante poda de vocabulario y de capas, y se ha destilado a partir de BAAI/bge-m3 como profesor sobre pares extraídos de Wikipedia en georgiano.
 
-Su rasgo diferencial es que entiende consultas en georgiano escritas con letras latinas (transliteración informal), un caso muy frecuente en la práctica real de los usuarios georgianos. Está pensado para búsqueda dentro de documentos propios en servidores sin GPU: procesa 162,9 pasajes por segundo con ocho hilos de CPU (Ryzen 9 9955HX), frente a 7,2 de bge-m3. La ventana de contexto es de 512 tokens. Se distribuye en formato safetensors para sentence-transformers y en GGUF cuantizado para llama.cpp, bajo licencia MIT.
+Con 28,9 millones de parámetros y vectores de 384 dimensiones, el modelo está pensado para búsqueda semántica y pipelines RAG en servidores sin GPU. Su relevancia radica en que cubre un nicho poco atendido: usuarios georgianos que escriben las consultas con el alfabeto latino, un caso en el que los modelos multilingües genéricos rinden muy por debajo.
+
+La ventana de contexto es de 512 tokens y la licencia es MIT. Se distribuye en formatos safetensors (vía sentence-transformers) y GGUF para llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder), podado de intfloat/multilingual-e5-small (6 de 12 capas) |
-| Parametros totales | 28,9 M (según model card) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | BERT (encoder transformer podado, 6 de 12 capas respecto al modelo base) |
+| Parametros totales | 28,9 M |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | GGUF Q8_0 (fichero de 33 MB; otras cuantizaciones no disponibles) |
-| Idiomas soportados | Georgiano (alfabeto georgiano y transcripción en latín) y ruso; inglés de forma residual |
+| Tipos de cuantizacion | GGUF Q8_0 y F16 (publicados en el repositorio GGUF) |
+| Idiomas soportados | Georgiano (alfabeto georgiano y transliterado a latino), ruso; inglés con rendimiento degradado |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors, GGUF |
+| Dimension de embedding | 384 |
+| Modelo base | intfloat/multilingual-e5-small |
+| Libreria | sentence-transformers, compatible con text-embeddings-inference y llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de intfloat/multilingual-e5-small (118 M de parámetros) y aplica una poda estructurada: se conservan tres de las doce capas y solo los subconjuntos de vocabulario por piezas de palabra necesarios para georgiano (en alfabeto georgiano y en transliteración latina) y ruso. Sobre esa base se realiza destilación de conocimiento tomando BAAI/bge-m3 como profesor, que puntúa cada texto una sola vez. El estudiante aprende a ordenar los párrafos de un lote de la misma forma que el profesor, durante 6 épocas, en 23 minutos de entrenamiento con una RTX 5070 Ti de portátil.
+El modelo es un encoder tipo BERT derivado de multilingual-e5-small al que se le han eliminado seis de las doce capas y se ha recortado el vocabulario, conservando únicamente los subwords necesarios para georgiano (en ambas grafías) y ruso. Produce un vector normalizado de 384 dimensiones por texto, con prefijos `query: ` y `passage: ` según el rol del texto.
 
-Los datos de entrenamiento son 200.000 pares consulta-párrafo extraídos automáticamente de la Wikipedia abierta en georgiano (dataset wikimedia/wikipedia), sin anotación humana. A cada consulta se le aplica una probabilidad del 35 % de convertirse a la transcripción en letras latinas que usan los usuarios, imitada mediante reglas. El modelo consume etiquetas de prefijo `query: ` y `passage: ` (con espacio), que las funciones `encode_query` y `encode_document` de sentence-transformers añaden automáticamente.
+El entrenamiento se realizó por destilación de conocimiento usando bge-m3 como profesor: 200.000 pares consulta-párrafo generados automáticamente a partir de Wikipedia abierta en georgiano, sin anotación manual. El estudiante aprendió a ordenar los párrafos de cada lote según el profesor durante 6 épocas (23 minutos en una RTX 5070 Ti). En cada consulta había un 35% de probabilidad de aplicar reglas de transliteración para simular cómo escriben realmente los usuarios.
 
 ## Capacidades
 
-- Generación de embeddings de frases para búsqueda y recuperación (retrieval) dentro de corpus propios.
-- Emparejamiento semántico consulta-pasaje con vectores de 384 dimensiones, normalizables para similitud coseno.
-- Comprensión de consultas en georgiano tanto en alfabeto georgiano como en transliteración con letras latinas.
-- Soporte de consultas y pasajes en ruso.
-- Integración con pipelines RAG y búsqueda por similitud en base a embeddings.
-- Inferencia en CPU con llama.cpp (opción de servidor de embeddings compatible con la API `/v1/embeddings`) y con sentence-transformers.
-- No dispone de generación de texto, tool calling, capacidades de agente ni visión.
+- Generación de embeddings de frases para búsqueda semántica y similitud textual.
+- Recuperación en georgiano con consultas en alfabeto georgiano y en transliteración latina.
+- Soporte de recuperación en ruso, tanto de consultas rusas contra pasajes rusos como rusas contra georgianos (esta última con rendimiento moderado).
+- Compatible con pipelines RAG y motores de búsqueda vectorial.
+- Prefijos `query: ` y `passage: ` integrados mediante `encode_query` y `encode_document` en sentence-transformers.
+- Ejecución en CPU eficiente (162,9 pasajes por segundo con 8 hilos en Ryzen 9 9955HX).
+- Compatible con llama.cpp en modo embedding y con text-embeddings-inference.
 
 ## Casos de uso
 
-- Búsqueda interna de documentación en georgiano: indexación de manuales o normativas con `encode_document` y recuperación de párrafos relevantes ante consultas escritas por usuarios georgianos, incluidos los que transcriben con letras latinas, gracias a su tolerancia a ambas grafías.
-- RAG sobre corpus propios en servidores sin GPU: el modelo procesa unos 163 pasajes por segundo en CPU, lo que permite indexar y consultar corpus medianos sin tarjeta gráfica.
-- Atención al usuario en sitios web georgianos: recuperación de respuestas frecuentes o fragmentos de ayuda a partir de mensajes de usuarios que mezclan alfabetos o escriben en transliteración.
-- Búsqueda bilingüe ruso-georgiano en secciones concretas: emparejamiento de consultas en ruso con pasajes en georgiano (con precisión moderada, 50,1 %, según la model card) para catálogos o artículos con ambos idiomas.
-- Construcción de bases vectoriales ligeras: el peso en memoria (28,9 M de parámetros, GGUF de 33 MB) hace viable desplegar el modelo en contenedores pequeños o dispositivos con recursos limitados.
-- Prototipado de motores de búsqueda con llama-server: un único fichero GGUF sirve un endpoint `/v1/embeddings` escuchando en local, útil para pruebas de integración antes de escalar a otros modelos.
-- Investigación sobre destilación y poda multilingüe: el repositorio de código y los experimentos publicados permiten reproducir el entrenamiento y adaptarlo a otros idiomas.
+- Búsqueda interna sobre documentación en georgiano: indexar pasajes de manuales o artículos y responder consultas de usuarios que escriben indistintamente en georgiano o en transliteración latina.
+- Pipeline RAG sin GPU: desplegar en un servidor modesto con llama.cpp en modo embedding para alimentar un generador en producción.
+- Atención al cliente en georgiano: normalizar preguntas de usuarios con errores de transliteración típicos y recuperar respuestas de una base de conocimiento.
+- Búsqueda bilingüe georgiano-ruso en corpus mixtos: recuperar pasajes rusos para consultas georgianas o viceversa, con la advertencia de que el cruce ruso-georgiano es la parte más débil.
+- Clasificación y deduplicación de textos georgianos: reutilizar los embeddings para agrupar documentos similares o detectar duplicados en un CMS.
+- Indexación rápida de grandes volúmenes en CPU: con 162,9 pasajes por segundo por núcleo en 8 hilos, permite indexar corpus de cientos de miles de fragmentos en minutos sin acelerador.
+- Sistema de búsqueda para aplicaciones web o móviles con presupuesto reducido, donde el tamaño del modelo (33 MB en GGUF Q8_0) permite empaquetarlo junto a la aplicación.
 
 ## Benchmarks y rendimiento
 
-Métrica: porcentaje de preguntas con el pasaje correcto en primera posición (Recall@1) sobre el dataset Belebele (900 preguntas, 488 pasajes, no usado en entrenamiento).
+Resultados publicados por el autor en Belebele (900 preguntas, 488 pasajes, no usados en entrenamiento). Métrica: porcentaje de preguntas con el pasaje correcto en primera posición.
 
 | Escenario | strizh-ka-retriever | multilingual-e5-small | bge-m3 |
 |---|---:|---:|---:|
 | Pregunta georgiana, pasaje georgiano | 68,4 | 56,4 | 85,6 |
-| Misma pregunta escrita en letras latinas | 54,6 | 12,8 | 23,9 |
-| Pregunta en estilo mixto (cada escritor a su manera) | 54,8 | 12,4 | 24,1 |
+| Misma pregunta en letras latinas | 54,6 | 12,8 | 23,9 |
+| Cada autor escribe a su manera | 54,8 | 12,4 | 24,1 |
 | Pregunta rusa, pasaje georgiano | 50,1 | 63,2 | 83,7 |
 | Pregunta rusa, pasaje ruso | 72,8 | 87,1 | 90,0 |
-| Pregunta inglesa, pasaje inglés | 58,2 | 90,9 | 91,6 |
+| Pregunta inglesa, pasaje ingles | 58,2 | 90,9 | 91,6 |
 | Parámetros (M) | 28,9 | 118 | 568 |
-| Pasajes por segundo (8 hilos, Ryzen 9 9955HX) | 162,9 | 84,2 | 7,2 |
+| Pasajes por segundo (8 hilos Ryzen 9 9955HX) | 162,9 | 84,2 | 7,2 |
 
-Además, según la model card, la regla de conversión de latín a georgiano combinada con bge-m3 obtiene 70,8 % en el caso de escritura mixta, frente a 54,8 % de este modelo sin la regla.
+El autor indica además que el archivo GGUF Q8_0 (33 MB) produce vectores con similitud coseno 0,9998 respecto al original en safetensors.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo en safetensors ocupa aproximadamente 0,1 GB (tamaño del repo) y el GGUF Q8_0 pesa 33 MB, por lo que cabe en memoria de CPU sin problema.
-- GPU recomendadas: no aplican para su uso previsto; cualquier GPU con pocos GB de VRAM es suficiente si se desea acelerar la inferencia.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con más de 1 GB de VRAM, aunque su orientación es CPU.
-- Opciones de despliegue: sentence-transformers, llama.cpp / llama-server (`--embedding`), Text Embeddings Inference (tag presente) y endpoints compatibles.
-- Latencia y throughput: 162,9 pasajes por segundo con 8 hilos de CPU Ryzen 9 9955HX; latencia individual no disponible.
-- Precisión numérica: GGUF Q8_0 con coseno de 0,9998 frente a los vectores originales; otras precisiones no disponibles.
+- VRAM estimada: no disponible en la información proporcionada. El modelo tiene 28,9 M de parámetros, lo que permite inferencia en CPU sin GPU; el tamaño del repositorio es de 0,1 GB.
+- GPU recomendadas: no aplica de forma específica; cualquier GPU consumer es suficiente. El autor entrenó en una RTX 5070 Ti, pero la inferencia está orientada a CPU.
+- Cabe en cualquier GPU consumer y también en servidores sin gráfica: el uso publicado apunta a procesadores.
+- Opciones de despliegue: sentence-transformers, llama.cpp (llama-server en modo `--embedding` con `-c 4096`), text-embeddings-inference, endpoints compatible.
+- Rendimiento aproximado: 162,9 pasajes por segundo con 8 hilos en Ryzen 9 9955HX; con bge-m3 serían 7,2 pasajes por segundo en la misma máquina.
+- Latencia: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (M) | Contexto | Georgiano (normal) | Georgiano transliterado | Licencia |
-|---|---:|---|---:|---:|---|
-| strizh-ka-retriever | 28,9 | 512 tokens | 68,4 | 54,6 | MIT |
-| intfloat/multilingual-e5-small | 118 | 512 tokens | 56,4 | 12,8 | MIT |
-| BAAI/bge-m3 | 568 | no disponible en la información | 85,6 | 23,9 | MIT |
-| georgian-e5-small-lite | 58 | no disponible en la información | Superior en georgiano limpio según la model card (sin cifra) | no disponible | MIT |
+| Modelo | Parametros | Contexto | Georgiano limpio (Belebele) | Georgiano en latino | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| strizh-ka-retriever | 28,9 M | 512 | 68,4 | 54,6 | MIT | Hugging Face (safetensors y GGUF) |
+| multilingual-e5-small | 118 M | 512 | 56,4 | 12,8 | MIT | Hugging Face |
+| bge-m3 | 568 M | 8192 | 85,6 | 23,9 | MIT | Hugging Face |
+| georgian-e5-small-lite | 58 M | no disponible | mejor en georgiano limpio según el autor | no disponible | MIT | Hugging Face (nkatsitadze/georgian-e5-small-lite) |
 
-La model card reconoce explícitamente que bge-m3 es superior en georgiano limpio y que georgian-e5-small-lite también lo es si los usuarios escriben en alfabeto georgiano. strizh-ka-retriever gana en velocidad en CPU y en el escenario de transcripción latina.
+El autor posiciona el modelo como una opción para CPU y para usuarios que escriben de forma mixta; recomienda bge-m3 si hay GPU o si se busca calidad máxima en georgiano limpio y en cruce de idiomas, y georgian-e5-small-lite si todos los usuarios escriben en alfabeto georgiano. También menciona una regla de conversión de latino a georgiano (typed.py) que aplicada a bge-m3 alcanza el 70,8% en el escenario mixto frente al 54,8% de este modelo sin la regla.
 
 ## Limitaciones y advertencias
 
-- Entrenado únicamente sobre enciclopedia (Wikipedia); no ha sido probado con contratos, textos médicos ni catálogos de tienda. Se recomienda validar con cincuenta preguntas propias antes de desplegarlo.
-- La imitación de la forma real de escribir de los usuarios se hizo mediante reglas; los mensajes reales mezclan idiomas y contienen erratas que el modelo no ha visto en entrenamiento.
-- Debilidad en consultas en ruso o inglés sobre textos en georgiano: solo aprendió de pares georgianos; para búsqueda entre idiomas conviene bge-m3.
-- Rendimiento en inglés notablemente inferior al del modelo original (58,2 % frente a 90,9 %).
-- Ventana de contexto de 512 tokens: sentence-transformers recorta los textos más largos y llama.cpp los rechaza, por lo que hay que dividir los documentos en pasajes.
-- Requiere escribir manualmente los prefijos `query: ` y `passage: ` fuera de sentence-transformers, con el espacio incluido.
-- El propio autor señala que no evalúa el georgiano por inspección visual y confía únicamente en los tests.
-- Licencia MIT: permite uso comercial y modificación, manteniendo el aviso de copyright.
+- Entrenado sobre Wikipedia: no se han probado dominios como contratos, medicina o catálogos de comercio. El autor recomienda validar con 50 preguntas propias antes de usar en producción.
+- La transliteración latina se simuló con reglas; los mensajes reales mezclan idiomas y contienen erratas.
+- El cruce ruso-georgiano es el punto más débil (50,1% frente a 63,2 de multilingual-e5-small y 83,7 de bge-m3).
+- El rendimiento en inglés baja mucho respecto al modelo original (58,2 frente a 90,9).
+- Contexto limitado a 512 tokens: llama.cpp rechaza textos más largos y sentence-transformers los recorta; es necesario dividir los documentos en pasajes.
+- El autor reconoce que no hablan georgiano con suficiente soltura para evaluar por inspección visual y confían únicamente en el test.
+- Licencia MIT sin restricciones para uso comercial; incluye créditos a multilingual-e5-small (MIT), bge-m3 (MIT) y Wikipedia (CC BY-SA).
+- Riesgo de sesgo derivado exclusivamente de Wikipedia en georgiano como fuente de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AGmind/strizh-ka-retriever
-- Sitio del autor (informe en inglés): https://agmind.ai/reports/georgian-embedding-model/
-- Sitio del autor (informe en ruso): https://agmind.ai/ru/reports/georgian-embedding-model/
-- Experimento de entrenamiento multilingüe: https://agmind.ai/reports/train-search-model-any-language/
+- Repositorio GGUF: https://huggingface.co/AGmind/strizh-ka-retriever-GGUF
+- Informe en inglés: https://agmind.ai/reports/georgian-embedding-model/
+- Informe en ruso: https://agmind.ai/ru/reports/georgian-embedding-model/
+- Informe sobre el método entrenado en cuatro idiomas: https://agmind.ai/reports/train-search-model-any-language/
+- Script de conversión de transliteración (typed.py): https://github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py
 - Código de entrenamiento: https://github.com/botAGI/AGmind-ML/tree/main/strizh-any-language
-- Regla de conversión latín-georgiano: https://github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py
-- Resultados y scripts de evaluación: https://github.com/botAGI/agmind-lab/tree/main/experiments
-- Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Modelo profesor: https://huggingface.co/BAAI/bge-m3
-- Alternativa en georgiano: https://huggingface.co/nkatsitadze/georgian-e5-small-lite
-- Dataset de entrenamiento: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset de evaluación: https://huggingface.co/datasets/facebook/belebele
+- Experimentos y scripts de evaluación: https://github.com/botAGI/agmind-lab/tree/main/experiments
+- Modelo base intfloat/multilingual-e5-small: https://huggingface.co/intfloat/multilingual-e5-small
+- Modelo profesor BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- Alternativa nkatsitadze/georgian-e5-small-lite: https://huggingface.co/nkatsitadze/georgian-e5-small-lite
+- Dataset Belebele: https://huggingface.co/datasets/facebook/belebele
+- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
 - llama.cpp: https://github.com/ggml-org/llama.cpp

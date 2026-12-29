@@ -2,50 +2,52 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-qwen3-1.7b` es un artefacto de navegador derivado de Qwen3-1.7B, cuantizado a 4 bits por MLC LLM y empaquetado para ejecutarse en el dispositivo mediante WebGPU con el motor propio de drowse, llamado melatonin. No es un checkpoint de Transformers al uso: el repositorio contiene los pesos, el tokenizador y un "core geometry pack" con estadisticas neutras y variedades de conceptos por defecto para cada contexto, pensado para lectura e intervencion del modelo durante la generacion.
+`stdlogits/drowse-web-qwen3-1.7b` es un artefacto de navegador derivado de Qwen3-1.7B, publicado por stdlogits para la aplicacion drowse.ai. No es un checkpoint convencional de Transformers, sino un paquete pensado para ejecutarse en el dispositivo mediante WebGPU con el motor melatonin, que ademas permite leer y dirigir las activaciones del modelo durante la generacion. El repositorio incluye pesos en cuantizacion `q4f32_1` (pesos de 4 bits con computo en float32, producidos por la cuantizacion de MLC LLM), el tokenizador y un paquete de geometria con estadisticas neutras y variedades de conceptos para contextos de 2048 y 4096 tokens.
 
-El proyecto pertenece a la linea de interpretabilidad de drowse (escrito por a9lim, con edicion web en drowse.ai), una herramienta que permite inspeccionar y dirigir el modelo mientras genera. El modelo base es Qwen3-1.7B, un transformer denso de 1.700 millones de parametros con modo de razonamiento mediante etiquetas think. La relevancia de este repositorio es acotada: sirve como componente de una aplicacion concreta, no como sustituto general de Qwen3-1.7B.
+Su relevancia es acotada pero especifica: no compite en rendimiento bruto, sino que aporta un caso practico de interpretabilidad en el navegador. El autor publica lentes propios (R lens y S lens) ajustados sobre activaciones, unidades para neuronas y cabezas de atencion, y neuronas de atencion obtenidas por analisis de componentes independientes sobre claves, consultas y salidas de cada cabeza, entrenadas con 1200 pasajes de 256 tokens y con atribucion de datos incluida.
 
-La instalacion no se realiza con `transformers` ni `pip`: los artefactos se instalan a traves del catalogo de drowse.ai, que fija cada descarga a una revision inmutable y verifica el SHA-256 de cada fichero. El repositorio ocupa 2,2 GB.
+El modelo base es Qwen3-1.7B de Alibaba, con 1.700 millones de parametros y una ventana de contexto que en este paquete se limita a 2048 o 4096 tokens segun la configuracion escogida. El repo ocupa 4,4 GB, lleva 6 descargas y 0 likes en el momento de redactar la ficha, y se publico el 6 de septiembre de 2026 con ultima actualizacion el 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), derivado de Qwen/Qwen3-1.7B |
-| Parametros totales | 1.700 millones (1.7B) |
+| Arquitectura | Transformer denso (base Qwen3-1.7B); no disponible el detalle de capas y cabezas en la informacion proporcionada |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2048 y 4096 tokens (dos variantes de contexto) |
-| Tipos de cuantizacion | `q4f32_1`: pesos de 4 bits, computo en float32 |
+| Longitud de contexto | 2048 y 4096 tokens, segun configuracion del paquete |
+| Tipos de cuantizacion | `q4f32_1`: pesos de 4 bits con computo en float32 (cuantizacion de MLC LLM) |
 | Idiomas soportados | no disponible |
-| Licencia | `other` / `mixed-artifact-licenses` (por componente, ver LICENSES.md) |
-| Formato de pesos | Artefactos MLC LLM para el motor melatonin (WebGPU); no es un checkpoint de Transformers |
+| Licencia | mixed-artifact-licenses (licencia `other`, por componentes; ver LICENSES.md) |
+| Formato de pesos | safetensors para el motor melatonin/WebGPU (libreria mlc-llm); no es un checkpoint de Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de Qwen3-1.7B realizada con MLC LLM en el formato `q4f32_1`, es decir, pesos de 4 bits con computo en float32, que melatonin lee tal cual se publica. Sobre esa base, el repositorio anade un "core geometry pack" con estadisticas neutras y variedades de conceptos por defecto para cada contexto (2048 y 4096 tokens), ajustadas en melatonin mediante el script `webui/scripts/build-hosted-whitener.mjs` del repositorio `stdlogits/drowse.ai`. El fichero `hosted-pack-artifacts.json` lista esos ficheros con sus digests.
+El modelo hereda la arquitectura densa de Qwen3-1.7B, con el entrenamiento y los datos originales de Alibaba; el autor no publica en esta ficha ningun detalle nuevo sobre el preentrenamiento, los tokens vistos ni si hubo RLHF o DPO. Lo que si documenta es la transformacion posterior: pesos cuantizados a 4 bits con computo float32 mediante las herramientas de MLC LLM, empaquetados para que el motor melatonin los lea tal como se publican.
 
-No se proporcionan datos sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion disponible. La innovacion tecnica del artefacto no esta en el entrenamiento, sino en el empaquetado para inferencia en navegador con WebGPU y en la exposicion de instrumentos de interpretabilidad (lentes R y S y paquetes de unidades, alojados en el repositorio hermano `stdlogits/drowse-web-qwen3-1.7b-instruments`) que permiten leer y dirigir el modelo durante la generacion.
+La innovacion principal no esta en el modelo sino en el paquete de interpretabilidad que lo acompana. Bajo `packs/` se distribuyen: la R lens, que lee a que disposicion a decir empuja un vector; la S lens, que estima que tokens de entrada parece haber leido el modelo; unidades de neuronas y cabezas de atencion con lecturas y contrastes por capa; y neuronas de atencion ajustadas por analisis de componentes independientes con 1200 pasajes de 256 tokens, que reconstruyen exactamente lo que calcula cada cabeza. Las lentes se ajustaron sobre FineWeb-Edu (`sample-10BT`, revision `87f09149`) y los manifiestos registran el corpus y su hash; los paquetes contienen matrices y estadisticas, no texto del corpus. El paquete de geometria se construye con `webui/scripts/build-hosted-whitener.mjs` del repositorio de drowse.ai.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat, heredada de Qwen3-1.7B.
-- Razonamiento en modo think mediante etiquetas think, propio de la familia Qwen3.
-- Generacion de codigo y matematicas basicas, segun las capacidades del modelo base.
-- Lectura e intervencion en tiempo de generacion: el core geometry pack y los instrumentos asociados permiten inspeccionar y dirigir la generacion.
-- Ejecucion en el dispositivo del usuario mediante WebGPU, sin servidor de inferencia.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional en formato chat, heredada de Qwen3-1.7B.
+- Razonamiento y resolucion de problemas de complejidad moderada propios de un modelo de 1.7B.
+- Generacion y explicacion de codigo en tareas acotadas.
+- Matematicas basicas y de nivel medio; no hay datos especificos para este paquete.
+- Lectura y direccion de activaciones en tiempo de generacion mediante las lentes R y S, las unidades de neuronas y cabezas y las neuronas de atencion.
+- Inspeccion por capa de que tokens de entrada influyen en la salida, gracias a la S lens.
+- Ejecucion en el navegador con WebGPU sin servidor intermedio.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes y modo think: no documentados especificamente para este paquete.
 
 ## Casos de uso
 
-- Chat en navegador sin backend: el modelo se ejecuta integramente en el cliente via WebGPU con melatonin, de modo que la conversacion no sale del dispositivo del usuario; adecuado para aplicaciones de privacidad estricta con contexto de hasta 2048 o 4096 tokens.
-- Experimentacion en interpretabilidad: el core geometry pack y los instrumentos del repositorio hermano permiten leer y dirigir el modelo durante la generacion, util para investigacion sobre representaciones internas y control de comportamiento.
-- Demos educativas de IA en el navegador: al no requerir GPU de servidor ni instalacion de Python, sirve para mostrar generacion de texto y mecanismos de intervencion en talleres y cursos.
-- Prototipado de interfaces conversacionales: permite validar UX de chat con un modelo de 1.7B antes de migrar a un despliegue mayor, usando el catalogo de drowse.ai para fijar versiones.
-- Asistente local de bajo coste: en equipos con GPU integrada compatible con WebGPU, puede cubrir tareas ligeras de redaccion y resumen dentro de la ventana de 2048-4096 tokens.
-- Verificacion de integridad de artefactos: el catalogo fija cada descarga a una revision inmutable y comprueba el SHA-256 de cada fichero, lo que facilita auditorias de cadena de suministro en entornos de investigacion.
+- Demos de interpretabilidad en el navegador: gracias a la R lens y la S lens se puede mostrar, durante la generacion, que direccion empuja la respuesta del modelo y que tokens parece haber leido, sin instalar nada fuera del navegador.
+- Investigacion educativa sobre redes neuronales: las unidades de neuronas y cabezas permiten explorar contrastes por capa sobre un modelo de 1.7B en una interfaz web, util en cursos y talleres de interpretabilidad.
+- Analisis de neuronas de atencion: las neuronas de atencion del paquete reconstruyen exactamente el calculo de cada cabeza, lo que permite aislar componentes concretos en estudios de mecanica de interpretabilidad sobre texto en espanol o ingles.
+- Asistentes conversacionales locales en aplicaciones web: con contexto de 2048 o 4096 tokens, el modelo puede gestionar conversaciones de varios turnos en el browser, adecuado cuando la privacidad exige no enviar datos a un servidor.
+- Prototipado rapido de chatbots embebidos: un equipo puede integrar el paquete en una aplicacion web mediante el catalogo de drowse.ai, que fija cada descarga a una revision inmutable y verifica el SHA-256 de cada fichero.
+- Generacion asistida de codigo en entornos sin backend: el modelo puede completar fragmentos y explicar codigo en una interfaz web del navegador, util para entornos con restricciones de red.
+- Ensayos de direccion de comportamiento: con la R lens se pueden estudiar intervenciones sobre la respuesta y comparar la salida con y sin direccion aplicada, como experimento de control.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +55,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 2,2 GB; con pesos de 4 bits y computo float32, el consumo en memoria del dispositivo debe rondar esa cifra mas el overhead del runtime WebGPU (estimacion no confirmada por el autor).
-- GPU recomendadas: no disponible; el requisito real es un navegador con soporte WebGPU y una GPU compatible.
-- GPU de consumo: el modelo esta disenado para ejecutarse en el dispositivo del usuario via WebGPU, por lo que cabe en GPU integradas y dedicadas de consumo con soporte WebGPU; no se especifican modelos concretos.
-- Despliegue: exclusivamente a traves de drowse.ai y su catalogo, con el motor melatonin; no es un checkpoint de Transformers y no se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 4,4 GB con pesos `q4f32_1`. Una estimacion razonable con pesos de 4 bits es de unos 1 a 2 GB de memoria solo para el modelo, mas el coste del computo en float32.
+- GPU recomendadas: no disponibles para el motor melatonin; no se listan modelos de GPU en la informacion.
+- Cabe en GPU de consumo: previsiblemente si en GPUs con soporte WebGPU y varios GB de memoria (RTX 3060, RTX 4060, RTX 4090), aunque el autor no publica esa lista; verificar en cada caso.
+- Opciones de despliegue: el motor melatonin (drowse.ai) sobre WebGPU; el paquete se instala a traves de drowse.ai y no esta pensado para vLLM, TGI, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| stdlogits/drowse-web-qwen3-1.7b | 1.7B | 2048 y 4096 | Artefactos MLC LLM para WebGPU (melatonin) | mixed-artifact-licenses | Incluye core geometry pack para interpretabilidad |
-| Qwen/Qwen3-1.7B | 1.7B | no disponible en esta ficha | Checkpoint de Transformers | segun modelo base | Modelo original; no incluye instrumentos ni empaquetado web |
-| stdlogits/drowse-web-qwen3-1.7b-instruments | no disponible | no disponible | Paquetes de instrumentos (lentes R y S, unidades) | segun LICENSES.md | Repositorio hermano con instrumentos, no pesos |
+| stdlogits/drowse-web-qwen3-1.7b | 1.700 M | 2048 o 4096 tokens | Paquete WebGPU con lentes y unidades de interpretabilidad | mixed-artifact-licenses | Hugging Face y catalogo de drowse.ai |
+| Qwen/Qwen3-1.7B | 1.700 M | no disponible aqui; habitual 32768 tokens | Modelo base de Transformers | no disponible aqui; consultar la ficha oficial | Hugging Face |
+| MLC LLM Qwen3-1.7B cuantizado | 1.700 M | no disponible | Cuantizacion 4 bits para motores de inferencia | licencia del proyecto MLC | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+La comparacion con otros paquetes de interpretabilidad equivalentes no es posible con la informacion disponible; no se conocen alternativas equiparables para WebGPU con lentes publicadas.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint de Transformers: no puede cargarse con `AutoModelForCausalLM` ni con las herramientas habituales; solo se instala a traves del catalogo de drowse.ai.
-- Licencia mixta por componente (`mixed-artifact-licenses`): deben revisarse las condiciones de LICENSES.md antes de cualquier uso comercial o redistribucion.
-- Contexto limitado a 2048 o 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Al estar cuantizado a 4 bits, cabe esperar perdida de calidad frente al Qwen3-1.7B original; no se publican evaluaciones que la cuantifiquen.
-- Riesgo de alucinacion propio de un modelo de 1.7B, agravado por la cuantizacion.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue fiable.
-- Dependencia de WebGPU y del navegador: el rendimiento y la compatibilidad varian segun el dispositivo y el navegador.
-- El repositorio tiene un uso muy reducido (6 descargas, 0 likes) y no se documentan pruebas de produccion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Sesgos conocidos: no disponibles explicitamente; hereda los del modelo base Qwen3-1.7B.
+- Riesgo de alucinacion: no se documenta en la ficha; con 1.7B y cuantizacion a 4 bits, cabe esperar mayor tasa de errores que en modelos mayores.
+- Idioma: no se declaran idiomas soportados; verificar el comportamiento en castellano antes de usar en produccion.
+- Licencia: mixed-artifact-licenses; las condiciones se aplican por componente y deben revisarse en LICENSES.md antes de cualquier uso comercial.
+- No es un checkpoint de Transformers: no puede cargarse con AutoModelForCausalLM; requiere el motor melatonin y el flujo de instalacion de drowse.ai.
+- Contexto limitado a 2048 o 4096 tokens, por debajo de la ventana habitual del modelo base.
+- El paquete de lentes y unidades se descarga despues de los pesos; hasta completar la descarga la interpretabilidad no esta disponible.
+- Los ficheros se verifican por SHA-256 y cada descarga esta fijada a una revision inmutable del repositorio; no conviene sustituirlos por copias no verificadas.
+- Almacenamiento: el repo completo ocupa 4,4 GB.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio de instrumentos: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b-instruments
-- Licencias: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b/blob/main/LICENSES.md
-- Aplicacion web: https://drowse.ai
-- Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
-- Proyecto drowse: https://github.com/stdlogits/drowse
-- Edicion web de drowse: https://github.com/stdlogits/drowse.ai
+- Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b
+- Licencias del paquete: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b/blob/main/LICENSES.md
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B/tree/70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+- Motor melatonin: https://github.com/stdlogits/melatonin
+- Aplicacion drowse.ai: https://drowse.ai
+- Repositorio de drowse.ai: https://github.com/stdlogits/drowse.ai
+- Corpus FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

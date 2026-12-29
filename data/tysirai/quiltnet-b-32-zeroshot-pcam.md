@@ -2,85 +2,88 @@
 
 ## Resumen
 
-QuiltNet-B-32-ZeroShot-PCam es un modelo de clasificación multiclase de imágenes histopatológicas desarrollado por TysirAI como reconstrucción (rebuild) del modelo QuiltNet-B-32, un CLIP ViT-B/32 entrenado sobre el conjunto Quilt-1M de pares imagen-texto en histopatología y publicado originalmente por Ikezogwo et al. en NeurIPS 2023 (arXiv:2306.11207). El modelo resuelve la clasificación zero-shot de parches de tejido en el protocolo PCam (PatchCamelyon), distinguiendo entre tejido de ganglio linfático sano y ganglio linfático con tejido tumoral metastásico, sin haber sido entrenado con los datos de ese protocolo.
+QuiltNet-B-32-ZeroShot-PCam es un modelo de clasificación de imágenes histopatológicas en modo zero-shot, publicado por TysirAI bajo el identificador `tysirai/QuiltNet-B-32-ZeroShot-PCam`. Se trata de una reconstrucción (rebuild) del modelo QuiltNet-B-32, un CLIP ViT-B/32 entrenado sobre el conjunto de datos Quilt-1M (un millón de pares imagen-texto de histopatología), adaptado aquí a un protocolo concreto de clasificación binaria/multiclase sobre la tarea PCam (detección de tejido tumoral metastásico en ganglios linfáticos).
 
-La relevancia del modelo radica en que encapsula el codificador de imagen, los embeddings de texto de las clases y la escala de logits en un formato ligero (tamaño de repositorio de 0,4 GB) que permite puntuar parches sin necesidad de cargar el codificador de texto. Presenta una interfaz tipada con salidas de logits, probabilidades y etiqueta, orientada a integrarse en pipelines de TysirAI.
+El modelo clasifica una imagen de tejido histopatológico comparándola contra embeddings de texto precalculados para cada clase, sin necesidad de entrenamiento adicional en los datos del protocolo. La relevancia actual radica en que ofrece una interfaz reproducible y verificada (con métricas de fidelidad frente al modelo original dentro de 1.4e-06) para evaluación zero-shot en patología digital, un caso de uso donde los modelos de visión-lenguaje clínicos están ganando protagonismo.
 
-La versión v2 del repositorio elimina la copia redundante de los pesos: la primera carga descarga el archivo original de Hugging Face y genera un `model.safetensors` con el mismo SHA-256, mientras que `head.safetensors` contiene los tensores ausentes en el archivo original. Requiere una versión de TysirAI posterior a v0.1.6.
+Arquitectura CLIP ViT-B/32, licencia MIT para los pesos, formato safetensors y un tamaño de repositorio de 0.4 GB. El modelo está explícitamente marcado por sus autores como de solo investigación y no apto para diagnóstico clínico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CLIP ViT-B/32 (codificador de imagen con backbone ViT-B/32; clasificación zero-shot mediante similitud con embeddings de texto) |
-| Parámetros totales | No disponible (el recuento de parámetros no está verificado y el tamaño de pesos no se debe inferir de él) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de 224x224 píxeles) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponibles (etiquetas de clase en inglés: "lymph node", "lymph node containing metastatic tumor tissue") |
+| Arquitectura | CLIP ViT-B/32 (vision-language contrastivo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo generativo de texto; entrada de imagen 224x224) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (etiquetas de clase en inglés: "lymph node", "lymph node containing metastatic tumor tissue") |
 | Licencia | MIT (pesos); Apache-2.0 (código); datos de entrenamiento: desconocida |
-| Formato de pesos | `model.safetensors`, `head.safetensors` (descarga desde el archivo original `pytorch_model.bin` de Hugging Face en la primera carga) |
+| Formato de pesos | safetensors (`model.safetensors` y `head.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en CLIP ViT-B/32, un transformer de visión con backbone ViT-B/32 acoplado a un codificador de texto, entrenado sobre el conjunto Quilt-1M (un millón de pares imagen-texto de histopatología). Para la tarea de clasificación zero-shot, el modelo puntúa cada parche frente a un embedding de texto por clase; concretamente, sigue el protocolo `histo/pcam@v1` y no fue entrenado con los datos de ese protocolo.
+El modelo se basa en QuiltNet-B-32, un CLIP con encoder visual ViT-B/32 entrenado por Ikezogwo et al. sobre Quilt-1M, un corpus de un millón de pares imagen-texto extraídos de histopatología. La arquitectura es la de un transformer de visión-contraste multimodal: un encoder de imagen y un encoder de texto entrenados con pérdida contrastiva, más una escala de logit aprendida.
 
-Los prompts utilizados son las cuatro plantillas del artículo (Tabla 10): "a histopathology slide showing {c}", "histopathology image of {c}", "pathology tissue showing {c}" y "presence of {c} tissue on image", rellenadas con los nombres de clase tomados de `eval/en_classnames.json` de los autores (commit 0ca843fb). Los embeddings de los prompts de cada clase se promedian, siguiendo el clasificador zero-shot de CLIP_benchmark empleado por los autores. Los pesos almacenan el codificador de imagen, los embeddings de texto de las clases y la escala de logits; el codificador de texto no es necesario para puntuar.
-
-El preprocesado de entrada consiste en redimensionado bicúbico y recorte central a 224 píxeles, con normalización según la media y desviación típica de CLIP. La fidelidad respecto al modelo original (transformers CLIPModel, `wisdomik/QuiltNet-B-32` en el commit 8ce77289, con su codificador de texto) es de 1,4e-06 en el conjunto de fidelidad.
+En esta reconstrucción, el repositorio almacena el encoder de imagen, los embeddings de texto precalculados para cada clase y la escala de logit; el encoder de texto no se necesita en inferencia. La clasificación es zero-shot: cada patch se compara contra un embedding de texto por clase, construido promediando los embeddings de cuatro plantillas de prompt del paper (Table 10) rellenadas con los nombres de clase de `eval/en_classnames.json`. La entrada se redimensiona (bicúbica) y recorta centralmente a 224x224, normalizada con la media y desviación típica de CLIP.
 
 ## Capacidades
 
-- Clasificación multiclase zero-shot de parches histopatológicos en el protocolo PCam: ganglio linfático sano frente a ganglio linfático con metástasis tumoral.
-- Puntuación directa sin codificador de texto: los embeddings de texto de las clases están precomputados en los pesos, lo que reduce la huella de inferencia.
-- Interfaz con salidas tipadas: `cls:logits` (Tensor B×C), `cls:probs` (opcional) y `cls:label` (int64, opcional).
-- Compatibilidad con la librería TysirAI mediante `tysirai.load("hf://tysirai/QuiltNet-B-32-ZeroShot-PCam@v2")`.
-- Entrada de tipo imagen con preprocesado estandarizado (redimensionado bicúbico, recorte central a 224, normalización CLIP).
-- No soporta tool calling, generación de texto, agentes, razonamiento multi-paso, visión general ni audio; su única capacidad es la clasificación de imágenes.
+- Clasificación de imágenes histopatológicas en modo zero-shot (sin entrenamiento específico en los datos del protocolo).
+- Clasificación multiclase binaria sobre PCam: ganglio linfático sin tumor frente a ganglio linfático con tejido tumoral metastásico.
+- Extracción de logits, probabilidades y etiqueta predicha por imagen (`cls:logits`, `cls:probs`, `cls:label`).
+- Inferencia batched: la salida `Tensor(B, C)` admite múltiples imágenes simultáneamente.
+- No es un modelo generativo: no produce texto ni razonamiento.
+- Sin soporte documentado de tool calling, agentes ni multi-step reasoning.
+- Sin capacidades de visión general fuera del dominio histopatológico.
 
 ## Casos de uso
 
-- Investigación en patología computacional: validación de métodos de clasificación zero-shot en el protocolo PCam sin reentrenamiento, usando los embeddings de clase precomputados para reproducir resultados de referencia.
-- Triaje exploratorio de parches en pipelines de investigación: puntuar lotes de parches de ganglio linfático para priorizar revisiones en estudios retrospectivos, aprovechando la salida de probabilidades directa.
-- Generación de etiquetas débiles para preentrenamiento: usar las probabilidades del modelo como etiquetas proxy en conjuntos no anotados de histopatología, dado que el modelo no consume el codificador de texto en inferencia.
-- Evaluación comparativa de representaciones: emplear el codificador de imagen ViT-B/32 como extractor de características congelado para comparar con otros backbones en tareas de clasificación de tejido.
-- Reproducibilidad de benchmarks: integrar el modelo en scripts de evaluación que comparan resultados frente al original `wisdomik/QuiltNet-B-32`, verificando la fidelidad numérica dentro de las tolerancias declaradas (atol 0,001 en logits y 0,0001 en probabilidades).
-- Despliegue en entornos de recursos limitados de investigación: el paquete de 0,4 GB y la ausencia del codificador de texto en la ruta de inferencia permiten ejecutar la clasificación en una sola GPU con el preprocesado estándar.
+- Clasificación de patches de tejido en investigación de patología digital: el modelo puntúa cada patch contra embeddings de clase precalculados, adecuado para pipelines experimentales de detección de metástasis en ganglios linfáticos sin reentrenamiento.
+- Evaluación comparativa de modelos de visión-lenguaje clínicos: dado que el repositorio documenta fidelidad frente al modelo original (atol 0.001 en logits, 0.0001 en probabilidades), sirve como referencia reproducible en estudios de benchmark zero-shot.
+- Prototipado rápido de clasificadores histopatológicos: al no requerir encoder de texto en inferencia, permite desplegar un clasificador binario con coste de memoria reducido.
+- Filtrado previo en pipelines de revisión de biopsias de ganglio linfático: en contextos de investigación, puede priorizar patches sospechosos antes de una revisión manual exhaustiva.
+- Validación de prompts y etiquetas: permite probar plantillas de prompt alternativas y nombres de clase para estudiar su efecto en la clasificación zero-shot.
+- Docencia y formación en vision-language aplicado a medicina: ejemplo reproducible de cómo un CLIP médico generaliza zero-shot a una tarea específica sin datos de la tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo documentado es la fidelidad frente al modelo original (`wisdomik/QuiltNet-B-32` en commit `8ce77289`, con su encoder de texto): las probabilidades coinciden dentro de 1.4e-06 en el conjunto de fidelidad; tolerancias `atol` 0.001 para `cls:logits` y 0.0001 para `cls:probs`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el ayudante de Hugging Face advierte de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él); como referencia orientativa, el repositorio ocupa 0,4 GB.
-- GPU recomendadas: no disponibles.
-- GPU de consumo: no disponible; el tamaño del repositorio (0,4 GB) sugiere que la huella es pequeña, pero no hay datos oficiales confirmados.
-- Opciones de despliegue: librería TysirAI (requiere release posterior a v0.1.6 para la versión v2); no se documentan vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no está en formato GGUF ni se distribuye en esos ecosistemas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el tamaño del repositorio es de 0.4 GB, por lo que la inferencia debería ocupar menos de 1 GB en FP32 y menos de 0.5 GB en FP16.
+- GPU recomendadas: no disponible en la documentación; por tamaño, cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos ~1 GB de VRAM libre.
+- Opciones de despliegue: el modelo usa la librería `tysirai` (carga mediante `tysirai.load("hf://tysirai/QuiltNet-B-32-ZeroShot-PCam@v2")`). Requiere una release de TysirAI posterior a v0.1.6 (las anteriores cargan v1). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/QuiltNet-B-32-ZeroShot-PCam | CLIP ViT-B/32 (rebuild con embeddings de clase) | 224×224 | Clasificación zero-shot PCam | MIT (pesos), Apache-2.0 (código) | Hugging Face (407 descargas) |
-| wisdomik/QuiltNet-B-32 | CLIP ViT-B/32 | 224×224 | Clasificación zero-shot histopatología | No disponible en la información proporcionada (restringida a investigación según la model card de los autores) | Hugging Face |
-| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Arquitectura | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tysirai/QuiltNet-B-32-ZeroShot-PCam | CLIP ViT-B/32 (rebuild) | Imagen 224x224 | MIT (pesos) | Hugging Face |
+| wisdomik/QuiltNet-B-32 | CLIP ViT-B/32 (original) | Imagen 224x224 | no disponible | Hugging Face |
+| Otros modelos clínicos de visión-lenguaje | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card de los autores originales indica que el modelo es solo para investigación y que cualquier uso en producción está fuera de alcance; no es apto para diagnóstico clínico.
-- Riesgo de alucinación inherente a la clasificación zero-shot: la puntuación depende de los prompts y de los nombres de clase, por lo que puede asignar una de las dos clases con confianza aunque la imagen no corresponda a ninguna.
-- La tarea está restringida al protocolo PCam (ganglio linfático sano frente a ganglio linfático con metástasis); el modelo no está diseñado para otras modalidades ni para clasificación multiclase general de patología.
-- El preprocesado es fijo (redimensionado bicúbico, recorte central a 224, normalización CLIP); desviarse de él puede alterar las probabilidades.
-- Licencia de los datos de entrenamiento desconocida, aunque figura como "unknown" en la metadata del repositorio.
-- La versión v2 requiere una release de TysirAI posterior a v0.1.6; las releases anteriores cargan v1.
-- El recuento de parámetros no está verificado; no debe usarse para estimar requisitos de memoria ni rendimiento.
-- Idiomas soportados no documentados; los prompts y etiquetas están en inglés.
+- El modelo card de los autores originales indica que el modelo es solo para investigación y que cualquier uso desplegado queda fuera de alcance; no es apto para diagnóstico.
+- Riesgo de alucinación: como clasificador zero-shot, puede asignar etiquetas con alta confianza a tejidos fuera de distribución; no hay calibración documentada para uso clínico.
+- Dominio restringido: entrenado en histopatología (Quilt-1M) y evaluado en el protocolo PCam (ganglio linfático); no se garantiza generalización a otros tejidos u órganos.
+- Idiomas: las etiquetas de clase y las plantillas de prompt están en inglés; el comportamiento en otros idiomas no está documentado.
+- Licencia de datos de entrenamiento desconocida (`training_data: unknown`), lo que puede afectar a la trazabilidad para uso comercial.
+- La licencia MIT aplica a los pesos, pero el código del proveedor es Apache-2.0 y el modelo original tiene su propia política de uso (solo investigación).
+- Dependencia de la librería `tysirai` y de una versión mínima (posterior a v0.1.6); no hay integración documentada con frameworks estándar como transformers o vLLM.
+- El repositorio no contiene copia de los pesos originales: la primera carga descarga los archivos desde Hugging Face, lo que introduce una dependencia de red y de disponibilidad del repositorio original.
+- El ejemplo de la model card es software de muestra; su salida no constituye un diagnóstico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tysirai/QuiltNet-B-32-ZeroShot-PCam
-- Paper: https://arxiv.org/abs/2306.11207 (Ikezogwo et al., Quilt-1M: One million image-text pairs for histopathology, NeurIPS 2023 Datasets and Benchmarks)
+- Paper: https://arxiv.org/abs/2306.11207
 - Código original: https://github.com/wisdomikezogwo/quilt1m
 - Pesos originales: https://huggingface.co/wisdomik/QuiltNet-B-32
+- Ejemplo de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/histo/lymph-node.png

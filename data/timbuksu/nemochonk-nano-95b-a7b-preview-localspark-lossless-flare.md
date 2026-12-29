@@ -2,114 +2,116 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE es un paquete de inferencia (runtime core) publicado por el usuario timbuksu sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (revision 9cd610c3f4de49ebdaed5ca745acee74757713d6). No es un modelo entrenado desde cero, sino una distribucion empaquetada para un unico GPU NVIDIA Blackwell de 96 GiB (SM120 / gb202) con TP=1, manteniendo el modelo original en precision BF16 y MXFP4 sin perdida (bit-exact) frente al checkpoint de Mistral.
+NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE es un paquete de pesos y kernels nativos de runtime publicados por el usuario timbuksu (Timothy Su) para el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. No se trata de un modelo entrenado desde cero, sino de una reconstruccion bit-exacta de los pesos del target (backbone BF16 Gated DeltaProduct, torre de vision Pixtral y cabeza LM BF12+CSR sin perdida) junto con un drafter especulativo LocalSpark Mode B y megakernels persistentes de decodificacion/MTP para SM120.
 
-El paquete integra un drafter especulativo LocalSpark Mode B (GlobalKVTap con ventana local W=256), MTP adaptativo con anchuras de especulacion 1, 2, 4 y 8, y una cabeza LM BF12+CSR sin perdida. El modelo base es un Mixture of Experts (MoE) de 95B parametros totales y 7B activos, con capacidad de vision nativa (Pixtral) y contexto de 1.048.576 tokens.
+El paquete esta orientado a un unico acelerador NVIDIA Blackwell gb202 con 96 GiB de VRAM, con TP=1 y residencia total en GPU. La arquitectura del modelo base es un MoE de 95B de parametros totales con 7B activos, segun la nomenclatura A7B, con contexto declarado de 1.048.576 tokens y soporte de entrada imagen-texto.
 
-Su relevancia radica en la eficiencia de despliegue: 61,31 GiB de VRAM residente, incluidos 58,2 GiB de pesos, lo que deja 33,11 GiB para cache KV (6.504.448 tokens de capacidad util), un 30,4% mas que la alternativa Eidonix TP1. El repositorio ocupa 62,5 GB. La licencia es Mistral 5 Ecosystem Open-Weight License (2026), por lo que conviene revisar terminos de uso comercial antes de produccion.
+Su relevancia practica reside en las optimizaciones de despliegue: decodificacion especulativa con ventana local de 256 tokens, cabeza de borrador cuantizada en NVFP4, y una cabeza LM de destino sin perdida que ahorra 382,31 MiB, lo que permite servir hasta 7.299.072 tokens de KV en 96 GiB y 16 peticiones concurrentes. El repo pesa 207,8 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con atencion Gated DeltaProduct (GDP) y MTP; vision nativa Pixtral |
-| Parametros totales | 95B (indicado en el nombre del modelo base) |
-| Parametros activos | 7B (indicado en el nombre del modelo base) |
-| Longitud de contexto | 1.048.576 tokens (prefill en chunks de 4.096 tokens) |
-| Tipos de cuantizacion | MXFP4 en expertos MoE (stock), BF16 en GDP y pesos no MoE, BF12 mas CSR en cabeza LM, MXFP8 en cabeza de draft |
+| Arquitectura | MoE hibrido: 32 capas Gated DeltaProduct (BF16), 8 capas NoPE Sparse MQA, 4 FFN densas, torre de vision Pixtral, MTP para decodificacion especulativa |
+| Parametros totales | 95B (segun la nomenclatura 95B del modelo base) |
+| Parametros activos | 7B (segun la nomenclatura A7B del modelo base) |
+| Longitud de contexto | 1.048.576 tokens (chunk de prefill de 4.096 tokens) |
+| Tipos de cuantizacion | MXFP4 con escalas CSF en expertos (stock), NVFP4 en cabeza de borrador, MXFP8 en ramas archivadas v2, BF12+CSR sin perdida en cabeza LM, variante Compact-Sparse C2 de 6 bits (ramas e4m1) |
 | Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other") |
-| Formato de pesos | safetensors (repositorio de 62,5 GB) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (2026, Mistral), etiquetada como "other" en metadatos |
+| Formato de pesos | Pesos y kernels nativos de Flare, safetensors no confirmado; repo de 207,8 GB |
 
-Especificaciones adicionales del paquete de despliegue:
-
-| Parametro | Valor |
+| Parametro adicional | Valor |
 |---|---|
-| Objetivo de despliegue | gb202-tp1: TP=1, SM120 (gb202), 100% residente en GPU |
-| Precision objetivo | Sin perdida (bit_diff = 0 en 805.306.368 elementos frente al modelo base) |
-| Drafter especulativo | LocalSpark Mode B (GlobalKVTap, ventana local 256), MTP adaptativo anchos 1/2/4/8, capacidad 128 |
-| VRAM residente | 61,31 GiB cargados (61,22 GiB de asignacion fija, 58,2 GiB de pesos) |
-| Capacidad KV util (96 GiB) | 6.504.448 tokens (33,11 GiB, 101.632 paginas, 728 slots de snapshot) |
-| Concurrencia maxima | 32 peticiones, 4 concurrentes con imagen |
-| Contrato de muestreo | temperature=1.0, top_p=1.0, top_k=-1, min_p=0.005, seed controlado por peticion |
-| Publisher | timbuksu (Timothy Su), SHA-256 05eccfc726b6877c0d7fdcefacd3fb041650754753fabc00aceb1526c9cf1e09 |
-| Runtime | Flare (NVIDIA/hyperflare-inference@11149c2cb2 o compatible) |
+| Pipeline declarado | image-text-to-text |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview (revision 9cd610c3f4de49ebdaed5ca745acee74757713d6) y brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE |
+| Runtime requerido | Flare (NVIDIA/hyperflare-inference@73a95ac8c2 o compatible) |
+| Hardware objetivo | NVIDIA Blackwell gb202 / SM120, 96 GiB, TP=1 |
+| VRAM cargada | 57,95 GiB (rama gb202); 67,25 GiB (gb202-e4m1) |
+| Concurrencia maxima | 16 peticiones; 4 concurrentes de imagen; 32 en ramas v2 |
+| Muestreo | temperature=1.0, top_p=1.0, top_k=-1, min_p=0.005 fijo, seed por peticion |
+| Firma | Ed25519 SHA-256 05eccfc726b6877c0d7fdcefacd3fb041650754753fabc00aceb1526c9cf1e09 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 95B parametros totales y 7B activos de la familia Mistral 5, con una arquitectura que combina atencion Gated DeltaProduct (GDP) en BF16 original y expertos MoE cuantizados en MXFP4 (formato nativo de tipos de bloque). El paquete no modifica los pesos del modelo base: la cabeza LM se reempaqueta a BF12+CSR sin perdida (bit_diff = 0 sobre los 805.306.368 elementos), y se anaden 30 tensores de un drafter LocalSpark Mode B que implementa MTP adaptativo con anchos de especulacion 1, 2, 4 y 8, y una cabeza de draft cuantizada en MXFP8. La recuperacion de los tensores del drafter se realizo fuera de linea mediante recover_localspark.py a partir de un tercer repositorio, dequantizando las proyecciones MXFP8 a BF16 (E4M3FN x E8M0_scale).
+El modelo base combina 32 capas Gated DeltaProduct (una familia de modelos de estado con decaimiento recurrente) en BF16 con 8 capas de atencion MQA dispersa sin codificacion posicional (NoPE), 4 capas FFN densas y una torre de vision Pixtral, lo que configura un hibrido MoE con atencion dispersa y estado recurrente. La cabeza LM se sustituye por una representacion BF12+CSR sin perdida, verificada con bit_diff = 0 sobre los 805.306.368 elementos BF16 (ahorro de 382,31 MiB). No se documentan ondas de entrenamiento, corpus, numero de tokens, ni uso de RLHF o DPO para este checkpoint; el paquete es una reconstruccion y optimizacion de inferencia, no un entrenamiento nuevo.
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni uso de RLHF o DPO en el modelo base. Tampoco hay informacion sobre el proceso de anadido de vision Pixtral o de MTP mas alla de lo indicado en la model card. La unica innovacion documentada en este paquete es el propio pipeline de despliegue: decodificacion especulativa mediante MTP adaptativo con ventana local de 256 tokens (GlobalKVTap), cuantizacion sin perdida de la cabeza LM y una asignacion de memoria que deja 33,11 GiB de los 96 GiB del GPU para cache KV.
+Las innovaciones documentadas son de despliegue: decodificacion especulativa LocalSpark Mode B con GlobalKVTap y buffer de continuacion de ventana local de 256 tokens; MTP adaptativo con anchuras de especulacion 1, 2, 4 y 8 (reducible en runtime a 3 borradores); cabeza de borrador cuantizada en NVFP4 con importancia por canal y sin efecto en los logits del target; megakernels persistentes de decodificacion y MTP para SM120; y escalas CSF en expertos. La configuracion excluye grafos No-MTP, sidecar de steering, offload a CPU y cuantizacion con perdida del target. Las ramas e4m1 introducen cuantizacion Compact-Sparse C2 de 6 bits en el peso w2, con 27 de 29 capas MoE bit-exactas y 1.593 de 46,7B subdesbordamientos de w2 por debajo de 1,9e-6 (rel_l2 <= 2,43e-9).
 
 ## Capacidades
 
-- Generacion de texto multilingue (idiomas concretos no disponibles).
-- Razonamiento con control de esfuerzo configurable: niveles nativos low, high y max del modelo base, mapeados desde valores reasoning_effort de estilo OpenAI.
-- Supresion de modo thinking a nivel de plantilla: con reasoning_effort none se prefijea un bloque think vacio que evita tokens de razonamiento (no es un modo de pesos entrenado aparte).
-- Generacion de codigo y matematicas (inferido de que es un LLM generalista, sin datos de benchmarks disponibles que lo confirmen).
-- Vision nativa Pixtral: pipeline image-text-to-text, con imagen concurrente hasta 4.
-- Tool calling y function calling: no documentado explicitamente en la model card.
-- Razonamiento multi-paso y agentes: soportado por el modo thinking y contexto largo, aunque sin validacion publicada en la informacion disponible.
-- Contexto muy largo: hasta 1.048.576 tokens, con capacidad efectiva KV de 6.504.448 tokens para multiplexado de peticiones.
-- Decodificacion especulativa MTP con drafter LocalSpark Mode B integrado.
-- Empaquetado firmado con verificacion de integridad SHA-256 y firma Ed25519 del publisher.
+- Generacion de texto, razonamiento y codigo estructurado con decodificacion especulativa MTP.
+- Aritmetica y resolucion de problemas de matematicas; la rama gb202-e4m1 declara 99/100 en GSM8K.
+- Vision: torre Pixtral nativa y pipeline image-text-to-text con hasta 4 peticiones de imagen concurrentes.
+- Contexto largo: ventana de 1.048.576 tokens con chunk de prefill de 4.096 y 7,30M tokens de KV en GPU.
+- Decodificacion especulativa con LocalSpark Mode B, ventana local de 256 tokens y anchuras adaptativas 1/2/4/8.
+- Concurrencia de hasta 16 peticiones en la rama por defecto (32 en las ramas v2).
+- Muestreo determinista con seed controlado por peticion y min_p fijo de 0,005.
+- No se documenta soporte de tool calling, function calling ni uso de agentes; "no disponible".
 
 ## Casos de uso
 
-- Atencion al cliente con historial extenso: el modelo puede mantener conversaciones de multiples turnos con hasta 1.048.576 tokens de contexto y soporta 32 peticiones concurrentes, lo que permite atender juntas con historiales largos sin truncar.
-- Analisis de documentos largos y repositorios de codigo completos: el contexto de un millon de tokens permite cargar bases de codigo enteras o expedientes extensos en una sola peticion, con prefill en chunks de 4.096 tokens.
-- Procesamiento de documentacion con imagenes: la vision nativa Pixtral permite extraer informacion de capturas, diagramas o formularios en pipelines de ingesta, con hasta 4 imagenes concurrentes por servidor.
-- Agentes autonomos con varias herramientas: el control de effort de razonamiento (low/high/max) permite ajustar el coste por peticion, usando niveles bajos para tareas rutinarias y max para planificacion compleja; util en flujos de CI/CD donde se quiera razonamiento variable.
-- Asistente de revision de codigo en CI: el modelo puede recibir diffs y ficheros de contexto completos y generar reviews, integrándose via API OpenAI-compatible del runtime Flare con concurrencia de 32 peticiones.
-- Investigacion con multiples sesiones simultaneas: los 728 slots de snapshot y 6.504.448 tokens de cache KV permiten servir a varios usuarios o experimentos a la vez con contextos persistentes, algo util para evaluacion comparativa de prompts.
-- Despliegue en un unico nodo para I+D: el requisito de un solo GPU Blackwell de 96 GiB con TP=1 simplifica la reproduccion de resultados y elimina la dependencia de comunicacion entre GPUs.
+- Procesamiento de documentos extensos con contexto muy largo: gracias a la ventana de 1.048.576 tokens y a los 7,30M tokens de KV residentes en GPU, el modelo puede analizar libros completos o expedientes juridicos en una sola pasada sin chunking agresivo, con 4.096 tokens por chunk de prefill.
+- Batching de 55 contextos de 128K simultaneos: la rama gb202 declara capacidad para 55 contextos de 128K en 96 GiB, lo que lo hace adecuado para un analizador de contratos o codigo a gran escala con aislamiento por peticion.
+- Generacion de codigo estructurado de alta velocidad: con 254,5 tok/s en codigo estructurado C=1 a MTP-7 y 269,6 tok/s con MTP-3 en runtime, es apropiado para asistencia de codigo en IDE o generacion de tests con latencia por debajo de 0,5 s en continuo.
+- Servicio de chat multimodal: el pipeline image-text-to-text con torre Pixtral y 4 peticiones de imagen concurrentes permite triaje de imagenes de soporte tecnico acompanadas de texto, sin cambiar de modelo.
+- Evaluacion de modelos y reproducibilidad: la reconstruccion bit-exacta con 0 diffs sobre 805.306.368 elementos BF16 sirve como referencia para validar cuantizaciones o comparar tasas de acierto con KLD de 0,00567 nats frente a BF16 stock.
+- Prototipado de decodificacion especulativa: al vivir en Flare nativo con megakernels SM120, es util para experimentar con LocalSpark Mode B y con anchuras MTP variables (1/2/4/8) en un entorno real de 96 GiB.
+- Inferencia de throughput elevado con batching de 16: los documentos reportan 1.392 tok/s en decodificacion con C=16 a 0K y 1.324,4 tok/s a 128K, adecuado para procesos batch de resumen o extraccion estructurada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta metricas de despliegue: bit_diff = 0 en 805.306.368 elementos respecto al modelo base, VRAM residente de 61,31 GiB y 6.504.448 tokens de capacidad KV util, con una reduccion de 2,03 GiB frente a Eidonix TP1 y un aumento del 30,4% en capacidad KV respecto a la misma referencia.
+Los datos publicados en la model card son de rendimiento de runtime, no de benchmarks de calidad estandar. Se recogen tal cual:
+
+| Metrica | gb202 (default) | gb202-e4m1 | gb202-v2 (arch.) |
+|---|---|---|---|
+| VRAM cargada | 57,95 GiB | 67,25 GiB | 59,05 GiB |
+| Tokens KV usables (96 GiB) | 7.299.072 (+46,3%) | 5.406.720 (+8,4%) | 6.963.200 (+39,6%) |
+| Prefill en frio 32K / 64K / 128K | 19,8K / 19,3K / 18,6K tok/s | 17,4K / 17,1K / 16,5K tok/s | 19,5K / 19,0K / 18,4K tok/s |
+| Codigo C=1, MTP-7 / MTP-3 | 254,5 / 269,6 tok/s | 283,2 (pico 298,6) / 267,7 tok/s | 232,2 / 236,6 tok/s |
+| Decode 0K, C=1 / C=16 | 184,5 / 1.392,0 tok/s | 199,0 / 1.552,6 tok/s | 186,1 / 1.386,4 tok/s |
+| Decode 128K, C=1 / C=16 | 181,0 / 1.324,4 tok/s | 197,5 / 1.431,6 tok/s | 182,8 / 1.315,6 tok/s (C32: 2.023 / 1.896) |
+| Precisión del target | 100% bit-exacta (0 diffs) | 27/29 capas MoE bit-exactas; 1.593/46,7B subdesbordamientos w2 (rel_l2 <= 2,43e-9) | 100% bit-exacta |
+| GSM8K | no disponible | 99/100 | no disponible |
+| KLD frente a BF16 stock (No-MTP) | 0,00567 nats | 0,00567 nats | no disponible |
+
+No se han publicado resultados de MMLU, HumanEval u otros benchmarks de calidad en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU obligatoria: una unica NVIDIA Blackwell SM120 (gb202) de 96 GiB de VRAM; el paquete esta empaquetado para esa configuracion exacta y no contempla otros destinos.
-- VRAM estimada en inferencia: 61,31 GiB cargados (58,2 GiB de pesos), mas 33,11 GiB reservados a cache KV; queda margen de aproximadamente 1,58 GiB sobre los 96 GiB instalados.
-- No cabe en GPU consumer: los 95B parametros y el requisito de VRAM lo excluyen de tarjetas como RTX 4090 (24 GiB) o RTX 5090 (32 GiB).
-- Opciones de despliegue: runtime Flare (NVIDIA/hyperflare-inference@11149c2cb2 o compatible), mediante flare run sobre el repositorio con revision gb202. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La decodificacion especulativa MTP con anchos 1, 2, 4 y 8 esta activa por defecto, pero no se publican cifras de tokens por segundo.
-- Requisitos adicionales: verificar pesos y aceptar la clave Ed25519 del publisher (SHA-256 05eccfc726b6877c0d7fdcefacd3fb041650754753fabc00aceb1526c9cf1e09) para arranque desatendido; no hay offload a CPU ni cuantizacion con perdida del modelo objetivo.
+- VRAM: 57,95 GiB para la rama gb202, 67,25 GiB para gb202-e4m1, 59,05 GiB para gb202-v2 y 68,36 GiB para gb202-e4m1-v2, siempre sobre 96 GiB totales para permitir el cache KV indicado.
+- GPU objetivo: una unica NVIDIA Blackwell gb202/SM120 de 96 GiB, TP=1, con residencia completa en GPU y solo 4 KiB de host mapeado; no hay offload a CPU.
+- GPU de consumo: no aplicable; los kernels SM120 y el requisito de 96 GiB descartan RTX 4090 (24 GiB) y cualquier consumer GPU al uso.
+- Despliegue: runtime Flare nativo, comando `flare run timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE@gb202 --gpus 0`; no se documentan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencias y throughput: prefill en frio de 18,6K a 19,8K tok/s en 128K; decodificacion de 181,0 a 199,0 tok/s con C=1 y de 1.324,4 a 1.552,6 tok/s con C=16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision / DRAM | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precisión / rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (timbuksu, gb202-tp1) | 95B totales / 7B activos | 1.048.576 | BF16 + MXFP4 + BF12+CSR, 61,31 GiB en 96 GiB | Mistral 5 Ecosystem Open-Weight License | Repo de 62,5 GB, 0 descargas, 0 likes |
-| Eidonix TP1 (referencia citada) | 95B / 7B | no disponible | no disponible; 63,3 GiB aprox. segun la diferencia reportada de -2,03 GiB | no disponible | no disponible |
-| brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE (gb202) | 95B / 7B | no disponible | core compilado en TP2 | no disponible | publicado en HF |
-| jcartu/WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202 | 95B / 7B | no disponible | overlay BF16 de drafter (pre-export) | no disponible | publicado en HF |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview@9cd610c3 | 95B / 7B | no disponible | pesos originales BF16/MXFP4 | no disponible | modelo base en HF |
+| NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE (gb202) | 95B totales / 7B activos | 1.048.576 | 100% bit-exacto; 254,5 tok/s codigo C=1; 1.392 tok/s C=16 | Mistral 5 Ecosystem Open-Weight License | Hugging Face (timbuksu), 0 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B | no disponible en la informacion | no disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face (mistralai) |
+| brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE | 95B / 7B | no disponible en la informacion | no disponible | licencia no disponible | Hugging Face (brandonmusic) |
+| Eidonix TP1 (referencia citada en la model card) | no disponible | no disponible | Base de comparacion: el paquete declara +6,17% geomean en decode | no disponible | no disponible |
 
-La comparativa se limita a los repositorios mencionados en la informacion disponible; no hay datos de rendimiento ni de licencias de las alternativas mas alla de lo indicado.
+No hay datos suficientes para comparar con alternativas de otros proveedores (Llama, Qwen, DeepSeek) en parametros o contexto; "no disponible".
 
 ## Limitaciones y advertencias
 
-- Restriccion de hardware severa: disenado exclusivamente para un GPU SM120 (gb202) de 96 GiB; no funciona en otras arquitecturas ni en configuraciones multi-GPU o con offload a CPU.
-- No es un modelo nuevo: es un empaquetado de inferecia; los sesgos, alucinaciones y limitaciones del modelo base Mistral 5 se heredan integramente y no se evaluan de nuevo en la model card.
-- El drafter LocalSpark Mode B no tiene safetensors oficiales publicados upstream; se reconstruyo a partir de un tercer repositorio, es marcado como experimental y su digest difiere del original pre-export de jcartu.
-- La firma del paquete corresponde al publisher timbuksu, no a Mistral; conviene verificar la integridad y la clave Ed25519 antes de usar en produccion.
-- Licencia "other" (Mistral 5 Ecosystem Open-Weight License, 2026): revisar el fichero LICENSE.md para condiciones comerciales y de redistribucion antes de desplegar.
-- Sin datos de benchmarks publicados: no hay evidencia en la informacion disponible del rendimiento en MMLU, HumanEval, GSM8K ni similares, ni comparativas frente a modelos de la misma clase.
-- El modo thinking suprimido (reasoning_effort none) es una restriccion de plantilla, no un peso entrenado sin razonamiento; el comportamiento puede degradarse en tareas que exijan planificacion.
-- Idio mas soportados no documentados; al no estar listados, la calidad multilingue no esta garantizada para produccion.
-- Regimen de muestreo fijo (temperature=1.0, top_p=1.0, top_k=-1, min_p=0.005): no es configurable y puede no ser adecuado para tareas deterministas que requieran baja temperatura.
-- Repositorio con 0 descargas y 0 likes creado el 2026-12-23, sin validacion de la comunidad; riesgo de estabilidad y soporte limitado.
+- Sesgos conocidos: no se documentan; al ser una reconstruccion del modelo base, hereda los sesgos de mistralai/NemoChonk-Nano-95B-A7B-Preview, no evaluados aqui.
+- Alucinacion: no se han publicado metricas de fidelidad o tasa de alucinacion; la ausencia de RLHF/DPO documentado en este checkpoint implica que no hay garantias adicionales.
+- Acoplamiento a hardware y runtime: solo funciona en SM120/gb202 de 96 GiB con Flare nativo; no hay soporte documentado para GPUs no Blackwell ni para otros servidores.
+- Concurrencia limitada: 16 peticiones en las ramas por defecto y 32 solo en v2, con 4 peticiones de imagen; workloads multi-tenant mayores requeriran varios nodos.
+- Cuantizacion: la rama e4m1 no es estrictamente bit-exacta (1.593 subdesbordamientos de w2 por debajo de 1,9e-6), lo que puede afectar a aplicaciones con requisitos de reproducibilidad exacta; para eso debe usarse gb202.
+- Licencia: Mistral 5 Ecosystem Open-Weight License con terminos adicionales (etiquetada "other"); hay que revisar LICENSE.md antes de uso comercial o redistribucion.
+- Adopcion: 0 descargas y 0 likes; creado el 23 de diciembre de 2026 y actualizado el 29 de diciembre de 2026, con lo que no hay validación externa de la comunidad.
+- Semilla de muestreo: min_p fijo en 0,005 y parametros de muestreo contratados, lo que limita el ajuste fino del estilo de generacion.
+- Idiomas: no disponibles; no se puede confirmar cobertura multilingue.
 
 ## Enlaces
 
-- Hugging Face, repositorio principal: https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE
-- Modelo base Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo base LocalSpark FLARE (brandonmusic): https://huggingface.co/brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE
-- Repositorio origen del drafter reconstruido (jcartu): https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202
-- Codigo de LocalSpark (brandonmmusic-max): https://github.com/brandonmmusic-max/LocalSpark
-- Recetas runtime Flare para Blackwell: https://github.com/local-inference-lab/hyperflare-blackwell-recipes/pull/558
-- Licencia (LICENSE.md en el repo): https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE/blob/main/LICENSE.md
-- Manifiesto de publisher (referenciado en la model card): https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE/blob/main/publisher.json
-- Runtime Hyperflare (NVIDIA, referencia de la model card): NVIDIA/hyperflare-inference@11149c2cb2 (sin URL publica en la informacion disponible)
+- Hugging Face: https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE
+- Modelo base mistralai: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Modelo base brandonmusic: https://huggingface.co/brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE
+- Runtime Flare (referencia en model card): NVIDIA/hyperflare-inference@73a95ac8c2 (repositorio y URL exacta no disponible en la informacion proporcionada)
+- Licencia: LICENSE.md en el repositorio de Hugging Face

@@ -1,89 +1,82 @@
 # reaperdoesntknow/Discovered
 
 ## Resumen
+`reaperdoesntknow/Discovered` es un modelo de la librería transformers publicado en Hugging Face por el usuario reaperdoesntknow, vinculado al marco teórico Discrepancy Calculus (DISC) de Convergent Intelligence LLC: Research Division. El repositorio contiene pesos en formato safetensors con 54.657.008 parámetros totales y un tamaño aproximado de 0,7 GB, lo que lo sitúa en la categoría de modelos pequeños (del orden de decenas de millones de parámetros).
 
-Discovered es un checkpoint de 54.657.008 parámetros (~54,7 M) publicado en Hugging Face por el usuario reaperdoesntknow, que lo integra en el portafolio de la "Research Division" de Convergent Intelligence LLC bajo el marco teórico denominado Discrepancy Calculus (DISC). El modelo se distribuye con la librería `transformers` en formato safetensors y ocupa 0,7 GB en el repositorio, lo que indica pesos en precisión alta (fp32) para un modelo de este tamaño.
+La model card es una plantilla autogenerada por Hugging Face sin cumplimentar: la mayoría de los campos (desarrollador, tipo de modelo, idiomas, licencia, datos de entrenamiento, evaluación) figuran como "[More Information Needed]". Los únicos indicios de entrenamiento son las etiquetas `trl` y `sft`, que sugieren un ajuste supervisado (SFT) mediante la librería TRL, y la etiqueta `moa_metric`, cuyo significado no se documenta.
 
-La model card no documenta el uso previsto, los datos de entrenamiento ni los idiomas; las únicas pistas sobre su construcción son los tags `trl`, `sft`, `convergentintel`, `moa_metric` y `endpoints_compatible`, que apuntan a un ajuste supervisado con la librería TRL y a un uso orientado a endpoints compatibles. El modelo fue creado en marzo de 2026, con la última actualización en diciembre de 2026, y acumula 297 descargas y 0 likes.
-
-Su relevancia es limitada y de tipo experimental: no hay benchmarks, licencia ni idiomas declarados, de modo que solo resulta evaluable como objeto de estudio del marco DISC o como punto de partida para experimentación propia. No hay datos suficientes para recomendarlo en producción.
+El modelo es relevante únicamente como artefacto de investigación dentro del ecosistema DISC: no hay información pública sobre su rendimiento, su licencia ni su uso previsto, por lo que cualquier evaluación práctica debe considerar estos vacíos como limitaciones graves.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de tipo transformer compatible con `transformers`; arquitectura concreta no documentada) |
-| Parametros totales | 54.657.008 (~54,7 M, segun metadatos del Hub) |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el repositorio; al tratarse de un modelo de ~55 M en safetensors de 0,7 GB, es cuantizable a 8 y 4 bits con herramientas estándar (no documentado por el autor) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible (la model card deja el campo como "More Information Needed") |
-| Formato de pesos | safetensors (`transformers`) |
+| Arquitectura | no disponible (etiqueta `transformers`; no se especifica transformer, MoE, SSM ni híbrida) |
+| Parametros totales | 54.657.008 (según metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se indica GGUF ni otras variantes) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura interna del modelo. La etiqueta `library_name: transformers` y el pipeline `transformers` indican compatibilidad con la librería de Hugging Face, pero no especifican el tipo de bloque (atención, mezcla de expertos u otro). El recuento de 54.657.008 parámetros y el tamaño de repo de 0,7 GB son consistentes con un modelo de decenas de millones de parámetros en precisión estándar (fp32/bf16).
 
-La información disponible no detalla la arquitectura: el repositorio se etiqueta como `transformers` y la model card es la plantilla automática de Hugging Face, con todos los apartados marcados como "More Information Needed". Con 54.657.008 parámetros y 0,7 GB de tamaño de repositorio, el checkpoint se ajusta a pesos de 32 bits, lo que sugiere un modelo pequeño de tipo transformer, aunque no se puede confirmar tipo, número de capas, dimensión oculta ni cabezas de atención.
-
-Sobre el entrenamiento, los tags `sft` y `trl` indican un ajuste supervisado con la librería TRL; el tag `convergentintel` remite al citado marco Discrepancy Calculus, descrito por el autor como un enfoque de teoría de la medida sobre la brecha entre el comportamiento esperado y el observado, con conceptos como "operador de discrepancia", "jump sets" y "ghost imprinting". No se aportan datos sobre volumen de tokens, composición del dataset, uso de DPO/RLHF, hiperparámetros ni hardware de entrenamiento. El tag `moa_metric` aparece sin explicación adicional en la información disponible.
+En cuanto al entrenamiento, las etiquetas `trl` y `sft` apuntan a un ajuste supervisado realizado con la librería TRL, probablemente a partir de un modelo base no identificado. La etiqueta `moa_metric` (no documentada) y la referencia a `convergentintel` enlazan el modelo con el marco Discrepancy Calculus, descrito en la model card como un enfoque de teoría de la medida para medir la brecha entre la salida esperada y la observada durante el entrenamiento, con conceptos como el operador de discrepancia, los jump sets y el ghost imprinting. No se detallan número de tokens, composición del dataset, hiperparámetros, ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto autoregresiva mediante `transformers` (capacidad inferida del pipeline estándar; no documentada explícitamente).
-- Ajuste supervisado con TRL como procedencia declarada, lo que apunta a kemampuan de seguimiento de instrucciones básico, sin evidencia documentada.
-- Compatibilidad con endpoints (`endpoints_compatible`), es decir, despliegue mediante infraestructura de Hugging Face Endpoints.
-- Tool calling / function calling: no disponible.
-- Razonamiento multi-paso y uso de agentes: no disponible.
-- Capacidades multilingües: no disponibles (idiomas no declarados).
-- Capacidades de visión, audio o modo "thinking": no disponibles.
+- No hay información publicada sobre capacidades específicas (generación de texto, razonamiento, código, matemáticas, visión, audio).
+- No se indica soporte de tool calling ni function calling.
+- No se indica soporte de agentes ni razonamiento multi-paso.
+- No se indican idiomas soportados.
+- La única información funcional implícita es la etiqueta `endpoints_compatible`, que sugiere compatibilidad con los endpoints de inferencia de Hugging Face.
+- La presencia de etiquetas `sft`/`trl` indica que el modelo ha sido ajustado por instrucciones, aunque no se documenta el formato de prompt ni el comportamiento esperado.
 
 ## Casos de uso
+Dada la ausencia de documentación, los casos de uso son hipotéticos y requieren validación experimental previa:
 
-- Experimentación con el marco Discrepancy Calculus: el checkpoint sirve como artefacto de partida para reproducir o ampliar los experimentos del autor sobre métricas de discrepancia entre salida esperada y observada.
-- Pruebas de ajuste supervisado con TRL en entornos educativos: por su tamaño (~55 M) y formato safetensors, permite ejecutar un ciclo completo de SFT en CPU o en una única GPU consumer para validar pipelines de entrenamiento.
-- Cliente ligero de endpoints compatibles: los tags `endpoints_compatible` y `endpoints_compatible` (junto con `transformers`) permiten usarlo como cliente de prueba en integraciones que hablan el protocolo de inferencia de Hugging Face.
-- Benchmarking de herramientas de cuantización: un modelo de 0,7 GB en fp32 permite medir tamaño, latencia y pérdida de calidad al convertir a 8 y 4 bits con llama.cpp o similar.
-- Evaluación de despliegue en hardware limitado: sirve para validar cadenas de despliegue (vLLM, TGI, Ollama) y medir requisitos reales de memoria antes de escalar a modelos mayores.
-- Auditoría de riesgos en modelos sin documentación: este checkpoint es un caso de estudio útil para practicar procedimientos de evaluación de modelos de los que no se conocen datos de entrenamiento ni licencia.
+- Experimentación en investigación sobre el marco DISC: el modelo sirve como artefacto para reproducir o extender los conceptos de discrepancia, jump sets y ghost imprinting descritos por la organización, integrando el checkpoint en notebooks de análisis de pesos y dinámica de entrenamiento.
+- Fine-tuning académico de bajo coste: con 54,7 M de parámetros y 0,7 GB de pesos, encaja en GPUs de consumo para experimentos de SFT con TRL en tareas de dominio acotado (clasificación de texto, generación controlada en corpus pequeños).
+- Evaluación de infraestructura de inferencia: útil como modelo pequeño para probar pipelines de despliegue (transformers, endpoints compatibles) antes de escalar a modelos mayores.
+- Prototipado de pipelines de evaluación automática: su tamaño permite iteraciones rápidas en la validación de métricas personalizadas (incluida la señalada por la etiqueta `moa_metric`).
+- Estudio de seguridad y reproducibilidad: al ser un checkpoint público pequeño, puede usarse para auditar sesgos o comportamientos en modelos derivados de SFT, siempre que se documente su procedencia.
+- Integración en demos educativas: para ilustrar el ciclo completo de publicación en Hugging Face (transformers, safetensors, model card) en cursos o talleres.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,22 GB en fp32 (54,7 M de parámetros), ~0,11 GB en fp16/bf16 y ~0,06 GB en int8, si se aplica cuantización (cifras derivadas del conteo de parámetros, no publicadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente para este tamaño; también funciona en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual, incluso integradas, y en Raspberry Pi y similares con suficiente RAM.
-- Opciones de despliegue: `transformers` directamente, Hugging Face Endpoints (el tag `endpoints_compatible` lo indica), y, previsiblemente, llama.cpp u Ollama tras conversión a GGUF; vLLM y TGI son compatibles nominalmente con transformers, pero no hay confirmación de soporte para esta arquitectura concreta.
-- Latencia y throughput: no disponibles. Para ~55 M de parámetros se esperan decenas de miles de tokens por segundo en una GPU moderna y cientos en CPU, pero son estimaciones no verificadas.
+- VRAM estimada para inferencia: aproximadamente 0,2 GB en fp32 (54,7 M × 4 bytes), ~0,11 GB en bf16/fp16; con overhead de activaciones y KV cache, el consumo real será ligeramente superior y depende de la longitud de contexto, que no está documentada.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente, incluidas GTX 1650, RTX 3060, RTX 4090, A100 y H100; también es viable en CPU.
+- Cabe en GPU de consumo: sí, en todas las gamas actuales, dado su tamaño reducido.
+- Opciones de despliegue: transformers (librería nativa), endpoints de Hugging Face (etiqueta `endpoints_compatible`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
+- Latencia y throughput estimados: no disponibles; con este tamaño se espera baja latencia en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables con especificaciones verificables en la información disponible. El checkpoint no declara arquitectura base ni modelo del que se haya fine-tuneado, lo que impide emparejarlo con alternativas de la misma familia o tamaño.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| reaperdoesntknow/Discovered | 54,7 M | no disponible | no disponible | no disponible | Hugging Face (público) |
+| Modelos comparables de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| reaperdoesntknow/Discovered | 54,7 M | No disponible | No disponible | Hub de Hugging Face (297 descargas) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+No hay información suficiente para identificar alternativas equivalentes en arquitectura, tarea o entrenamiento, ya que el modelo no documenta su propósito ni su base.
 
 ## Limitaciones y advertencias
-
-- Licencia no declarada: no se puede asumir permiso de uso comercial ni redistribución; el campo figura como no disponible en la model card.
-- Idiomas no declarados: se desconoce si el modelo se entrenó en inglés, castellano u otros; no hay garantía de calidad en ningún idioma.
-- Sin benchmarks ni evaluación: no existe ninguna métrica publicada que permita estimar calidad, tasa de alucinación o capacidad de seguimiento de instrucciones.
-- Model card vacía: al tratarse de una plantilla autogenerada, no hay información sobre datos de entrenamiento, composición del dataset ni sesgos potenciales.
-- Tamaño muy reducido (~55 M de parámetros): es esperable un razonamiento limitado, contexto corto y baja capacidad de código o matemáticas, aunque esto no está contrastado con mediciones.
-- Origen experimental: el marco DISC es una teoría propia del publicante sin validación externa documentada en la información disponible; conviene tratarlo como hipótesis de trabajo y no como garantía de comportamiento.
-- Riesgo de alucinación: no cuantificado; en modelos de este tamaño sin evaluación pública debe asumirse alto.
-- No apto para producción sin evaluación previa: sin licencia, idiomas ni métricas, cualquier integración en sistemas reales conlleva riesgo legal y de calidad.
+- Model card sin cumplimentar: todos los campos clave (autor real, idioma, licencia, uso previsto, datos de entrenamiento) figuran como "[More Information Needed]", lo que impide evaluar su idoneidad para producción.
+- Licencia no disponible: no puede asumirse uso comercial; cualquier despliegue requiere aclaración previa con el autor.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados; no hay evidencia de mitigaciones (RLHF, filtrado de datos).
+- Contexto e idiomas desconocidos: no se puede garantizar el comportamiento multilingüe ni la ventana máxima de entrada.
+- Procedencia del entrenamiento opaca: se desconoce el modelo base del SFT, lo que dificulta trazar la cadena de licencias y sesgos heredados.
+- Etiqueta `moa_metric` sin explicación: su significado y su posible relación con métricas de mezcla de expertos o de evaluación no están documentados.
+- El marco DISC citado (Discrepancy Calculus) es una propuesta teórica de la propia organización, no un estándar consolidado; las referencias asociadas deben tratarse con cautela.
+- No se han publicado benchmarks ni evaluaciones de seguridad.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Discovered
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Documento del marco DISC: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- Documento citado "Structure Over Scale": https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- Documento citado "Three Teachers to Dual Cognition": https://huggingface.co/reaperdoesntknow/DualMind_Me
-- Paper de referencia de la calculadora de emisiones: https://arxiv.org/abs/1910.09700 (Lacoste et al., 2019)
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact#compute
+- Discrepancy Calculus: Foundations and Core Theory (DOI: 10.57967/hf/8194): https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
+- Structure Over Scale (DOI: 10.57967/hf/8165): https://huggingface.co/reaperdoesntknow/Structure-Over-Scale
+- Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Me (enlace truncado en la model card)
+- Paper citado en la model card (Machine Learning Impact calculator, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto ML: https://mlco2.github.io/impact#compute

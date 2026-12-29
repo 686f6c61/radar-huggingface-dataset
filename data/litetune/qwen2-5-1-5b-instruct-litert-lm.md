@@ -2,103 +2,97 @@
 
 ## Resumen
 
-`litetune/qwen2.5-1.5b-instruct-litert-lm` es una conversión cuantizada del modelo Qwen2.5-1.5B-Instruct de Alibaba Qwen, empaquetada en formato `.litertlm` para su ejecución con LiteRT-LM 0.21.0, el runtime de inferencia on-device derivado del ecosistema LiteRT de Google. La conversión la realiza la herramienta litetune (versión 0.13.1), orientada a producir artefactos listos para desplegar en Android, iOS, web y Flutter sin dependencias de Python en tiempo de ejecución.
+`litetune/qwen2.5-1.5b-instruct-litert-lm` es una conversión cuantizada del modelo `Qwen/Qwen2.5-1.5B-Instruct` empaquetada en un único bundle `.litertlm` para ejecución en el dispositivo (on-device) con el runtime LiteRT-LM. El trabajo lo firma litetune, un proyecto centrado en ajustar, convertir y verificar modelos para dispositivos locales, no el propietario original de los pesos. El resultado es un artefacto de 1,80 GB con cuantización de pesos a `int8` y activaciones en `float32`, pensado para correr exclusivamente sobre CPU.
 
-El modelo conserva el comportamiento de instrucciones del original y se distribuye en un único recetario de cuantización (`int8/`, receta `dynamic_wi8_afp32`), con pesos en enteros de 8 bits y activaciones en punto flotante de 32 bits. El bundler renderiza la plantilla de chat en tiempo de ejecución, por lo que el integrador solo necesita cargar el archivo y crear una conversación.
+El objetivo del paquete no es mejorar el modelo original, sino trasladar un chat modelo de 1,5B parámetros y 32.768 tokens de contexto al formato nativo de LiteRT-LM 0.21.0 sin degradar su precisión de forma apreciable. Para justificarlo, el autor publica una verificación empírica sobre 1.000 frases del dataset `dair-ai/emotion`: la precisión pasa del 44,9 % del original en float32 al 44,4 % del bundle, una diferencia de -0,5 puntos que queda dentro del intervalo de confianza del 95 % (±1,22 puntos). Además, el formato incluye la plantilla de chat, de modo que el runtime la aplica automáticamente.
 
-Es relevante porque resuelve el paso que suele faltar entre un checkpoint Hugging Face y una app nativa: el artefacto `.litertlm` está verificado contra el modelo float de referencia en tareas de instrucción y acompañado de una medición explícita del coste de conversión, con intervalo de confianza de McNemar, lo que permite decidir con datos si la pérdida de precisión es aceptable.
+La relevancia de esta publicación es limitada pero concreta: aparece como una de las pocas distribuciones listas para usar de Qwen2.5-1.5B-Instruct en formato LiteRT-LM, un paso habitualmente engorroso que exige conversión, cuantización y validación de recipientes. Con solo 13 descargas y ningún like desde su creación el 26 de diciembre de 2026, la adopción es todavía experimental; conviene verificarlo en producción antes de depender de él.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct); no se detalla en la información disponible |
-| Parámetros totales | 1.500 millones (1.5B) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | `int8` con receta `dynamic_wi8_afp32` (pesos int8, activaciones FP32) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | No disponible en la ficha; hereda la del modelo base Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1,5B (según el modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | Pesos `int8` dinámicos, activaciones `float32` (`dynamic_wi8_afp32`) |
+| Idiomas soportados | Más de 29 (según el modelo base); idiomas concretos no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM, 1.802.957.744 bytes en `int8/model.litertlm`) |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversión cuantizada, no un entrenamiento nuevo. Su origen declarado es el commit `989aa798` de `Qwen/Qwen2.5-1.5B-Instruct`, convertido por litetune 0.13.1. La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct; la model card de esta conversión no detalla capas, dimensiones ni cabeza de atención, y no consta información sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO en la información disponible.
+El artefacto es una derivación directa de `Qwen/Qwen2.5-1.5B-Instruct` en la revisión `989aa798`, convertida y cuantizada con litetune 0.13.1 (`litetune convert litertlm`) y validada con `litetune verify` sobre LiteRT-LM 0.21.0. La model card no describe los detalles arquitectónicos del transformer subyacente ni datos de entrenamiento del modelo original (composición del dataset, número de tokens, uso de RLHF o DPO): esa información debe consultarse en la ficha de Qwen.
 
-La innovación destacable está en el proceso de conversión y verificación, no en el modelo. litetune ejecuta comprobaciones de vitalidad (*liveness*) que verifican que el archivo responde con contenido no vacío, no degenerado y sin tokens especiales filtrados, y que el runtime y la referencia renderizan exactamente los mismos tokens de prompt. Después mide el coste de conversión como la diferencia de exact-match entre el modelo float y el cuantizado, con intervalo del 95 % por McNemar. Para este archivo el resultado es +0.0050 ±0.0122 sobre 1000 filas de la tarea `emotion`, no resuelto, es decir, la diferencia entre modelo float y cuantizado no es estadísticamente distinguible del ruido. Hash SHA-256 (primeros 8 caracteres): `d990f0f0`.
+Lo relevante de este paquete es el proceso de verificación. Antes de medir, la herramienta comprueba que el bundle responde (sin salidas vacías, repetidas ni tokens especiales) y que tanto el runtime como el modelo original renderizan los mismos tokens de prompt. La cuantización aplicada es `dynamic_wi8_afp32`, que mantiene las activaciones en punto flotante de 32 bits y reduce solo los pesos a 8 bits, por lo que el bundle ocupa 1.802.957.744 bytes (sha256 `d990f0f0`).
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat embebida en el bundle y aplicada por el runtime.
-- Seguimiento de instrucciones en el estilo de instrucción de Qwen2.5-Instruct.
-- Capacidad de responder a instrucciones de clasificación con formato corto y controlado, como la tarea de emociones usada para la verificación (respuesta con una de seis palabras).
-- Soporte de *tool calling* inferido del esquema de evaluación de litetune (`attribution.conversion_cost` menciona el nombre y todos los argumentos de una llamada como parte de la puntuación); no se documentan capacidades adicionales de agentes.
-- Ejecución on-device con API nativa para Android, iOS, web y Flutter, además de Python (`litert_lm`).
-- Backend CPU explícito en la API de Python (`litert_lm.Backend.CPU()`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto con modo instructivo (chat template incluido en el bundle).
+- Razonamiento y resolución de tareas generales de lenguaje, heredados del modelo base de 1,5B.
+- Generación de código básico, sujeta a las limitaciones de un modelo de 1,5B.
+- Capacidad multilingüe declarada para más de 29 idiomas por el modelo base.
+- Conversaciones multi-turno gestionadas por el runtime de LiteRT-LM.
+- Ejecución completamente local sobre CPU, sin necesidad de GPU ni conexión a internet.
 
 ## Casos de uso
 
-- Asistentes conversacionales en apps móviles Android e iOS: el archivo `.litertlm` se carga con LiteRT-LM y el runtime aplica la plantilla de chat, permitiendo diálogo local sin enviar datos a la nube, lo que encaja en apps con requisitos de privacidad (salud, notas personales, teclados predictivos).
-- Clasificación de texto en el dispositivo: el esquema de verificación demuestra que el modelo sigue instrucciones para devolver una entre seis categorías en una palabra, base para etiquetado de reseñas, detección de tono o moderación ligera en local.
-- Autocompletado y asistencia de redacción en teclados y editores: con 1.5B parámetros y pesos int8 el modelo cabe en el presupuesto de memoria de un móvil de gama media, y el bundle de 1.8 GB es el único artefacto a distribuir.
-- Aplicaciones Flutter multiplataforma: litetune documenta el uso en Flutter y web, de modo que un mismo artefacto sirve para Android, iOS y web sin reentrenar ni reexportar por plataforma.
-- Prototipado de agentes locales con *tool calling*: la puntuación de conversión de litetune evalúa nombre y argumentos de la llamada, lo que implica que el modelo soporta invocar herramientas; útil para prototipos de automatización en el dispositivo.
-- Pipelines de ajuste fino sobre datos propios: litetune permite reentrenar el checkpoint y medir el coste de conversión sobre el archivo que finalmente se publica, un flujo útil para equipos que necesitan justificar la pérdida de exactitud frente al modelo float ante un revisor interno.
-- Evaluación comparativa de cuantizaciones en CI: el informe JSON de `litetune verify` (score float menos score del archivo, intervalo McNemar, resolución) puede integrarse en integración continua para bloquear publicaciones cuando la pérdida resulte resuelta.
+- **Clasificación ligera en el dispositivo**: el propio autor valida el bundle en clasificación de emociones sobre 1.000 frases con precisión del 44,4 %, una aplicación real de etiquetado de texto sin salida a red.
+- **Asistentes personales en Android, iOS o Flutter**: el bundle se puede integrar en aplicaciones móviles según la documentación de litetune, lo que permite un asistente conversacional que no envía los mensajes a un servidor.
+- **Autocompletado y sugerencias en aplicaciones de escritorio**: gracias a los 32.768 tokens de contexto heredados, el modelo puede mantener un historial largo de interacciones en un equipo Apple M5 Pro, el dispositivo en el que el autor probó el artefacto.
+- **Prototipado de chatbots offline**: IoT o hardware embebido con CPU arm64 puede usar LiteRT-LM para pruebas internas de diálogo sin necesidad de servidores.
+- **Preprocesado de texto en pipelines locales**: resumen breve o extracción de etiquetas antes de un envío al servidor, reduciendo el volumen transmitido.
+- **Evaluación comparativa de cuantizaciones**: el conjunto de métricas de `litetune verify` sirve como referencia para equipos que quieran reproducir la verificación o comparar sus propios bundles.
+- **Integración dentro de aplicaciones con el SDK `litert-lm`**: el ejemplo incluido en la ficha (`execution_engine.create_conversation()`) facilita un primer arranque y sirve como plantilla de integración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato empírico es el coste de conversión frente al modelo float en la tarea `emotion`, sobre 1000 filas retenidas, con exact-match sobre la respuesta completa:
+Se ha publicado un único resultado, medido sobre el conjunto `dair-ai/emotion` (1.000 frases) en el que la respuesta solo se acepta si coincide exactamente con una de seis etiquetas (sadness, joy, love, anger, fear, surprise):
 
-| Medición | Valor |
-|---|---|
-| Tarea | `emotion` (clasificación en una de seis palabras), 1000 filas retenidas |
-| Métrica | Exact-match sobre el texto completo de la respuesta |
-| Coste de conversión (float menos archivo) | +0.0050 |
-| Intervalo de confianza al 95 % (McNemar, pares) | ±0.0122 |
-| Resolución | No resuelto (el intervalo incluye cero) |
-| Umbral de coste exigido | Ninguno |
+| Modelo | Precisión | Diferencia vs. original |
+|---|---|---|
+| Original Qwen2.5-1.5B-Instruct (Transformers, float32) | 44,9 % | — |
+| Bundle `int8/` (`dynamic_wi8_afp32`) | 44,4 % | -0,5 puntos (IC 95 % ±1,22; sin diferencia clara) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks base en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del artefacto: 1.802.957.744 bytes (aproximadamente 1,68 GiB) para `int8/model.litertlm`; el repo completo ocupa 1.8 GB.
-- Memoria necesaria para inferencia: el archivo de pesos debe cargarse en memoria junto con el estado de la conversación y los búferes de activación FP32 declarados por la receta; no se especifica una cifra de VRAM o RAM en la información disponible.
-- GPU recomendadas: no disponibles. La API de Python del ejemplo usa el backend CPU, que es el único backend mostrado en la model card.
-- Cabe en GPU de consumo: no hay datos oficiales; el tamaño del bundle (~1,7 GiB) es compatible en principio con GPU con más de 4 GB de memoria, pero no está confirmado.
-- Opciones de despliegue: LiteRT-LM 0.21.0 (instalación `pip install litert-lm==0.21.0`, comando `litert-lm run ./int8/model.litertlm`, API Python `litert_lm.Engine` con `Backend.CPU()`), y las integraciones nativas de LiteRT-LM para Android, iOS, web y Flutter.
-- Latencia y throughput: no disponibles.
+- **Almacenamiento**: 1,80 GB por el bundle `int8/model.litertlm`.
+- **Memoria RAM**: no se publica un mínimo oficial; con 1,5B parámetros en `int8` y activaciones en `float32`, se puede estimar en torno a 2–3 GB de RAM libre en CPU. Dato oficial: no disponible.
+- **GPU**: el bundle está pensado para ejecutarse en CPU; no se documenta ejecución en GPU.
+- **Prueba realizada**: autor indica haber testado todos los bundles `int*` en CPU de un Apple M5 Pro con LiteRT-LM 0.21.0. No hay pruebas publicadas para arm64 Android, iOS o x86.
+- **Despliegue**: `litert-lm==0.21.0` es el único runtime documentado; no se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `litetune/qwen2.5-1.5b-instruct-litert-lm` | 1.5B | No disponible | int8 `dynamic_wi8_afp32`, `.litertlm` | Apache 2.0 | Bundle on-device con plantilla de chat incluida; coste de conversión +0.0050 ±0.0122 (no resuelto) |
-| `Qwen/Qwen2.5-1.5B-Instruct` | 1.5B | No disponible en la información proporcionada | FP32/FP16/BF16, safetensors | Apache 2.0 | Modelo de referencia; requiere transformers o runtime tipo vLLM, no pensado para móvil |
-| Otras conversiones GGUF de Qwen2.5-1.5B-Instruct | 1.5B | No disponible | GGUF (q4, q8, etc.) | Apache 2.0 | Destinadas a llama.cpp y Ollama; no se dispone de artefactos concretos en la información proporcionada |
-| LiteRT-LM de otros modelos on-device | No disponible | No disponible | `.litertlm` | Variable | No se dispone de datos comparables en la información proporcionada |
+| `litetune/qwen2.5-1.5b-instruct-litert-lm` | 1,5B | 32.768 | Apache 2.0 | `.litertlm` | Cuantizado `int8` de pesos, CPU |
+| `Qwen/Qwen2.5-1.5B-Instruct` (original) | 1,5B | 32.768 | Apache 2.0 | safetensors | Referencia en float32/bfloat16; requiere Transformers o un runtime estándar |
+| Llama 3.2 1B-Instruct | 1,2B | 128.000 | Licencia Llama | safetensors / GGUF | No disponible en LiteRT-LM en este repositorio |
+| Gemma 3 1B | 1,0B | 32.000 | Términos de Google | safetensors / GGUF | No disponible en LiteRT-LM en este repositorio |
 
-La comparativa relevante es con el modelo base sin cuantizar: es el mismo checkpoint, con empaquetado y cuantización distintos, y la única diferencia medida es el coste de exact-match de +0.0050, no resuelto frente al intervalo de McNemar.
+La comparativa cuantitativa con Llama 3.2 1B y Gemma 3 1B no se ha publicado en la información del repositorio; las cifras de parámetros y contexto pertenecen a las fichas públicas de esos modelos, no a este artefacto.
 
 ## Limitaciones y advertencias
 
-- Alucinación: el modelo base Qwen2.5-1.5B-Instruct es de tamaño reducido y no se ha evaluado con benchmarks de veracidad en esta conversión; la model card no aporta datos sobre tasas de alucinación.
-- Sesgos: no hay información sobre sesgos del modelo base ni sobre evaluaciones de sesgo de esta cuantización.
-- Contexto e idiomas: la model card no declara longitud de contexto ni idiomas soportados; el campo de idiomas de Hugging Face figura como no disponible, por lo que la cobertura multilingüe no está verificada para este artefacto.
-- Verificación acotada: las comprobaciones de vitalidad y el coste de conversión se ejecutan sobre la tarea `emotion` con exact-match; no cubren razonamiento, código, matemáticas ni otros dominios, y el umbral de coste no se estableció (la conversión puede degradar tareas no evaluadas en porcentajes mayores que el 0.5 % observado).
-- El coste no resuelto (+0.0050 ±0.0122) significa que no se ha demostrado equivalencia exacta con el modelo float, solo que no hay evidencia estadística de diferencia con 1000 filas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia debe conservarse (el repo incluye `LICENSE`) y el artefacto es una obra modificada, por lo que aplica la obligación de indicar cambios.
-- Formato no estándar: `.litertlm` solo se ejecuta con LiteRT-LM; no funciona con vLLM, llama.cpp, Ollama ni transformers sin reconvertir.
-- Repositorio con 0 descargas y 0 likes y creado el mismo día de la consulta: no existe validación comunitaria ni evidencia de uso en producción.
-- Backend: el ejemplo solo muestra `Backend.CPU()`; no se documentan aceleración GPU/NPU de esta conversión concreta.
+- La verificación de precisión se limita a una sola tarea (clasificación de emociones con seis etiquetas) y a 1.000 frases; no se han evaluado razonamiento, código ni matemáticas cuantitavamente en el bundle.
+- Al ser una cuantización `int8` de un modelo de 1,5B, cabe esperar degradación en tareas de razonamiento de varios pasos no medidas, a pesar de la insignificante pérdida observada en la tarea de clasificación.
+- No se proporcionan idiomas concretos aunque el modelo base declara más de 29; el rendimiento multilingüe tras la cuantización no se ha validado.
+- El repositorio es muy reciente (26 de diciembre de 2026) y tiene 13 descargas y 0 likes: no existe comunidad que lo haya validado en producción.
+- El runtime requerido es LiteRT-LM 0.21.0 exactamente; no se documenta compatibilidad con versiones anteriores o posteriores.
+- La ejecución está verificada únicamente en CPU de Apple M5 Pro; no hay datos de rendimiento para Android, iOS ni servidores x86.
+- Licencia Apache 2.0 heredada del modelo base, sin restricciones adicionales conocidas del autor de la conversión.
+- La model card acredita la conversión a litetune 0.13.1, pero no documenta qué configuración exacta de calibración se usó para la cuantización `dynamic_wi8_afp32`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litetune/qwen2.5-1.5b-instruct-litert-lm
+- Repositorio del bundle: https://huggingface.co/litetune/qwen2.5-1.5b-instruct-litert-lm
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- litetune (web): https://litetune.dev
-- litetune (repositorio): https://github.com/DenisovAV/litetune
+- Ficha en litetune.dev: https://litetune.dev/models/qwen2-5-1-5b-instruct
+- Repositorio litetune (GitHub): https://github.com/DenisovAV/litetune
 - Documentación de verificación de litetune: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Mediciones de litetune: https://github.com/DenisovAV/litetune/blob/main/MEASUREMENTS.md#the-two-qwen-families-one-size-up
-- Uso de los archivos en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
-- LiteRT-LM, resumen de API: https://developers.google.com/edge/litert-lm/api_overview
+- Guía de uso en aplicaciones (Android, iOS, Web, Flutter): https://github.com/DenisovAV/litetune/blob/main/docs/apps.md

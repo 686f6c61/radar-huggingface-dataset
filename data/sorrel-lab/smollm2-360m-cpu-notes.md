@@ -2,50 +2,46 @@
 
 ## Resumen
 
-SmolLM2-360M-cpu-notes es un repositorio alojado en Hugging Face por el usuario sorrel-lab que se presenta explicitamente como un fixture sintetico de referencia para experimentos locales en CPU. La model card declara que se trata de un repositorio ficticio: no se entreno ni se publico ningun modelo derivado, y el modelo subyacente real pertenece a su publicador original, HuggingFaceTB, bajo el identificador SmolLM2-360M-Instruct. Por tanto, no debe considerarse un modelo nuevo ni un fine-tune efectivo, sino una referencia de segundo modelo pequeno de chat para pruebas en entornos sin GPU.
+`SmolLM2-360M-cpu-notes` es un repositorio de Hugging Face gestionado por el usuario `sorrel-lab` que se presenta como una segunda referencia de modelo conversacional pequeno orientado a experimentos en CPU. El propio autor declara explicitamente en la model card que se trata de un fixture ficcional: no se ha entrenado ni publicado ningun modelo derivado, y el modelo real subyacente es `HuggingFaceTB/SmolLM2-360M-Instruct`, propiedad de HuggingFaceTB.
 
-El interes tecnico del repositorio es limitado: no aporta pesos propios, no documenta un proceso de entrenamiento y remite toda la informacion sustantiva al modelo base. Cualquier evaluacion de capacidades, arquitectura o rendimiento debe hacerse sobre SmolLM2-360M-Instruct, un transformer decoder-only de aproximadamente 360 millones de parametros desarrollado por HuggingFaceTB, disenado para inferencia en dispositivos con recursos limitados.
+Por tanto, la ficha debe interpretarse como una referencia al checkpoint upstream, SmolLM2-360M-Instruct, un transformer decoder-only de 360 millones de parametros disenado para ejecucion local en hardware modesto. Su relevancia practica radica en que permite validar pipelines de inferencia en CPU y consumer GPU con un coste de recursos minimo, y en que sirve como punto de partida para fine-tuning ligero.
 
-La relevancia de esta ficha es, por tanto, la de advertir de que el repositorio no contiene un artefacto desplegable propio y de redirigir al lector al modelo upstream para obtener especificaciones fiables, licencia y condiciones de acceso.
+El repositorio `sorrel-lab/SmolLM2-360M-cpu-notes` no aporta pesos propios ni artefactos adicionales verificables; cualquier evaluacion tecnica debe realizarse sobre el modelo upstream. Los campos de licencia, idiomas y pipeline no estan declarados en la informacion disponible del repositorio derivado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en este repositorio (el modelo base es un transformer decoder-only) |
-| Parametros totales | no disponible en este repositorio (el modelo base declara ~360M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer decoder-only (upstream SmolLM2); no disponible detalle en el repositorio derivado |
+| Parametros totales | 360 millones (heredado de SmolLM2-360M-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio remite a los archivos upstream) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible en el repositorio derivado; consultar la licencia upstream |
+| Formato de pesos | no disponible (el repositorio no publica pesos propios) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta arquitectura ni entrenamiento propios. La model card indica de forma explicita que es un fixture ficticio y que no se entreno ni publico ningun modelo derivado. La unica referencia tecnica es el campo `base_model`, que apunta a HuggingFaceTB/SmolLM2-360M-Instruct, un transformer decoder-only de la familia SmolLM2 orientado a instrucciones y a ejecucion en CPU.
+El repositorio no entrena ni publica un modelo derivado. Segun la model card, el checkpoint de referencia es `HuggingFaceTB/SmolLM2-360M-Instruct`, un transformer decoder-only de 360 millones de parametros de la familia SmolLM2, afinado para instrucciones. El repositorio deriva de ese modelo base mediante la relacion `base_model:finetune`, pero no documenta ningun proceso de fine-tuning real: el autor indica que es un fixture ficcional.
 
-No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de inferencia en la informacion proporcionada. Cualquier dato de este tipo debe consultarse en la model card del modelo upstream.
+No se dispone de informacion en la model card proporcionada sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Cualquier dato de entrenamiento debe consultarse en la documentacion del modelo upstream.
 
 ## Capacidades
 
-- No se documentan capacidades propias en este repositorio.
-- El modelo base referenciado es un modelo de chat orientado a instrucciones, por lo que cabe esperar generacion de texto conversacional, aunque no se detalla en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en modo chat, al heredar el ajuste de instrucciones de SmolLM2-360M-Instruct.
+- Razonamiento basico y respuesta a instrucciones de un solo turno o pocos turnos, limitado por el tamano de 360M parametros.
+- Ejecucion en CPU para pruebas y prototipado local.
+- Capacidades multilingues, tool calling, agentes y modo thinking: no verificables en la informacion proporcionada del repositorio derivado; deben evaluarse sobre el modelo upstream.
 
 ## Casos de uso
 
-- Pruebas de integracion en CPU: el repositorio puede servir como referencia nominal para validar pipelines que esperan un identificador de modelo pequeno, sin garantia de pesos propios.
-- Evaluacion de herramientas de inferencia local: util para comprobar como se comportan frameworks tipo llama.cpp u Ollama ante un repositorio que solo declara un `base_model` y no incluye artefactos.
-- Formacion y documentacion: ejemplo de model card que advierte de su naturaleza ficticia, util para ensenar buenas practicas de trazabilidad de checkpoints.
-- Validacion de flujos de aprovisionamiento: comprobar que un sistema de descarga detecta la ausencia de pesos y redirige al modelo upstream.
-- Pruebas de gobernanza de licencias: escenario en el que el sistema debe bloquear el uso comercial al no declararse licencia.
-- Simulacion de catalogo de modelos: empleo en entornos de test que necesitan entradas de catalogo sin coste de almacenamiento.
-
-En ninguno de estos casos el repositorio aporta un modelo funcional por si mismo; para inferencia real debe usarse SmolLM2-360M-Instruct.
+- Prototipado de pipelines de inferencia en CPU: el modelo permite validar carga de pesos, tokenizacion y generacion en entornos sin GPU, gracias a su tamano de 360M parametros.
+- Pruebas unitarias de integracion con librerias de inferencia (llama.cpp, Ollama, transformers): sirve como modelo de juguete para comprobar compatibilidad de formatos y APIs antes de pasar a modelos mayores.
+- Experimentos academicos de cuantizacion: su reducido tamano facilita medir el impacto de distintas precisiones en latencia y calidad sin requerir hardware dedicado.
+- Fine-tuning ligero con LoRA: el checkpoint upstream es un punto de partida manejable para adaptar un asistente conversacional a dominios concretos con recursos limitados.
+- Generacion de texto de bajo coste en dispositivos edge: un modelo de 360M puede ejecutarse en portatiles o mini-PCs para tareas de resumen y clasificacion sencillas.
+- Referencia de comparacion en evaluaciones: util como linea base pequena frente a modelos de mayor tamano en estudios de escalado.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +49,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para este repositorio; el modelo base de ~360M parametros es apto para CPU y para GPUs de consumo con cuantizacion, pero no se aportan cifras verificables.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: no disponible; el repositorio no incluye pesos ni instrucciones de ejecucion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano de 360M parametros, el modelo upstream es ejecutable en CPU sin GPU dedicada.
+- GPU recomendadas: no disponibles; el modelo upstream puede correr en cualquier GPU consumer, pero no hay datos especificos en el repositorio.
+- Cabe en consumer GPU: si, segun el tamano del modelo upstream (360M parametros), aunque el repositorio derivado no publica pesos.
+- Opciones de despliegue: no documentadas en el repositorio; el modelo upstream es compatible con transformers y, previsiblemente, con llama.cpp u Ollama si se convierte a GGUF, dato no verificado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| sorrel-lab/SmolLM2-360M-cpu-notes | no disponible | no disponible | no disponible | repositorio sin pesos propios |
-| HuggingFaceTB/SmolLM2-360M-Instruct | ~360M | no disponible | consultar upstream | disponible en Hugging Face |
-| Alternativas de ~360M | no disponible | no disponible | no disponible | no disponible |
+| sorrel-lab/SmolLM2-360M-cpu-notes | 360M (heredado) | no disponible | no disponible | repositorio fixture, sin pesos propios |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 360M | no disponible en la informacion | consultar upstream | publico en Hugging Face |
+| Otros modelos de ~360M | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para una comparativa de rendimiento con alternativas de la misma categoria.
+Solo se dispone de datos verificables del modelo upstream; no se han proporcionado resultados de benchmarks ni especificaciones de contexto que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un fixture sintetico declarado como ficticio; no contiene un modelo entrenado ni pesos derivados.
-- No se declara licencia, por lo que no puede asumirse ningun derecho de uso comercial.
-- No se declaran idiomas soportados ni contexto, lo que impide planificar su uso en produccion.
-- Riesgo elevado de confusion: el nombre sugiere un fine-tune sobre SmolLM2-360M-Instruct que no existe.
-- Para cualquier uso real debe acudirse al modelo upstream y revisar su licencia y condiciones de acceso.
-- No debe citarse este repositorio como fuente de resultados de benchmarks ni de capacidades.
+- El repositorio es un fixture ficcional: no contiene un modelo entrenado ni pesos derivados; no debe usarse como sustituto del checkpoint upstream.
+- La licencia del repositorio derivado no esta declarada; es obligatorio revisar la licencia y condiciones de acceso del modelo upstream antes de cualquier uso comercial.
+- No hay datos de sesgos, alucinacion, cobertura idiomatica ni longitud de contexto en la informacion proporcionada.
+- Al tratarse de un modelo de 360M parametros (upstream), cabe esperar limitaciones de razonamiento y conocimientos factuales, aunque no se cuantifican en la informacion disponible.
+- No se documentan requisitos de hardware, formatos de pesos ni procesos de entrenamiento en el repositorio derivado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sorrel-lab/SmolLM2-360M-cpu-notes
-- Modelo base upstream: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
-- Archivos del modelo upstream: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/main
+- Repositorio derivado: https://huggingface.co/sorrel-lab/SmolLM2-360M-cpu-notes
+- Modelo upstream: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Archivos upstream: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/main

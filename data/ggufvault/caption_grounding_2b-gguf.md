@@ -2,94 +2,91 @@
 
 ## Resumen
 
-caption_grounding_2B es un modelo multimodal de tipo image-text-to-text desarrollado por ostris, disponible en Hugging Face con licencia Apache 2.0. Resuelve tareas de captioning (generacion de descripciones de imagenes) y grounding (localizacion de objetos y regiones dentro de la imagen), es decir, no solo describe lo que ve, sino que vincula cada entidad textual con su posicion en la imagen. Esta pensado para pipelines de vision por computador que necesitan salidas estructuradas y alineadas con la escena, como anotacion automatica de datasets, accesibilidad o analisis de contenido.
+`ggufvault/caption_grounding_2B-GGUF` es la version cuantizada en formato GGUF del modelo `ostris/caption_grounding_2B`, un modelo multimodal de 2,27 miles de millones de parametros orientado a captioning de imagenes y grounding (deteccion y localizacion de objetos descritos en texto). Lo publica el usuario ggufvault, que se limita a convertir los pesos originales a cuantizaciones estaticas K-Quant mediante llama.cpp, sin reentrenamiento ni modificacion del modelo base.
 
-Su arquitectura es Qwen3_5ForConditionalGeneration, con aproximadamente 2,27 mil millones de parametros segun la model card del cuantizador y 1.942.653.248 parametros en los metadatos del Hub. La variante presentada aqui es una conversion a GGUF realizada por ggufvault mediante llama.cpp, con cuantizaciones estaticas Q8_0, Q6_K, Q5_K_M y Q4_K_M, pensadas para ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+El modelo hereda la arquitectura `Qwen3_5ForConditionalGeneration` de la linea `Qwen/Qwen3.5-2B`, incluyendo un proyector de vision (`mmproj`) que permite procesar imagenes y texto de forma conjunta con una plantilla de chat ChatML compatible con modo thinking. Su relevancia practica ahora es que permite desplegar localmente un modelo de vision-lenguaje pequeno en Ollama, llama.cpp, LM Studio, Jan o Open WebUI en hardware de consumo, con cuantizaciones Q4_K_M, Q5_K_M y Q6_K, y con licencia Apache 2.0.
 
-Es relevante ahora porque permite desplegar un modelo de captioning y grounding de 2B en hardware de consumo, sin depender de APIs externas, manteniendo un formato de chat ChatML compatible con function calling y un proyector multimodal (mmproj) incluido. El repositorio ocupa 5,1 GB y acumula 753 descargas en el momento de la consulta.
+El repositorio ocupa 5,1 GB, acumula 823 descargas en el momento de la consulta y fue creado el 20 de diciembre de 2026. No dispone de likes ni de datos de benchmarking publicados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision) |
-| Parametros totales | 2,27B segun model card; 1.942.653.248 segun metadatos del Hub |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision mmproj) |
+| Parametros totales | 2,27 B segun la model card (1.942.653.248 parametros de pesos completos en metadatos del Hub) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (variante estatica); iQuants IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con mmproj para vision) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con proyector de vision mmproj |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ostris/caption_grounding_2B se apoya en la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que incorpora un proyector de vision para procesar imagenes junto con tokens de texto. La plantilla de chat es ChatML (Qwen / Thinking-Ready), copiada del modelo original, con etiquetas de razonamiento y soporte de `--jinja`, lo que permite el uso de modo thinking y function calling. El modelo incorpora tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), segun se refleja en la plantilla Jinja2 embebida en el GGUF.
+El modelo se basa en `Qwen3_5ForConditionalGeneration`, una arquitectura transformer multimodal disenada para tareas image-text-to-text. Incluye un componente de vision que se enlaza con el modelo de lenguaje a traves de un proyector (`mmproj`), y utiliza una plantilla Jinja2 con marcadores especificos para imagenes y videos (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`). La plantilla habilita el tratamiento de contenido multimodal en mensajes de usuario y soporta llamadas a herramientas con el formato `<tool_call>`.
 
-No hay informacion publica en el material proporcionado sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base. La model card del cuantizador solo documenta el proceso de calibracion para la conversion a GGUF: corpus bartowski_v6 (GGUFVault v6 Hybrid, mezcla de chat, tool, code y CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Se trata, por tanto, de una cuantizacion post-entrenamiento mediante K-Quants estaticos de llama.cpp, sin reentrenamiento.
+No se dispone de informacion sobre el procedimiento de entrenamiento del modelo base `ostris/caption_grounding_2B` (numero de tokens, composicion del dataset, uso de RLHF o DPO) mas alla de su linea de ascendencia hacia `Qwen/Qwen3.5-2B`. El proceso de cuantizacion de ggufvault utiliza un corpus de calibracion hibrido (`bartowski_v6`) compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, orientado a chat multi-turno, llamadas a funciones, matematicas con chain-of-thought y codigo. La cuantizacion se realiza de forma estatica con llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla ChatML.
-- Captioning de imagenes: descripcion en lenguaje natural del contenido visual.
-- Grounding visual: vinculacion de entidades textuales con regiones u objetos de la imagen (etiquetado como "grounding" y "object-detection").
-- Deteccion de objetos a partir de descripciones textuales.
-- Entrada multimodal image-text-to-text, con soporte de imagen y video en la plantilla de chat.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` y bloque `<tools>`, compatible con `--jinja`.
-- Modo thinking (plantilla "Thinking-Ready" de Qwen).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Razonamiento y matematicas: el cuantizador incluye GSM8K en la calibracion, pero no se documentan capacidades especificas de razonamiento del modelo base.
+- Generacion de descripciones de imagen (captioning) en espanol o ingles segun el prompt, con foco en tareas de grounding.
+- Deteccion de objetos y grounding espacial a partir de descripciones textuales (la model card incluye las etiquetas `grounding`, `object-detection` y `captioning`).
+- Procesamiento multimodal image-text-to-text con soporte de multiples imagenes y videos en la plantilla de chat.
+- Conversacion multi-turno con plantilla ChatML y etiquetas think para modos de razonamiento extendido.
+- Soporte de tool calling y function calling mediante el formato `<tool_call>` con parametros estructurados.
+- Compatibilidad con endpoints que esperan el formato estandar de transformers y con runtimes GGUF.
+- Capacidad de integracion en agentes con llamadas a herramientas secuenciales (el formato de chat template lo permite explicitamente).
 
 ## Casos de uso
 
-- Anotacion automatica de datasets de vision: el modelo puede generar captions y bounding boxes o regiones asociadas para miles de imagenes, acelerando la creacion de datasets de entrenamiento y validacion en proyectos de deteccion de objetos.
-- Accesibilidad web y de documentos: generar descripciones textuales de imagenes en articulos, correos o interfaces para lectores de pantalla, aprovechando la salida de captioning del modelo.
-- Moderacion y catalogacion de contenido visual: clasificar imagenes de producto o de red social describiendo lo que aparece y localizando objetos relevantes, con despliegue local para evitar el envio de datos a terceros.
-- Revision de inventario y estanterias en retail: el grounding permite localizar productos concretos dentro de una foto de estanteria y reportar su posicion, algo util en auditoria de planogramas.
-- Analisis de imagenes en pipelines de CI/CD de vision: el modelo puede actuar como validador en tests visuales, comprobando si una captura o render contiene los elementos esperados y donde estan situados.
-- Asistentes conversacionales con entrada de imagen: integrado en Ollama o LM Studio, el modelo gestiona conversaciones multi-turno donde el usuario adjunta fotos y pregunta por objetos concretos, gracias al soporte ChatML y de tool calling.
-- Prototipado rapido en investigacion: al ser un GGUF de 2B con mmproj, se puede ejecutar en portatiles para experimentar con grounding sin infraestructura de GPU dedicada.
+- Etiquetado automatico de imagenes en pipelines de datos: el modelo puede generar descripciones estructuradas y localizar objetos citados en el texto, lo que permite anotar bases de datos de vision por computador sin supervision humana directa.
+- Auditoria de contenido visual en moderacion: combinando captioning y grounding se puede verificar si una imagen contiene objetos descritos en una politica (por ejemplo, armas, senales de trafico, marcas) y registrar las coordenadas asociadas.
+- Accesibilidad web y de documentos: generacion de texto alternativo (alt text) y descripciones de figuras para articulos o informes, ejecutado en local con Ollama o llama.cpp para evitar enviar imagenes a servicios externos.
+- Asistentes de vision en dispositivos de consumo: el modelo cabe en cuantizacion Q4_K_M en GPU consumer y permite a un asistente local responder preguntas sobre fotos capturadas por el usuario o por una camara conectada.
+- Busqueda semantica sobre archivos de imagenes: el modelo puede generar captions y grounding que luego se indexan para recuperacion; el prompt de chat con imagenes multiples permite procesar lotes de imagenes en una misma sesion.
+- Automatizacion de inventario y retail: grounding de productos descritos en texto ("botellas verdes en la estanteria superior") para contar y localizar articulos en fotos de tienda, con integracion en flujos de verificacion.
+- Generacion de datos sinteticos multimodales: uso del modelo como generador de pares imagen-texto y cajas de grounding en la construccion de datasets para modelos de deteccion mas grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador solo detalla el corpus de calibracion (bartowski_v6) y no reporta metricas comparativas de MMLU, HumanEval, GSM8K ni de tareas de captioning o grounding.
+No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repositorio GGUF ni los metadatos del Hub incluyen metricas como MMLU, HumanEval, GSM8K o metricas especificas de vision (CIDEr, SPICE, mAP). Tampoco existe una comparativa publicada frente a otros modelos GGUF de la misma categoria.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q4_K_M, aproximadamente 1,5-2 GB de pesos mas el proyector de vision (mmproj) y el contexto activo; en Q6_K, en torno a 2,5-3 GB; en Q8_0, alrededor de 3,5-4 GB. Cifras orientativas segun el tamano de pesos y la cuantizacion, no publicadas por el autor.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para Q4_K_M o Q5_K_M; RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para mayor contexto. En servidores, A100 o H100 para despliegues en lote.
-- Cabe en consumer GPU: si, en tarjetas con 4 GB o mas en Q4_K_M y con 6-8 GB en Q6_K o Q8_0, siempre que se reserve memoria para el proyector de vision y el contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con archivos GGUF y mmproj; no se documenta soporte para vLLM o TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (aproximada segun cuantizacion y 2,27 B en un modelo con proyector de vision de tamano no disponible en la informacion):
+  - Q8_0: ~2,4-2,8 GB de pesos, mas el proyector de vision (tamano no disponible).
+  - Q6_K: ~1,8-2,2 GB de pesos.
+  - Q5_K_M: ~1,6-1,9 GB de pesos.
+  - Q4_K_M: ~1,3-1,6 GB de pesos.
+- GPU recomendadas: NVIDIA RTX 3060 12 GB o superior, RTX 4060, RTX 4070, RTX 4080, RTX 4090; modelos profesionales como A100 o H100 sobradamente capacitados para servir varias instancias en paralelo.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 6-8 GB de VRAM para Q4_K_M y Q5_K_M; el cuello de botella real sera la memoria reservada al proyector de vision y a las imagenes procesadas.
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio, Jan, Open WebUI; tambien es compatible con libreria transformers por los metadatos del Hub.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En un modelo de 2,27 B con cuantizacion Q4_K_M se espera uso en tiempo real en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ggufvault/caption_grounding_2B-GGUF | 2,27B | no disponible | image-text-to-text (captioning + grounding) | Apache 2.0 | GGUF para llama.cpp/Ollama |
-| ostris/caption_grounding_2B | 2,27B | no disponible | image-text-to-text | Apache 2.0 | Modelo base en transformers |
-| Qwen/Qwen3.5-2B | 2B | no disponible | texto multimodal de referencia | no disponible en la informacion | Upstream en transformers |
+No disponible. La informacion proporcionada no incluye modelos comparables o datos de benchmarking de alternativas de vision-lenguaje GGUF de tamano similar. Como referencia, el propio repositorio declara su ascendencia a `Qwen/Qwen3.5-2B`, que podria considerarse una alternativa en la misma familia, pero no se dispone de datos de comparativa.
 
-No se dispone de datos de rendimiento comparado ni de otros modelos comparables de captioning y grounding en la informacion proporcionada. El modelo base ostris/caption_grounding_2B y su linaje Qwen/Qwen3.5-2B son las unicas alternativas documentadas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Ronmamiento |
+|---|---|---|---|---|---|
+| `ggufvault/caption_grounding_2B-GGUF` | 2,27 B | no disponible | apache-2.0 | GGUF | no disponible |
+| Comparativas adicionales | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un derivado de Qwen3.5, hereda los sesgos del modelo base, no documentados aqui.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica, pero los modelos de 2B en tareas de grounding y captioning tienden a inventar objetos o coordenadas imprecisas en imagenes complejas; se recomienda validacion humana en produccion.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta publicada y los idiomas soportados figuran como "no disponibles" en el Hub, por lo que no se garantiza calidad multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y del linaje Qwen3.5, que no se detalla en el material proporcionado.
-- Caveat de produccion: la cuantizacion Q4_K_M puede degradar la precision del grounding en imagenes con muchas entidades pequenas; para tareas criticas conviene usar Q6_K o Q8_0 y validar la salida frente al modelo base en transformers.
-- El modelo no es un detector de objetos clasico con clases fijas: no se documenta el formato exacto de salida de grounding ni su precision (mAP u otras metricas).
-- Los archivos de peso llevan 753 descargas y 0 likes en el momento de la consulta; es una cuantizacion reciente (24 de diciembre de 2026) sin historial de validacion comunitaria extenso.
+- Sesgos: no hay informacion sobre el dataset de entrenamiento del modelo base, por lo que no se pueden evaluar sesgos demograficos, culturales ni geograficos; el modelo es de talla pequena (2,27 B), lo que suele correlacionar con menor robustez en dominio abierto.
+- Riesgo de alucinacion: el captioning y el grounding de un modelo de 2,27 B pueden inventar objetos no presentes en la imagen o generar coordenadas inexactas; en tareas de deteccion conviene verificar con un detector dedicado.
+- Limitaciones de contexto e idiomas: la longitud de contexto no esta disponible, y el soporte multilingue no esta documentado; se recomienda asumir ingles y verificar el comportamiento en castellano antes de usarlo en produccion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, redistribucion y modificacion, siempre que se conserve el aviso de licencia y se marquen los cambios; no incluye clausulas de uso aceptable adicionales en la informacion proporcionada.
+- Calibracion: las cuantizaciones K-Quant se calibraron con un corpus sesgado hacia chat, funciones, codigo y matematicas, no hacia tareas de vision o grounding, lo que puede degradar la precision del modelo en tareas visuales respecto a los pesos originales en fp16/bf16.
+- Plantilla y compatibilidad: la model card advierte de que la plantilla Jinja2 es compleja (7.755 caracteres) y crea `tool_call` con un formato concreto; integraciones que no la reproduzcan fielmente pueden fallar en el grounding.
+- Caveat de produccion: al tratarse de una cuantizacion de terceros, las garantias de reproduccion de resultados del modelo original no son equivalentes; conviene validar con pruebas propias antes de sustituir el modelo base.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/caption_grounding_2B-GGUF
 - Modelo base: https://huggingface.co/ostris/caption_grounding_2B
-- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-2B
-- Variante iQuants: https://huggingface.co/ggufvault/caption_grounding_2B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibracion bartowski_v6: no disponible como enlace directo en la informacion proporcionada
-- Dataset teknium/OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Dataset openai/gsm8k: https://huggingface.co/datasets/openai/gsm8k
-- Dataset python_code_instructions_18k_alpaca: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Linea upstream: https://huggingface.co/Qwen/Qwen3.5-2B
+- Variantes iMatrix iQuants: https://huggingface.co/ggufvault/caption_grounding_2B-i1-GGUF
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Perfil del autor: https://huggingface.co/ggufvault

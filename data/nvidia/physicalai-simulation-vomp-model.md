@@ -1,100 +1,82 @@
 # nvidia/PhysicalAI-Simulation-VoMP-Model
 
 ## Resumen
+VoMP (Predicting Volumetric Mechanical Properties) es un modelo de NVIDIA que predice campos volumetricos de propiedades mecanicas de objetos 3D: modulo de Young (E), coeficiente de Poisson (ν) y densidad (ρ). Funciona sobre multiples representaciones geometricas (mallas en USD, Gaussian Splats, NeRFs y SDFs) a partir de geometria 3D e imagenes multi-vista, lo que permite introducir assets digitales en simulaciones deformables realistas sin anotacion manual de materiales.
 
-VoMP (Volumetric Mechanical Properties) es un sistema de predicción desarrollado por NVIDIA Research que estima campos volumétricos de propiedades mecánicas —módulo de Young (E), coeficiente de Poisson (ν) y densidad (ρ)— en el interior de objetos 3D. A diferencia de los modelos de lenguaje, no genera texto: recibe geometría 3D (mallas, Gaussian Splats, NeRF o SDF) junto con imágenes multi-vista y produce, para cada vóxel, un triplete de propiedades físicas coherentes con materiales del mundo real. El objetivo es automatizar el enriquecimiento de activos 3D con parámetros mecánicos utilizables directamente en simuladores de deformación.
+El sistema combina dos componentes: un Geometry Transformer decoder-only con atencion 3D Swin que procesa rejillas de vóxeles dispersos y caracteristicas visuales de DINOv2-ViT-L/14, y un MatVAE que decodifica los latentes de material de 2 dimensiones en tripletas fisicamente plausibles (E, ν, ρ). El total de parametros desplegados es de aproximadamente 390,5 M (85,81 M del Geometry Transformer, 304,3 M de DINOv2 y 403,7 K del MatVAE), y el repositorio ocupa 2,8 GB.
 
-El sistema se compone de dos módulos entrenados conjuntamente: un Geometry Transformer (85,81 M de parámetros) que mapea características visuales y vóxeles dispersos a un código latente material de 2 dimensiones, y un MatVAE (403,7 K de parámetros) que decodifica ese latente a los valores físicos (E, ν, ρ). La extracción de características visuales se apoya en un DINOv2-ViT-L/14 congelado (304,3 M de parámetros), lo que eleva el cómputo total a unos 390,5 M de parámetros.
+Su relevancia actual radica en aplicaciones de gemelos digitales, flujos Real-2-Sim y Sim-2-Real, y simulacion robotica, donde obtener propiedades fisicas volumetricas coherentes de cada activo 3D es un cuello de botella. La model card indica que el modelo esta listo para uso comercial y no comercial bajo la NVIDIA Open Model License Agreement.
 
-Su relevancia actual radica en los flujos Real-2-Sim y Sim-2-Real: permite generar réplicas digitales físicamente plausibles de objetos reales para entrenar políticas de robótica en simulación antes de desplegarlas en hardware, y para alimentar gemelos digitales y pipelines de contenido 3D. El modelo se publica bajo la NVIDIA Open Model License y está listo, según el autor, para uso comercial y no comercial.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Geometry Transformer (transformer disperso decoder-only con atención 3D Swin) + MatVAE (autoencoder variacional con flujo normalizador radial); extracción visual con DINOv2-ViT-L/14 |
-| Parámetros totales | 85,81 M (Geometry Transformer) + 304,3 M (DINOv2-ViT-L/14) + 403,7 K (MatVAE); ~390,5 M en total |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje; procesa rejillas de vóxeles de 64³ y hasta 32.768 vóxeles no vacíos por objeto) |
-| Tipos de cuantización | No disponible (los pesos se distribuyen en safetensors; no se documentan variantes GGUF, AWQ, GPTQ ni FP8) |
-| Idiomas soportados | No aplica (modelo multimodal 3D/visión, sin procesamiento de lenguaje natural) |
+| Arquitectura | Transformer (Geometry Transformer, decoder-only con atencion 3D Swin) + Variational Autoencoder (MatVAE) con flow radial |
+| Parametros totales | 390,5 M aprox. (85,81 M Geometry Transformer + 304,3 M DINOv2 + 403,7 K MatVAE) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (escala a 32.768 vóxeles no vacios por objeto; rejilla de 64³) |
+| Tipos de cuantizacion | No disponibles |
+| Idiomas soportados | No aplica (modelo 3D/vision); idiomas no disponibles |
 | Licencia | NVIDIA Open Model License Agreement |
-| Formato de pesos | safetensors (tamaño de repositorio: 2,8 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El Geometry Transformer es un transformer decoder-only con atencion 3D Swin de 12 bloques, 12 cabezas, 768 canales de modelo, ratio MLP de 4 y ventana de 8, inicializado a partir del backbone de TRELLIS y complementado con DINOv2-ViT-L/14 para extraer caracteristicas visuales a partir de 150 vistas renderizadas con muestreo Hammersley en una esfera de radio 2 y campo de vision de 40°. El input agrega las caracteristicas visuales y una rejilla de vóxeles dispersos (resolucion 64³, objetos normalizados en [-0,5, 0,5]³), y el modelo predice un latente de material 2D por vóxel. MatVAE, con latente de 2 dimensiones y encoder/decoder MLP de 3 capas con 256 dimensiones ocultas, decodifica ese latente a (E, ν, ρ), imponiendo plausibilidad fisica aprendida con MTD mediante una posterior de normalizing flow radial.
 
-El Geometry Transformer es un transformer disperso decoder-only con atención 3D Swin, 12 bloques, 12 cabezas de atención, dimensión de modelo 768, ventana de 8 y MLP ratio de 4. Consume características agregadas de DINOv2 y rejillas de vóxeles dispersos, y escala hasta 32.768 vóxeles no vacíos por objeto. Su backbone se inicializa a partir de TRELLIS, mientras que las características visuales provienen de DINOv2-ViT-L/14, que procesa imágenes a 518×518 píxeles (parches de 37×37) y produce vectores de 1024 dimensiones por parche. La entrada 3D se normaliza a una caja envolvente [-0,5, 0,5]³ y se voxeliza a resolución 64³; las 150 vistas de cámara se muestrean mediante secuencia de Hammersley sobre una esfera de radio 2 unidades, con campo de visión de 40° y renderizado a 512×512 píxeles.
-
-El MatVAE define el manifold de materiales: un autoencoder variacional con latente de 2 dimensiones, codificador y decodificador de 3 capas con 256 dimensiones ocultas y posterior basada en un flujo normalizador radial. Su objetivo es una β-TC-VAE modificada con pesos α=1,0 (KL), β=2,0 (TC) y γ=1,0 (MI), restricción de nats libres δ=0,1, annealing de KL durante 200 épocas y normalización log min-max, lo que impone plausibilidad física a las predicciones (E, ν, ρ). La regularización incluye weight decay, dropout de 0,05 en MatVAE y restricciones de capacidad para evitar el colapso del posterior.
-
-El entrenamiento empleó AdamW con learning rate 1×10⁻⁴, weight decay 5×10⁻² para el Geometry Transformer y 1×10⁻⁴ para MatVAE. El Geometry Transformer se entrenó en FP16 durante 200.000 pasos con batch size 16 (4 por GPU en 4 A100), gradient clipping 1,0, scheduler de cosine annealing, EMA de 0,9999 y pérdida ℓ2 sobre las propiedades decodificadas. El MatVAE se entrenó en FP32 durante 850 épocas con batch size 256 y gradient clipping 5,0. El cómputo total se estima en 2,4×10²⁰ FLOPs sobre 4× NVIDIA A100 80GB durante aproximadamente 5 días (Geometry Transformer) y 12 horas (MatVAE), con un consumo estimado de 237,6 kWh a 450 W.
+El entrenamiento del Geometry Transformer empleo precision FP16, 200.000 pasos, batch de 16 (4 por GPU en 4 A100) y funcion de perdida ℓ2 aplicada sobre las propiedades decodificadas; el optimizador fue AdamW con learning rate 1×10^-4, weight decay 5×10^-2, gradient clipping 1,0 y EMA de 0,9999. MatVAE se entreno en FP32 durante 850 epocas con batch de 256 y objetivo β-TC-VAE modificado (α=1,0 para KL, β=2,0 para TC, γ=1,0 para MI, δ=0,1, annealing de KL en 200 epocas y dropout 0,05). La carga computacional final se estima en unos 2,4×10^20 FLOPs (5 dias con 4 A100 80 GB para el Geometry Transformer y 12 horas para MatVAE).
 
 ## Capacidades
-
-- Predicción de campos volumétricos de propiedades mecánicas: módulo de Young (E), coeficiente de Poisson (ν) y densidad (ρ) por vóxel, en el interior completo del objeto (no solo en la superficie).
-- Entrada multimodal 3D: acepta mallas triangulares (formato USD), Gaussian Splats, Neural Radiance Fields (NeRF) y Signed Distance Functions (SDF), combinadas con imágenes multi-vista.
-- Escalabilidad espacial: soporta hasta 32.768 vóxeles no vacíos por objeto sobre una rejilla de 64³.
-- Salida en manifold de materiales continuo: el MatVAE restringe las predicciones a combinaciones físicamente plausibles aprendidas de un conjunto de materiales reales (MTD).
-- Integración con simulación deformable: las propiedades generadas alimentan directamente simuladores físicos para animación y robótica.
-- No dispone de tool calling, function calling, razonamiento multi-paso conversacional ni capacidades de agente: no es un modelo de lenguaje.
-- No procesa audio, voz ni texto; sus "entradas de lenguaje" no aplican.
+- Prediccion volumetrica de tres propiedades mecanicas por vóxel: modulo de Young, coeficiente de Poisson y densidad.
+- Entrada multimodal: geometria 3D (malla USD, Gaussian Splat, NeRF, SDF) combinada con imagenes multi-vista.
+- Consumo de hasta 32.768 vóxeles no vacios por objeto, lo que permite representar geometrias de resolucion moderada-alta.
+- Extraccion de caracteristicas visuales mediante DINOv2-ViT-L/14 integrado.
+- Decodificacion de latentes compactos y continuos de material a traves de MatVAE.
+- Salida lista para simuladores de deformacion fisica (campos de propiedades mecanicas).
+- No ofrece generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni modos de razonamiento.
 
 ## Casos de uso
-
-- Gemelos digitales de objetos reales: a partir de un escaneo o reconstrucción multi-vista (Gaussian Splat, NeRF o malla), VoMP asigna propiedades mecánicas volumétricas que permiten simular deformaciones realistas en el gemelo digital sin caracterización manual de materiales.
-- Flujos Real-2-Sim en robótica: convierte activos capturados del mundo real en activos simulables con física plausible, de modo que el simulador reproduce el comportamiento del objeto físico antes de entrenar una política.
-- Sim-2-Real (transferencia de políticas): al dotar a los objetos de simulación de módulo de Young, Poisson y densidad coherentes, las políticas entrenadas en simulación se transfieren con menor brecha de realidad al robot físico.
-- Creación de contenido 3D y VFX: artistas y estudios pueden generar automáticamente parámetros materiales para cientos de activos, evitando asignar a mano propiedades de deformación en escenas con muchos objetos.
-- Aumento de datasets de simulación: enriquecer catálogos de activos 3D con campos mecánicos volumétricos para entrenar modelos downstream de dinámica, colisión o agarre.
-- Simulación de manipulación robótica: estimar la rigidez y compresibilidad de objetos cotidianos (botellas, tejidos, envases) para planificar fuerzas de agarre en un planificador robótico.
-- Investigación en gráficos por computador: servir como referencia para estudiar la predicción de propiedades físicas a partir de geometría y apariencia, dado que el modelo, el dataset y la evaluación son públicos.
-- Preprocesado de activos para motores físicos: integrar VoMP en una pipeline que tome USD y devuelva mallas anotadas con E, ν y ρ listas para motores de simulación deformable.
+- Gemelos digitales industriales: para evaluar el comportamiento estructural de componentes virtuales sin instrumentar la pieza real, VoMP asigna (E, ν, ρ) volumetricos a la malla del activo y permite simulaciones deformables mas cercanas al comportamiento real.
+- Flujos Real-2-Sim en robotica: a partir de reconstrucciones NeRF, Gaussian Splat o mallas generadas por fotogrametria, el modelo predice propiedades fisicas por vóxel y las pasa al simulador para entrenar politicas de manipulacion con dinamica plausible.
+- Sim-2-Real y entrenamiento de politicas: los simuladores reciben objetos 3D con propiedades mecanicas coherentes, lo que reduce la brecha de sim a real en aprendizaje por refuerzo sin necesidad de anotar manualmente materiales.
+- Contenido 3D para videojuegos y VFX: los creadores pueden subir mallas existentes y obtener campos de propiedades fisicas para que los objetos respondan de forma realista en motores con simulacion deformable.
+- Evaluacion de activos en pipelines de vision por computador: combinando 150 vistas renderizadas y una malla USD, el modelo produce un campo volumetrico que sirve como etiqueta automatica para datasets fisicos.
+- Investigacion en representaciones 3D: como referencia para estudiar la coherencia entre mallas, Gaussian Splats, NeRFs y SDFs en un mismo espacio de propiedades fisicas, usando la representacion que mejor se adapte a cada dato fuente.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas de error (por ejemplo, error relativo en E, ν o ρ) ni comparaciones numéricas con otros métodos; únicamente se describen arquitectura, proceso de entrenamiento y carga computacional.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Peso de los pesos: el repositorio ocupa 2,8 GB en safetensors (Geometry Transformer 85,81 M + DINOv2-ViT-L/14 304,3 M + MatVAE 403,7 K).
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, los pesos en FP16 ocupan aproximadamente 0,8 GB y en FP32 unos 1,6 GB, a lo que hay que sumar las activaciones del transformer disperso al procesar hasta 32.768 vóxeles y las 150 vistas de entrada; el consumo real no está documentado.
-- GPU de entrenamiento confirmadas: 4× NVIDIA A100 80GB (5 días para el Geometry Transformer, 12 horas para MatVAE).
-- GPU consumer: no se documenta compatibilidad. Por tamaño de pesos, una GPU con 24 GB (por ejemplo RTX 4090) o incluso 16 GB es plausible para inferencia, pero no hay confirmación del autor.
-- Opciones de despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no son aplicables a este tipo de modelo). La integración esperada es mediante PyTorch y el código del proyecto.
+- VRAM estimada: no disponible; el modelo suma unos 390,5 M de parametros (de los que 304,3 M son DINOv2) mas activaciones por hasta 32.768 vóxeles y 150 imagenes de 518×518. En FP16, el peso ronda 0,8 GB; el pico de memoria depende de las activaciones y no se especifica.
+- GPU recomendadas: no disponibles de forma oficial; el entrenamiento se realizo con 4× NVIDIA A100 80 GB, y por el tamano del modelo cabe con holgura en GPU de gama alta con 24 GB o mas (RTX 3090/4090, L40S, A100, H100) siempre que las activaciones se gestionen bien.
+- Cabida en GPU de consumo: plausible con cuantizacion o en FP16 sobre RTX 3090/4090, aunque no hay cifras publicadas de pico de memoria; no es posible confirmarlo con los datos disponibles.
+- Opciones de despliegue: no disponibles en la informacion proporcionada; al ser un modelo de simulacion 3D no hay indicacion de soporte para vLLM, llama.cpp, Ollama ni TGI. El acceso a pesos se realiza via Hugging Face (safetensors).
 - Latencia y throughput: no disponibles.
-- Consumo energético de entrenamiento: estimación de 237,6 kWh asumiendo 450 W; el autor indica que las emisiones no se calcularon.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la misma categoría (predicción de campos volumétricos de propiedades mecánicas a partir de geometría y multi-vista). Los elementos relacionados que aparecen en la documentación son componentes del propio sistema o modelos base, no alternativas equivalentes:
+| Modelo | Parametros | Contexto/Resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA VoMP | 390,5 M (85,81 M Geometry Transformer + 304,3 M DINOv2 + 403,7 K MatVAE) | Hasta 32.768 vóxeles por objeto; rejilla 64³; 150 vistas | No disponible | NVIDIA Open Model License | Pesos en Hugging Face, demo interactiva y datasets |
+| Alternativas de prediccion de propiedades fisicas 3D | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Rol respecto a VoMP | Parámetros | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VoMP (Geometry Transformer + MatVAE) | Sistema completo de predicción de propiedades mecánicas volumétricas | ~390,5 M (incluyendo DINOv2) | NVIDIA Open Model License | Pesos en Hugging Face |
-| TRELLIS | Modelo base usado para inicializar el backbone del Geometry Transformer | No disponible en la información | No disponible en la información | No disponible en la información |
-| DINOv2-ViT-L/14 | Extractor de características visuales congelado, integrado en VoMP | 304,3 M | No disponible en la información | No disponible en la información |
+No se identifican en la informacion proporcionada modelos comparables directos de la misma tarea y tamano.
 
 ## Limitaciones y advertencias
-
-- No se han publicado métricas de error ni benchmarks: no es posible cuantificar la precisión de las propiedades predichas con la información disponible.
-- Resolución espacial fija: la voxelización se realiza a 64³, lo que limita el detalle de las variaciones internas de material en objetos con estructuras finas o heterogeneidad a pequeña escala.
-- Dependencia de la entrada: requiere imágenes multi-vista (150 vistas con parámetros de renderizado específicos) y una representación 3D; no funciona con una sola imagen ni con geometría sin apariencia.
-- Normalización obligatoria de la entrada: los objetos deben estar normalizados a la caja [-0,5, 0,5]³, lo que exige un preprocesado cuidadoso.
-- Riesgo de predicciones físicamente inválidas fuera de la distribución de entrenamiento: el MatVAE impone plausibilidad aprendida del conjunto MTD, por lo que materiales poco representados en ese conjunto pueden recibir valores sesgados.
-- Sesgos de dominio: al depender de DINOv2 para la apariencia y de un dataset concreto de activos físicos, el comportamiento puede degradarse en categorías de objetos, iluminaciones o materiales distintos a los vistos en entrenamiento.
-- Idiomas: no aplica, pero tampoco hay soporte de texto ni de instrucciones en lenguaje natural.
-- Licencia: el uso se rige por la NVIDIA Open Model License Agreement; conviene revisar sus condiciones antes de un despliegue comercial, aunque el autor declara que el modelo está listo para uso comercial y no comercial.
-- Emisiones: no calculadas formalmente; solo se ofrece una estimación energética de 237,6 kWh para el entrenamiento.
-- No es un modelo generativo de texto: no admite tool calling, agentes, RAG ni prompting conversacional.
+- No hay resultados publicados de benchmarks en la informacion disponible; no se puede cuantificar la precision frente a metodos clasicos o alternativas neurales.
+- No se documentan sesgos conocidos ni riesgos de alucinacion; al tratarse de un modelo de material fisico es mas apropiado hablar de predicciones fuera de distribucion, pero no hay datos al respecto.
+- La licencia es la NVIDIA Open Model License Agreement; la model card indica uso comercial y no comercial permitido, pero conviene revisar el texto completo para condiciones adicionales (atribucion, redistribucion, etc.).
+- No se especifican idiomas ni aplicabilidad fuera de representaciones 3D y vision; el modelo no genera texto ni codigo.
+- La resolucion de vóxeles (64³) y el limite de 32.768 vóxeles no vacios condicionan la precision en objetos con geometrias muy finas o detalle subvoxel.
+- Los requisitos de VRAM reales, opciones de despliegue y latencias no estan documentados; en produccion conviene medir el pico de memoria con el pipeline completo (DINOv2 + Geometry Transformer + MatVAE) antes de dimensionar infraestructura.
+- El modelo fue entrenado con un numero limitado de categorias de materiales de MTD; la extrapolacion a materiales exoticos (metales, elastomeros, tejidos celulares) no esta garantizada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/nvidia/PhysicalAI-Simulation-VoMP-Model
-- Paper (arXiv): https://arxiv.org/abs/2510.22975
-- Página del proyecto: https://research.nvidia.com/labs/sil/projects/vomp/
+- Hugging Face (pesos): https://huggingface.co/nvidia/PhysicalAI-Simulation-VoMP-Model
+- Paper: https://arxiv.org/abs/2510.22975
+- Project page: https://research.nvidia.com/labs/sil/projects/vomp/
 - Demo interactiva: https://huggingface.co/spaces/nvidia/PhysicalAI-Robotics-VoMP-Demo
 - Dataset preprocesado: https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-PhysicalAssets-VoMP
-- Dataset de evaluación: https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-PhysicalAssets-VoMP-Eval
-- Licencia NVIDIA Open Model License Agreement: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Web corporativa de NVIDIA: https://www.nvidia.com/
-- Wikipedia de NVIDIA: https://en.wikipedia.org/wiki/Nvidia
+- Dataset de evaluacion: https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-PhysicalAssets-VoMP-Eval
+- Repositorio GitHub: https://github.com/nv-tlabs/VoMP
+- Imagen teaser: https://raw.githubusercontent.com/nv-tlabs/VoMP/main/images/teaser.png
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

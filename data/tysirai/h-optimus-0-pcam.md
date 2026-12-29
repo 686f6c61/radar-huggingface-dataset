@@ -1,95 +1,104 @@
 # tysirai/H-optimus-0-PCam
 
 ## Resumen
-H-optimus-0-PCam es un modelo de clasificacion multiclase de imagenes histopatologicas publicado por TysirAI (usuario tysirai en Hugging Face). Toma como entrada un lote de imagenes (parches de patologia) y devuelve logits, probabilidades y etiqueta predicha; es decir, es un pipeline completo de inferencia para clasificar parches de patologia.
 
-El modelo no es un entrenamiento desde cero: reutiliza el encoder preentrenado H-optimus-0 de Bioptimus (2024, licencia Apache-2.0) congelado y anade una cabeza lineal (regresion logistica sobre caracteristicas estandarizadas, con C = 0.0001) ajustada sobre el split de entrenamiento de PCam (262.144 parches). El encoder se carga de forma externa desde su repositorio gated, y el repositorio de este modelo solo contiene la cabeza lineal.
+H-optimus-0-PCam es un modelo de clasificación de imágenes histopatológicas publicado por TysirAI en diciembre de 2026. No es un modelo de fundación entrenado desde cero: reutiliza el codificador congelado H-optimus-0 de Bioptimus y le añade una regresión logística lineal entrenada para detectar tejido metastásico en el centro de parches de PCam (PatchCamelyon), tarea formulada como clasificación multiclase bajo la etiqueta `medical/classification/multiclass`.
 
-Es relevante en diciembre de 2026 porque TysirAI publica resultados declarados para el benchmark histo/pcam@v1 (accuracy 94,19 %, AUROC 98,64 %, balanced accuracy 94,18 %, F1 macro 94,17 %), lo que lo convierte en una referencia replicable para quien trabaje con clasificacion de metastasis en parches de ganglios linfaticos. Las capacidades declaradas son exclusivamente de vision/clasificacion: no es un modelo de lenguaje, no tiene ventana de contexto y no dispone de datos publicos sobre arquitectura interna, parametros o idiomas.
+El modelo resuelve una tarea acotada y bien definida: dada una imagen de parche histológico, devolver logits, probabilidades y etiqueta. Su relevancia ahora radica en que demuestra un patrón de reutilización barata de codificadores histopatológicos (un linear probe con C = 0,0001 ajustado sobre 262.144 parches del split de entrenamiento de PCam) con resultados declarados de 94,19 % de accuracy y 98,64 % de AUROC sobre el split de test.
+
+El repositorio es de tipo `hosted` y solo contiene la cabeza lineal; el codificador se carga desde `bioptimus/H-optimus-0` en un commit fijado y verificado por SHA-256. La licencia es Apache-2.0 para código y pesos, y CC0-1.0 para los datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder H-optimus-0 (Bioptimus, ViT-B/16 segun notas) congelado + cabeza de regresion logistica lineal (scikit-learn) sobre caracteristicas estandarizadas; grafo `hosted` de la libreria `tysirai` |
-| Parametros totales | No disponible (el recuento de parametros no esta verificado y no se infiere del tamano del repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision tipo encoder) |
-| Tipos de cuantizacion | No disponible (el autor solo documenta ejecucion en float32/float16; en CPU recomienda float32) |
-| Idiomas soportados | No aplica / no disponibles (tarea de clasificacion de imagenes) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento CC0-1.0; encoder externo Apache-2.0 |
-| Formato de pesos | safetensors en el repo (cabecera); el encoder se carga en `pytorch_model.bin` desde `bioptimus/H-optimus-0` en el commit `c0891d98f28e4c6554bae192a6ddd71751e0c03b` |
+| Arquitectura | Codificador H-optimus-0 congelado (Bioptimus) + cabeza de regresion logistica lineal de scikit-learn sobre caracteristicas estandarizadas |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 (codigo y pesos); CC0-1.0 (datos de entrenamiento) |
+| Formato de pesos | safetensors (repositorio); el codificador externo se carga desde `pytorch_model.bin` |
 
 ## Arquitectura y entrenamiento
-El modelo se construye como un grafo de inferencia de la libreria `tysirai`: un nodo `enc` carga el encoder H-optimus-0 desde Bioptimus (commit `c0891d98f28e4c6554bae192a6ddd71751e0c03b`, repositorio gated, verificacion por SHA-256) y el modelo anade una cabeza lineal. La cabeza es una regresion logistica de scikit-learn entrenada sobre caracteristicas estandarizadas (la estandarizacion se absorbe en la propia cabeza), con hiperparametro C = 0.0001, ajustada sobre el split de entrenamiento de PCam (262.144 parches) y con C seleccionado por accuracy en el split oficial de validacion. El encoder permanece congelado, por lo que no hay aprendizaje end-to-end ni ajuste fino de la representacion visual. La receta concreta se documenta en `src/tysirai/packs/histo/recipes/hoptimus0-pcam-v1.yaml`.
 
-No se publica informacion sobre el preentrenamiento del encoder en esta ficha: el material de entrenamiento del backbone son laminas no reveladas de Bioptimus. No hay datos de RLHF, DPO ni dietas de alineacion, ya que no es un modelo generativo. En cuanto a la ejecucion, el autor advierte que el modelo esta pensado para GPU; en CPU, la autocast en float16 resulto unas diez veces mas lenta que float32 con un ViT-B/16 de timm y torch 2.15, y los kernels de precision reducida de PyTorch han provocado fallos por instruccion ilegal en algunas CPU, por lo que en CPU debe fijarse el nodo `enc` en float32.
+El modelo es un pipeline de dos piezas. La primera es el codificador H-optimus-0 de Bioptimus (Saillard et al., 2024), que se mantiene congelado y sin cambios respecto al original (`tysirai/H-optimus-0@v1`). La segunda es una cabeza lineal de regresión logística de scikit-learn ajustada sobre las características `enc:features` producidas por el codificador. La estandarización de características está plegada dentro de la cabeza, de modo que en inferencia basta aplicar la regresión logística sobre la salida del codificador.
+
+El ajuste siguió la receta `probe/1` (`hoptimus0-pcam-v1.yaml`) con los siguientes datos: 262.144 filas del split de entrenamiento de `tysirai/PatchCamelyon-Cls@v1`, regularización C = 0,0001 seleccionada entre {1e-05, 0,0001, 0,001, 0,01, 0,1, 1, 10} mediante accuracy sobre el split de validación (32.768 filas, accuracy 0,9317), semilla 0 y hardware AMD Radeon RX 7900 XTX con PyTorch 2.9.1+rocm7.2.1 y Python 3.12.0. La model card indica que no hubo RLHF ni ajuste adicional del codificador. Los pesos del codificador no están alojados en este repositorio: el grafo los descarga de `bioptimus/H-optimus-0` en el commit `c0891d98f28e4c6554bae192a6ddd71751e0c03b` y comprueba su SHA-256; ese repositorio está restringido (gated) y requiere aceptar sus términos y disponer de token de Hugging Face. La carpeta del modelo contiene únicamente la cabeza lineal.
 
 ## Capacidades
-- Clasificacion multiclase de imagenes histopatologicas: detecta tejido metastasico en el centro de un parche de PCam (2 clases segun las notas del autor).
-- Salida por lote: `cls:logits` (tensor B x C), `cls:probs` (opcional) y `cls:label` (etiqueta entera, opcional).
-- Interfaz programatica simple: carga con `tysirai.load("hf://tysirai/H-optimus-0-PCam@v1")` y llamada `model(images=images)`.
-- Integracion con una verificacion de fidelidad declarada: tolerancias `atol` 0.05 en logits y 0.01 en probabilidades.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingue: el ambito es exclusivamente de vision/clasificacion.
-- No hay modo de pensamiento ni capacidades de audio.
+
+- Clasificación binaria efectiva sobre parches histológicos de ganglio linfático: tejido metastásico en el centro del parche frente a tejido no metastásico, expuesta en la interfaz como salida de clasificación (`cls:logits`, `cls:probs`, `cls:label`).
+- Inferencia por lotes: la interfaz declara entradas de imagen con forma `(1, 3, H, W)` y salidas tensor `(B, C)`, por lo que admite procesamiento batch.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (es un clasificador de imágenes, no un modelo generativo).
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: no dispone de modo thinking, visión generativa, audio ni generación de texto; la salida se limita a etiquetas y probabilidades de clase.
 
 ## Casos de uso
-- Triaje de laminas de ganglios linfaticos: clasificar automaticamente parches de PCam para marcar regiones con alta probabilidad de metastasis antes de una revision manual, usando `cls:probs` como puntuacion de cribado.
-- Priorizacion de casos en el flujo de anatomia patologica: ordenar las laminas por probabilidad depositiva para que el patologo revise primero los casos de mayor riesgo, aprovechando el AUROC de 98,64 % declarado.
-- Precribado de datasets de investigacion: procesar lotes de parches (hasta 262.144 en el split de entrenamiento de PCam) para etiquetar conjunto de datos histologicos y entrenar modelos secundarios.
-- Generacion de etiquetas preliminares en estudios retrospectivos: aplicar el clasificador a cohortes almacenadas y usar `cls:label` para analisis estadisticos agregados, con validacion posterior por patologo.
-- Pruebas de fidelidad y auditoria de pipelines: las tolerancias `atol` y `rtol` documentadas permiten verificar la reproducibilidad de la inferencia tras cambios de entorno o de version de torch.
-- Prototipado rapido en un entorno con GPU: servir el grafo `tysirai` detras de una API interna para prototipos de clasificacion histologica, manteniendo el encoder en float32 en CPU solo cuando no haya GPU disponible.
-- Evaluacion comparativa sobre el benchmark histo/pcam@v1: incorporar el modelo como referencia en tablas de resultados de trading de patologia digital, gracias a los resultados declarados con intervalos de confianza (accuracy 0.942, IC 95 % 0.939-0.944).
+
+- Tamizado de biopsias de ganglio linfático en investigación: el modelo clasifica parches individuales con AUROC declarado de 98,64 %, lo que permite ordenar parches por probabilidad de metástasis para que un patólogo revise primero los candidatos. Se usa como cribado experimental, nunca como diagnóstico.
+- Preetiquetado y curación de datasets histológicos: con 94,19 % de accuracy y 94,17 de F1 macro, es útil como etiquetador automático de primer paso para reducir el trabajo manual de anotación en conjuntos de investigación.
+- Punto de referencia (baseline) para comparar codificadores: al ser un linear probe sobre H-optimus-0, sirve para medir cuánto aporta cambiar de codificador en la tarea PCam sin reentrenar la cabeza desde cero.
+- Evaluación de técnicas de aumento de datos y normalización de tinción: el pipeline está congelado y es determinista respecto al codificador, de modo que cualquier variación de resultados en la tarea PCam es atribuible a los datos de entrada.
+- Construcción de un sistema de clasificación de parches en la nube: el formato hosted y la carga por identificador (`hf://tysirai/H-optimus-0-PCam@v1`) permiten integrar el modelo en servicios de inferencia sin replicar los pesos del codificador.
+- Auditoría de reproducibilidad: la combinación de commit fijado, SHA-256 y tolerancias de fidelidad (`cls:logits` atol 0,05; `cls:probs` atol 0,01) faculta al equipo a validar que su despliegue reproduce los resultados publicados antes de usarlo en estudios comparativos.
+- Pruebas de conformidad en entornos clínicos de investigación: el modelo declara uso exclusivamente investigador, por lo que encaja en pipelines de validación metodológica previa a la evaluación regulatoria, no en producción asistencial.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor (no verificados):
+
+Resultados declarados por el autor en el model-index de la model card (no verificados por un tercero):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| medical/classification/multiclass | tysirai/PatchCamelyon-Cls, split test, revision v1 | accuracy | 94,19 |
-| medical/classification/multiclass | tysirai/PatchCamelyon-Cls, split test, revision v1 | AUROC | 98,64 |
-| medical/classification/multiclass | tysirai/PatchCamelyon-Cls, split test, revision v1 | balanced accuracy | 94,18 |
-| medical/classification/multiclass | tysirai/PatchCamelyon-Cls, split test, revision v1 | F1 macro | 94,17 |
-| medical/classification/multiclass | histo/pcam@v1 average (board 2026.2) | accuracy (average) | 94,19 |
-| medical/classification/multiclass | histo/pcam@v1 average (board 2026.2) | AUROC (average) | 98,64 |
-| medical/classification/multiclass | histo/pcam@v1 average (board 2026.2) | balanced accuracy (average) | 94,18 |
-| medical/classification/multiclass | histo/pcam@v1 average (board 2026.2) | F1 macro (average) | 94,17 |
+| medical/classification/multiclass | PCam (`tysirai/PatchCamelyon-Cls`, split test, v1) | accuracy | 94,19 |
+| medical/classification/multiclass | PCam (`tysirai/PatchCamelyon-Cls`, split test, v1) | auroc | 98,64 |
+| medical/classification/multiclass | PCam (`tysirai/PatchCamelyon-Cls`, split test, v1) | balanced_accuracy | 94,18 |
+| medical/classification/multiclass | PCam (`tysirai/PatchCamelyon-Cls`, split test, v1) | f1_macro | 94,17 |
+| medical/classification/multiclass | histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results`, revisión 2026.2) | accuracy (media) | 94,19 |
+| medical/classification/multiclass | histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results`, revisión 2026.2) | auroc (media) | 98,64 |
+| medical/classification/multiclass | histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results`, revisión 2026.2) | balanced_accuracy (media) | 94,18 |
+| medical/classification/multiclass | histo/pcam@v1 average (`Histopathology-PCam-Leaderboard-results`, revisión 2026.2) | f1_macro (media) | 94,17 |
 
-Fuente declarada: TysirAI histo-pcam board 2026.2, run `bc75ca3572f7ce85`, en `tysirai/Histopathology-PCam-Leaderboard-results/tree/2026.2`. No se han publicado en la informacion disponible resultados de benchmarks adicionales ni verificados de forma independiente.
+Origen declarado: TysirAI histo-pcam board 2026.2, run bc75ca3572f7ce85. La model card añade intervalos de confianza del 95 % para accuracy: 0,939 a 0,944, y valida en el split oficial de validación una accuracy de 0,9317 (selección de C). Datos adicionales del dataset de entrenamiento: 262.144 filas en train y 32.768 en valid. No se han publicado resultados de benchmarks sobre otras tareas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible. No se declara el numero de parametros del encoder ni el tamano de los pesos; el repositorio tiene un tamano de 0.0 GB porque solo contiene la cabeza lineal y el encoder se descarga aparte.
-- GPU recomendadas: no disponibles de forma explicita; el autor indica unicamente que el modelo esta pensado para GPU y que en CPU la autocast en float16 es aproximadamente diez veces mas lenta que float32.
-- Cabe en GPU de consumo: no disponible (no se especifica huella de memoria; el backbone es un ViT-B/16, pero no se confirma su requisito de VRAM).
-- Opciones de despliegue: grafo `hosted` de la libreria `tysirai` con `tysirai.load("hf://tysirai/H-optimus-0-PCam@v1")`; requiere aceptar los terminos del repositorio gated `bioptimus/H-optimus-0` y disponer de un token de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Solo se menciona la penalizacion relativa de float16 frente a float32 en CPU.
+
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamaño de los pesos del codificador no se declara en el repositorio (tamaño de repo 0,0 GB, ya que solo contiene la cabeza lineal); el codificador se descarga aparte desde `bioptimus/H-optimus-0`.
+- GPU recomendadas: no disponibles. El único hardware documentado es el usado para ajustar la cabeza: AMD Radeon RX 7900 XTX con ROCm 7.2.1 y PyTorch 2.9.1. No se documenta el entrenamiento del codificador.
+- ¿Cabe en GPU de consumo? El ajuste de la cabeza se ejecutó en una GPU de consumo de gama alta (RX 7900 XTX), pero la carga del codificador congelado requiere memoria adicional no cuantificada; no disponible determinar si cabe en GPU de consumo.
+- Opciones de despliegue: el modelo se distribuye como paquete `tysirai` (librería `tysirai`, carga por `hf://tysirai/H-optimus-0-PCam@v1`) y no declara soporte para vLLM, llama.cpp, Ollama ni TGI. La única ruta documentada es la API de TysirAI con PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-No se dispone en la informacion proporcionada de resultados de otros modelos comparables sobre PCam, salvo el propio board histo/pcam@v1 que el autor referencia sin desglose por rival. Comparativa cualitativa con el backbone base:
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en PCam | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/H-optimus-0-PCam | No disponible | No aplica | Clasificacion histopatologica (PCam) | Apache-2.0 | Hub de Hugging Face; encoder en repositorio gated |
-| bioptimus/H-optimus-0 | No disponible | No aplica | Encoder visual de patologia (features) | Apache-2.0 | Hub de Hugging Face, gated |
-| Otros clasificadores de PCam | No disponible | No disponible | Clasificacion histopatologica | No disponible | No disponible |
+| tysirai/H-optimus-0-PCam | no disponible | no disponible | accuracy 94,19; AUROC 98,64 (declarado) | Apache-2.0 (pesos), CC0-1.0 (datos) | Hugging Face, hosted; require aceptar términos de bioptimus/H-optimus-0 |
+| bioptimus/H-optimus-0 | no disponible | no disponible | no disponible (es el codificador base) | Apache-2.0 | Hugging Face, repositorio gated |
+| tysirai/H-optimus-0 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros clasificadores de PCam | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos suficientes para comparar rendimiento numerico frente a terceros.
+No hay datos en la informacion disponible sobre otros modelos comparables de la misma categoría en el tablero `Histopathology-PCam-Leaderboard-results`, más allá de la propia entrada de este modelo.
 
 ## Limitaciones y advertencias
-- Uso exclusivamente de investigacion: el autor indica explicitamente que el modelo no es para diagnostico.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en la clasificacion; el propio modelo reporta accuracy de 94,19 % y AUROC de 98,64 %, con intervalos de confianza del 95 % en el rango 0.939-0.944 para accuracy.
-- Sesgos conocidos: no disponibles. Los datos de entrenamiento del encoder no se han revelado y podrian introducir sesgos dependientes del dominio clinico.
-- Limitaciones de contexto o idioma: no aplica; es un modelo de vision por parches, no multilenguaje ni conversacional.
-- Dependencia externa: los pesos del encoder no se alojan en este repositorio; se cargan desde `bioptimus/H-optimus-0` en un commit concreto con verificacion SHA-256. El repositorio esta gated, por lo que se necesita aceptar terminos y token de Hugging Face.
-- Problemas de ejecucion en CPU: con autocast float16 el author observa penalizacion de ~10x y avisos de crashes en algunas CPU (#403); debe fijarse `dtype` float32 en el nodo `enc`.
-- Restricciones de licencia: codigo y pesos Apache-2.0 y datos de entrenamiento CC0-1.0, compatibles con uso comercial segun la tarjeta, aunque la propia tarjeta advierte que es solo para investigacion.
-- Caveats de produccion: no hay informacion de cuantizacion, latencia, throughput ni de parametros, lo que limita la planificacion de capacidad. El pipeline `pipeline` figura como no disponible.
+
+- Sesgos conocidos: no se documentan sesgos del codificador ni del clasificador. El entrenamiento reutiliza un codificador cuyos datos de preentrenamiento están sin divulgar ("undisclosed pretraining slides of bioptimus/H-optimus-0"), por lo que no es posible auditar la composición y representatividad de los datos de preentrenamiento.
+- Riesgo de alucinación: el modelo no genera texto, pero sí puede producir falsos positivos y falsos negativos en la clasificación. Con 94,19 % de accuracy declarada sobre el split de test, entre un 5 % y un 6 % de parches se classificarían mal en ese conjunto.
+- Limitaciones de contexto o idioma: no aplica la ventana de contexto (modelo de imagen); no se declaran idiomas ni conjuntos fuera de la modalidad histológica.
+- Restricciones de licencia: uso exclusivamente investigador; no destinado a diagnosis (research use only; not for diagnosis). El codificador subyacente es gated y exige aceptar sus términos y disponer de token de Hugging Face, por lo que el uso en producción requiere gestionar credenciales y verificar el cumplimiento de esos términos adicionales.
+- Caveat importante para producción: los resultados de benchmarks están marcados como `verified: false` y provienen de la ejecución del propio autor; no se han replicado de forma independiente. La cabeza lineal se ajustó sin registrar un commit que contenga su código, según reconoce la propia model card ("The fit did not record a commit that holds its code"). Las tolerancias de fidelidad declaradas (`cls:logits` atol 0,05, `cls:probs` atol 0,01) dejan margen a diferencias numéricas en inferencia.
+- Dependencia de terceros: los pesos del codificador no están alojados en el repositorio, sino que se descargan de `bioptimus/H-optimus-0` en un commit concreto con comprobación SHA-256. Un cambio o retirada de ese repositorio afecta directamente a la reproducibilidad del modelo.
+- Ausencia de soporte de cuantización documentado y de datos de latencia o throughput, lo que dificulta justificar su despliegue en entornos de alto rendimiento sin una evaluación propia.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/tysirai/H-optimus-0-PCam
-- Repositorio del encoder: https://huggingface.co/bioptimus/H-optimus-0 (commit `c0891d98f28e4c6554bae192a6ddd71751e0c03b`)
-- Pesos originales del encoder: https://huggingface.co/bioptimus/H-optimus-0/resolve/c0891d98f28e4c6554bae192a6ddd71751e0c03b/pytorch_model.bin
-- Codigo original de Bioptimus (H-optimus v0): https://github.com/bioptimus/releases/tree/main/models/h-optimus/v0
-- Resultados del board histo/pcam@v1 (revision 2026.2): https://huggingface.co/datasets/tysirai/Histopathology-PCam-Leaderboard-results/tree/2026.2
-- Referencia citada en la tarjeta: Saillard et al., H-optimus-0, Bioptimus, 2024 (software, sin paper)
+
+- Modelo en Hugging Face: https://huggingface.co/tysirai/H-optimus-0-PCam
+- Codificador original: https://huggingface.co/bioptimus/H-optimus-0 (commit `c0891d98f28e4c6554bae192a6ddd71751e0c03b`)
+- Pesos del codificador: https://huggingface.co/bioptimus/H-optimus-0/resolve/c0891d98f28e4c6554bae192a6ddd71751e0c03b/pytorch_model.bin
+- Codigo original de Bioptimus: https://github.com/bioptimus/releases/tree/main/models/h-optimus/v0
+- Receta de entrenamiento: https://github.com/tysirai/tysirai/blob/f18ccbf9986c298b134c1101a23945bb045215d2/src/tysirai/packs/histo/recipes/hoptimus0-pcam-v1.yaml
+- Tablero de resultados: https://huggingface.co/datasets/tysirai/Histopathology-PCam-Leaderboard-results/tree/2026.2
+- Ejemplo de uso y muestra: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://raw.githubusercontent.com/tysirai/examples/samples-v1/samples/histo/lymph-node.png

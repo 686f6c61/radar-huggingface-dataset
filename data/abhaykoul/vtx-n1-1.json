@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Abhaykoul/vtx-n1.1",
+  "slug": "abhaykoul-vtx-n1-1",
+  "author": "Abhaykoul",
+  "url": "https://huggingface.co/Abhaykoul/vtx-n1.1",
+  "created_at": "2026-12-29T17:53:02.000Z",
+  "updated_at": "2026-12-29T18:55:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "vtx_n1",
+    "ml-intern",
+    "custom_code",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 100378188,
+  "parameters_human": "100.4M",
+  "storage_bytes": 201285720,
+  "storage_human": "201 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

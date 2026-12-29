@@ -2,50 +2,49 @@
 
 ## Resumen
 
-meetara-gemma4-e2b-it-gguf es una exportación en formato GGUF de la familia meeTARA, un proyecto de empaquetado que redistribuye el checkpoint oficial de Gemma 4 E2B instruction-tuned de Google DeepMind. El modelo se publica bajo licencia Apache 2.0 y está orientado a generación de texto conversacional en inglés, con soporte para formateo nativo de turnos de Gemma (etiquetas `<|turn|>`), tool calling y modos de razonamiento. El autor, meetara-lab, mantiene además una familia de modelos relacionados (MedGemma 2, EmbeddingGemma 2, EmbeddingGemma for Biomedicine) y una aplicación asociada.
+meeTARA Gemma 4 E2B IT GGUF es una exportación cuantizada en formato GGUF del checkpoint instruction-tuned `google/gemma-4-E2B-it`, empaquetada por el proyecto meeTARA (Mental & Emotional Empathetic Technology for Adaptive Response & Assistance). El modelo base es un Gemma 4 de Google DeepMind con 4.647.450.147 parámetros según los metadatos del Hub y una ventana de contexto que el ejemplo oficial de uso fija en 4096 tokens (no se documenta el máximo soportado). Resuelve el despliegue local y offline-first de un asistente conversacional instruction-tuned mediante llama.cpp y Ollama, con cuantización Q4_K_M y un proyector multimodal opcional (visión/audio).
 
-El checkpoint cuenta con 4.647.450.147 parámetros según los metadatos del Hub y un repositorio de 11,3 GB, lo que indica que incluye múltiples cuantizaciones GGUF. La propuesta de valor no es un entrenamiento nuevo, sino un empaquetado listo para `llama.cpp` con un system prompt opcional (`meetara_default_system_en.txt`) que inyecta un comportamiento conversacional estructurado de bienvenida y respuesta cuando la aplicación no proporciona un mensaje de sistema explícito.
-
-Es relevante ahora porque facilita el despliegue local de un modelo instruction-tuned de tamaño medio (en el rango de 4-5 mil millones de parámetros) con cuantizaciones GGUF, sin necesidad de conversión manual desde el checkpoint original, y preservando la compatibilidad con el formato de chat nativo de Gemma.
+El paquete conserva el formato nativo de turnos de Gemma e inyecta un mensaje de sistema por defecto de meeTARA solo cuando la aplicación no proporciona uno explícito, de modo que el soporte de tool calling, modos de razonamiento con etiquetas think y formateo multimodal permanecen compatibles con Transformers y con los conversores actuales de llama.cpp. Es relevante ahora porque permite ejecutar un modelo de la familia Gemma 4 en hardware consumer sin conexión, con licencia Apache 2.0 y publicación en el Hub el 18 de abril de 2026 (actualizado el 29 de diciembre de 2026). El repositorio ocupa 11,3 GB e incluye los ficheros GGUF y el proyector, además de un fichero de sistema por defecto en inglés.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4, instruction-tuned); detalles internos no disponibles |
-| Parámetros totales | 4.647.450.147 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (cuantizaciones estándar de llama.cpp; el repo incluye Q4_K_M según el ejemplo de build; catálogo completo no disponible) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer (Gemma 4, instruction-tuned; detalles internos no disponibles en la información proporcionada) |
+| Parametros totales | 4.647.450.147 (según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No documentada como máximo; el ejemplo oficial usa n_ctx=4096 |
+| Tipos de cuantizacion | Q4_K_M (único fichero de pesos publicado) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con opción de proyector multimodal `--mmproj` para visión/audio) |
+| Formato de pesos | GGUF (meetara-gemma4-e2b-it-Q4_K_M.gguf, 3,19 GiB) y proyector multimodal GGUF (meetara-vl-gemma4-e2b-it.gguf, 0,92 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación GGUF de un checkpoint instruction-tuned de Gemma 4 (identificado como `google/gemma-4-E2B-it` en los enlaces de la model card, aunque el campo `base_model` aparece como `unknown`). La arquitectura subyacente es la de Gemma 4 de Google DeepMind, un transformer con formateo de turnos nativo mediante etiquetas `<|turn|>` y tokens especiales propios. El proyecto meeTARA no realiza un fine-tune nuevo: preserva el formato nativo de Gemma e inyecta un comportamiento de sistema por defecto únicamente cuando el llamante no proporciona un mensaje `system`, de modo que el formateo multimodal, el tool calling y los modos de razonamiento siguen siendo compatibles con Transformers y los conversores actuales de `llama.cpp`.
+El modelo es una conversión a GGUF del checkpoint `google/gemma-4-E2B-it`, que ya viene ajustado por instrucciones (instruction-tuned). La model card no documenta la arquitectura interna más allá de señalar que se trata de un modelo Gemma 4 con soporte de formateo multimodal, tool calling y modos de razonamiento, ni detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La cuantización Q4_K_M se generó con `convert_hf_to_gguf.py` del repositorio llama.cpp, con una variante `--mmproj` para el proyector de visión y audio.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, ya que la model card no los detalla. Como innovación destacable del empaquetado, se ofrece un script de conversión (`convert_to_gguf_meetara_v3_enhanced.py`) que evita inyectar plantillas ChatML al estilo Qwen —incompatibles con Gemma 4— y opta por mantener la plantilla nativa de Gemma junto con un fichero de system prompt en texto plano (`meetara_default_system_en.txt`). También se documenta la generación opcional de un proyector multimodal (`--mmproj`) para visión y audio.
+Los elementos técnicos propios de este empaquetado son la preservación del formato nativo de turnos de Gemma, la inclusión de una plantilla de chat Jinja embebida en el GGUF y la inyección de un bloque de sistema por defecto de meeTARA (fichero `meetara_default_system_en.txt`) cuando el llamador no envía un mensaje `system`. La model card advierte explícitamente de que no se debe forzar una plantilla tipo ChatML de Qwen. No se documentan la revisión exacta del modelo fuente, los comandos concretos de conversión ni checksums, por lo que la reproducibilidad del build debe verificarse antes de usarlo en producción.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formateo de turnos nativo de Gemma.
-- Razonamiento y modo de pensamiento (thinking modes), según la model card.
-- Tool calling y function calling compatibles con el formato de Gemma.
-- Soporte de formateo multimodal y proyector opcional para visión y audio (vía `--mmproj`).
-- Comportamiento de sistema inyectado por defecto (bienvenida y respuesta estructurada) cuando no se pasa mensaje `system`.
-- Compatibilidad con endpoints y pipelines de `text-generation`.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
+- Generación de texto conversacional en inglés con ajuste por instrucciones y pipeline `text-generation`.
+- Soporte de tool calling y function calling, según indica la model card al conservar la compatibilidad con Transformers y llama.cpp.
+- Modos de razonamiento (thinking) con etiquetas think, presentes en el modelo base y mantenidos en el empaquetado.
+- Capacidades multimodales mediante el proyector `meetara-vl-gemma4-e2b-it.gguf` (0,92 GiB) para visión y audio, según el comando `--mmproj` de la documentación.
+- Plantilla de chat Jinja embebida, utilizable con `llama-server --jinja` y con `llama-cpp-python`.
+- Comportamiento por defecto de asistente empático con estructura de respuesta y bienvenida predefinidas (meeTARA), configurable mediante mensaje de sistema.
+- Compatibilidad con Ollama (`ollama run hf.co/...:Q4_K_M`) y con endpoints compatibles con la API de Hugging Face.
+- Multilingüismo: no disponible; el Hub y la model card solo declaran inglés.
 
 ## Casos de uso
 
-- Asistente conversacional local en inglés: el modelo puede gestionar diálogos multi-turno con el formato nativo de Gemma, integrándose en aplicaciones de escritorio o servidores domésticos mediante `llama.cpp` u Ollama sin conversión adicional.
-- Automatización de atención al cliente en inglés: al inyectar el system prompt de meeTARA por defecto, se obtiene una estructura de bienvenida y respuesta consistente en aplicaciones donde no se define un mensaje de sistema explícito.
-- Integración en pipelines de agentes con tool calling: el soporte de function calling y el formateo nativo permiten encadenar llamadas a herramientas en flujos multi-paso.
-- Prototipado de asistentes con razonamiento extendido: los modos de pensamiento permiten activar cadenas de razonamiento en tareas de análisis o resolución de problemas.
-- Despliegue en entornos con recursos limitados: las cuantizaciones GGUF (por ejemplo Q4_K_M) permiten ejecutar el modelo en GPU de consumo o incluso en CPU, facilitando pruebas de concepto sin infraestructura dedicada.
-- Evaluación comparativa de la familia meeTARA: el repositorio sirve como punto de partida para probar el ecosistema meeTARA (MedGemma 2, EmbeddingGemma 2) en tareas de recuperación y generación aumentada.
-- Aplicaciones multimodales experimentales: mediante el proyector `--mmproj` se pueden explorar casos de visión y audio, aunque la model card no detalla el alcance real de estas capacidades.
+- Asistente conversacional local offline: el modelo se ejecuta con llama.cpp u Ollama sin conexión a internet, con 3,19 GiB de pesos Q4_K_M, lo que lo hace adecuado para entornos con privacidad estricta o sin red.
+- Atención al cliente en inglés: el bloque de sistema por defecto de meeTARA aporta una estructura de bienvenida y respuesta consistente, y la plantilla nativa de Gemma mantiene conversaciones multi-turno con 4096 tokens de contexto en el ejemplo oficial.
+- Automatización de tareas con tool calling: al conservar el formato de llamadas a herramientas del modelo base, puede integrarse en pipelines que consulten APIs o ejecuten funciones desde un servidor `llama-server --jinja`.
+- Asistente empático o de acompañamiento emocional: el propósito declarado de meeTARA (tecnología empática adaptativa) encaja con aplicaciones de bienestar o soporte emocional, con la advertencia de que las respuestas no sustituyen consejo profesional cualificado.
+- Prototipado multimodal en local: con el proyector `meetara-vl-gemma4-e2b-it.gguf` añadido mediante `--mmproj`, el modelo puede procesar entradas de visión y audio en estaciones de trabajo con GPU consumer.
+- Evaluación y benchmarking de cuantizaciones: el repositorio permite comparar la calidad de la versión Q4_K_M frente al checkpoint original `google/gemma-4-E2B-it` antes de fijar una cuantización para producción.
+- Integración en aplicaciones Python embebidas: `llama-cpp-python` con `n_ctx=4096` permite incrustar el modelo en servicios o aplicaciones de escritorio sin dependencia de servidores remotos.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +52,43 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4.647 millones de parámetros, una cuantización Q4_K_M rondaría los 2,5-3 GB de pesos, más overhead de contexto y KV cache (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible; por tamaño, cabría en GPU de consumo como RTX 3060/4060/4090 con cuantizaciones bajas, y en A100/H100 para mayor throughput.
-- Cabe en GPU de consumo: previsiblemente sí con cuantizaciones GGUF de 4 bits, aunque el autor no lo confirma.
-- Opciones de despliegue: `llama.cpp` (conversión documentada con `convert_hf_to_gguf.py`), Ollama y otros runtimes compatibles con GGUF; también Transformers para el checkpoint original.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM mínima estimada: el fichero de pesos Q4_K_M ocupa 3,19 GiB; la model card indica que el tamaño del fichero no equivale al requisito de memoria y que los requisitos reales no se han medido. Como referencia práctica, hay que sumar el contexto (4096 tokens en el ejemplo), el runtime y, si se usa, el proyector de 0,92 GiB.
+- GPU recomendadas: no disponibles en la documentación; no se mencionan modelos concretos (A100, H100, RTX 4090, etc.).
+- GPU consumer: no se confirma compatibilidad específica, aunque con 3,19 GiB de pesos Q4_K_M un modelo de este tamaño es candidato razonable para GPU consumer con suficiente memoria; debe medirse en el hardware objetivo.
+- Opciones de despliegue: Ollama (`ollama run hf.co/meetara-lab/meetara-gemma4-e2b-it-gguf:Q4_K_M`), `llama-server --jinja --port 8080`, `llama-cpp-python` con `Llama(model_path=..., n_ctx=4096)`.
+- Latencia y throughput: no disponibles; la model card no publica cifras y recomienda medir en el propio hardware.
+- El repositorio completo ocupa 11,3 GB, aunque para inferencia solo se requiere el fichero GGUF descargado con `hf download ... --include "meetara-gemma4-e2b-it-Q4_K_M.gguf"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| meetara-gemma4-e2b-it-gguf | 4.647.450.147 | no disponible | Apache 2.0 | GGUF | Hugging Face (295 descargas) |
-| google/gemma-4-E2B-it | no disponible en la información | no disponible | Apache 2.0 (según la model card) | checkpoint original | Hugging Face (referenciado) |
-| meeTARA MedGemma 2 E4B IT GGUF | no disponible | no disponible | no disponible | GGUF | Hugging Face (familia meeTARA) |
-| meeTARA EmbeddingGemma 2 | no disponible | no disponible | no disponible | GGUF | Hugging Face (familia meeTARA) |
+| meetara-gemma4-e2b-it-gguf (Q4_K_M) | 4.647.450.147 (metadatos Hub) | No documentado; ejemplo con n_ctx=4096 | Sin benchmarks publicados | Apache 2.0 | Hugging Face (633 descargas) |
+| google/gemma-4-E2B-it (upstream) | No disponible en la información proporcionada | No disponible | No disponible | Apache 2.0 (según la model card del paquete) | Hugging Face |
+| meeTARA MedGemma 2 (meetara-medgemma-2-e4b-it-gguf) | No disponible (la etiqueta indica familia e4b) | No disponible | No disponible | No disponible en esta ficha | Hugging Face, mismo autor |
+| meeTARA EmbeddingGemma 2 (meetara-embeddinggemma-2-gguf) | No disponible | No disponible | No disponible | No disponible en esta ficha | Hugging Face, mismo autor |
 
-La comparativa directa con modelos de la misma categoría (4-5B instruction-tuned en inglés) no está disponible en la información proporcionada; el modelo base original de Google es la referencia más cercana, pero sus especificaciones completas no se detallan en la model card.
+No se dispone de datos comparativos de rendimiento entre estas variantes ni de modelos de terceros de tamaño equivalente en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser una exportación del checkpoint de Gemma 4, hereda los sesgos del modelo original, no documentados aquí.
-- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo generativo instruction-tuned, presenta riesgo en tareas factuales.
-- Limitación de idioma: el campo `language` solo declara inglés (`en`), por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card indica que la licencia es "la misma que Gemma 4 upstream"; conviene verificar los términos exactos del checkpoint original de Google antes de producción.
-- El campo `base_model` aparece como `unknown`, lo que dificulta la trazabilidad exacta del checkpoint de origen.
-- La inyección automática del system prompt de meeTARA puede alterar el comportamiento esperado si la aplicación ya define su propio mensaje de sistema; debe revisarse en producción.
-- El modelo es un empaquetado, no un fine-tune: no se documentan mejoras de rendimiento respecto al checkpoint original.
-- No se proporcionan datos de contexto máximo, benchmarks ni requisitos de hardware verificados, lo que limita la evaluación previa al despliegue.
+- La cuantización Q4_K_M puede alterar la calidad de las salidas respecto al checkpoint original; la model card recomienda validar calidad, seguridad y compatibilidad antes de desplegar.
+- El modelo solo declara inglés; no hay soporte multilingüe documentado, por lo que no debe asumirse su uso en castellano u otros idiomas.
+- Riesgo de alucinación: la model card advierte de que las respuestas pueden ser inexactas y no deben sustituir consejo profesional cualificado.
+- No se documentan la revisión exacta del modelo fuente, los comandos de conversión ni checksums; conviene verificar la procedencia del build antes de reproducirlo.
+- El contexto máximo no está documentado; el ejemplo oficial usa 4096 tokens, y forzar valores mayores sin comprobar el runtime puede degradar resultados.
+- No se debe forzar una plantilla ChatML tipo Qwen: el modelo usa el formato nativo de turnos de Gemma y requiere runtimes compatibles con la plantilla Jinja embebida.
+- Los requisitos de memoria no se han medido y dependen del runtime, la longitud de contexto, el proyector y el offload a GPU.
+- La licencia Apache 2.0 figura en el Hub y en la model card del paquete como la misma del upstream; debe consultarse la tarjeta de `google/gemma-4-E2B-it` para sus términos y limitaciones exactos.
+- El repositorio pesa 11,3 GB; descargar el repo completo innecesariamente consume espacio frente a los 3,19 GiB del fichero Q4_K_M.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meetara-lab/meetara-gemma4-e2b-it-gguf
-- Modelo original de Google: https://huggingface.co/google/gemma-4-E2B-it
+- Hugging Face (modelo): https://huggingface.co/meetara-lab/meetara-gemma4-e2b-it-gguf
+- Modelo base upstream: https://huggingface.co/google/gemma-4-E2B-it
 - Búsqueda de modelos Gemma: https://huggingface.co/models?search=gemma
 - meeTARA MedGemma 2: https://huggingface.co/meetara-lab/meetara-medgemma-2-e4b-it-gguf
 - meeTARA EmbeddingGemma 2: https://huggingface.co/meetara-lab/meetara-embeddinggemma-2-gguf
 - meeTARA EmbeddingGemma for Biomedicine: https://huggingface.co/meetara-lab/meetara-embeddinggemma-biomed-gguf
-- Aplicación meeTARA: https://github.com/rbasina/meetara
-- Space meeTARA: https://huggingface.co/spaces/meetara-lab/meetara
+- Aplicación meeTARA (GitHub): https://github.com/rbasina/meetara
+- Space de meeTARA: https://huggingface.co/spaces/meetara-lab/meetara

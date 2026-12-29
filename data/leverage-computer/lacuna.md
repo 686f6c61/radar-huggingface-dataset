@@ -2,109 +2,118 @@
 
 ## Resumen
 
-Lacuna v1.6.0 (Model v12 / Gen 20) es un modelo de deteccion y redaccion de secretos en texto, desarrollado por leverage-computer y publicado en Hugging Face bajo licencia Apache 2.0. No es un modelo generativo: es un modelo de etiquetado de tokens (`token-classification`) especializado en localizar cadenas sensibles —credenciales, claves de API, tokens, PII— en prompts, adjuntos de texto y salidas de herramientas de agentes de IA, y en delimitar su extension exacta para sustituirlas de forma quirurgica.
+Lacuna (etiquetado en el repositorio como `lacuna`, versión v1.10.0 / Model v16 / Gen 24) es un modelo de detección de secretos y redacción selectiva orientado a la prevención de fuga de datos (DLP) en entornos de agentes de IA locales. Lo desarrolla leverage-computer y se publica en Hugging Face bajo el identificador `leverage-computer/lacuna`, con licencia Apache 2.0 y un tamaño de repositorio de 24,4 GB.
 
-El modelo parte de `jhu-clsp/mmBERT-base` (112,2 M de parametros activos no de embedding, 22 capas, dimension oculta 768) y anade en FP32 exacto una Char-CNN sobre bytes UTF-8 (`Conv2d`), una CRF lineal de cadena con 21 estados, una cabeza de fronteras de bytes para subtokens y una cabeza de rubrica multietiqueta. El resultado es un detector multilingue (nueve idiomas) sin expresiones regulares ni heuristicas: todo el reconocimiento, el rechazo de cebos y los limites de los fragmentos se aprenden de extremo a extremo.
+El modelo resuelve un problema concreto: filtrar credenciales y datos sensibles antes de que un prompt, un adjunto `@file`, un `git diff`, una salida de herramienta (`Bash`, `Read`, `Grep`, `MCP`/`WebFetch`) o un documento largo lleguen a la inferencia de un LLM. A diferencia de los enfoques basados en expresiones regulares o heurísticas como Gitleaks o TruffleHog, Lacuna aprende de extremo a extremo la detección, el rechazo de señuelos, la invariancia ante variaciones de superficie y los límites exactos de los spans a nivel de byte.
 
-Su relevancia ahora radica en el despliegue como guarda previa a la inferencia en agentes locales: pesa 308,1 MB en ONNX INT8 (QAT) y se ejecuta con `onnxruntime` + `tokenizers` + `numpy`, sin PyTorch en tiempo de ejecucion, o mediante un CLI nativo en Rust. Los autores reportan entre el 94,4 % y el 100 % de F1 con 0,0 % de FPR en buena parte de sus 21 suites congeladas, frente a valores entre el 0 % y el 88 % de F1 de herramientas basadas en reglas como Gitleaks, TruffleHog o Betterleaks v2.
+Arquitectónicamente parte de `jhu-clsp/mmBERT-base` (112,2 M de parámetros activos no de embedding, 22 capas y 768 dimensiones), al que añade una Char-CNN sobre bytes UTF-8, una CRF lineal de cadena aprendida con 21 estados, una cabeza de fronteras de byte y una cabeza de rúbrica de secuencia multilabel. Se exporta a ONNX con cuantización INT8 QAT (308,1 MB) y puede ejecutarse con `onnxruntime` sin PyTorch en tiempo de ejecución, o mediante una CLI nativa en Rust.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `jhu-clsp/mmBERT-base` (transformer encoder, 22 capas, 768 d) + Char-CNN sobre bytes UTF-8 (`Conv2d`) + CRF lineal de cadena de 21 estados + cabeza de fronteras de bytes + cabeza de rubrica multietiqueta |
-| Parametros totales | no disponible (se indican 112,2 M activos no de embedding) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 QAT de serie en ONNX (308,1 MB); exportaciones adicionales no disponibles |
+| Arquitectura | jhu-clsp/mmBERT-base (22 capas, 768d) + Char-CNN UTF-8 (Conv2d) en FP32 + CRF lineal de cadena aprendida (21 estados) + cabeza de fronteras de byte + cabeza de rúbrica multilabel |
+| Parametros totales | 112,2 M de parametros activos no de embedding (declarados en la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card no declara una ventana concreta) |
+| Tipos de cuantizacion | INT8 QAT (ONNX, 308,1 MB); cabezas de clasificacion, Char-CNN y proyecciones `mlp/Wo` se preservan en FP32 |
 | Idiomas soportados | en, de, fr, es, pt, ja, zh, ko, tr |
 | Licencia | apache-2.0 |
-| Formato de pesos | ONNX (exportacion optimizada para CPU) |
+| Formato de pesos | ONNX (con cache `.ort`), ejecutable via onnxruntime; CLI nativa en Rust |
+| Pipeline | token-classification |
+| Modelo base | jhu-clsp/mmBERT-base |
+| Tarea declarada | secret-detection, dlp, redaction, security |
 
 ## Arquitectura y entrenamiento
 
-La base es el encoder `jhu-clsp/mmBERT-base`, con 112,2 M de parametros activos no de embedding, 22 capas y 768 dimensiones. Sobre esa representacion se apilan cuatro componentes que operan en dominios distintos: una Char-CNN (`Conv2d`) que procesa bytes UTF-8 sin tokenizar para fijar los limites exactos de cada fragmento sensible; una CRF lineal de cadena de 21 estados que modela la coherencia entre etiquetas consecutivas; una cabeza de fronteras de bytes sensible al contexto que refina los subtokens; y una cabeza de rubrica multietiqueta que actua como compuerta. La generacion del modelo corresponde al "Gen 20 80/20 soup" con temperatura `T = 1.70`.
+La arquitectura es un hibrido que parte de un transformer codificador multilingue `jhu-clsp/mmBERT-base` de 22 capas y 768 dimensiones. Sobre sus representaciones se apilan cuatro componentes: una Char-CNN de bytes UTF-8 con `Conv2d` exacta en FP32, una CRF lineal de cadena aprendida de 21 estados, una cabeza contextual de fronteras de byte a nivel de sub-token UTF-8 y una cabeza de rúbrica de secuencia multilabel. Todo el proceso de detección, rechazo de señuelos, invariancia a variaciones de superficie y determinación precisa de los límites de span a nivel de byte es puramente neuronal, sin expresiones regulares ni heurísticas.
 
-La exportacion aplica optimizaciones de grafo ONNX de nivel Tier-1: fusion `CharCNNFusion` con `Conv2d(N=B)`, 66 reescrituras emparejadas `Slice -> Split` sobre GeGLU y `rotate_half` de RoPE, y poda de 1.012 nodos muertos, con una deriva INT8 declarada de `0.00e+00` tanto en ARM64 como en x86_64 AVX2. Las cabezas de clasificacion, la Char-CNN y las proyecciones `mlp/Wo` con valores atipicos extremos se mantienen en FP32. Ademas se aplica una compuerta de rubrica con 0,75 de peso sobre tramos de 0 etiquetas. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del corpus ni sobre el uso de RLHF o DPO.
+El modelo se entrenó sobre 40.179 filas sin solapamiento entre entrenamiento y evaluación. De ellas, 37.397 corresponden a replay fundacional de la versión v15 con consistencia teacher-student ante perturbaciones (erratas de contexto simetricas, etiquetas operativas en linea como `#prod`, `[prod]` o `// prod`, envoltorios de chat y Markdown, y salto de línea final), y 2.782 son contrastivas de invariancia entrenadas en 8 idiomas, dejando `nl`, `pl`, `ar`, `ru` y `hi` fuera del entrenamiento como prueba zero-shot. Se empleo LwF con QAT y una mezcla de pesos en la misma cuenca (`0.85 × gen24_raw + 0.15 × v15`, con `T = 1.550`). Las capas de frontera se entrenaron con un peso simetrico de `4×` en los bordes internos y externos del span. En la exportacion ONNX se aplicaron optimizaciones deterministas (`CharCNNFusion` a `Conv2d(N=B)`, 66 reescrituras `Slice → Split` en GeGLU + RoPE `rotate_half`, poda de 1.012 nodos muertos) con diferencias maximas frente a PyTorch de 0,035 en la rúbrica y 0,046 por tensor.
 
 ## Capacidades
 
-- Deteccion de secretos y credenciales en texto libre, codigo fuente, diffs de git y presentes y salidas de herramientas.
-- Redaccion quirurgica de los fragmentos detectados conservando la sintaxis del texto circundante (el propio model card reporta 100,0 % de sintaxis correcta en la suite `X8`).
-- Delimitacion exacta a nivel de byte en cadenas con delimitadores, comillas o codificacion multibyte.
-- Rechazo de cebos y falsos positivos plausibles (UUID, SHA, IBAN, identificadores de entidad, cadenas aleatorias no secretas).
-- Clasificacion multietiqueta por rubrica mediante la cabeza de compuerta asociada.
-- Cobertura multilingue en nueve idiomas: ingles, aleman, frances, espanol, portugues, japones, chino, coreano y turco.
-- Ejecucion local en CPU con `onnxruntime`, `tokenizers` y `numpy`, sin PyTorch.
-- Modo servidor y de linea de comandos mediante el CLI nativo en Rust (`lacuna`, `lacuna --serve`).
-- No dispone de capacidades generativas, de vision, audio, tool calling ni razonamiento multi-paso propiamente dicho; su funcion es analitica sobre texto ya existente.
+- Deteccion de secretos y credenciales en texto libre y codigo fuente, con rechazo de señuelos y lookalikes.
+- Redaccion quirurgica a nivel de byte: genera spans exactos sin romper la sintaxis del codigo (98,0% Exact en el conjunto `X8`, 100% de sintaxis preservada).
+- Invariacia a variaciones de superficie y erratas simetricas en el contexto (0,33% de cambio de polaridad y 0,33% de deriva de fronteras en `X18`).
+- Multiples idiomas: en, de, fr, es, pt, ja, zh, ko y tr, con capacidad zero-shot declarada en pruebas fuera de entrenamiento.
+- Manejo de documentos multi-chunk (2,8 a 8,8 KB en el conjunto `X15`) mediante refinamiento con arrastre de fronteras y union de solapes del mismo etiquetado.
+- Integracion con flujos de agentes de IA: prompts, `@file` adjuntos, `git diff`/`git show`, salidas de herramientas (`Bash`, `Read`, `Grep`, `MCP`/`WebFetch`).
+- Gate de fallo cerrado: si la rubrica de secuencia devuelve 0 spans con puntuacion 0,75, el modelo bloquea.
+- Extraccion de spans con cache determinista (`.ort`) y huella `model_cache_fingerprint16`.
+- Formato de salida compatible con pipeline `token-classification` (sin salida generativa libre).
 
 ## Casos de uso
 
-- Guarda previa a la inferencia en agentes locales: el modelo analiza el prompt que va a enviarse a un LLM y redacta las credenciales antes de salir de la maquina, con 308,1 MB de peso y ejecucion en CPU sin GPU.
-- Limpieza de adjuntos de texto (`@file`): procesa documentos de varios KB y ficheros de configuracion antes de incorporarlos al contexto del modelo, donde las reglas basadas en expresiones regulares degradan por ruido y falsos negativos (97,2 % de F1 en la suite de documentos multi-KB `CredDetX`).
-- Serializacion de salidas de herramientas de Bash, Read, Grep y diffs de git: elimina token embebidos en el output de comandos y parches, manteniendo intacta la sintaxis del codigo para que el agente pueda seguir interpretando la salida.
-- Integracion como filtro en el pipeline de un cliente MCP o WebFetch: intercepta respuestas HTTP antes de que lleguen al contexto, cubriendo el caso de prompts de agente reportado con 100,0 % de F1 y 0,0 % de FPR en la suite `X11`.
-- Redaccion de registros y conversaciones en aplicaciones de atencion al cliente con datos personales: la suite `UM-DLP` reporta 68,0 % de F1 con 99,2 % de precision y 0,4 % de FPR en PII financiera, util cuando el requisito es no destruir datos buenos.
-- Analisis de repositorios en CI/CD: escaneo de ficheros y de historial en un paso previo al commit o a la publicacion, con 99,2 % de F1 en codigo de GitHub no visto (`CredData`, `n = 500`).
-- Auditoria de secretos en prompts de sesion de agente: cubre prompts de sesion completo y una microbiografia amplia de formatos de secreto, con 100,0 % de F1 en la suite `X12`.
-- Despliegue como servicio HTTP interno (`lacuna --serve`) para una pasarela corporativa que redacta todas las peticiones salientes hacia APIs de terceros.
+- **Filtro previo a inferencia en agentes locales:** ejecutar Lacuna con `--redact` sobre el prompt y los adjuntos `@file` antes de enviarlos al LLM, de modo que credenciales y secretos se eliminan sin que el modelo los vea. Apropiado porque la model card lo disena explicitamente como guardia pre-inferencia en CPU local (308,1 MB en ONNX INT8).
+- **Proteccion de `git diff` y `git show`:** analizar los diffs antes de copiarlos a un prompt de agente o a un chat, eliminando claves privadas, tokens y cabeceras PEM. El conjunto `X17` con 16 repos y 3,2 MB reporta 0,0% de FPR especifico sobre diffs reales.
+- **Auditoria de repositorios en CI/CD:** ejecutar la CLI `lacuna` sobre un checkout o un pull request para bloquear commits con secretos. Se apoya en la preservacion de sintaxis validada en `X8` (100% sintaxis correcta) y en la deteccion multilingue de codigo.
+- **Proteccion de salidas de herramientas y `MCP`/`WebFetch`:** interponer Lacuna entre la llamada y el retorno al modelo para redactar tokens de API, UUID, hashes y otros identificadores que aparezcan en respuestas de red, ficheros leidos o busquedas.
+- **DLP en documentos corporativos largos:** procesar contratos, informes o log de varios kilobytes (2,8 a 8,8 KB) con el mecanismo de arrastre de fronteras multi-chunk, evitando cortar credenciales a mitad de span. El conjunto `X5` (CredDetX, 600 muestras) obtiene 96,7% F1.
+- **Procesamiento de prompts multilingues en soporte y operaciones:** redaccion en los 9 idiomas soportados en chats y wrappers Markdown. El conjunto `X12` de sesiones de agente y amplitud de secretos alcanza 100% F1 con 0% FPR.
+- **PII financiera en flujos enterprise:** deteccion de datos personales y financieros con precision declarada de 99,2% y 0,4% FPR sobre `UM-DLP` (448 muestras), adecuado para preprocesar tickets o exportaciones antes de su analisis.
 
 ## Benchmarks y rendimiento
 
-Los resultados proceden exclusivamente del propio model card del autor. Se presentan tal cual sus cifras; no hay verificacion independiente en la informacion disponible.
+Los datos provienen de la model card y las cifras externas que acompana (Betterleaks v2, Gitleaks 8.30, TruffleHog 3.100). No se han publicado resultados de MMLU, HumanEval o GSM8K porque no es un modelo generativo.
 
-| Benchmark | Betterleaks v2 (`all`) | Gitleaks 8.30 | TruffleHog 3.100 | Lacuna v1.6.0 |
+| Benchmark | Betterleaks v2 | Gitleaks 8.30 | TruffleHog 3.100 | Lacuna v1.10.0 |
 |---|---|---|---|---|
-| Codigo real de GitHub no visto (`CredData`, `n=500`) | 67,9 % F1 | 57,9 % F1 | 0,0 % F1 | 99,2 % F1 (0,0 % FPR, 95,5 % exacto) |
-| Bordes adoptados Betterleaks v2 (`n=76`) | 88,0 % F1 | 23,8 % F1 | 26,1 % F1 | 97,1 % F1 (0,0 % FPR, 94,6 % exacto) |
-| Prompts de agente en 8 idiomas (`n=516`) | 58,3 % F1 | 50,0 % F1 | 32,1 % F1 | 100,0 % F1 (0,0 % FPR, 91,0 % exacto) |
-| Codigo con sintaxis preservada (`X8`, `n=240`) | 97,4 % F1 | — | — | 100,0 % F1 (100 % sintaxis OK, 97,4 % exacto) |
-| IDs de chat, UUID, SHA, IBAN (`X9`, `n=270`) | 75,0 % F1 | 69,6 % F1 | — | 100,0 % F1 (100 % rec, 0,0 % FPR) |
-| Pares contrastivos de 10 clases (`X10`, `n=400`) | 87,9 % F1 | 77,4 % F1 | — | 100,0 % F1 (99,0 % exacto) |
-| Prompts y salidas de herramientas (`X11`, `n=440`) | 61,3 % F1 | 44,6 % F1 | — | 100,0 % F1 (98,2 % exacto) |
-| Prompts de sesion y amplitud de secretos (`X12`, `n=520`) | 80,8 % F1 | 59,0 % F1 | — | 100,0 % F1 (95,2 % exacto) |
-| Tamarillo Phi-4 OOD (`X13`, `n=312`) | 72,0 % F1 | 79,7 % F1 | — | 100,0 % F1 (96,6 % exacto) |
-| CredDetX multi-KB (`X5`, `n=600`) | — | — | — | 97,2 % F1 (2,7 % FPR) |
-| UM-DLP PII financiera (`X4`, `n=448`) | 3,5 % F1 | 3,5 % F1 | 2,6 % F1 | 68,0 % F1 (99,2 % prec, 0,4 % FPR) |
-| Arthur-AI prompts empresariales (`X2`, `n=588`) | 12,6 % F1 | 12,1 % F1 | 0,0 % F1 | 94,4 % F1 (93,4 % exacto) |
-| egemma secretos con contexto (`X6`, `n=219`) | 39,6 % F1 | — | — | 98,9 % F1 (100 % prec, 0,0 % FPR) |
-| egemma parecidos dificiles (`X7`, `n=464`) | 85,7 % F1 | — | — | 100,0 % F1 (94,8 % exacto) |
+| CredData (GitHub real, n=500) | 67,9% F1 | 57,9% F1 | 0,0% F1 | 98,6% F1 (0,0% FPR, 94,7% Exact) |
+| Betterleaks v2 aristas adoptadas (n=76) | 88,0% F1 | 23,8% F1 | 26,1% F1 | 97,1% F1 (0,0% FPR, 93,3% Exact) |
+| Prompts agente en 8 idiomas (n=516) | 58,3% F1 | 50,0% F1 | 32,1% F1 | 100,0% F1 (0,0% FPR, 91,3% Exact) |
+| Codigo con sintaxis preservada X8 (n=240) | 97,4% F1 | — | — | 100,0% F1 (100% Syntax OK) |
+| Chat/IDs/UUID/SHA/IBAN X9 (n=270) | 75,0% F1 | 69,6% F1 | — | 100,0% F1 (0,0% FPR) |
+| Pares contrastivos 10 clases X10 (n=400) | 87,9% F1 | 77,4% F1 | — | 100,0% F1 (98,3% Exact) |
+| Salidas de herramientas y prompts X11 (n=440) | 61,3% F1 | 44,6% F1 | — | 100,0% F1 (99,1% Exact) |
+| Sesiones de agente y amplitud X12 (n=520) | 80,8% F1 | 59,0% F1 | — | 100,0% F1 (98,2% Exact) |
+| Negativos limpios en produccion X14 (n=1000) | 15,80% FPR | 13,80% FPR | — | 0,00% FPR |
+| Haystack de contexto largo X15 (n=200) | 79,1% F1 | 71,8% F1 | — | 100,0% F1 (98,0% Exact) |
+| Endurecimiento adversarial X16 (n=300) | 72,8% F1 | 68,4% F1 | — | 99,3% F1 (0,7% FPR) |
+| OSS limpio y diffs reales X17 (n=1000) | 0,50% FPR | 0,10% FPR | — | 0,50% FPR (0,0% FPR en diffs reales) |
+| Invariancia metamorfica X18 (n=720) | 49,4% F1 | 39,7% F1 | — | 99,5% F1 (0,33% Pos Flip) |
+| Tamarillo Phi-4 OOD X13 (n=312) | 72,0% F1 | 79,7% F1 | — | 100,0% F1 (0,0% FPR) |
+| CredDetX docs multi-KB X5 (n=600) | — | — | — | 96,7% F1 (4,0% FPR) |
+| UM-DLP PII financiera X4 (n=448) | 3,5% F1 | 3,5% F1 | 2,6% F1 | 69,9% F1 (99,2% Prec) |
+| Arthur-AI prompts enterprise X2 (n=588) | 12,6% F1 | 12,1% F1 | 0,0% F1 | 94,7% F1 (5,1% FPR) |
+| egemma secretos en contexto X6 (n=219) | 39,6% F1 | — | — | 98,9% F1 (0,0% FPR) |
+| egemma lookalikes duros X7 (n=464) | 85,7% F1 | — | — | 100,0% F1 (93,6% Exact) |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el flujo principal; el checkpoint desplegado es una exportacion ONNX INT8 de 308,1 MB destinada a CPU.
-- GPU recomendadas: no disponibles. El model card no menciona GPU; la ejecucion documentada es en CPU (ARM64 y x86_64 AVX2).
-- Consumer GPU: el ONNX INT8 cabria con holgura en cualquier GPU consumer, pero no hay datos oficiales de ejecucion en GPU ni del grafo para CUDA/TensorRT.
-- Opciones de despliegue: `onnxruntime` + `tokenizers` + `numpy` (sin PyTorch), CLI nativo en Rust (`lacuna`, `lacuna --serve`) instalable con `install.sh`, y el repositorio de Hugging Face (15,7 GB en el repo, frente a los 308,1 MB del checkpoint INT8).
-- Latencia y throughput: no disponibles.
+- **VRAM/RAM estimada:** al ser un modelo ONNX INT8 de 308,1 MB junto con los componentes en FP32, se ejecuta comodamente en CPU. La model card enfatiza la ejecucion "cross-CPU" con `onnxruntime`.
+- **GPU recomendadas:** no requiere GPU. Si se desea aceleracion, cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4070 o superior) puede ejecutar el ONNX en CUDA o DirectML, aunque no es el escenario objetivo.
+- **Cabe en consumer GPU:** si, sobradamente; tambien en CPU de portatil sin GPU dedicada.
+- **Opciones de despliegue:** `onnxruntime` + `tokenizers` + `numpy` (sin PyTorch en runtime), CLI nativa en Rust `lacuna` y modo servidor `lacuna --serve`, o la integracion via pipeline `token-classification` de la libreria `onnx`. No se documentan bindings para vLLM, Ollama o TGI porque el modelo no es generativo.
+- **Latencia y throughput estimados:** no disponible en la informacion proporcionada; la model card solo indica optimizaciones deterministas (cache `.ort`, poda de 1.012 nodos muertos) y ejecucion sin PyTorch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lacuna v1.6.0 | 112,2 M activos no de embedding | no disponible | 94,4-100 % F1 en 13 de las suites citadas; 68,0 % F1 en UM-DLP PII | Apache 2.0 | Hugging Face, ONNX, CLI Rust |
-| Betterleaks v2 (`all`) | no disponible | no disponible | 3,5-97,4 % F1 en las suites citadas | no disponible | no disponible |
-| Gitleaks 8.30 | no es modelo; herramienta basada en reglas | no disponible | 3,5-79,7 % F1 en las suites citadas | no disponible | no disponible |
-| TruffleHog 3.100 | no es modelo; herramienta basada en reglas | no disponible | 0,0-32,1 % F1 en las suites citadas | no disponible | no disponible |
+Comparativa con las herramientas de deteccion de secretos citadas en la model card (no son modelos neuronales, pero compiten en la misma tarea de deteccion).
 
-Las tres alternativas son detectores de secretos basados en heuristica y expresiones regulares, no modelos entrenados, por lo que no comparten arquitectura ni parametros con Lacuna. No hay datos disponibles sobre otros modelos neuronales de deteccion de secretos para establecer una comparativa homogenea.
+| Herramienta / modelo | Tipo | Deteccion de secretos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lacuna v1.10.0 | Modelo neuronal (mmBERT-base + CRF + Char-CNN) | 98,6% F1 en CredData, 0,00% FPR en X14 | Apache 2.0 | Hugging Face + GitHub + CLI Rust |
+| Gitleaks 8.30 | Escaner basado en reglas y regex | 57,9% F1 en CredData; 13,80% FPR en X14 | No especificada en la info | Distribucion binaria propia |
+| TruffleHog 3.100 | Escaner con verificacion de credenciales | 0,0% F1 en CredData; 32,1% F1 en prompts multilingues | No especificada en la info | Distribucion binaria propia |
+| Betterleaks v2 (`all`) | Detector de secretos de referencia | 67,9% F1 en CredData; 15,80% FPR en X14 | No especificada en la info | No disponible |
+
+No se han encontrado en la informacion comparativas con modelos neuronales de la misma categoria (deteccion de secretos como etiquetado de tokens). Para el componente base `jhu-clsp/mmBERT-base` no se aportan cifras comparativas.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks del model card los publica el propio autor sobre 21 suites declaradas como congeladas y sin solapamiento con entrenamiento; no hay evaluacion independiente ni reproducibilidad externa verificada.
-- El rendimiento en PII financiera (`UM-DLP`, 68,0 % F1) es notablemente inferior al del resto de suites; no conviene usarlo como unico control de datos personales.
-- En CredDetX multi-KB el FPR es del 2,7 % y el exacto del 76,1 % (frente a 95-100 % de exactitud en otras suites): la delimitacion de fragmentos se degrada en documentos largos.
-- Los datos de entrenamiento no se detallan: no hay informacion sobre composicion del corpus, riesgo de sobreajuste a formatos de secreto concretos ni sesgos idiomáticos por idioma.
-- No se documenta la longitud de contexto maxima, por lo que no se puede garantizar el comportamiento en entradas que excedan la ventana del encoder base.
-- El repo de Hugging Face ocupa 15,7 GB, muy superior a los 308,1 MB del ONNX INT8; los artefactos pesados no se describen en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero no se documentan condiciones adicionales del modelo base `jhu-clsp/mmBERT-base` mas alla de las que figuren en su propia licencia.
-- Al ser un modelo de clasificacion, no razona: una redaccion incorrecta o un falso negativo pasa inadvertido al resto del pipeline, por lo que se recomienda combinar con deteccion adicional en un entorno de produccion.
-- La instalacion recomendada en el README ejecuta un script remoto (`curl ... | sh`); conviene revisarlo antes de usarlo en entornos corporativos.
+- **Sesgos y dominio:** el entrenamiento se realizo en 8 idiomas con 5 idiomas reservados como prueba zero-shot (`nl`, `pl`, `ar`, `ru`, `hi`). Es posible un rendimiento inferior en idiomas no cubiertos y en contextos fuera de distribucion.
+- **Falsos positivos en repos reales:** aunque el conjunto X17 reporta 0,50% de FPR (0,16 por cada 100 KB), existe un riesgo residual de falsos positivos en codigo fuente extenso. La model card recomienda operar con redaccion, no con bloqueo, salvo gate de 0 spans.
+- **Alucinacion:** al ser un etiquetador de tokens y no un modelo generativo, no hay riesgo de alucinacion en sentido clasico; el riesgo real es de falso negativo (un secreto mal detectado) o de span mal delimitado.
+- **Precision de span:** los resultados "Exact" varian entre el 83,8% (CredDetX X5) y el 100% (X8), por lo que en flujos que dependan de reemplazo exacto conviene validar los off-sets.
+- **PII financiera:** el F1 de UM-DLP X4 es del 69,9%, sustancialmente inferior al resto de benchmarks. No es adecuado como unica capa para datos PII financieros regulados.
+- **Restricciones de licencia:** Apache 2.0 permite uso comercial y modificacion; no obstante, verificar compliance con las condiciones del `jhu-clsp/mmBERT-base` subyacente y de cualquier tercero en el repo (tamano 24,4 GB sugiere artefactos adicionales no listados en la tarjeta).
+- **Operacion en produccion:** el modelo no dispone de ventana de contexto declarada; el rendimiento fuera de los rangos de longitud evaluados (2,8 a 8,8 KB) no esta garantizado. El modo `--serve` y el gate fail-closed implican que un fallo del gate pueda bloquear la peticion.
+- **Dependencia del pipeline:** la integracion actual es `token-classification` en ONNX; no soporta chat, tool calling ni generacion, por lo que solo tiene sentido embebido como etapa de preprocesado.
+- **Volumen de descargas bajo:** en la fecha de consulta el modelo tiene 342 descargas y 4 likes, lo que indica menor validacion comunitaria que alternativas consolidadas como Gitleaks.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/leverage-computer/lacuna
-- Repositorio GitHub: https://github.com/leverage-computer/lacuna
-- Script de instalacion: https://raw.githubusercontent.com/leverage-computer/lacuna/main/install.sh
+- Hugging Face: https://huggingface.co/leverage-computer/lacuna
+- Repositorio y script de instalacion: https://github.com/leverage-computer/lacuna
+- Script directo: https://raw.githubusercontent.com/leverage-computer/lacuna/main/install.sh
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base

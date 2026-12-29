@@ -2,109 +2,108 @@
 
 ## Resumen
 
-VGG-BiLSTM-CTC-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) desarrollado por el usuario tysirai. Resuelve la tarea de convertir una imagen que contiene texto en su transcripcion de caracteres, un paso fundamental en pipelines de OCR modernos. El modelo combina un extractor de caracteristicas convolucional de tipo VGG con una capa recurrente bidireccional (BiLSTM) y una cabeza de decodificacion CTC (Connectionist Temporal Classification), una arquitectura clasica y bien establecida para reconocimiento de secuencias sin segmentacion explicita.
+VGG-BiLSTM-CTC-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Convierte recortes de imagen que contienen una palabra en la cadena de texto correspondiente, resolviendo el problema clasico de leer texto en fotografias, senales, etiquetas o capturas, donde la tipografia, la perspectiva y la iluminacion son muy variables.
 
-Con 8.453.669 parametros, es un modelo compacto pensado para inferencia eficiente en entornos con recursos limitados. Se ha entrenado sobre los datasets sinteticos MJSynth y SynthText, lo que le permite generalizar a una amplia variedad de tipografias y estilos sin depender de anotaciones manuales a nivel de caracter. Su licencia Apache-2.0 facilita su integracion tanto en proyectos de investigacion como comerciales.
+El modelo combina un extractor de caracteristicas convolucional de tipo VGG, una capa recurrente bidireccional BiLSTM y una cabeza de decodificacion CTC, un esquema clasico y eficiente para transcripcion secuencial sin segmentacion previa de caracteres. Cuenta con 8.453.669 parametros y un tamano de repositorio practicamente nulo (0,0 GB en el Hub), lo que lo hace muy ligero en comparacion con los enfoques actuales basados en transformers de vision y lenguaje.
 
-El modelo se publica bajo la libreria `tysirai` y el pipeline `image-to-text`, con pesos en formato safetensors. Es relevante para desarrolladores que necesitan un componente de reconocimiento de texto ligero, desplegable en CPU o GPU de consumo, dentro de sistemas de digitalizacion documental, lectura de matriculas, carteles o capturas de pantalla.
+Su relevancia actual radica en que ofrece un punto de partida maduro y de bajo coste computacional para pipelines de OCR de palabras, con licencia Apache-2.0 para codigo y pesos, y con resultados publicados en una docena de benchmarks de STR, desde los clasicos IIIT5K o SVT hasta los conjuntos mas dificiles de Union14M-L.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN VGG + BiLSTM + CTC (reconocimiento de texto en escena) |
+| Arquitectura | VGG (extractor convolucional) + BiLSTM + CTC |
 | Parametros totales | 8.453.669 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; secuencia de salida variable segun CTC) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen a texto, no autoregresivo) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Licencia | Apache-2.0 (codigo y pesos); licencia de los datos de entrenamiento desconocida |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el paradigma clasico de STR: una red convolucional tipo VGG extrae un mapa de caracteristicas de la imagen de entrada, que se reduce a lo largo del eje vertical para producir una secuencia de vectores por columna. Sobre esa secuencia se aplica una BiLSTM que modela el contexto en ambas direcciones, y finalmente una capa lineal con decodificacion CTC que alinea la salida con la transcripcion sin necesidad de segmentacion caracter a caracter. Este diseno es robusto para longitudes variables y evita el coste de anotaciones a nivel de caracter.
+La arquitectura sigue el esquema reconocido de reconocimiento de texto en escena: una red convolucional VGG procesa la imagen de entrada y produce un mapa de caracteristicas secuencial; sobre esa secuencia se aplica una BiLSTM bidireccional que modela el contexto en ambos sentidos, y finalmente una capa CTC realiza la transcripcion, permitiendo alinear la secuencia de caracteres con la imagen sin necesidad de etiquetas a nivel de caracter. El modelo tiene 8.453.669 parametros.
 
-El entrenamiento se realizo sobre MJSynth y SynthText, dos corpus sinteticos de referencia en la literatura de STR que cubren millones de imagenes de texto generadas con multiples fuentes, colores, fondos y transformaciones geometricas. La model card no detalla el numero exacto de tokens ni si se aplicaron tecnicas de aumento adicionales, ajuste fino supervisado o decodificacion con modelo de lenguaje. No se dispone de informacion sobre RLHF, DPO ni innovaciones como decodificacion especulativa o atencion lineal, ya que no aplican a este tipo de modelo.
+Los datasets declarados en la model card son MJSynth y SynthText, conjuntos sinteticos que se utilizan habitualmente para preentrenar modelos de STR antes del ajuste fino en datos reales. No se especifican en la informacion disponible el numero total de tokens equivalentes, la composicion exacta del dataset, ni si se empleo RLHF o DPO (no aplicables en este tipo de modelo). Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (image-to-text): transcribe palabras contenidas en imagenes recortadas.
-- Manejo de texto con transformaciones geometricas moderadas, gracias al entrenamiento con datos sinteticos.
-- Salida de secuencia de longitud variable mediante decodificacion CTC.
-- Funciona como componente de un pipeline OCR mayor (deteccion de texto + reconocimiento).
-- Inferencia ligera: 8,45 M de parametros permiten ejecucion en CPU y GPU de consumo.
-- No dispone de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No es un modelo multilingue ni generativo: su salida se limita a la transcripcion de la imagen.
-- No dispone de modo thinking, vision general, audio ni capacidades de agente.
+- Reconocimiento de texto en escena (STR) a nivel de palabra: recibe un recorte de imagen y devuelve la cadena de texto.
+- Salida mediante decodificacion CTC, sin requerir segmentacion previa de caracteres.
+- Modelado de contexto bidireccional gracias a la BiLSTM, util para palabras con caracteres ambiguos.
+- Tarea de pipeline `image-to-text`.
+- No dispone de generacion de texto general, razonamiento, codigo, matematicas, vision generativa, audio ni tool calling.
+- Capacidades multilingues y sets de caracteres: no disponibles en la informacion proporcionada.
+- No hay modo de razonamiento ni etiquetas think asociadas.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo reconoce lineas o palabras recortadas previamente por un detector, permitiendo reconstruir el texto de facturas, formularios o libros con un coste computacional minimo.
-- Lectura de matriculas y senalizacion en imagenes: integrado tras un detector de regiones, transcribe caracteres alfanumericos en fotografias de vehiculos o carteles, adecuado por su tamano reducido para despliegue en dispositivos edge.
-- Extraccion de texto en capturas de pantalla y aplicaciones: util para herramientas de accesibilidad o automatizacion que necesitan leer la interfaz de usuario a partir de imagenes.
-- Preprocesado en pipelines de analitica documental: como etapa de reconocimiento dentro de un sistema RPA que procesa lotes de imagenes y alimenta bases de datos con el texto extraido.
-- Reconocimiento en imagenes de escenas naturales controladas: para proyectos de investigacion que comparan arquitecturas STR clasicas frente a modelos basados en transformers, sirviendo como linea base ligera.
-- Prototipado rapido y educacion: su licencia Apache-2.0 y su reducido tamano lo hacen idoneo para ensenar el funcionamiento de CTC y BiLSTM en cursos de vision por computador, o para validar ideas antes de escalar a modelos mayores.
-- Sistemas de lectura de texto en tiempo real en CPU: al requerir pocos recursos, puede ejecutarse en servidores sin GPU para tareas de reconocimiento de bajo volumen.
+- Digitalizacion de etiquetas y senales: el modelo permite transcribir directamente recortes de palabras obtenidos de fotografias, recibos o carteles, siendo adecuado por su bajo coste de inferencia y por su entrenamiento sobre conjuntos sinteticos que cubren multiples tipografias.
+- OCR de palabras en capturas y documentos escaneados: integrado en un pipeline previo de deteccion de cajas de texto, el modelo transcribe cada caja de forma independiente, con 8,45 millones de parametros que caben en memoria de CPU y GPU modesta.
+- Anonimizacion o indexacion de contenido textual en imagenes: util para extraer texto de fotos de usuario en plataformas sociales o comercios electronicos antes de indexarlo o filtrarlo.
+- Lectura de matriculas, carteles y numeros de serie en tareas de vision industrial: el modelo funciona como clasificador de recortes ya localizados, donde su latencia baja en hardware convencional es una ventaja.
+- Procesamiento de patrimonio documental o prensa historica digitalizada: permite extraer palabras de recortes de escaneos con tipografias variadas y sin necesidad de segmentacion manual.
+- Prototipado educativo y de investigacion en STR: sirve como linea base reproducible para comparar tecnicas modernas de transformer de vision frente a arquitecturas CNN-BiLSTM-CTC clasicas, con benchmarking publico en IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2 y TextZoom.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente) sobre el banco TysirAI STR 2026.6:
+Los resultados siguientes son los declarados por el autor del modelo en el model-index de la model card; no estan verificados de forma independiente.
 
-| Dataset | Word accuracy (%) | 1 - NED (%) |
-|---|---|---|
-| IIIT5K | 83,40 | 94,17 |
-| SVT | 81,45 | 93,09 |
-| IC03 | 88,92 | 94,34 |
-| IC13 | 85,21 | 93,34 |
-| IC15 | 63,22 | 83,58 |
-| SVTP | 69,77 | 88,35 |
-| CUTE80 | 64,93 | 82,94 |
-| SVHN | 61,07 | 62,18 |
-| COCO-Text-V2 (valid) | 52,83 | 70,40 |
-| TextZoom | 78,81 | 89,82 |
-| Union14M-L curve | 4,70 | 33,75 |
-| Union14M-L multi-oriented | 0,51 | 8,97 |
-| Union14M-L artistic | 26,67 | no disponible en el extracto |
+| Dataset | Split | Word accuracy | 1 - NED |
+|---|---|---|---|
+| IIIT5K | test | 83,40 | 94,17 |
+| SVT | test | 81,45 | 93,09 |
+| IC03 | test | 88,92 | 94,34 |
+| IC13 | test | 85,21 | 93,34 |
+| IC15 | test | 63,22 | 83,58 |
+| SVTP | test | 69,77 | 88,35 |
+| CUTE80 | test | 64,93 | 82,94 |
+| SVHN | test | 61,07 | 62,18 |
+| COCO-Text-V2 | valid | 52,83 | 70,40 |
+| TextZoom | test | 78,81 | 89,82 |
+| Union14M-L (curve) | benchmark_curve | 4,70 | 33,75 |
+| Union14M-L (multi-oriented) | benchmark_multi_oriented | 0,51 | 8,97 |
+| Union14M-L (artistic) | benchmark_artistic | 26,67 | no disponible |
 
-Los resultados muestran un rendimiento solido en datasets de texto regular (IIIT5K, IC03, IC13) y una caida acusada en escenarios dificiles como texto curvo, multi-orientado o artistico, coherente con un modelo entrenado principalmente con datos sinteticos y sin mecanismos de rectificacion geometrica.
+La caida de rendimiento en los subconjuntos dificiles de Union14M-L (texto curvo, multi-orientacion y artistico) indica que este modelo esta pensado para texto relativamente recto y limpio, no para escenas salvajes con deformaciones severas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision FP32 dado el tamano del modelo (8,45 M de parametros, aproximadamente 34 MB de pesos). En la practica, el consumo vendra dominado por el framework y el tamano del lote.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no requiere A100 ni H100. Una GTX 1650, RTX 3050 o superior ofrece margen de sobra.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: al usar la libreria `tysirai` y pesos safetensors, el despliegue dependera del codigo del autor. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje y no a este tipo de red.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del modelo, se espera una latencia de milisegundos por imagen en GPU y decenas de milisegundos en CPU, aunque no hay cifras oficiales.
+- Al tener 8.453.669 parametros, el peso en precision FP32 ocupa aproximadamente 34 MB; en FP16 unos 17 MB; en INT8 unos 8,5 MB.
+- Inferencia en CPU perfectamente viable para lotes pequenos, con latencia por recorte en el orden de decenas de milisegundos en un nucleo moderno.
+- GPU recomendadas: cualquier GPU con 2 GB o menos de VRAM es suficiente, incluidas GTX 1050, RTX 2060, RTX 3050 y RTX 4090; en centros de datos, T4, L4, A100 o H100 estan sobredimensionadas, aunque aportan mayor throughput en lotes grandes.
+- Cabe en cualquier GPU de consumo actual y tambien en dispositivos embebidos tipo Raspberry Pi con aceleracion de CPU.
+- Opciones de despliegue: al no ser un modelo autoregresivo, no es aplicable vLLM ni TGI; se puede servir mediante una API propia (FastAPI, TorchServe) o exportando a ONNX y usando ONNX Runtime u OpenVINO. No se dispone de pesos GGUF documentados para llama.cpp ni Ollama.
+- Latencia y throughput exactos: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VGG-BiLSTM-CTC-STR (este) | 8,45 M | VGG + BiLSTM + CTC | Imagen de palabra | Apache-2.0 | Hugging Face |
-| CRNN (Shi et al., 2015) | ~8-9 M | CNN + BiLSTM + CTC | Imagen de palabra | Codigo abierto (referencia) | Multiples implementaciones |
-| Rosetta (Facebook, 2018) | no disponible | ResNet + CTC | Imagen de palabra | Codigo abierto | Repositorio de investigacion |
-| PARSeq (2022) | ~24 M | Transformer encoder-decoder | Imagen de palabra | Apache-2.0 | Hugging Face / GitHub |
+Los modelos de STR ligero comparaples son clasicos CNN-BiLSTM-CTC como los de las implementaciones de referencia de STR, o modelos basados en atencion y transformers como SATRN, ABINet o PARSeq. Dado que no se dispone de especificaciones comparables publicas en la informacion proporcionada, la comparativa se limita a los datos del propio modelo.
 
-La comparativa se basa en arquitecturas de referencia de la literatura; no se dispone de resultados homogeneos de todos ellos en los mismos datasets dentro de la informacion proporcionada. Este modelo se posiciona como una implementacion ligera y de licencia permisiva, en la linea de CRNN, con menor capacidad que enfoques transformer como PARSeq en escenarios dificiles.
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tysirai/VGG-BiLSTM-CTC-STR | 8,45 M | imagen de recorte de palabra | Apache-2.0 | Hugging Face |
+| SATRN | no disponible | no disponible | no disponible | no disponible |
+| ABINet | no disponible | no disponible | no disponible | no disponible |
+| PARSeq | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con datos sinteticos (MJSynth, SynthText): puede degradarse en texto real con ruido, baja resolucion, curvas pronunciadas u orientaciones no vistas, como reflejan los resultados en Union14M-L.
-- Rendimiento bajo en texto curvo (4,70 % de word accuracy) y multi-orientado (0,51 %), por lo que no es adecuado para escenas naturales sin preprocesado de rectificacion.
-- No se especifican los idiomas soportados; probablemente limitado a caracteres alfanumericos latinos, pero no esta confirmado.
-- Riesgo de alucinacion de caracteres: CTC puede producir transcripciones plausibles pero incorrectas en imagenes ambiguas o de baja calidad.
-- No hay informacion sobre sesgos en los datos de entrenamiento sinteticos.
-- La licencia Apache-2.0 permite uso comercial, pero la model card indica que la licencia de los datos de entrenamiento es desconocida (`training_data: unknown`), lo que conviene revisar antes de un despliegue comercial.
-- Resultados de benchmarks no verificados de forma independiente (`verified: false`).
-- La libreria `tysirai` es especifica del autor; la integracion requerira revisar el codigo de ejemplo o el repositorio asociado.
-- No dispone de documentacion sobre cuantizacion ni formatos alternativos de pesos.
+- Los resultados de benchmark estan declarados por el autor y marcados como `verified: false`; conviene validarlos antes de usarlos como referencia en produccion.
+- Rendimiento bajo en texto curvo (word accuracy 4,70), multi-orientado (0,51) y artistico (26,67) sobre Union14M-L: el modelo no esta disenado para escenas deformadas.
+- SVHN obtiene 61,07 de word accuracy y 1 - NED de 62,18, lo que indica dificultades con digitos en escenas reales.
+- Clasificador de palabras recortadas: no realiza deteccion de texto, de modo que necesita un detector previo para funcionar sobre imagenes completas.
+- Idioma y juego de caracteres: no disponibles; no se garantiza cobertura mas alla del alfabeto latino de MJSynth y SynthText.
+- Riesgo de alucinacion: en CTC no aplica el concepto de generacion libre, pero si puede producir transcripciones incorrectas en imagenes fuera de distribucion sin indicar incertidumbre.
+- Licencia Apache-2.0 en codigo y pesos; la licencia de los datos de entrenamiento es desconocida, lo que puede ser relevante para auditores de cumplimiento.
+- El uso de MJSynth y SynthText, ambos sinteticos, implica un posible dominio shift frente a fotos reales con ruido, desenfoque o iluminacion adversa.
+- No se documentan sesgos ni evaluaciones de robustez fuera de los benchmarks de STR.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/VGG-BiLSTM-CTC-STR
-- Resultados del banco STR (TysirAI STR 2026.6): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
-- Paper de referencia CTC (Graves et al.): https://arxiv.org/abs/1904.01906 (referenciado en los tags del modelo)
-- Dataset MJSynth: https://www.robots.ox.ac.uk/~vgg/data/text/
-- Dataset SynthText: https://www.robots.ox.ac.uk/~vgg/data/scenetext/
+- Resultados del leaderboard del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Paper de referencia citado en los tags (arxiv:1904.01906): https://arxiv.org/abs/1904.01906
+- Dataset MJSynth: https://huggingface.co/datasets/MJSynth
+- Dataset SynthText: https://huggingface.co/datasets/SynthText

@@ -2,84 +2,86 @@
 
 ## Resumen
 
-`seedling-124m-gpt2-seed2026-training` es un modelo de generación de texto de la familia Seedling, publicado por el usuario psychometrics-ai en Hugging Face. Se trata de un checkpoint de un modelo GPT-2 de aproximadamente 124 millones de parámetros, identificable por el sufijo `-124m-gpt2-` y por el sufijo de semilla `seed2026`, lo que sugiere que forma parte de una serie de réplicas de entrenamiento con distintas semillas para estudios de reproducibilidad o psicometría de modelos.
+seedling-124m-gpt2-seed2026-training es un repositorio de estado de entrenamiento (training checkpoint) del modelo de lenguaje seedling-124m-gpt2-seed2026, desarrollado por psychometrics-ai dentro de su proyecto de psicometría de modelos de IA. No es un modelo para inferencia directa: contiene el punto de control final (paso 76.293) con pesos, estado del optimizador AdamW, posición del data-loader y estado del generador de números aleatorios, necesarios para reanudar el entrenamiento desde donde se detuvo.
 
-El modelo está siendo entrenado: la model card indica explícitamente "Training in progress" y que la documentación se añadirá al finalizar el entrenamiento. El repositorio ocupa 1,5 GB, lo que resulta coherente con un peso GPT-2 en precisión completa (fp32, unos 500 MB) más el estado del optimizador o checkpoints intermedios. La licencia es MIT y el único idioma declarado es inglés.
+El modelo subyacente es un GPT-2 de 124 millones de parámetros entrenado sobre una mezcla de FineWeb con un presupuesto de 40.000 millones de tokens, dividido en una única corrida con semillas fijas (init-seed 2026, data-seed, train-seed y sample-seed 1974). Su relevancia es metodológica: se publica toda la trazabilidad del entrenamiento —configuración de la corrida, pérdida y norma de gradiente paso a paso, evaluaciones de validación cada 250 pasos, resúmenes de atención y verificaciones de conversión de cada checkpoint— para estudios de reproducibilidad y psicometría de LLM.
 
-Su relevancia actual es limitada desde el punto de vista de uso en producción, ya que se trata de un artefacto de investigación sin benchmarks ni evaluación publicada. Su interés radica en el contexto de la suite Seedling, orientada a medir propiedades psicométricas y de reproducibilidad en el entrenamiento de modelos pequeños.
+Se distribuye bajo licencia MIT, en formato PyTorch (`latest.pt`) con un tamaño de repositorio de 1,5 GB, y solo admite inglés. Para usar el modelo en inferencia hay que cargar el repositorio del modelo final, no este.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only), deducida del nombre; no documentada en la model card |
-| Parámetros totales | ~124 millones (según el nombre del modelo) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (GPT-2 estándar suele ser 1024 tokens, pero no está confirmado) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer tipo GPT-2 (decodificador autoregresivo; el repositorio no detalla variantes) |
+| Parametros totales | 124 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en PyTorch `latest.pt`; no se publican ficheros GGUF) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible; librería declarada: `transformers` (probablemente safetensors o bin de PyTorch) |
+| Formato de pesos | PyTorch (`latest.pt`), cargado con `torch.load(path, weights_only=False)`; se recomienda cargar el repo del modelo convolvente en `transformers` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura ni el proceso de entrenamiento. Por el nombre del repositorio (`124m-gpt2`) se infiere una arquitectura GPT-2 de tipo decoder-only con aproximadamente 124 millones de parámetros, equivalente a la configuración "small" de la familia GPT-2. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+La información disponible describe un GPT-2 de 124 millones de parámetros entrenado con una planificación denominada "dense" (`--schedule dense`) y semillas fijadas para inicialización (2026), datos (1974), entrenamiento (1974) y muestreo (1974). El flujo de datos se construye con `tokenization.py --source fineweb-mix --tokens 40e9`, que lee versiones fijadas de los datasets y reconstruye el flujo exacto de tokens empleado: una mezcla FineWeb de 40.000 millones de tokens.
 
-El sufijo `seed2026` apunta a que el entrenamiento se ha lanzado con una semilla concreta, lo que encaja con una suite de modelos entrenados con distintas semillas para analizar variabilidad y reproducibilidad. El estado del repositorio es "training in progress", por lo que los pesos pueden corresponder a un checkpoint intermedio y no a un modelo final convergido.
+El checkpoint final corresponde al paso 76.293 e incluye pesos del modelo, estado del optimizador AdamW, posición del data-loader y estado del generador aleatorio. El repositorio acompaña estos datos con `run/run.json` (configuración, semillas y calendario de checkpoints), `run/metrics.jsonl` (pérdida de entrenamiento, tasa de aprendizaje, norma de gradiente y rendimiento en cada paso), `run/evals.jsonl` (pérdida de validación cada 250 pasos, con pérdida por posición y muestras de texto), `run/attention/` (resúmenes de atención cada 250 pasos) y `run/verification/` (comprobación de conversión de cada checkpoint). El orden de documentos y el manifiesto de datos compartidos están en el repositorio seedling-124m-gpt2-training. No se indica en la información disponible si hubo RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-- Generación de texto en inglés mediante el pipeline `text-generation` de `transformers`.
-- Integración con la librería `transformers` y compatibilidad declarada con `endpoints_compatible` (etiqueta de Hugging Face).
-- Capacidades de razonamiento, código, matemáticas, visión, audio o tool calling: no disponible; no hay evidencia en la información proporcionada.
-- Soporte multilingüe: limitado al inglés según la etiqueta de idioma.
-- Modo de razonamiento explícito (etiquetas think): no disponible.
+- Generación de texto autoregresiva en inglés mediante el pipeline `text-generation` de `transformers`.
+- No se documentan capacidades de razonamiento avanzado, matemáticas, código ni visión en la información disponible.
+- No se documenta soporte de tool calling, function calling ni comportamiento de agente.
+- Monolingüe en inglés.
+- Capacidad operativa específica de este repositorio: reanudación exacta del entrenamiento (pesos + AdamW + posición del data-loader + estado RNG) y auditoría experimental completa paso a paso.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Reproducibilidad en investigación: entrenar el mismo modelo con distintas semillas (`seed2026` y otras) para medir la varianza de los resultados y estudiar la estabilidad del entrenamiento de modelos pequeños en inglés.
-- Experimentos psicométricos: evaluar el comportamiento de un modelo de 124M de parámetros en pruebas de sesgo o consistencia, aprovechando que el autor se identifica como `psychometrics-ai`.
-- Prototipado de pipelines de generación de texto: usar el checkpoint como modelo de juguete para validar código de inferencia con `transformers` antes de escalar a modelos mayores, gracias a su reducido tamaño.
-- Fine-tuning educativo: ajustar un GPT-2 pequeño en un conjunto de datos propio para demostrar el flujo completo de entrenamiento y despliegue en un entorno con recursos limitados.
-- Generación de texto de bajo coste en inglés: completar frases o párrafos cortos en aplicaciones internas donde la calidad no sea crítica y el coste de cómputo sea prioritario.
-- Pruebas de integración con endpoints compatible: verificar la compatibilidad del servidor de inferencia con la etiqueta `endpoints_compatible` antes de desplegar modelos mayores en la misma infraestructura.
-- Baseline para comparativas de entrenamiento: servir como referencia cuantitativa en estudios sobre el efecto de la semilla o de hiperparámetros en modelos de escala ~100M.
+- Reanudación de entrenamiento: cargar `latest.pt` en una carpeta de ejecución y lanzar `training.py --size 124M --schedule dense --init-seed 2026 --data-seed 1974 --train-seed 1974 --sample-seed 1974 --out-dir <carpeta> --resume` para continuar desde el paso 76.293 sin reconstruir el estado del optimizador ni la posición del data-loader.
+- Reproducibilidad de experimentos: reconstruir el flujo de 40.000 millones de tokens con `tokenization.py --source fineweb-mix --tokens 40e9` y comparar la pérdida de entrenamiento con `run/metrics.jsonl`, útil para validar metodologías y versiones de datos fijadas.
+- Investigación en psicometría de LLM: usar `run/evals.jsonl` (pérdida por posición y muestras de texto cada 250 pasos) junto con `run/attention/` para estudiar cómo emergen patrones de atención y error en función del paso de entrenamiento.
+- Análisis del aprendizaje a escala pequeña: el modelo de 124 M con presupuesto de 40 B de tokens (unas 322 tokens por parámetro) sirve como banco de pruebas de curvas de escalado y del efecto de semillas en modelos de coste bajo.
+- Estudios de dinámica de optimización: `run/metrics.jsonl` incluye norma de gradiente, tasa de aprendizaje y rendimiento en cada paso, lo que permite detectar inestabilidades y correlacionarlas con la pérdida de validación.
+- Validación de pipelines de conversión: `run/verification/` contiene las comprobaciones de conversión de cada checkpoint, útil para verificar que un pipeline propio de exportación (por ejemplo a safetensors o GGUF) reproduce los pesos correctamente antes de desplegar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 y unos 0,25 GB en fp16 para los pesos de 124M de parámetros; el consumo real depende de la longitud de contexto y del tamaño de lote.
-- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM es suficiente; también es viable ejecutar en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna (GTX 1060, RTX 2060, RTX 4090, etc.) e incluso en hardware integrado.
-- Opciones de despliegue: `transformers` (librería declarada), y en general cualquier framework capaz de cargar GPT-2 (llama.cpp, Ollama, vLLM), aunque no hay confirmación de que existan pesos GGUF publicados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; como referencia derivada del tamaño (124 M de parámetros), los pesos en float32 ocupan aproximadamente 0,5 GB y en float16 unos 0,25 GB, cuantificación aparte.
+- El repositorio ocupa 1,5 GB e incluye, además de los pesos, el estado de AdamW (dos momentos por parámetro), por lo que el entrenamiento reanudado exige más memoria que la inferencia.
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, un modelo de 124 M es desplegable en GPU de consumo; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Opciones de despliegue: para inferencia, cargar el repositorio del modelo convolvente seedling-124m-gpt2-seed2026 con el pipeline `text-generation` de `transformers`; para reanudar entrenamiento, `training.py` con `--resume` y `torch.load(path, weights_only=False)`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El repositorio sí registra throughput durante el entrenamiento (columna en `run/metrics.jsonl`), pero no se publican cifras en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Estado / disponibilidad |
-|---|---|---|---|---|
-| seedling-124m-gpt2-seed2026-training | ~124M | no disponible | MIT | Checkpoint en entrenamiento, sin benchmarks |
-| GPT-2 small (OpenAI) | 124M | 1024 tokens | MIT (según publicación de OpenAI) | Modelo final, ampliamente utilizado y evaluado |
-| GPT-2 medium (OpenAI) | 355M | 1024 tokens | MIT | Modelo final, más capacidad |
-| DistilGPT-2 (Hugging Face) | ~82M | 1024 tokens | Apache 2.0 | Modelo destilado, orientado a eficiencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| seedling-124m-gpt2-seed2026-training (este repo) | 124 M | no disponible | sin benchmarks publicados; checkpoints auditables | MIT | Hugging Face, solo estado de entrenamiento |
+| seedling-124m-gpt2-seed2026 | 124 M | no disponible | sin benchmarks publicados en la informacion | MIT (mismo proyecto) | Hugging Face, modelo para inferencia |
+| seedling-124m-gpt2-training | 124 M | no disponible | sin benchmarks publicados en la informacion | MIT (mismo proyecto) | Hugging Face, manifiesto de datos y orden de documentos |
 
-La comparación directa se ve limitada porque el modelo de psychometrics-ai no ha finalizado su entrenamiento ni publica evaluaciones; los modelos de OpenAI y DistilGPT-2 cuentan con benchmarks públicos y versiones consolidadas.
+No se dispone en la información proporcionada de resultados de benchmarks ni de otros modelos comparables de la misma categoría (GPT-2 de 124 M) con los que contrastar parámetros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo está en entrenamiento: los pesos pueden estar incompletos o no converger, y la model card advierte de que la documentación se añadirá al finalizar.
-- No hay benchmarks ni evaluación publicada, por lo que se desconoce su calidad real.
-- Riesgo de alucinación: inherente a los modelos GPT-2 sin ajuste por instrucciones ni RLHF; no se ha documentado ningún proceso de alineamiento.
-- Idioma: solo inglés; no hay soporte declarado para castellano ni otros idiomas.
-- Sesgos: no hay información sobre la composición del dataset de entrenamiento, por lo que no se pueden evaluar sesgos conocidos.
-- Licencia MIT: permite uso comercial, pero el estado de entrenamiento y la ausencia de evaluación desaconsejan su uso en producción sin validación previa.
-- Contexto: no se ha confirmado la longitud de contexto; si sigue la configuración GPT-2 estándar, estará limitada a 1024 tokens.
-- Repositorio de 1,5 GB: el tamaño incluye probablemente checkpoints intermedios o estados del optimizador, no solo los pesos finales.
+- Este repositorio no es un modelo listo para inferencia: la propia model card indica que hay que cargar el repositorio del modelo convolutional en su lugar.
+- `latest.pt` es un fichero PyTorch y debe cargarse con `torch.load(path, weights_only=False)`; no se publican pesos en safetensors ni GGUF.
+- Solo inglés; no hay soporte multilingüe.
+- Riesgo de alucinación no cuantificado: no se publican benchmarks ni evaluaciones de calidad en la información disponible.
+- No se documenta si el modelo recibió ajuste por instrucciones (RLHF/DPO/SFT); no debe asumirse comportamiento de asistente ni seguimiento fiable de instrucciones.
+- Sesgos conocidos: no disponibles en la información proporcionada; la mezcla de datos es FineWeb (web en inglés), lo que introduce los sesgos habituales de datos web.
+- Licencia MIT sin restricciones de uso comercial conocidas, pero conviene verificar los términos de los datasets FineWeb subyacentes antes de reutilizar los datos.
+- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
+- La longitud de contexto no está documentada en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2026-training
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2026-training
+- Modelo convolutional para inferencia: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-seed2026
+- Orden de documentos y manifiesto de datos: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
+- Código de entrenamiento: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/gpt2/seedling-124m-gpt2-seed2026

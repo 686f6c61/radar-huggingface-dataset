@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Current Local Time in Melbourne, Victoria, Australia",
+      "url": "https://www.timeanddate.com/worldclock/australia/melbourne",
+      "snippet": "Current local time in Australia – Victoria – Melbourne. Get Melbourne's weather and area codes, time zone and DST. Explore …"
+    }
+  ]
 }

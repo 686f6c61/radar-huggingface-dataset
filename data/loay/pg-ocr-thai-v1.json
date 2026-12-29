@@ -53,6 +53,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Thai)",
+      "metric": "Overall (Thai)",
+      "value": 68.13
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Thai)",
+      "metric": "Text Edit Distance",
+      "value": 0.117
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Thai)",
+      "metric": "Reading Order Edit",
+      "value": 0.036
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Thai)",
+      "metric": "Table TEDS",
+      "value": 47.95
+    }
+  ],
   "sources": []
 }

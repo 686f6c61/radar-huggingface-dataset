@@ -1,95 +1,111 @@
 # CheneyWong/ACL2027-CLIP-Retrieval
 
 ## Resumen
-ACL2027-CLIP-Retrieval es un proyecto de investigación de CheneyWong que adapta el backbone CLIP ViT-B/32 de OpenAI para tareas de recuperación de vídeo y texto (video-text retrieval) mediante una arquitectura de fusión con atención lineal. El modelo añade al CLIP original una cabeza de "cosine addressing, path integration y delta readout" que permite escribir un estado fijo de tamaño para el vídeo y condicionar la lectura lineal con el texto, sirviendo tanto para recuperación texto-a-vídeo (T2V) como vídeo-a-texto (V2T) con el mismo checkpoint.
 
-Se publican checkpoints afinados de forma separada para MSVD y MSR-VTT con el mismo backbone ViT-B/32, más un segundo conjunto de experimentos con ViT-B/16 que cubre MSRVTT, MSVD, DiDeMo (32 frames) y variantes con 32 frames. Los resultados son exploratorios y la selección de checkpoint se guió con los propios conjuntos de test, algo que el autor reconoce explícitamente. El proyecto tiene un tamaño de repositorio de 10.4 GB, incluye el backbone original para entrenamiento y ofrece scripts de reproducción completos.
+ACL2027-CLIP-Retrieval es un conjunto de checkpoints de recuperación vídeo-texto en ambas direcciones (texto a vídeo, T2V, y vídeo a texto, V2T) obtenidos al afinar el backbone CLIP ViT-B/32 de OpenAI con una cabeza de fusión propia llamada Delta (cosine addressing, path integration y delta readout). Lo publica el usuario CheneyWong en Hugging Face como material experimental asociado a un artículo (el identificador del repositorio alude a ACL 2027), con pesos separados para MSVD y MSR-VTT y una variante posterior con ViT-B/16.
 
-Su relevancia radica en explorar alternativas de fusión multimodal (atención lineal, path integration, delta readout) frente al esquema X-Pool como referencia, y en aportar evidencia reproducible (hashes, curvas, rejillas de evaluación) en un contexto de investigación abierta.
+El problema que aborda es la agregación de múltiples fotogramas de vídeo en una representación compatible con el espacio textual de CLIP, comparando su cabeza frente a X-Pool y QueryBook. Los resultados publicados son incrementos pequeños pero consistentes en R@1 sobre las referencias X-Pool (por ejemplo, 47,49 % frente a 47,17 % en T2V sobre MSVD), y el propio autor advierte de que los conjuntos de test guiaron la selección de modelo, por lo que son resultados exploratorios y no una validación independiente.
+
+Su relevancia es limitada pero útil para quien investigue recuperación vídeo-texto de bajo coste: el backbone es ViT-B/32 (unos 151 millones de parámetros en CLIP estándar), el protocolo de entrenamiento está documentado y el repositorio incluye scripts de reproducción, curvas de métricas y código de portabilidad a CLIP4Clip. No es un modelo generativo ni un asistente conversacional.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/32 (y variantes B/16) con cabeza de fusión de atención lineal, path integration y delta readout |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; en texto se trunca a 77 tokens; en vídeo se usan 12 frames a 224 px (y 32/64 frames en experimentos posteriores) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | en, zh |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en el repo; checkpoints .pth (PyTorch) en la documentación del proyecto |
+| Arquitectura | Transformer de dos torres (CLIP ViT-B/32 como backbone) con cabeza de fusión Delta (cosine addressing, path integration, delta readout) sobre estado de tamaño fijo |
+| Parametros totales | No disponible de forma explícita; el backbone base CLIP ViT-B/32 ronda los 151 M, más la cabeza no cuantificada en la información |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica en sentido de ventana de tokens: hasta 77 tokens de texto y 12 fotogramas de 224 píxeles (configuración ViT-B/32); en las variantes B/16 se evalúan 64 fotogramas en DiDeMo y 32 en MSVD y MSR-VTT |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) y chino (zh), segun las etiquetas del repositorio |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (etiquetas del repositorio), ficheros checkpoint `.pth` (PyTorch) para las cabezas de fusión |
 
 ## Arquitectura y entrenamiento
-La arquitectura parte del backbone CLIP ViT-B/32 de OpenAI, congelado o fijado durante el entrenamiento, al que se añade una cabeza de fusión implementada en `joint_heads.py`. La cabeza seleccionada usa "cosine addressing, path integration, delta readout y 0 capas residuales compartidas adicionales": el vídeo escribe un estado de tamaño fijo y el texto condiciona la lectura lineal. El entrenamiento se realiza con ViT-B/32, 8 GPUs, 64 muestras por GPU en entrenamiento y evaluación, batch global 512, precisión FP32, semilla 24, learning rate máximo de CLIP 1e-6, 5 épocas, 12 frames de 224 píxeles y hasta 77 tokens de texto.
 
-Los checkpoints Delta usan una pérdida de entrenamiento multi-positiva sobre IDs de vídeo coincidentes, mientras que las ejecuciones de referencia X-Pool emplean la pérdida CLIP emparejada original; el autor reconoce que las comparativas incluyen el efecto de la función objetivo. La evaluación se realiza 10 veces por época y cada 250 pasos, seleccionando el checkpoint según la menor ganancia de R@1 entre T2V y V2T respecto a X-Pool, con desempate por suma de ganancias y por paso más temprano; ambas ganancias deben ser positivas. MSVD se usa para cribar arquitecturas antes de entrenar MSR-VTT. En el ciclo del 2026-12-26 se publican además resultados ViT-B/16 sobre MSRVTT-16 (jamás lanzamiento "segment-path-delta-2" paso 1337), DiDeMo-32 con 64 frames (clip-lr-quad), MSVD-32 y MSRVTT-32, todos con doble dirección superando estrictamente a X-Pool en el mismo punto.
+La cabeza de fusión seleccionada combina direccionamiento coseno, integración de trayectorias y lectura delta, con cero capas residuales compartidas adicionales. El vídeo escribe un estado de tamaño fijo y el texto condiciona la lectura lineal; la implementación está en `joint_heads.py`. El backbone ViT-B/32 se mantiene fijo o finoajustado según la configuración, y cada conjunto de datos (MSVD, MSR-VTT) se afina por separado con la misma arquitectura de fusión.
+
+El protocolo de entrenamiento fija ViT-B/32, ocho GPU, 64 muestras por GPU en entrenamiento y evaluación, batch global de 512, precisión FP32, semilla 24, tasa de aprendizaje máxima de CLIP de 1e-6, cinco épocas, 12 fotogramas de 224 píxeles y hasta 77 tokens de texto. Los modelos Delta usan una pérdida multi-positiva sobre identificadores de vídeo coincidentes, mientras que las ejecuciones de referencia X-Pool usan la pérdida CLIP por pares original, de modo que las comparaciones publicadas incluyen el efecto de la función de pérdida. Se evalúa diez veces por época y en cada paso múltiplo de 250, y el criterio de selección es la ganancia mínima de R@1 sobre X-Pool en ambas direcciones, con desempate por suma de ganancias y un máximo de 77 tokens y 77 tokens por grupo de leyendas en MSVD V2T.
+
+En la ronda de diciembre de 2026 se añadieron variantes ViT-B/16 con `segment-path-delta-2` para MSR-VTT (49,2 % T2V y 51,5 % V2T), DiDeMo (43,8 % y 44,9 %), MSVD (47,2 % y 69,3 %) y MSR-VTT con 32 fotogramas (46,8 % y 46,4 %), todas verificadas por una reproducción independiente según el autor. También existe un port a CLIP4Clip (cabeceras `weightedP` y `querybook`) con protocolo propio: semilla 42, `max_words` 32, 12 fotogramas uniformes, lr 1e-4 con `coef_lr` 1e-3, batch global 128 y cinco épocas.
 
 ## Capacidades
-- Recuperación texto-a-vídeo (T2V) y vídeo-a-texto (V2T) con el mismo checkpoint por dataset.
-- Extracción conjunta de representaciones vídeo-texto en inglés y chino.
-- Integración con el preprocessing estándar de CLIP (imágenes/ vídeos a 224 píxeles, texto hasta 77 tokens).
-- Capacidad de codificación de vídeo con 12 frames por defecto y variantes entrenadas con 32 y 64 frames.
-- Reproducción reproducible mediante scripts `portable_retrieval.py` (entrenamiento y evaluación) y verificación de artefactos (`verify_joint_artifact.py`).
-- Soporta fine-tuning adicional sobre el backbone CLIP incluido en el repositorio.
+
+- Recuperación texto a vídeo (T2V) y vídeo a texto (V2T) con un mismo checkpoint por conjunto de datos.
+- Extracción de representaciones conjuntas vídeo-texto mediante CLIP ViT-B/32 o ViT-B/16 afinado.
+- Agregación de secuencias de vídeo de 12, 32 o 64 fotogramas según la variante, con estado de tamaño fijo.
+- Soporte multilingüe declarado para inglés y chino (etiquetas `en`, `zh`), sin detalles sobre el alcance real del entrenamiento multilingüe.
+- Reproducción completa del entrenamiento y la evaluación mediante `portable_retrieval.py`, con verificación de artefactos (`scripts/verify_joint_artifact.py`).
+- Integración con el framework CLIP4Clip mediante las cabeceras `weightedP` (X-Pool) y `querybook` (familia segment-path-delta).
+- No ofrece generación de texto, tool calling, agentes, visión general fuera de recuperación, ni modo de razonamiento.
 
 ## Casos de uso
-- Búsqueda semántica sobre archivos de vídeo: dado un texto en inglés o chino, recuperar los vídeos o clips más afines mediante el checkpoint afinado, útil para catálogos audiovisuales y plataformas de streaming.
-- Indexación y etiquetado automático de contenidos: usando el modo V2T, generar descripciones o etiquetas para segmentos de vídeo en galerías o DAM corporativos.
-- Análisis de vídeo educativo o científico: recuperar clips relevantes a una consulta textual para búsqueda académica dentro de repositorios con miles de horas.
-- Sistemas de recomendación basados en texto: emparejar consultas textuales de usuario con vídeos cortos en productos de feed o publicidad.
-- Estudio académico de fusiones multimodales: punto de partida reproducible para investigadores que comparan X-Pool frente a variantes de atención lineal con el mismo ViT-B/32.
-- Pruebas de protocolo de evaluación: usar el repositorio completo (curvas, trials, hashes) como plantilla para validar resultados en MSVD, MSR-VTT, DiDeMo y variantes de frames en entorno multi-GPU.
+
+- Búsqueda en archivos audiovisuales: indexar fotogramas con el backbone ViT-B/32 y consultar en lenguaje natural para localizar clips concretos en un corpus interno de vídeo.
+- Recuperación texto a vídeo en motores de búsqueda de plataformas de vídeo: usar el checkpoint de MSR-VTT como punto de partida y reentrenar la cabeza con datos propios de series o vídeos cortos.
+- Generación automática de descripciones a partir de vídeo (V2T): el checkpoint de MSVD obtiene un 68,2 % de R@1 en V2T, útil para sugerir leyendas candidatas en un catálogo.
+- Moderación y etiquetado asistido: asociar consultas textuales de política de contenidos con fragmentos de vídeo para prefiltrar material antes de una revisión humana.
+- Investigación en recuperación multimodal: línea base reproducible frente a X-Pool y QueryBook dentro del harness CLIP4Clip, con curvas de métricas y semillas documentadas.
+- Selección de fotogramas clave: usar la agregación de 12 a 64 fotogramas para puntuar la relevancia de segmentos en tareas de resumen de vídeo.
+- Experimentación con fusión ligera: reutilizar el código de `joint_heads.py` y las configuraciones de ablación para probar cabeceras sobre un backbone CLIP ya preentrenado en entornos de pocos recursos.
 
 ## Benchmarks y rendimiento
 
+Resultados publicados por el autor (R@1 en recuperación, ViT-B/32 con 12 fotogramas, comparados con los umbrales X-Pool ejecutados bajo el mismo protocolo):
+
 | Dataset | Modelo | T2V R@1 | V2T R@1 | Paso |
 |---|---|---:|---:|---:|
-| MSVD | X-Pool (referencia) | 47,17 % | 67,91 % | 442 / 212 |
-| MSVD | ACL2027-CLIP-Retrieval (Delta) | 47,49 % | 68,21 % | 451 |
-| MSR-VTT | X-Pool (referencia) | 45,90 % | 46,20 % | 1479 / 740 |
-| MSR-VTT | ACL2027-CLIP-Retrieval (Delta) | 46,70 % | 46,90 % | 740 |
-| MSRVTT-16 | segment-path-delta-2 (ViT-B/16) | 49,2 % | 51,5 % | 1337 |
-| MSVD-32 | segment-path-delta-2 (ViT-B/32, 32 frames) | 47,2 % | 69,3 % | 231 |
-| MSRVTT-32 | segment-path-delta-2 (ViT-B/32, 32 frames) | 46,8 % | 46,4 % | 880 |
-| DiDeMo-32 | clip-lr-quad (ViT-B/32, 64 frames) | 43,8 % | 44,9 % | 80 |
+| MSVD | X-Pool (umbrales) | 47,174297 % | 67,910448 % | 442 / 212 |
+| MSVD | Delta | 47,491265 % | 68,208955 % | 451 |
+| MSR-VTT | X-Pool (umbrales) | 45,900000 % | 46,200000 % | 1479 / 740 |
+| MSR-VTT | Delta | 46,700000 % | 46,900000 % | 740 |
+
+Ronda ViT-B/16 (12 fotogramas salvo indicación), según el registro de diciembre de 2026:
+
+| Dataset | Modelo | T2V R@1 | V2T R@1 | Paso |
+|---|---|---:|---:|---:|
+| MSR-VTT | segment-path-delta-2 | 49,2 % (492/1000) | 51,5 % (515/1000) | 1337 |
+| DiDeMo (64 fotogramas) | segment-path-delta-2 (clip_lr 4e-6) | 43,8 % (440/1004) | 44,9 % (451/1004) | 80 |
+| MSVD (32 fotogramas) | segment-path-delta-2 | 47,2 % (13109/27763) | 69,3 % (464/670) | 231 |
+| MSR-VTT (32 fotogramas) | segment-path-delta-2 | 46,8 % (468/1000) | 46,4 % (464/1000) | 880 |
+
+Advertencia del autor: los conjuntos de test de MSVD y MSR-VTT guiaron la selección de checkpoint, por lo que estas cifras son exploratorias y no una evaluación independiente. No se publican resultados de benchmarks generales de lenguaje (MMLU, HumanEval, GSM8K) porque el modelo no realiza esas tareas.
 
 ## Requisitos de hardware
-- Entrenamiento según el protocolo oficial: 8 GPUs, batch global 512, FP32, ViT-B/32, 12 frames a 224 píxeles y 77 tokens; el autor indica que cada checkpoint publicado se evaluó de forma independiente en 8 GPUs.
-- Inferencia: no disponible de forma específica; el tamaño del repositorio es de 10.4 GB y el backbone ViT-B/32 ronda los 88 M de parámetros según el modelo base, por lo que la inferencia con ViT-B/32 cabe holgadamente en GPUs de consumo, sin cifras oficiales de VRAM publicadas.
-- Variantes ViT-B/16 implican mayor coste de memoria y cómputo que B/32; el autor menciona optimizaciones específicas en el código (`code/b16-20261226/`), como recálculo por capa en el visual de B/32 y fusión de tiles en la variante `-bound`.
-- GPU recomendadas: no disponibles explícitamente; por los requisitos de entrenamiento, se presupone un nodo multi-GPU (tipo A100/H100) para reproducir los experimentos.
-- Opciones de despliegue: PyTorch vía los scripts `portable_retrieval.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+
+- Inferencia con ViT-B/32 y 12 fotogramas: cabe en GPU de consumo; el backbone CLIP ViT-B/32 en FP16 ocupa menos de 1 GB de pesos, y con lotes pequeños de 12 fotogramas la VRAM queda holgadamente por debajo de 8 GB en tarjetas como RTX 3060, RTX 4070 o RTX 4090.
+- Variantes ViT-B/16 con 32 o 64 fotogramas: multiplican el coste de atención por el número de fotogramas; conviene al menos 16-24 GB de VRAM (RTX 4090, L4, A10) en inferencia con lotes reducidos.
+- El repositorio ocupa 10,4 GB porque incluye el backbone original, checkpoints múltiples, curvas de métricas y artefactos de evidencia; el almacenamiento en disco debe contemplar ese tamaño.
+- Entrenamiento: el autor usa ocho GPU (protocolo ViT-B/32 con 64 muestras por GPU y batch global 512, FP32), por lo que reproducir requiere un nodo de 8 GPU tipo A100 o equivalente.
+- Opciones de despliegue: PyTorch con `portable_retrieval.py` (entrenamiento y evaluación), harness CLIP4Clip (`run_msrvtt_xpool.sh`, `run_msrvtt_querybook.sh`) y despliegue estándar de CLIP ViT-B/32 en vLLM, TGI o llama.cpp no documentado; para el backbone CLIP existen conversiones a ONNX fuera del repositorio, no oficiales.
+- Latencia y throughput: no disponibles; el autor menciona optimizaciones de memoria (recálculo por capa en la visión de B/32 y fusión de tiles en `sims`), pero sin cifras de latencia publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone | Parámetros | Contexto / frames | Rendimiento (T2V / V2T R@1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ACL2027-CLIP-Retrieval (ViT-B/32) | CLIP ViT-B/32 + fusión lineal | no disponible | 77 tokens / 12 frames (hasta 64 en variantes) | MSVD 47,5 / 68,2; MSR-VTT 46,7 / 46,9 | no disponible | Hugging Face (CheneyWong/ACL2027-CLIP-Retrieval) |
-| X-Pool (referencia del autor) | CLIP ViT-B/32 | no disponible | no disponible | MSVD 47,2 / 67,9; MSR-VTT 45,9 / 46,2 | no disponible | Referencia comparativa en el propio repositorio |
-| openai/clip-vit-base-patch32 | ViT-B/32 | ~88 M (según modelo base) | 512 (según CLIP estándar) / imagen única | no aplica (no entrenado para vídeo) | MIT (según política de OpenAI) | Hugging Face (openai/clip-vit-base-patch32) |
+| Modelo | Backbone | Contexto de vídeo | Licencia | Disponibilidad | Datos publicados |
+|---|---|---|---|---|---|
+| ACL2027-CLIP-Retrieval (este) | CLIP ViT-B/32 y B/16 | 12, 32 o 64 fotogramas | no disponible | Hugging Face, repo de 10,4 GB | R@1 MSVD 47,5/68,2 (B/32), 47,2/69,3 (B/16); MSR-VTT 46,7/46,9 (B/32), 49,2/51,5 (B/16) |
+| X-Pool | CLIP ViT-B/32 | 12 fotogramas | no disponible en esta ficha | Referencia usada por el autor | 47,17/67,91 (MSVD), 45,9/46,2 (MSR-VTT) en el mismo protocolo |
+| QueryBook | CLIP ViT-B/32 | 12 fotogramas | no disponible en esta ficha | Port incluido en este repositorio | no detallado en la información disponible |
+| CLIP4Clip | CLIP ViT-B/32 / B/16 | 12 fotogramas | no disponible en esta ficha | Harness público de ArrowLuo | no detallado en la información disponible |
+
+La comparación directa solo es válida con X-Pool, que es la referencia medida bajo el mismo protocolo; para QueryBook y CLIP4Clip el repositorio aporta implementaciones, pero no cifras completas comparables en la información disponible.
 
 ## Limitaciones y advertencias
-- Resultados exploratorios: ambos conjuntos de test se usaron para la selección de checkpoint, por lo que los números pueden estar sesgados y no equivalen a una evaluación ciega.
-- El checkpoint Delta y la referencia X-Pool se entrenan con funciones objetivo distintas (loss multi-positiva frente a loss CLIP emparejada), de modo que la comparativa incluye el efecto de la función de pérdida.
-- La comparativa con X-Pool usa los máximos direccionales de X-Pool en una ejecución completa de cinco épocas; no es una comparación con un único punto de verificación.
-- Idiomas limitados a inglés y chino; no se documentan capacidades multilingües adicionales.
-- Longitud de texto limitada a 77 tokens; vídeo limitado a 12 frames en el protocolo principal, con variantes a 32 y 64 frames para tareas concretas.
-- No se ha especificado licencia; debe clarificarse con el autor antes de cualquier uso comercial.
-- No hay benchmarks publicados sobre MMLU, HumanEval o GSM8K por tratarse de un modelo de recuperación multimodal, no de generación generalista.
-- Riesgo de alucinación no aplica en sentido estricto, pero sí de recuperación errónea en dominios fuera de los datasets de entrenamiento (MSVD, MSR-VTT, DiDeMo).
-- Tamaño del repositorio elevado (10.4 GB), lo que puede ser costoso de descargar y de integrar en flujos de trabajo habituales.
-- No se documenta soporte de cuantización ni de despliegue con servidores de inferencia estándar.
+
+- Resultados exploratorios: los conjuntos de test de MSVD y MSR-VTT se usaron para seleccionar checkpoint, por lo que las ganancias sobre X-Pool pueden no generalizar a datos nuevos.
+- Las mejoras son pequeñas (del orden de 0,3 a 1,0 puntos de R@1 en ViT-B/32) y parte de la diferencia proviene de la función de pérdida multi-positiva frente a la pérdida CLIP por pares, no solo de la arquitectura.
+- Licencia no disponible: sin licencia pública no puede asumirse uso comercial; además hereda las condiciones del backbone `openai/clip-vit-base-patch32` de OpenAI.
+- Alcance funcional estrecho: solo recuperación vídeo-texto; etiquetado como `pipeline: no disponible`, no sirve como modelo generativo, de razonamiento o de código.
+- Multilingüismo declarado (en, zh) sin evaluación publicada en chino; los benchmarks solo cubren MSVD, MSR-VTT y DiDeMo, que son datasets en inglés.
+- Repositorio poco adoptado (0 descargas, 1 like en la información disponible) y con documentación mayoritariamente en chino en las últimas secciones; riesgo bajo de mantenimiento futuro.
+- Dependencia de hardware específico: la selección de checkpoint se hizo con una GPU concreta y la verificación por relectura independiente, pero no hay garantía de equivalencia numérica en otras configuraciones de inferencia combinada.
+- Tamaño del repositorio (10,4 GB) que obliga a clonar o descargar solo los ficheros relevantes mediante descarga selectiva.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/CheneyWong/ACL2027-CLIP-Retrieval
+
+- Modelo en Hugging Face: https://huggingface.co/CheneyWong/ACL2027-CLIP-Retrieval
+- Revisión archivada de checkpoints de cuatro GPU: https://huggingface.co/CheneyWong/ACL2027-CLIP-Retrieval/tree/2178f9953139ac9feea2a8b717bf09b18cd721f1
 - Dataset de vídeo asociado: https://huggingface.co/datasets/CheneyWong/ACL2027-CLIP-Retrieval-Data
-- Revisión archivada (checkpoints de 4 GPUs): https://huggingface.co/CheneyWong/ACL2027-CLIP-Retrieval/tree/2178f9953139ac9feea2a8b717bf09b18cd721f1
-- Documentación de arquitectura y reproducción: docs/COSINE-PATH-DELTA.md
-- Resultados y artefactos: results/summary.json, results/joint/trials.json, results/joint/pass-snapshot.json, results/joint/pass-sources.json
-- Checkpoints: models/joint/msvd/joint.pth, models/joint/msrvtt/joint.pth
-- Variantes ViT-B/16: models/b16-20261226/
-- Código de la cabeza de fusión: joint_heads.py
-- Script de evaluación/entrenamiento: portable_retrieval.py, scripts/verify_joint_artifact.py
-- Instalación y archivo 4-GPU: docs/README-4GPU-ARCHIVE.md
+- Modelo base: https://huggingface.co/openai/clip-vit-base-patch32
+- Harness CLIP4Clip (ArrowLuo/CLIP4Clip): no incluido como URL en la información disponible, citado en la model card como `ArrowLuo/CLIP4Clip`

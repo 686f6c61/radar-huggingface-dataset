@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Qwen3-1.7B Caveman es un adaptador LoRA desarrollado por lafalce sobre el modelo base Qwen/Qwen3-1.7B (revisión `70d244c`). Su objetivo es reducir el número de tokens generados en preguntas de matematicas y razonamiento paso a paso: segun el autor, escribe un 73 % menos de tokens en GSM8K sin una perdida de precision detectable estadisticamente (87,9 % frente a 88,6 % del modelo base con razonamiento activado). El adaptador aprende el estilo "caveman", que recorta articulos, muletillas y formulas para dejar solo la informacion esencial en la respuesta final.
+Qwen3-1.7B Caveman es un adaptador LoRA publicado por el usuario lafalce sobre el modelo base Qwen/Qwen3-1.7B (revisión `70d244c`). Su objetivo es reducir de forma drástica la longitud de las respuestas en tareas de razonamiento matemático en inglés, manteniendo la precisión del modelo original. El adaptador aprende el estilo de escritura "caveman", que elimina artículos, muletillas y fórmulas de cortesía en la respuesta final, mientras mantiene el razonamiento en inglés estándar.
 
-El adaptador tiene 17,4 millones de parametros (un 1 % del modelo base), pesa unos 70 MB y se distribuye como pesos PEFT en safetensors. El modelo base es un transformer causal de 1.700 millones de parametros con soporte de modo de razonamiento interno; la longitud de contexto del adaptador no se especifica en la informacion disponible y hereda la del base. La relevancia del proyecto es economica y de latencia: reduce coste de salida y tiempo de generacion en despliegues donde el largo de la respuesta penaliza el presupuesto.
+El adaptador tiene 17,4 millones de parámetros (un 1 % del modelo base) y ocupa 70 MB. Según la evaluación del autor en el conjunto de test de GSM8K (1.319 preguntas), reduce la media de tokens de salida de 2.399 a 650 con el razonamiento activado (−73 %), con una precisión de 87,9 % frente al 88,6 % del modelo base (intervalo de confianza del 95 % de la diferencia: −2,4 a +0,9 puntos). Con el razonamiento desactivado la precisión cae a 62,1 %, por lo que el autor desaconseja explícitamente ese modo de uso.
 
-Nota importante del autor: el adaptador solo funciona de forma fiable con el razonamiento activado. Con el razonamiento desactivado pierde casi 20 puntos de precision en GSM8K (62,1 % frente a 82,0 % del base), por lo que su uso en produccion debe restringirse a escenarios con modo think habilitado. Solo declara ingles y datasets de entrenamiento en ingles.
+Su relevancia radica en que permite desplegar un modelo de 1.700 millones de parámetros con costes de salida mucho menores en escenarios donde la longitud de la respuesta afecta directamente a latencia y coste por petición, sin necesidad de escribir instrucciones largas en el prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA adapter (PEFT) sobre Qwen/Qwen3-1.7B, transformer causal con modo de razonamiento |
-| Parametros totales | 17,4 M en el adaptador (1 % del base de 1,7 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada del base Qwen3-1.7B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye sin cuantizar; el base admite las de Qwen3) |
-| Idiomas soportados | ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre un transformer causal Qwen3-1.7B |
+| Parametros totales | 17,4 M en el adaptador (1 % del modelo base, que tiene 1,7 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el adaptador se distribuye en safetensors; las cuantizaciones dependen del modelo base) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA, 70 MB); modelo base en bfloat16 |
+
+Otras especificaciones relevantes: modelo base Qwen/Qwen3-1.7B (revisión `70d244c86ccca08cf5af4e1e306ecf908b1ad5e`), librería PEFT 0.22.0, transformers 5.27.1, accelerate 1.16.0, etiqueta de versión `v1.0`. Tamaño del repositorio: 0,1 GB. Pipeline: text-generation.
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un modelo completo, sino un adaptador LoRA acoplado a Qwen/Qwen3-1.7B. El autor indica que se entrenó mediante SFT (supervised fine-tuning) sobre el modelo base fijado en la revision `70d244c`. El adaptador aprende dos comportamientos: acortar la cadena de razonamiento manteniendola en ingles normal y eliminar articulos, relleno y formulas en la respuesta final siguiendo las reglas del proyecto caveman; como el estilo se aprende en los pesos, no es necesario incluirlo en el prompt, lo que ahorra unos 480 tokens de entrada por peticion respecto a usar el prompt caveman.
+El adaptador se aplica sobre Qwen3-1.7B, un modelo de lenguaje causal de la familia Qwen3 con modo de razonamiento (etiquetas think). La arquitectura del adaptador es LoRA (Low-Rank Adaptation), que congela los pesos del modelo base y entrena matrices de bajo rango, lo que explica su tamaño reducido (17,4 M de parámetros). La técnica de ajuste es SFT (supervised fine-tuning) con destilación de contexto: el modelo aprende a producir cadenas de razonamiento más cortas y a responder con el estilo "caveman", de modo que las reglas de concisión quedan absorbidas en los pesos y no es necesario incluirlas en el prompt.
 
-Los datasets declarados son databricks/databricks-dolly-15k, sahil2801/CodeAlpaca-20k y openai/gsm8k. El entrenamiento se realizó con una sola GPU NVIDIA A40 durante 0,46 horas (1.643 segundos), segun la estimacion de emisiones declarada (50,4 kg CO2e, calculos de ML CO2 Impact con factor eGRID de us-east-1, no una medicion). No se documenta en la informacion proporcionada si hubo fases de RLHF o DPO, ni el numero total de tokens de entrenamiento.
+Los conjuntos de datos declarados son `databricks/databricks-dolly-15k`, `sahil2801/CodeAlpaca-20k` y `openai/gsm8k`. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO. La licencia del adaptador es Apache 2.0, igual que la del modelo base. No se ha publicado información sobre innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles con foco en matematicas y razonamiento paso a paso.
-- Modo de razonamiento (think) funcional y compactado: el adaptador reduce la longitud de la cadena de razonamiento sin romperla.
-- Estilo de respuesta conciso (reglas caveman) aprendido en los pesos, sin necesidad de prompt de estilo.
-- Respuestas de matematicas con formato compacto (`\boxed{}` para el resultado final cuando se pide en el prompt).
-- Conversacion de un turno y preguntas directas; el autor no ha medido conversaciones largas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues.
+- Generación de texto en inglés con respuesta concisa al estilo caveman: elimina artículos, muletillas y fórmulas de cortesía en la respuesta final.
+- Razonamiento matemático paso a paso con GSM8K: 87,9 % de precisión con razonamiento activado.
+- Modo de razonamiento con etiquetas think: el razonamiento se mantiene en inglés estándar y se acorta, pero sigue presente.
+- Reducción de tokens de salida: 650 tokens de media por pregunta frente a 2.399 del base (−73 %).
+- Conversación con plantilla de chat: el ejemplo de la model card usa `apply_chat_template` con `enable_thinking=True`.
+- No se han medido capacidades de código, preguntas generales, conversaciones largas ni otros idiomas; el autor las marca explícitamente como "not measured".
 
 ## Casos de uso
 
-- Sistemas de tutoria o resolucion de problemas matematicos: el adaptador reduce la salida un 73 % en GSM8K, por lo que baja el coste y la latencia de cada respuesta en plataformas con muchos usuarios.
-- Evaluacion automatica a gran escala: al ser un LoRA ligero (70 MB), permite procesar miles de preguntas con menos tokens de salida y reducir el gasto en APIs o inferencia autogestionada.
-- Chatbot de soporte tecnico basado en calculos sencillos: con el razonamiento activado, responde con pasos breves y un resultado final en formato `\boxed{}`, facil de parsear por un sistema posterior.
-- Integracion en pipelines de CI/CD para pruebas de modelos: el adaptador sirve como cabecera de comparacion de eficiencia (tokens por respuesta, precision) frente al base sin necesidad de reentrenar.
-- Prototipado en Google Colab o entornos con una sola GPU: la huella del adaptador (17,4 M de parametros) permite cargarlo en bfloat16 sobre el base sin requerir VRAM adicional significativa.
-- Reduccion de coste en inferencia edge o con presupuesto de tokens: en aplicaciones donde la longitud de la respuesta penaliza el precio, este ajuste mantiene la precision base con menos tokens generados.
+- Sistemas de tutoría matemática automatizada: el modelo puede resolver problemas de aritmética paso a paso en inglés y devolver la solución en una o dos frases, reduciendo el coste de salida por consulta en un 73 % frente al base.
+- Atención al cliente con preguntas numéricas: para cálculos rápidos en chats en inglés (por ejemplo, plazos, totales o conversiones), las respuestas telegráficas son aceptables y reducen la latencia de generación.
+- Pipelines de evaluación de razonamiento: el adaptador permite generar cadenas de pensamiento cortas para anotar o verificar problemas aritméticos en lotes grandes, donde el ahorro de tokens es determinante.
+- Prototipado en GPU consumer: al tratarse de un adaptador de 70 MB sobre un modelo de 1,7 B, se puede cargar en una GPU T4 de Colab según el notebook del autor, lo que facilita entornos de bajo presupuesto.
+- Benchmarking de eficiencia: sirve como referencia para medir el compromiso entre concisión y precisión en tareas de razonamiento, comparando contra el base y variantes con instrucciones de concisión en el prompt.
+- Generación de resúmenes numéricos en inglés: cuando el usuario necesita una cifra final y una justificación mínima (por ejemplo, en formularios o respuestas estructuradas), el estilo caveman evita texto superfluo.
+- Investigación sobre adaptadores PEFT: permite estudiar cómo un LoRA de 17,4 M de parámetros modifica el estilo de salida sin degradar la precisión de forma significativa.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index, no verificados) sobre GSM8K test (1.319 preguntas, una muestra por pregunta):
+Resultados declarados por el autor (no verificados) sobre GSM8K test (1.319 preguntas, una muestra por pregunta, instrucción de encerrar la respuesta final en `\boxed{}`). La precisión se compara con el modelo base Qwen3-1.7B.
 
-| Modo | Modelo | Tokens de salida (media) | Cambio | Precision |
-|---|---|---|---|---|
-| Razonamiento activado | Base | 2.399 | - | 88,6 % |
-| Razonamiento activado | Base + prompt "Answer briefly." | 1.192 | -50 % | 89,5 % |
-| Razonamiento activado | Base + prompt caveman | 662 | -72 % | 88,1 % |
-| Razonamiento activado | Este adaptador | 650 | -73 % | 87,9 % |
-| Razonamiento desactivado | Base | 273 | - | 82,0 % |
-| Razonamiento desactivado | Base + prompt "Answer briefly." | 138 | -50 % | 74,4 % |
-| Razonamiento desactivado | Base + prompt caveman | 103 | -62 % | 61,2 % |
-| Razonamiento desactivado | Este adaptador | 105 | -62 % | 62,1 % |
+| Modo | Modelo | Tokens de entrada (media) | Tokens de salida (media) | Precisión | Diferencia vs base |
+|---|---|---|---|---|---|
+| Razonamiento activado | Base | 78 | 2.399 | 88,6 % | — |
+| Razonamiento activado | Base + prompt "Answer briefly." | 86 | 1.192 (−50 %) | 89,5 % | +0,8 pts [−0,6, +2,3] |
+| Razonamiento activado | Base + prompt caveman | 560 | 662 (−72 %) | 88,1 % | −0,5 pts [−2,2, +1,1] |
+| Razonamiento activado | Este adaptador | 78 | 650 (−73 %) | 87,9 % | −0,7 pts [−2,4, +0,9] |
+| Razonamiento desactivado | Base | 82 | 273 | 82,0 % | — |
+| Razonamiento desactivado | Base + prompt "Answer briefly." | 90 | 138 (−50 %) | 74,4 % | −7,6 pts [−9,9, −5,3] |
+| Razonamiento desactivado | Base + prompt caveman | 564 | 103 (−62 %) | 61,2 % | −20,8 pts [−23,6, −18,1] |
+| Razonamiento desactivado | Este adaptador | 82 | 105 (−62 %) | 62,1 % | −19,9 pts [−22,5, −17,2] |
 
-La caida de precision del adaptador con razonamiento activado es de -0,7 puntos con intervalo de confianza al 95 % de [-2,4; +0,9], que incluye el cero; el autor la describe como una perdida no detectable estadisticamente. Con razonamiento desactivado la caida es de -19,9 puntos, por lo que este modo no es recomendable.
+En el ejemplo de la model card (segunda pregunta del test de GSM8K), el base genera 624 tokens de razonamiento y 205 de respuesta final, mientras que el adaptador genera 145 y 17 respectivamente, con la misma respuesta correcta (3). El autor indica que el ahorro frente a las reglas caveman en el prompt es de unos 480 tokens de entrada por petición.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador apenas anade memoria (17,4 M de parametros, 70 MB); el consumo lo determina el modelo base Qwen3-1.7B, que en bfloat16 ronda los 3,4 GB de pesos, mas cache KV segun contexto.
-- GPU recomendadas: una NVIDIA A40 (la usada para el entrenamiento), H100, A100 o cualquier GPU de 8-16 GB; el adaptador no impone requisitos adicionales.
-- Compatible con GPU de consumo (RTX 3060/3090/4090 y similares) siempre que quepa el base en cuantizacion o bfloat16.
-- Despliegue: se uso con la libreria `peft` y `transformers`; compatible con vLLM y TGI si aceptan adaptadores LoRA (no se ha probado en la informacion disponible); no se menciona compatibilidad con llama.cpp u Ollama.
-- Latencia y throughput: no se documentan mediciones de latencia; la reduccion de tokens de salida (-73 %) deberia traducirse en un menor tiempo de generacion, pero no hay cifras publicadas.
-- Ajustes recomendados: temperatura 0,6, top_p 0,95, top_k 20 y max_new_tokens 4.096; no usar decodificacion greedy (el autor advierte de repeticiones infinitas con el razonamiento activado).
+- VRAM estimada: el modelo base Qwen3-1.7B en bfloat16 ocupa aproximadamente 3,4 GB de pesos; el adaptador añade unos 70 MB. No se dispone de cifras de VRAM de la información proporcionada.
+- GPU recomendadas: no se indican en la información disponible. El notebook del autor está pensado para la GPU T4 gratuita de Colab, lo que sugiere compatibilidad con GPUs de gama media con al menos 15 GB de VRAM.
+- GPUs consumer: no hay datos específicos; por el tamaño del modelo base (1,7 B) y el adaptador (70 MB), debería caber en GPUs consumer con suficiente VRAM para el modelo en bfloat16 o cuantizado, aunque la información proporcionada no lo confirma.
+- Opciones de despliegue: la model card usa transformers 5.27.1 + PEFT 0.22.0 + accelerate 1.16.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI con este adaptador.
+- Latencia y throughput: no disponibles. El ahorro de tokens de salida (−73 %) impacta directamente en la latencia de generación, pero no se han publicado medidas de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3-1.7B Caveman (este) | 17,4 M adaptador sobre 1,7 B | no disponible | activado y compactado | Apache-2.0 | 650 tokens/88,6 % en GSM8K con razonamiento |
-| Qwen/Qwen3-1.7B (base) | 1,7 B | no disponible | activado | Apache-2.0 | 2.399 tokens/88,6 % en GSM8K |
-| Qwen3-1.7B + prompt "Answer briefly." | 1,7 B | no disponible | activado | Apache-2.0 | 1.192 tokens/89,5 %, requiere prompt |
-| Qwen3-1.7B + prompt caveman | 1,7 B | no disponible | activado | Apache-2.0 | 662 tokens/88,1 %, 560 tokens de entrada extra |
+| Modelo | Tipo | Parámetros | Contexto | GSM8K (test) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3-1.7B Caveman (este adaptador) | LoRA sobre Qwen3-1.7B | 17,4 M sobre 1,7 B | No disponible | 87,9 % con 650 tokens de salida | Apache 2.0 | Hugging Face (46 descargas) |
+| Qwen3-1.7B (base) | Transformer causal | 1,7 B | No disponible | 88,6 % con 2.399 tokens de salida | Apache 2.0 | Hugging Face |
+| Qwen3-1.7B + prompt "Answer briefly." | Instrucción en prompt | 1,7 B | No disponible | 89,5 % con 1.192 tokens de salida | Apache 2.0 | Hugging Face |
+| Qwen3-1.7B + prompt caveman | Instrucción en prompt | 1,7 B | No disponible | 88,1 % con 662 tokens de salida | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a variantes del propio modelo base: no hay en la informacion proporcionada datos de otros adaptadores o modelos de la misma categoria (reduccion de tokens de razonamiento en modelos de ~1,7 B).
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo es fiable con el razonamiento activado; con razonamiento desactivado pierde 19,9 puntos de precision en GSM8K.
-- Solo se declara ingles; los resultados en otros idiomas no se han medido.
-- No se ha medido su comportamiento en preguntas generales, codigo ni conversaciones largas (el autor lo indica expresamente).
-- El estilo de respuesta es deliberadamente telegrafico y no apto para texto que deba leerse como prosa pulida.
-- No se han publicado evaluaciones de sesgo, alucinacion ni seguridad; al ser un ajuste de un modelo base, hereda los sesgos del base Qwen3-1.7B.
-- Los benchmarks son declarados por el autor y no estan verificados; la medicion de emisiones es una estimacion, no una medicion.
-- La licencia Apache-2.0 permite uso comercial, pero el autor recomienda no usar el modo sin razonamiento en produccion.
-- La revision del modelo base fijada (`70d244c`) es critica: usar otra revision puede cambiar el comportamiento del adaptador.
+- El uso con razonamiento desactivado degrada la precisión en casi 20 puntos (62,1 % frente a 82,0 % del base); el autor desaconseja ese modo.
+- Las evaluaciones solo cubren GSM8K en inglés; no se han medido preguntas generales, código, conversaciones largas ni otros idiomas.
+- El estilo caveman produce respuestas telegráficas que pueden no ser adecuadas cuando el texto debe leerse como prosa pulida.
+- Riesgo de alucinación: no se dispone de datos específicos del adaptador; el riesgo es el del modelo base Qwen3-1.7B.
+- Sesgos: no se ha publicado análisis de sesgos.
+- Licencia Apache 2.0: permite uso comercial con las condiciones estándar de la licencia, tanto para el adaptador como para el modelo base.
+- Versiones fijadas: la model card insiste en fijar transformers 5.27.1, peft 0.22.0 y accelerate 1.16.0, así como la revisión `70d244c` del modelo base y la etiqueta `v1.0` del adaptador; no hacerlo puede producir incompatibilidades.
+- No usar decodificación greedy: la model card del base advierte de repeticiones infinitas con razonamiento activado; se recomienda `temperature=0.6`, `top_p=0.95`, `top_k=20`.
+- Los resultados de benchmarks son declarados por el autor y están marcados como no verificados.
+- La información disponible no incluye longitud de contexto, cuantizaciones soportadas ni requisitos exactos de VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lafalce/qwen3-1.7b-caveman
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- Codigo de fine-tuning: https://github.com/mateolafalce/fine-tuning
-- Reglas de estilo caveman: https://github.com/JuliusBrussee/caveman
-- Paper de Qwen3: https://arxiv.org/abs/2505.09388
-- Paper de LoRA: https://arxiv.org/abs/2106.09685
-- Paper de GSM8K: https://arxiv.org/abs/2110.14168
-- Notebook de ejemplo (dentro del repo del modelo): https://huggingface.co/lafalce/qwen3-1.7b-caveman/blob/main/notebook.ipynb
+- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
+- Repositorio de código: https://github.com/mateolafalce/fine-tuning
+- Notebook de chat en Colab: https://colab.research.google.com/github/mateolafalce/fine-tuning/blob/main/hub/notebook.ipynb
+- Reglas caveman: https://github.com/JuliusBrussee/caveman
 - Licencia: https://huggingface.co/lafalce/qwen3-1.7b-caveman/blob/main/LICENSE
+- Artículo arXiv de Qwen3: https://arxiv.org/abs/2505.09388
+- Artículo arXiv de LoRA: https://arxiv.org/abs/2106.09685
+- Artículo arXiv 2112.00861: https://arxiv.org/abs/2112.00861
+- Artículo arXiv 2209.15189: https://arxiv.org/abs/2209.15189
+- Artículo arXiv 2110.14168: https://arxiv.org/abs/2110.14168

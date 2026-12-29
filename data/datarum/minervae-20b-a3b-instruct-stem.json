@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "datarum/MinervaE-20B-A3B-Instruct-STEM",
+  "slug": "datarum-minervae-20b-a3b-instruct-stem",
+  "author": "datarum",
+  "url": "https://huggingface.co/datarum/MinervaE-20B-A3B-Instruct-STEM",
+  "created_at": "2026-12-28T17:43:16.000Z",
+  "updated_at": "2026-12-29T18:08:44.000Z",
+  "license": "mixed-see-card",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "it",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt_oss",
+    "science",
+    "maths",
+    "experimental",
+    "negative-result",
+    "it",
+    "en",
+    "base_model:sapienzanlp/MinervaE-20B-A3B-Instruct",
+    "base_model:finetune:sapienzanlp/MinervaE-20B-A3B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20494138944,
+  "parameters_human": "20.49B",
+  "storage_bytes": 40988324840,
+  "storage_human": "41.0 GB",
+  "context_length": null,
+  "base_model": "sapienzanlp/MinervaE-20B-A3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

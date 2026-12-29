@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ5e-mtp es una cuantizacion mixta del modelo Qwen4-35B-A3B, un modelo de lenguaje y vision con arquitectura de mezcla de expertos (MoE) desarrollado por Qwen (Alibaba). El checkpoint lo publica la comunidad mlx-community y esta optimizado para ejecutarse con MLX, el framework de Apple para inferencia en silicio propio. El modelo base activa 3B parametros de un total de 35B en el backbone de lenguaje, lo que permite un equilibrio entre calidad y coste computacional.
+Qwen4-35B-A3B-oQ5e-mtp es una cuantización en precisión mixta del modelo Qwen4-35B-A3B de Qwen, un modelo de lenguaje y visión con arquitectura de mezcla de expertos (MoE) de 35 miles de millones de parámetros totales y 3 mil millones activados por token. La cuantización la ha realizado la comunidad mlx-community con la herramienta oQ de oMLX (versión 0.8.5), aplicando la variante mejorada oQe, y está diseñada para ejecutarse en el framework MLX de Apple.
 
-La version cuantizada incorpora tres componentes adicionales sobre el backbone: un embedding n-gram de 20B parametros, un cabezal de prediccion multi-token (MTP) de 2B y un codificador de vision de 0,447B. En total, el checkpoint almacena 56,82B de pesos logicos en 38,98 GiB, con una media efectiva de 5,893 bits por peso. La cuantizacion oQ5e asigna bits por sensibilidad medida de cada capa, con una politica propia para la tabla n-gram (minimo 4 bits).
+Además del backbone de lenguaje, el checkpoint incluye un codificador de visión de 0,447B de parámetros, una tabla de embedding de n-gramas de 20,480B parámetros y un módulo de predicción multitoken (MTP) de 0,859B parámetros. El checkpoint completo pesa 41,857 GB (38,982 GiB) con una media efectiva de 5,893 bits por peso, lo que permite cargar un modelo MoE multimodal en memoria unificada de equipos Apple con chips de gama alta.
 
-Es relevante ahora porque demuestra la viabilidad de ejecutar un modelo MoE vision-lenguaje de gran tamano en hardware Apple con un formato de cuantizacion que preserva calidad mediante redondeo por matriz de importancia y refit de escala y sesgo. La licencia Apache 2.0 facilita su adopcion comercial.
+Es relevante ahora porque combina tres elementos poco frecuentes en un mismo artefacto: cuantización selectiva por sensibilidad de capa en 5 y 6 bits, decodificación especulativa mediante la cabeza MTP y una tabla de n-gramas que puede descargarse a SSD para reducir la huella en memoria. La licencia Apache 2.0, heredada del modelo base, facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE vision-lenguaje con Gated DeltaNet, Qwen Sparse Attention (QSA) y Gated Residual streams |
-| Parametros totales | 56.823.261.843 (backbone 35.038B + n-gram 20.480B + vision 0.447B + MTP 0.859B) |
-| Parametros activos | 3B (backbone MoE) |
+| Arquitectura | MoE híbrida (Gated DeltaNet + Qwen Sparse Attention, streams residuales con compuertas) con codificador de visión |
+| Parametros totales | 35,038B en el backbone de lenguaje; 56,823B lógicos en el checkpoint completo (incluye 20,480B de embedding de n-gramas, 0,447B de visión y 0,859B de MTP) |
+| Parametros activos | 3B (según el sufijo A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ5e mixta: affine 5-bit grupo 64, 6-bit grupo 64, 8-bit grupo 128, 8-bit grupo 64, BF16, n-gram affine 5-bit grupo 32 |
+| Tipos de cuantizacion | oQ5e en precisión mixta: affine 5-bit grupo 64, affine 6-bit grupo 64, affine 8-bit grupos 64 y 128, BF16 para escalas, sesgos y tensores no cuantizados; n-gramas en affine 5-bit grupo 32. Media efectiva de 5,706 bits/peso en el backbone y 5,893 bits/peso en el checkpoint completo |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), requiere Trust Remote Code |
+| Formato de pesos | safetensors (MLX, librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina un backbone MoE de 35B parametros con 3B activos por token, un codificador de vision de 0,447B, una tabla de embedding n-gram de 20,48B y un cabezal MTP de 0,859B. La arquitectura del backbone integra Gated DeltaNet (una variante de atencion lineal con estado recurrente), Qwen Sparse Attention (QSA) para atencion dispersa y Gated Residual streams. El cabezal MTP permite decodificacion especulativa multi-token, acelerando la generacion.
+El modelo base Qwen4-35B-A3B es un MoE multimodal que combina Gated DeltaNet con Qwen Sparse Attention (QSA) y streams residuales con compuertas (Gated Residual streams). El checkpoint cuantizado conserva el codificador de visión en BF16 y añade dos componentes de inferencia acelerada: un embedding de n-gramas de 20,480B parámetros (15,360 GB / 14,305 GiB en 5 bits con grupo 32) y una cabeza MTP de 0,859B parámetros (0,611 GB / 0,569 GiB) para decodificación especulativa.
 
-La cuantizacion oQ5e, realizada con oMLX v0.8.5, asigna bits por sensibilidad medida de cada capa y redondea cada grupo con una matriz de importancia (1024 muestras x 512 tokens) y un refit de minimos cuadrados ponderados de escala y sesgo. Los tensores no cuantizados, incluyendo el codificador de vision, se almacenan en BF16. La tabla n-gram se cuantiza con su propia politica (minimo 4 bits) fuera del presupuesto de bits de los pesos residentes. No se dispone de informacion sobre el dataset de entrenamiento del modelo base (numero de tokens, composicion, RLHF/DPO).
+La cuantización oQ5e asigna bits según la sensibilidad medida de cada capa y redondea cada grupo con una matriz de importancia (1024 muestras x 512 tokens) y un reajuste por mínimos cuadrados ponderado de las escalas y sesgos. La tabla de n-gramas se cuantiza con una política propia, nunca por debajo de 4 bits, fuera del presupuesto de bits de los pesos residentes. El 58,106% de los pesos lógicos se almacena en affine 5-bit grupo 64 y el 36,042% en la tabla de n-gramas en 5 bits grupo 32; solo el 0,827% permanece en BF16. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, la composición de los datos ni si se usó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el backbone MoE de 35B con 3B activos.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el codificador de vision.
-- Decodificacion especulativa multi-token gracias al cabezal MTP, con aceleracion de inferencia.
-- Recuperacion aumentada mediante tabla de embedding n-gram de 20B parametros.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multiturno: pipeline `image-text-to-text` con ventana de contexto no disponible.
+- Comprensión de imágenes: codificador de visión de 0,447B parámetros incluido en el checkpoint, lo que permite tareas de visión-lenguaje.
+- Decodificación especulativa mediante la cabeza MTP, que acelera la generación de tokens.
+- Decodificación asistida por n-gramas: la tabla de n-gramas de 20,480B parámetros puede explotarse para predicción de tokens frecuentes.
+- Capacidades de mezcla de expertos con 3B de parámetros activos por token, que reduce el coste computacional frente a un modelo denso de 35B.
+- Soporte de tool calling, function calling y flujos de agentes: no disponible en la documentación proporcionada.
+- Capacidades multilingües: no disponibles.
+- Modo de razonamiento explícito o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con silicio Apple: el checkpoint MLX permite ejecutar un MoE vision-lenguaje de 35B en un unico equipo, con la tabla n-gram en SSD (24,7 GiB en memoria) o en RAM (39,0 GiB), adecuado para desarrolladores que trabajan sin GPU dedicada.
-- Descripcion y analisis de imagenes en local: el codificador de vision y el pipeline image-text-to-text permiten tareas de captioning, VQA o extraccion de informacion de documentos sin enviar datos a la nube.
-- Prototipado de asistentes multimodales: la combinacion de vision, texto y decodificacion MTP acelera iteraciones en entornos de desarrollo con MLX y oMLX.
-- Generacion de texto con contexto largo: el backbone MoE con 3B activos reduce el coste por token frente a modelos densos de tamano similar, util para resumenes y redaccion asistida.
-- Investigacion en cuantizacion: el checkpoint sirve como referencia para evaluar tecnicas de cuantizacion mixta (oQe) y su impacto en calidad frente al modelo base en BF16.
-- Despliegue de bajo consumo en portatiles Apple: el modo SSD N-gram Offload reduce la huella en memoria a 24,7 GiB, permitiendo ejecutar el modelo en equipos con 32 GB de RAM unificada.
-- Evaluacion de decodificacion especulativa: el cabezal MTP actualizado permite medir ganancias de throughput en pipelines de generacion sobre MLX.
+- Aplicaciones de visión-lenguaje en local sobre Apple Silicon: el checkpoint, con su codificador de visión en BF16, permite describir imágenes, responder preguntas sobre capturas o extraer información de documentos escaneados sin depender de servicios en la nube, ejecutádo en chips M con MLX.
+- Asistentes conversacionales de larga duración en portátiles o estaciones Mac: el peso completo de 38,982 GiB cabe en máquinas Apple con 64 GB o más de memoria unificada, y la cabeza MTP reduce la latencia en la generación de respuestas.
+- Generación de texto con latencia reducida en entornos sin GPU dedicada: la decodificación especulativa con la cabeza MTP y la tabla de n-gramas disminuyen los tiempos por token respecto a una decodificación autoregresiva convencional.
+- Inferencia con presupuesto de memoria estricto: la opción de descargar la tabla de n-gramas de 15,4 GB a SSD reduce los pesos residentes de 41,9 GB a 26,5 GB (24,7 GiB), permitiendo cargar el modelo en equipos con menos memoria a cambio de lecturas desde disco.
+- Investigación en cuantización de MoE: el checkpoint documenta el reparto de bits por tipo de capa (5, 6 y 8 bits) y la política de la tabla de n-gramas, lo que lo convierte en material de estudio para técnicas de cuantización selectiva.
+- Pipelines de IA generativa en infraestructura Apple acelerada con oMLX: el modelo se integra en la librería `mlx` y requiere oMLX 0.8.6 o superior para no activar Trust Remote Code en la carga.
+- Evaluación comparativa de calidad frente al modelo base en BF16: permite medir la degradación introducida por la cuantización oQ5e en tareas de texto y visión con datos propios.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: 39,0 GiB con la tabla n-gram en memoria (modo por defecto); 24,7 GiB con SSD N-gram Offload activado. El KV cache y los buffers de ejecucion se suman a estas cifras.
-- GPU recomendadas: hardware Apple con silicio propio (serie M) y memoria unificada suficiente; no aplica a GPU NVIDIA por el formato MLX.
-- Cabe en consumer GPU: no en GPU NVIDIA consumer; en Apple, requiere al menos 32 GB de memoria unificada para el modo offload y 48 GB o mas para el modo por defecto.
-- Opciones de despliegue: MLX y oMLX (v0.8.5 o superior); requiere activar Trust Remote Code por el tokenizador y el chat rendering en Python.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el cabezal MTP actualizado mejora la velocidad de decodificacion segun la model card, sin cifras concretas.
+- Pesos en memoria residentes: 41,9 GB (39,0 GiB) con la tabla de n-gramas en memoria; 26,5 GB (24,7 GiB) con SSD N-gram Offload activado en oMLX.
+- A esos números hay que sumar el caché KV y los buffers de ejecución en tiempo de ejecución.
+- GPUs recomendadas: no disponibles. El checkpoint está en formato MLX y está orientado a Apple Silicon con memoria unificada; cabe en chips Apple con 64 GB o más en el modo residente y en equipos con menos memoria si se activa el offload de n-gramas.
+- GPU de consumidor convencional (NVIDIA o AMD): no disponible. El formato MLX no es directamente compatible con CUDA; no se proporciona conversión a GGUF ni a otros formatos.
+- Opciones de despliegue: oMLX 0.8.6 o superior (recomendado; en versiones anteriores es necesario activar Trust Remote Code), librería `mlx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card indica que la actualización de los pesos MTP hace que la decodificación MTP sea más rápida que en versiones anteriores, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros totales / activos | Contexto | Visión | Formato | Licencia |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ5e-mtp | 56,8B (35B backbone) | 3B | no disponible | Apache 2.0 | MLX safetensors 5-bit |
-| Qwen/Qwen4-35B-A3B (base) | 35B backbone | 3B | no disponible | Apache 2.0 | safetensors BF16 |
-| Alternativas MoE vision-lenguaje de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| mlx-community/Qwen4-35B-A3B-oQ5e-mtp | 56,823B lógicos en el checkpoint (35,038B backbone + 20,480B n-gramas + 0,447B visión + 0,859B MTP); 3B activos | no disponible | Si | MLX safetensors, 5,893 bits/peso | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos, más módulos auxiliares | no disponible | Si | safetensors original | Apache 2.0 |
+
+Las alternativas cuantizadas en MLX del mismo modelo base, u otros modelos MoE multimodales comparables, no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere Trust Remote Code: el tokenizador y el chat rendering ejecutan codigo Python incluido en el repositorio, lo que implica riesgos de seguridad si no se audita.
-- Formato exclusivo MLX: no es directamente compatible con vLLM, llama.cpp, Ollama o TGI; el despliegue queda limitado a hardware Apple y al stack MLX/oMLX.
-- La cuantizacion a 5,893 bits medios puede degradar la calidad frente al modelo base en BF16, especialmente en tareas de razonamiento complejo o vision.
-- La tabla n-gram de 20B parametros anade 15,4 GB de almacenamiento y consume memoria significativa; el modo offload a SSD puede aumentar la latencia.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad para este checkpoint.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Limitaciones de contexto e idioma: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los componentes de terceros.
-- No se han publicado benchmarks de este checkpoint cuantizado; el rendimiento real debe validarse en el caso de uso concreto.
+- Idiomas soportados no documentados en el repositorio: deben validarse en el modelo base antes de su uso en producción multilingüe.
+- Sesgos conocidos: no disponibles. Al no haber información del dataset de entrenamiento del modelo base ni de si hubo RLHF, no se puede evaluar el perfil de sesgos.
+- Riesgo de alucinación: no cuantificado; se recomienda evaluación propia, especialmente en tareas de visión y razonamiento.
+- La cuantización a una media de 5,893 bits/peso introduce pérdida de precisión respecto al modelo base en alguna medida no documentada; no hay benchmarks que la midan.
+- Versiones de oMLX anteriores a 0.8.6 exigen activar Trust Remote Code para cargar el modelo, ya que el tokenizador y la plantilla de chat ejecutan código Python incluido en el repositorio. Es un riesgo relevante en entornos aislados.
+- El modelo está limitado al ecosistema MLX y a hardware Apple; no se publica conversión a GGUF, vLLM u otros formatos, lo que impide desplegarlo en clústeres GPU convencionales.
+- Con la tabla de n-gramas en memoria, los 39,0 GiB de pesos consumen casi toda la memoria de un equipo de 48 GB, dejando poco margen para KV cache y buffers.
+- No hay información sobre ventana de contexto máxima, llamadas a herramientas ni capacidades de agentes; todos esos requisitos deben verificarse en el modelo base.
+- Licencia Apache 2.0 heredada del modelo base, favorable al uso comercial, pero sujeta a las condiciones de licencia del modelo Qwen original.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ5e-mtp
+- Repositorio Hugging Face: https://huggingface.co/mlx-community/Qwen4-35B-A3B-oQ5e-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio oMLX: https://github.com/jundot/omlx
-- PR de mejora oQe: https://github.com/jundot/omlx/pull/4930
-- PR de refit de redondeo oQe: https://github.com/jundot/omlx/pull/5292
+- Herramienta de cuantización oQ (oMLX): https://github.com/jundot/omlx
+- Mejora oQe: https://github.com/jundot/omlx/pull/4930
+- Refinamiento de redondeo oQe: https://github.com/jundot/omlx/pull/5292

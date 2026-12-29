@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/FLAIR-RFMiD-Risk",
   "created_at": "2026-12-23T16:55:09.000Z",
-  "updated_at": "2026-12-26T13:51:20.000Z",
+  "updated_at": "2026-12-28T20:34:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 223,
+  "downloads_30d": 355,
   "trending_score": 0,
   "parameters": 24610754,
   "parameters_human": "24.6M",
@@ -37,11 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Using Coffee Grounds on Plants: Benefits, Risks & How to Apply",
-      "url": "https://flourishingplants.com/using-coffee-grounds-on-plants/",
-      "snippet": "If you’re also growing succulents and wonder whether they tolerate coffee grounds, take a look at this guide on using coffee grounds …"
-    }
-  ]
+  "sources": []
 }

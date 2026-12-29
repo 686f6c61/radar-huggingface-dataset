@@ -2,97 +2,120 @@
 
 ## Resumen
 
-`wall-oss-0.5-base-p150` es un paquete de megakernel persistente y modular para el modelo Wall-OSS-0.5, un VLA (vision-language-action) de 4,1 mil millones de parametros con 36 capas, arquitectura MoT (mixture of transformers) de dos expertos enrutados de forma dura y cabezal de flow matching. Lo publica el usuario `changh95` como puerto y empaquetado para hardware Tenstorrent Blackhole (`p150` y QuietBox 2 `p300c`), con soporte para la biblioteca LeRobot mediante el repositorio `changh95/tt-lerobot`.
+`wall-oss-0.5-base-p150` es un paquete de megakernel persistente para el modelo Wall-OSS-0.5, un VLA (Vision-Language-Action) de X Square Robot con arquitectura Mixture-of-Transformers de 4.100 millones de parametros, 36 capas y enrutado duro, construido sobre un backbone Qwen2.5-VL y un modulo de accion con flow-matching. El paquete lo publica el usuario `changh95` como portabilidad especifica a aceleradores Tenstorrent Blackhole (`p150` y QuietBox 2 `p300c`), con una malla Tensix escalable de 11x10, y se distribuye como repositorio de Lerobot.
 
-El modelo no incluye pesos propios: el repositorio apunta en tiempo de ejecucion a `lerobot/wall-oss-0.5` en Hugging Face Hub, que se descarga bajo demanda. El paquete contiene tres megakernels persistentes (`W05_VISION`, `W05_PREFIX` y `W05_EXPERT`) sobre una rejilla escalable de `11 x 10` workers `tensix`, con codigo ELF de 5-RISC por ring por debajo de 128 KiB.
+El problema que resuelve es la ejecucion de baja latencia de un VLA de gran tamano sobre hardware no-GPU: el paquete compila tres etapas persistentes `ttnn.generic_op` (vision, prefijo VLM y expert de accion) que consiguen una traza unificada de 55,01 ms frente a 3.502,9 ms de CPU FP32, un factor de 63,7x. Es relevante porque demuestra inferencia de un modelo de robotica de 4,1B en un chip Tenstorrent manteniendo una paridad de PCC de 0,999362 respecto al original en PyTorch FP32.
 
-Su relevancia radica en que traslada la inferencia de un VLA de robotic a aceleradores Tenstorrent, con paridad numerica frente a la implementacion de referencia (PCC entre 0,9983 y 0,9998 en 16 de 16 casos) y una aceleracion de 63,3x frente a CPU (de 3.502,9 ms a 55,36 ms en dispositivo y 56,53 ms de extremo a extremo real). La licencia es Apache 2.0.
+La evaluacion se realiza en modo abierto sobre el dataset real X2Real de X Square Robot (brazos duales de 26 grados de libertad), no en simulacion en bucle cerrado, con 730 frames reales sobre cuatro tareas: `hammer`, `scale`, `flowers` y `buttons`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoT (mixture of transformers) de 36 capas con 2 expertos y enrutado duro; backbone Qwen2.5-VL; cabezal de flow matching; megakernel persistente en Tenstorrent (ttnn / tt-metal) |
-| Parametros totales | 4,1 B (heredados del modelo base `lerobot/wall-oss-0.5`) |
-| Parametros activos | no disponible |
+| Arquitectura | Mixture-of-Transformers (MoT) VLA con enrutado duro, backbone Qwen2.5-VL y expert de accion con flow-matching, empaquetada en megakernel persistente para Tenstorrent Blackhole (malla Tensix 11x10) |
+| Parametros totales | 4.1B (modelo base Wall-OSS-0.5) |
+| Parametros activos | 2 expertos (enrutado duro, segun la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (la model card no especifica cuantizacion) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete de megakernel (ELF de 5-RISC por anillo, < 128 KiB); los pesos se descargan en tiempo de ejecucion de `lerobot/wall-oss-0.5` |
+| Formato de pesos | no disponible en la informacion proporcionada (repositorio de Lerobot; tamaño del repo reportado como 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLA de 4,1 B con 36 capas que combina un backbone de percepcion y lenguaje derivado de Qwen2.5-VL con una arquitectura MoT de dos expertos y enrutado duro, mas un cabezal de flow matching para generar acciones. La variante `p150` reempaqueta la inferencia en tres megakernels persistentes ejecutados sobre una rejilla escalable de `11 x 10` workers `tensix` en un unico chip Blackhole: `W05_VISION` (18,48 ms), `W05_PREFIX` (24,66 ms) y `W05_EXPERT` (13,86 ms con `N=10`, con 314,7 GB/s de ancho de banda efectivo de DRAM). El kernel admite `N=1..16` en tiempo de ejecucion sin recaptura.
+El modelo base Wall-OSS-0.5 es un VLA de 4.100 millones de parametros y 36 capas con una arquitectura Mixture-of-Transformers de enrutado duro con dos expertos, sobre un backbone Qwen2.5-VL (ViT + VLM) y un expert de accion entrenado con flow-matching. El paquete `-p150` propietario reestructura la ejecucion en tres etapas persistentes `ttnn.generic_op` que operan sobre el hardware Blackhole:
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La innovacion tecnica de este repositorio es de despliegue, no de entrenamiento: megakernels persistentes con determinismo bit-exacto (diferencia 0,0), 16 de 16 casos de prueba en paridad con PCC entre 0,9983 y 0,9998, y una aceleracion de 63,3x respecto a CPU (3.502,9 ms -> 55,36 ms en dispositivo, 56,53 ms E2E). El digest del codigo de kernel es `4cfe351d481005d5` y los anillos ELF miden 106,30 KiB (`W05_VISION`), 88,71 KiB (`W05_PREFIX`) y 67,00 KiB (`W05_EXPERT`).
+- **Stage 1 (`W05_VISION`)**: ViT de Qwen2.5-VL con 64 tiles y zero-padding, 18,48 ms.
+- **Stage 2 (`W05_PREFIX`)**: VLM de Qwen2.5-VL de 36 capas, 24,66 ms con bucket `b704`.
+- **Stage 3 (`W05_EXPERT`)**: action expert de 36 capas, 13,86 ms con N=10 y 314,7 GB/s de ancho de banda efectivo de DRAM; admite N=1..16 en tiempo de ejecucion sin recaptura.
+
+El kernel usa anillos de 5 RISC con ELF de 106,3 / 88,7 / 67,0 KiB (por debajo de 128 KiB) y digest de codigo `4cfe351d481005d5`. La grid de workers y los buckets de prompt se fijan en compilacion (11x10 y `(704, 768)`), mientras que el numero de pasos Euler (1..16, por defecto 10) es un parametro de tiempo de ejecucion via `ctrl_buf` sin recaptura.
+
+No se proporcionan datos en la informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de acciones roboticas (VLA) con cabezal de flow matching a partir de observaciones visuales y de lenguaje.
-- Percepcion y comprension de imagenes y texto mediante backbone Qwen2.5-VL.
-- Inferencia en dispositivo sobre Tenstorrent Blackhole (`p150`, QuietBox 2 `p300c`) con `ttnn` / `tt-metal`.
-- Ejecucion determinista bit-exacta en dispositivo.
-- Escalado del tamano de lote (`N=1..16`) en tiempo de ejecucion sin recaptura del kernel.
-- Integracion con LeRobot v0.7.1 mediante el puerto `changh95/tt-lerobot`.
-- Servicio HTTP `/predict` para servir el modelo remotamente.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible.
+- Generacion de acciones continuas para robots manipuladores duales de 26 grados de libertad mediante el action expert con flow-matching.
+- Percepcion visual a traves del ViT de Qwen2.5-VL.
+- Comprension de instrucciones en lenguaje natural a traves del VLM Qwen2.5-VL de 36 capas.
+- Inferencia de baja latencia (55,01 ms en traza unificada, 56,81 ms en vivo) sobre Tenstorrent Blackhole en modo abierto, con numero variable de pasos Euler N=1..16.
+- Paridad numerica con la implementacion de referencia PyTorch FP32 del `WallOSS05Policy` (PCC medio 0,999362, MAE 0,00511).
+- Servicio HTTP via FastAPI con endpoints `/health`, `/info` y contrato `/predict` documentado en `SERVING.md`.
+- Capacidades de tool calling, agentes, razonamiento, codigo, matematicas o multilingues: no documentadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia de politica visio-lenguaje-accion en entornos Tenstorrent Blackhole: el paquete expone los tres megakernels persistentes y la rejilla de `11 x 10` workers para ejecutar el VLA completo con latencias de 44 a 56 ms por paso, sin GPU.
-- Servicio HTTP de politica robotic: mediante `python code/server/app.py --weights lerobot/wall-oss-0.5 --port 20000` se levanta un endpoint `/predict` con presets de rendimiento (`b704`, `b768`), adecuado para integrar un bucle de control de robot sobre red local.
-- Control de manipuladores con bucle de 10 a 20 Hz: las latencias medianas de 44,05 ms (`b704_n1`) y 48,97 ms (`b704_n5`) permiten cerrar el bucle de control con multiples candidatos de accion por paso.
-- Validacion de paridad frente a la implementacion de referencia: los 16 casos con PCC 0,9983-0,9998 y determinismo bit-exacto sirven para certificar migraciones de inferencia antes de desplegar en robot.
-- Integracion con LeoRobot en pipelines de robotica: el puerto LeRobot v0.7.1 de `tt-lerobot` permite conectar el modelo a los formatos de dataset y politica de LeRobot.
-- Evaluacion de rendimiento y ancho de banda: los presets medidos (de 91,2 a 143,4 GB/s de DRAM efectiva, y 314,7 GB/s en `W05_EXPERT`) sirven para comparar configuraciones `b704` y `b768` y dimensionar despliegues con hasta 10 muestras por lote.
+- **Manipulacion dual con brazos roboticos**: ejecutar la politica Wall-OSS-0.5 en un chip Blackhole para tareas de 26 DoF como las del benchmark X2Real (`hammer`, `scale`, `flowers`, `buttons`), usando la ventana de 730 frames reales evaluados y la baja latencia (56,81 ms en vivo) para control en tiempo casi real.
+- **Despliegue en edge sin GPU**: sustituir un servidor CPU FP32 (3.502,9 ms por inferencia) por una malla Tensix 11x10 en una tarjeta Blackhole `p150` o QuietBox 2 `p300c`, obteniendo un speedup de 63,7x con paridad numerica verificada (PCC ≥ 0,999).
+- **Prototipado de politicas VLA en hardware Tenstorrent**: usar el megakernel como base para evaluaciones open-loop sobre datasets reales de robotica antes de llevar el modelo a bucle cerrado, gracias a la capacidad de cambiar `num_steps` (1..16) en runtime sin recaptura.
+- **Servicio de inferencia HTTP de robotica**: levantar el servidor FastAPI (`python code/server/app.py --weights lerobot/wall-oss-0.5 --port 20000`) y consumir `/predict` desde un controlador de robot o un pipeline de datos, integrando el contrato documentado en `SERVING.md`.
+- **Ajuste de presupuesto de latencia**: seleccionar presets compilados (`b704_n1` a 44,05 ms, `b704_n10` a 55,01 ms, `b768_n1` a 44,03 ms) segun el throughput de control requerido y el bucket de prompt adecuado.
+- **Benchmarking reproducible de politicas**: reproducir el benchmark sobre `x-square-robot/X2Real-Dataset` con el manifest publico (`demo/manifest.json`) para comparar nuevas variantes del modelo base frente a la linea base de 55,01 ms y PCC 0,999362.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un chip Blackhole con rejilla escalable `11 x 10` (unidades `tensix`):
-
-| Preset (`11x10` tensix) | Mediana de replay | p10 | p90 | DRAM efectiva |
+| Preset (malla `tensix` 11x10) | Mediana | p10 | p90 | Ancho de banda DRAM efectivo |
 |---|---:|---:|---:|---:|
 | `b704_n1` | 44,05 ms | 43,91 ms | 44,14 ms | 91,2 GB/s |
-| `b704_n5` | 48,97 ms | 48,59 ms | 49,11 ms | 117,6 GB/s |
-| `b704_n10` | 55,36 ms | 55,16 ms | 55,50 ms | 143,4 GB/s |
-| `b768_n1` | 44,03 ms | 43,89 ms | 44,34 ms | 91,2 GB/s |
-| `b768_n5` | 49,08 ms | 48,96 ms | 49,32 ms | 117,4 GB/s |
-| `b768_n10` | 56,06 ms | 55,92 ms | 56,17 ms | 141,6 GB/s |
+| `b704_n5` | 48,97 ms | 48,60 ms | 49,11 ms | 117,6 GB/s |
+| `b704_n10` (por defecto) | 55,01–55,36 ms | 54,91 ms | 55,50 ms | 144,3 GB/s (314,7 GB/s en Expert) |
+| `b768_n1` | 44,03 ms | — | — | — |
+| `b768_n10` | 55,8 ms | — | — | — |
 
-Otras metricas publicadas: 16 de 16 casos de prueba en paridad (PCC 0,9983-0,9998), determinismo bit-exacto (0,0), 63,3x de aceleracion frente a CPU (3.502,9 ms -> 55,36 ms en dispositivo, 56,53 ms E2E), y desglose por etapa de `18,48 ms` (`W05_VISION`), `24,66 ms` (`W05_PREFIX`) y `13,86 ms` (`W05_EXPERT` con `N=10` y 314,7 GB/s). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Métricas de paridad y comparación entre backends:
+
+| Metrica | Valor |
+|---|---|
+| Traza unificada (`b704`, `N=10`) | 55,01 ms |
+| Inferencia en vivo | 56,81 ms |
+| CPU FP32 de referencia | 3.502,9 ms |
+| Speedup frente a CPU FP32 | 63,7x |
+| PCC medio (4 tareas) | 0,999362 (rango 0,999055–0,999839) |
+| MAE | 0,00511 |
+| Datos de evaluacion | 730 frames reales, 4 tareas dual-arm |
+
+No se proporcionan datos de benchmarks clasicos (MMLU, HumanEval, GSM8K) porque el modelo es de robotica/accion; no se han publicado datos de ese tipo en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: obligatorio un chip Tenstorrent Blackhole; soportados `p150` y QuietBox 2 `p300c` con rejilla escalable `11 x 10` workers `tensix`.
-- VRAM: no disponible. El paquete no declara requisitos de memoria del dispositivo y los pesos se descargan en tiempo de ejecucion de `lerobot/wall-oss-0.5`.
-- GPU convencionales (A100, H100, RTX 4090): no soportadas por este paquete; el modelo base `lerobot/wall-oss-0.5` es la via de referencia, pero sus requisitos no figuran en la informacion disponible.
-- Herramientas: `ttnn` y `tt-metal` sobre Tenstorrent, con el repositorio `changh95/tt-lerobot` y LeRobot v0.7.1.
-- Despliegue: servidor HTTP `/predict` incluido en `tt-lerobot`; los detalles estan en `SERVING.md` y `PERF_PRESETS.md`. Opciones como vLLM, llama.cpp, Ollama o TGI no se mencionan y no estan disponibles para este hardware.
-- Latencia y throughput: mediana de 44,05 ms con `N=1` (`b704`) y 55,36 ms con `N=10` (`b704`); extremo a extremo real de 56,53 ms; 63,3x frente a CPU.
+- **Hardware objetivo**: acelerador Tenstorrent Blackhole, concretamente `p150` o QuietBox 2 `p300c`, con malla Tensix compilada de 11x10.
+- **VRAM/DRAM**: no se indica la huella de memoria exacta; el modelo base tiene 4,1B de parametros y la model card reporta 314,7 GB/s de ancho de banda efectivo de DRAM en el stage Expert. El consumo de memoria no esta explicitado.
+- **GPU consumer**: no aplica; el paquete esta compilado para TTNN/tt-metal sobre Blackhole, no para CUDA. No hay datos en la informacion proporcionada sobre ejecucion en RTX 4090 u otras GPU consumer.
+- **Opciones de despliegue**: servidor FastAPI incluido en el repo `changh95/tt-lerobot` (`python code/server/app.py --weights lerobot/wall-oss-0.5 --port 20000`), con entorno `scripts/tt_env.sh 1chip 0`. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- **Latencia y throughput**: medianas de 44,05 ms (`b704_n1`) a 55,01–55,36 ms (`b704_n10`); inferencia en vivo 56,81 ms; speedup 63,7x frente a CPU FP32. El throughput no se reporta en peticiones por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Rendimiento publicado |
-|---|---|---|---|---|---|
-| `changh95/wall-oss-0.5-base-p150` | 4,1 B (base) | no disponible | Tenstorrent Blackhole (`p150` / `p300c`) | Apache 2.0 | Paridad 16/16; 44-56 ms por paso; 63,3x vs CPU |
-| `lerobot/wall-oss-0.5` | 4,1 B, 36 capas | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible |
-| Otras alternativas VLA comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | wall-oss-0.5-base-p150 | lerobot/wall-oss-0.5 (base) | Alternativas VLA de tamano similar |
+|---|---|---|---|
+| Tamano | 4,1B (misma arquitectura) | 4,1B | no disponible |
+| Arquitectura | MoT con Qwen2.5-VL + flow-matching | MoT con Qwen2.5-VL + flow-matching | no disponible |
+| Hardware objetivo | Tenstorrent Blackhole `p150`/`p300c` (malla 11x10) | CPU FP32 / PyTorch (segun la model card) | no disponible |
+| Latencia | 44–56 ms segun preset | 3.502,9 ms en CPU FP32 | no disponible |
+| Paridad | PCC 0,999362 respecto al base (FP32) | Referencia | no disponible |
+| Licencia | Apache 2.0 | Apache 2.0 | no disponible |
+| Disponibilidad | HF `changh95/wall-oss-0.5-base-p150` | HF `lerobot/wall-oss-0.5` | no disponible |
+
+No se dispone en la informacion proporcionada de datos de otros modelos VLA comparables de 4B con los que tabular parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Hardware exclusivo: el paquete solo funciona en Tenstorrent Blackhole (`p150` / `p300c`); no hay soporte declarado para GPU NVIDIA, AMD ni CPU.
-- Pesos no incluidos: el repositorio no contiene los pesos; requiere acceso en tiempo de ejecucion a Hugging Face Hub (`lerobot/wall-oss-0.5`), con los riesgos de disponibilidad y versionado que implica.
-- Modelo recien publicado: el repositorio tiene 0 descargas y 0 likes y se creo el 26 de diciembre de 2026; sin validacion de la comunidad.
-- Datos ausentes: no se publican longitud de contexto, cuantizaciones, idiomas soportados ni resultados de benchmarks estandar, lo que impide comparar su calidad frente a otros modelos por metricas convencionales.
-- Datos de entrenamiento desconocidos: no consta la composicion del dataset ni si hubo RLHF o DPO, por lo que se desconocen sesgos sistematicos.
-- Alcance limitado del loteo: el runtime cubre `N=1..16`; lotes mayores requeririan recaptura del kernel.
-- Advertencia de licencia: los pesos subyacentes provienen de `lerobot/wall-oss-0.5`, cuya licencia no se detalla en la informacion disponible, aunque el paquete `p150` se publica bajo Apache 2.0.
-- Riesgo de alucinacion del backbone de lenguaje (Qwen2.5-VL): no cuantificado en la informacion disponible.
-- Los numeros de calibracion `b704` y `b768` se midieron sobre un chip unico; escalar a varios chips puede alterar latencias y ancho de banda.
+- **Cobertura de evaluacion limitada a un modo**: la evaluacion publicada es open-loop sobre datasets reales, no en bucle cerrado ni en simulacion; el rendimiento real en un bucle de control cerrado no esta documentado.
+- **Restriccion de hardware**: el paquete solo esta compilado para mallas Tensix 11x10 en Tenstorrent Blackhole (`p150`, `p300c`); `worker_grid` y `prompt_buckets` se fijan en compilacion y no se pueden cambiar sin recompilar.
+- **Memoria y cuantizacion no documentadas**: la model card no especifica la huella de memoria en DRAM/VRAM ni los esquemas de cuantizacion soportados, lo que dificulta planificar despliegues en configuraciones distintas de las probadas.
+- **Riesgo de alucinacion y sesgos**: no documentado para este paquete ni para el modelo base en la informacion proporcionada; los VLA heredan los sesgos del backbone Qwen2.5-VL y del dataset de robotica empleado.
+- **Licencia**: Apache 2.0 permite uso comercial sin restricciones adicionales conocidas, pero el uso en produccion depende tambien de la licencia del modelo base `lerobot/wall-oss-0.5` y de las condiciones del dataset `x-square-robot/X2Real-Dataset`.
+- **Idiomas y contexto**: no hay informacion disponible sobre idiomas soportados ni sobre la longitud de contexto del modelo base.
+- **Diapositiva de seguridad**: los parametros de prompt y el numero de pasos Euler estan acotados (`prompt_buckets` 704/768, `num_steps` 1..16); salir de esos rangos no esta soportado.
+- **Popularidad**: 0 descargas y 0 likes en el momento de la informacion; no hay validacion comunitaria independiente del paquete.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/changh95/wall-oss-0.5-base-p150
 - Modelo base: https://huggingface.co/lerobot/wall-oss-0.5
-- Puerto LeRobot para Blackhole: https://github.com/changh95/tt-lerobot
+- Repositorio de portado: https://github.com/changh95/tt-lerobot
+- Dataset X2Real: https://huggingface.co/datasets/x-square-robot/X2Real-Dataset
+- Demo README: https://huggingface.co/changh95/wall-oss-0.5-base-p150/blob/main/demo/README.md
+- Demo manifest: https://huggingface.co/changh95/wall-oss-0.5-base-p150/blob/main/demo/manifest.json
+- Documentacion de serving: `SERVING.md` (en el repositorio tt-lerobot)
+- Presets de rendimiento: `PERF_PRESETS.md` (en el repositorio tt-lerobot)

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "thien2006/phowhisper-small-hop-20261110-public",
+  "slug": "thien2006-phowhisper-small-hop-20261110-public",
+  "author": "thien2006",
+  "url": "https://huggingface.co/thien2006/phowhisper-small-hop-20261110-public",
+  "created_at": "2026-12-29T14:10:09.000Z",
+  "updated_at": "2026-12-29T14:10:30.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "phowhisper",
+    "vietnamese",
+    "automatic-speech-recognition",
+    "vi",
+    "base_model:vinai/PhoWhisper-small",
+    "base_model:finetune:vinai/PhoWhisper-small",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 967000640,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "vinai/PhoWhisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

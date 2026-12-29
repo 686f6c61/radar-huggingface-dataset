@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "DarlingCat/whisper-base-ru-200h",
+  "slug": "darlingcat-whisper-base-ru-200h",
+  "author": "DarlingCat",
+  "url": "https://huggingface.co/DarlingCat/whisper-base-ru-200h",
+  "created_at": "2026-12-29T17:31:55.000Z",
+  "updated_at": "2026-12-29T19:57:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "speech-recognition",
+    "audio",
+    "russian",
+    "pytorch",
+    "hf-asr-leaderboard",
+    "ru",
+    "dataset:mozilla-foundation/common_voice_17_0",
+    "dataset:bond005/sova_rudevices",
+    "dataset:bond005/sberdevices_golos_10h_crowd",
+    "base_model:openai/whisper-base",
+    "base_model:finetune:openai/whisper-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 72593920,
+  "parameters_human": "72.6M",
+  "storage_bytes": 871211808,
+  "storage_human": "871 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Russian Speech Benchmark (Common Voice 27.0 + SOVA RuDevices + Sber Golos Test)",
+      "metric": "Test WER (Overall)",
+      "value": 18.88
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Russian Speech Benchmark (Common Voice 27.0 + SOVA RuDevices + Sber Golos Test)",
+      "metric": "Test CER (Overall)",
+      "value": 6.11
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Russian Speech Benchmark (Common Voice 27.0 + SOVA RuDevices + Sber Golos Test)",
+      "metric": "Common Voice Test WER",
+      "value": 12.89
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Russian Speech Benchmark (Common Voice 27.0 + SOVA RuDevices + Sber Golos Test)",
+      "metric": "Sber Golos Test WER",
+      "value": 21.66
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Russian Speech Benchmark (Common Voice 27.0 + SOVA RuDevices + Sber Golos Test)",
+      "metric": "SOVA RuDevices Test WER",
+      "value": 23.77
+    }
+  ],
+  "sources": []
+}

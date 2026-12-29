@@ -2,98 +2,94 @@
 
 ## Resumen
 
-clarvia-tts-tiny es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por wite-tech. Se trata de un ajuste fino del modelo base n4ze3m/tiny-voca, un sistema TTS compacto de tipo FastSpeech2 con generador de forma de onda, que ha sido reentrenado desde cero sobre voz turca e incorpora un fonemizador específico para turco. Con 4.536.907 parámetros (incluyendo el generador de forma de onda), es lo bastante pequeño para ejecutarse en un teléfono o en una pestaña del navegador, a unas 25 veces el tiempo real en un solo hilo de CPU.
+clarvia-tts-tiny es un modelo de síntesis de voz (text-to-speech) en turco desarrollado por wite-tech, con 4.536.907 parámetros (incluido el generador de forma de onda). Se trata de un fine-tune del modelo base n4ze3m/tiny-voca adaptado al turco, que incorpora un fonemizador específico (clarvia-phonemizer) capaz de normalizar en una sola pasada números, fechas, importes monetarios, direcciones, porcentajes, unidades y sufijos turcos pospuestos a cifras.
 
-La relevancia del modelo reside en su fonemizador, que asume la normalización de texto que habitualmente se delega a un paso separado: lee números, fechas, importes monetarios, direcciones, identificadores y sufijos turcos con armonía vocálica, de modo que frases como "Randevunuz 18.11.2026 saat 14:30'da" se pronuncian correctamente sin preprocesado adicional. El modelo se distribuye en formato ONNX (float32, 21 MB) y safetensors (18 MB), con licencia Apache 2.0, lo que facilita su integración en aplicaciones de producción y su uso comercial.
+Su relevancia radica en el tamaño extremadamente reducido: 4,5 millones de parámetros y un archivo ONNX cuantizado a INT8 de 5,79 MB (4,89 MB comprimido con brotli). Esto permite ejecución en dispositivo (móvil, navegador o CPU de un solo hilo) a velocidades muy superiores al tiempo real: según el autor, 42,7× tiempo real en WASM de un hilo y 107×/221× en CPU de 1/4 hilos.
 
-Se publicó en noviembre de 2026 y se actualizó en diciembre del mismo año, con unas 597 descargas y 8 "me gusta" en Hugging Face. Está pensado para asistentes de voz en turco, sistemas de atención telefónica y aplicaciones de accesibilidad que necesiten leer datos estructurados en voz alta.
+El modelo está pensado para asistentes de voz en turco que necesitan leer datos estructurados de forma natural (fechas, teléfonos, matrículas, importes), con 10 voces disponibles, salida a 24 kHz mono y licencia Apache 2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | tiny-voca: modelo acústico estilo FastSpeech2 con predictores de duración, tono, sonoridad y energía, más un generador de forma de onda fuente-filtro entrenado con pérdidas adversarias |
-| Parámetros totales | 4.536.907 (incluye el generador de forma de onda) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo) |
-| Tipos de cuantización | no disponible (pesos publicados en float32; no se documentan otras cuantizaciones) |
-| Idiomas soportados | turco (tr) |
+| Arquitectura | tiny-voca: modelo acústico estilo FastSpeech2 con predictores de duración, tono (pitch), sonoridad (voicing) y energía, y generador de forma de onda source-filter entrenado con pérdidas adversariales |
+| Parametros totales | 4.536.907 (incluye generador de forma de onda) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, entrada por fonemas; no aplica ventana de contexto) |
+| Tipos de cuantizacion | FP32, FP16 e INT8 (variantes ONNX); pesos PyTorch en FP32 (safetensors) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model.onnx`, 21 MB, float32) y safetensors (`model.safetensors`, 18 MB, float32) |
-| Frecuencia de muestreo | 24 kHz mono |
-| Entrada | 56 símbolos fonéticos con marcas de acento, procedentes de `clarvia_phonemizer` |
-| Voces | 10 voces (male_1 a male_5, female_1 a female_5) |
-| Tamaño del repositorio | 0,1 GB |
+| Formato de pesos | ONNX (model_int8.onnx, model_fp16.onnx, model.onnx) y safetensors (model.safetensors, pesos PyTorch FP32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura tiny-voca: un modelo acústico de estilo FastSpeech2 con predictores de duración, tono, sonoridad y energía, acoplado a un generador de forma de onda fuente-filtro entrenado con pérdidas adversarias. Se trata de un sistema no autoregresivo, lo que permite una inferencia rápida y determinista. La entrada es una secuencia de 56 símbolos fonéticos con marcas de acento generada por el fonemizador `clarvia_phonemizer`, y la salida es audio mono a 24 kHz.
+La arquitectura sigue el diseño tiny-voca: un modelo acústico estilo FastSpeech2 con predictores de duración, pitch, voicing y energía, seguido de un generador de forma de onda source-filter entrenado con pérdidas adversariales. La entrada son 56 símbolos fonéticos con marcas de acento producidos por el fonemizador `clarvia-phonemizer`, y la salida es audio mono a 24 kHz. Aunque el modelo base es tiny-voca (en inglés), los pesos se entrenaron desde cero en turco, ya que el inventario de fonemas del inglés no se traslada al turco.
 
-El entrenamiento se realizó desde cero sobre turco (el inventario fonético del inglés del modelo base no es transferible), manteniendo la arquitectura y la receta de entrenamiento de tiny-voca. Se entrenó durante 190.000 pasos en una sola GPU, de los cuales los últimos 40.000 se hicieron sobre clips corregidos. Los datos consisten en unas 190 horas de voz turca sintética: 41 horas de pocket-tts-turkish en las cuatro voces de asistente (frases generales de Mozilla Common Voice Turkish, CC0, y plantillas de atención al cliente con nombres, números, fechas y direcciones inventados) y 150 horas de Trendyol-TTS en las seis voces diseñadas. Cada clip se alineó forzosamente con sus fonemas mediante `facebook/wav2vec2-lv-60-espeak-cv-ft` y solo se conservaron los 154.000 clips con alineación fiable; los clips con errores de pronunciación del profesor o en la primera palabra de la frase se detectaron con Whisper y se reemplazaron o descartaron antes del ajuste fino final.
+El entrenamiento se realizó durante 190.000 pasos en una única GPU, de los cuales los últimos 40.000 se hicieron sobre clips corregidos. Las tres variantes ONNX mantienen en FP32 las operaciones de Conv, ConvTranspose, LayerNormalization, vocoder y STFT (ConvInteger=0); las variantes reducidas sintetizan las matrices de STFT/cepstrum en grafo (-2,86 MB, 96,7 dB de SNR frente a constantes estáticas). No se detalla en la información disponible si hubo RLHF o DPO (en un modelo TTS, ese tipo de ajuste no es aplicable de forma estándar).
 
 ## Capacidades
 
-- Síntesis de voz en turco a 24 kHz mono, con 10 voces (5 masculinas y 5 femeninas).
-- Lectura contextual de números, fechas, horas, rangos, importes en liras y kuruş, porcentajes, unidades, ordinales, números de casa y pisos, abreviaturas, direcciones de correo y web.
-- Manejo de sufijos turcos tras números con armonía vocálica (por ejemplo, "14:30'da" se lee "on dört otuzda").
-- Reglas fonéticas turcas: k y g palatales ante vocales anteriores, l clara y oscura, alargamiento de la ğ, vocales con circunflejo y nasal velar.
-- Reglas de acentuación: acento final por defecto, sufijos átonos, regla de Sezer para topónimos y lista de excepciones para préstamos y marcas.
-- Control en inferencia de velocidad (`speed`), desplazamiento de tono (`pitch_shift`) y rango de tono (`pitch_range`).
-- Lectura de identificadores en grupos (teléfonos, números de cuenta y de instalación).
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento; es exclusivamente un modelo TTS.
+- Síntesis de voz en turco a 24 kHz mono con 10 voces: `male_1`, `male_2`, `female_1`, `female_2` (voces de asistente) y `female_3`, `female_4`, `female_5`, `male_3`, `male_4`, `male_5` (voces sintéticas adicionales).
+- Lectura normalizada de datos estructurados desde el contexto mediante el fonemizador: fechas (18.11.2026 → "on sekiz Kasım iki bin yirmi altı"), horas y rangos, importes en lira y kuruş, porcentajes, unidades (2,46 TL/kWh), números de teléfono, cuentas e instalaciones leídos por grupos, números de casa y plantas, abreviaturas, direcciones, correos electrónicos y direcciones web.
+- Gestión de sufijos turcos tras cifras con armonía vocal (14:30'da → "on dört otuzda").
+- Reglas de letras para turco: k y g palatales antes de vocal anterior, l clara y oscura, alargamiento de ğ, vocales con circunflejo y nasal velar.
+- Reglas de acento: acento final por defecto, sufijos átonos y regla de Sezer para topónimos.
+- Control de entrega en inferencia: parámetros `speed`, `pitch_shift` y `pitch_range`.
+- Ejecución en dispositivo: fonemizador en Python puro sin dependencias, núcleo C++20 (74,7 KB en WebAssembly, 24,5 KB brotli, sin Pyodide), SwiftPM para iOS/macOS y JNI/CMake para Android.
+- No dispone de capacidad de generación de texto, razonamiento, código ni visión: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Asistentes de voz en turco para aplicaciones móviles: el modelo cabe en un teléfono y se ejecuta a unas 25 veces el tiempo real en un solo hilo de CPU, por lo que puede sintetizar respuestas sin conexión a un servidor.
-- Atención al cliente telefónica automatizada: el fonemizador lee correctamente números de teléfono, números de cuenta, fechas de cita e importes, lo que evita errores de pronunciación en mensajes como "Borcunuz 1.250,50 TL".
-- Lectura de facturas y recibos: convierte importes en liras y kuruş, fechas de vencimiento y direcciones en voz alta con la pronunciación turca correcta, útil en aplicaciones de banca y servicios públicos.
-- Sistemas de cita y recordatorios: lee fechas, horas y rangos ("18.11.2026 saat 14:30'da") con sufijos y armonía vocálica, adecuado para recordatorios automáticos en clínicas o administraciones.
-- Accesibilidad web: al ejecutarse en ONNX Runtime Web y con un fonemizador en Python puro compatible con Pyodide, puede integrarse en una pestaña del navegador para leer contenido en turco sin instalación.
-- Sistemas de megafonía y avisos en comercios o transporte: las 10 voces y los controles de velocidad y tono permiten generar avisos pregrabados con distinta entonación y ritmo.
-- Prototipado de investigación en TTS de bajo recurso: al publicarse los pesos en safetensors con los nombres de tensor de tiny-voca y la configuración en `config.json`, sirve como base para ajuste fino en turco u otras lenguas con pocos recursos.
+- Asistentes de voz para atención al cliente en turco: el modelo lee de forma natural fechas, horas e importes (por ejemplo, "Borcunuz 1.250,50 TL") sin un paso externo de normalización de texto, lo que simplifica el pipeline a un único fonemizador.
+- Aplicaciones móviles de recordatorio de citas: genera avisos como "Randevunuz 18 Kasım saat 14:30'da" con la lectura correcta de fecha y hora y sufijo pospuesto, ejecutándose integrado en el dispositivo con un modelo de 5,79 MB.
+- Sistemas de notificación de facturación y cobro: lectura de importes en lira y kuruş, porcentajes y unidades tarifarias; adecuado por su tamaño mínimo y velocidad, y por la normalización integrada de moneda.
+- Lectura de identificadores en centralitas telefónicas: números de teléfono, cuentas y números de instalación leídos por grupos ("sıfır beş yüz elli beş, yüz yirmi üç..."), un requisito habitual en IVR.
+- Asistente web en el navegador: con `onnxruntime-web` + WASM (24,5 KB brotli del fonemizador) y `model_int8.onnx` (4,89 MB brotli), la descarga total en la primera visita es de unos 6,9 MB brotli, viable para un widget de voz sin instalar nada.
+- Lectura de direcciones y ubicaciones en navegación o reparto: normaliza abreviaturas y números de portal ("Cumhuriyet Cad. No: 12/4" → "Cumhuriyet Caddesi numara on iki bölü dört"), útil en aplicaciones de transporte o logística.
+- Accesibilidad en dispositivos con pocos recursos: al correr a 107× tiempo real en un hilo de CPU, permite leer en voz alta contenidos en dispositivos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-La model card menciona una evaluación mediante tasa de error de palabras (WER), pero el texto proporcionado se interrumpe en ese punto y no incluye cifras. Por tanto:
+El autor publica métricas de fidelidad frente a FP32 y velocidad (medidas sobre 50 frases en turco × 4 voces = 200 clips por modelo, con `onnxruntime-web@1.20.1` WASM SIMD 1 hilo y `onnxruntime` en CPU):
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Variante | Archivo | Tamano bruto | Brotli -11 | Velocidad WASM 1T | CPU 1T / 4T | WER Whisper vs FP32 | Similitud exacta vs FP32 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| INT8 (recomendada) | `onnx/model_int8.onnx` | 5,79 MB (-72,9%) | 4,89 MB | 42,7× RT (+18,7%) | 107× / 221× | 0,64% (CER 0,17%) | 95,0% |
+| FP16 | `onnx/model_fp16.onnx` | 9,52 MB (-55,5%) | 8,07 MB | 36,3× RT | 97× / 211× | 0,29% (CER 0,06%) | 98,0% |
+| FP32 (base) | `onnx/model.onnx` | 21,38 MB | 17,21 MB | 36,0× RT | 97× / 212× | 0,00% | 100,0% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; al tratarse de un modelo TTS, las métricas relevantes son las anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima; el archivo ONNX float32 ocupa 21 MB y el de safetensors 18 MB, por lo que el modelo completo cabe en menos de 100 MB de memoria en ejecución.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no es necesario para obtener buen rendimiento.
-- Cabe en cualquier GPU de consumo e incluso en dispositivos móviles y navegadores.
-- Opciones de despliegue: ONNX Runtime (incluido onnxruntime-web para navegador), PyTorch con la clase `TinyVoca` de tiny-voca, y Python puro para el fonemizador. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: aproximadamente 25 veces el tiempo real en un solo hilo de CPU, según la model card.
+- VRAM en GPU: no requiere. Los tamaños de archivo (5,79 MB en INT8, 9,52 MB en FP16, 21,38 MB en FP32) permiten ejecución íntegra en memoria de cualquier entorno.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU, móvil y navegador. Cualquier GPU puede ejecutarlo, pero no se reportan ventajas.
+- GPU de consumidor: cabe de sobra en cualquier GPU y también en CPU sin aceleración.
+- Despliegue: `onnxruntime` (Python), `onnxruntime-web` (navegador, WASM SIMD), SwiftPM (iOS/macOS), Android JNI/CMake; pesos PyTorch (`model.safetensors`) para fine-tuning o inferencia con el módulo `tiny_voca`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- Latencia y throughput: 42,7× tiempo real en WASM de 1 hilo; 107×/221× en CPU de 1/4 hilos; 36,0–36,3× tiempos reales en WASM para FP16 y FP32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| clarvia-tts-tiny | 4,5 M | Turco | no aplica | Apache 2.0 | ONNX, safetensors | Hugging Face |
-| n4ze3m/tiny-voca (base) | no disponible | Inglés | no aplica | no disponible | no disponible | Hugging Face |
-| pocket-tts-turkish | no disponible | Turco | no aplica | no disponible | no disponible | Fuente de datos citada en la model card |
-| Trendyol-TTS | no disponible | Turco | no aplica | no disponible | no disponible | Fuente de datos citada en la model card |
+La información disponible no incluye comparativas publicadas con otros modelos TTS. Los puntos de referencia disponibles son las variantes del propio modelo:
 
-No se dispone de datos de parámetros, contexto ni rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| clarvia-tts-tiny (este) | 4.536.907 | no disponible (entrada por fonemas) | 42,7× RT (WASM 1T), WER 0,64% vs FP32 en INT8 | Apache 2.0 | Hugging Face (ONNX + safetensors) |
+| tiny-voca (base) | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face (n4ze3m/tiny-voca) |
+| Otros modelos TTS en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta turco; no es multilingüe.
-- Es un modelo TTS, no un modelo de lenguaje: no genera texto, no razona, no hace tool calling ni soporta agentes.
-- El entrenamiento se realizó sobre voz sintética (pocket-tts-turkish y Trendyol-TTS), lo que puede introducir artefactos o sesgos acústicos propios de los generadores utilizados.
-- El modelo base tiny-voca no está documentado en cuanto a licencia en la información disponible; aunque clarvia-tts-tiny se publica con Apache 2.0, conviene verificar la compatibilidad de licencias si se redistribuye o se modifica.
-- No se documentan cuantizaciones distintas de float32, lo que limita optimizaciones de tamaño adicionales.
-- No se han publicado cifras de benchmarks (WER u otras) en la información disponible, por lo que no es posible evaluar su calidad objetiva frente a alternativas.
-- El fonemizador depende de listas de excepciones y topónimos en texto plano; palabras fuera de esas listas pueden pronunciarse de forma incorrecta.
-- Al ser un modelo pequeño, la naturalidad y la expresividad pueden ser inferiores a las de sistemas TTS de mayor tamaño.
-- No se documentan sesgos demográficos ni de otro tipo; la evaluación de sesgos queda pendiente.
+- Modelo específico de turco: sólo se reporta idioma `tr`; no es multilingüe y el inventario de fonemas está adaptado al turco.
+- Riesgo de errores en la normalización de texto: las reglas de lectura de números, fechas, dinero y direcciones cubren casos frecuentes de asistente telefónico, pero pueden fallar en formatos atípicos (por ejemplo, abreviaturas poco comunes o identificadores muy largos).
+- Riesgo de alucinación en sentido estricto no aplica (no genera texto libre), pero sí pueden producirse artefactos acústicos en fonemas o contextos raros, no documentados en la información disponible.
+- Sesgos de voz: las 10 voces son sintéticas o de asistente; no hay información sobre diversidad de acentos ni sobre su rendimiento en variantes regionales del turco.
+- Tamaño reducido: con 4,5M de parámetros, la naturalidad y prosodia estarán por debajo de modelos TTS grandes; el propio autor indica que FP16 mantiene un WER del 0,29% frente a FP32 y que INT8 baja a 0,64%, asumiendo una pérdida mínima medible.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; debe revisarse si se desean sublicenciar pesos derivados, sin restricciones adicionales conocidas en la información disponible.
+- Dependencias de ejecución: la inferencia requiere el fonemizador `clarvia-phonemizer` (Python puro, WASM, SwiftPM o JNI) y el runtime ONNX adecuado a la plataforma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wite-tech/clarvia-tts-tiny
+- Modelo base: https://huggingface.co/n4ze3m/tiny-voca
 - Fonemizador: https://huggingface.co/wite-tech/clarvia-phonemizer
-- Modelo base tiny-voca: https://huggingface.co/n4ze3m/tiny-voca
-- Mozilla Common Voice Turkish (CC0): no disponible en la información proporcionada
-- Repositorio de tiny-voca (código): no disponible en la información proporcionada
-- Paper o blog de tiny-voca: no disponible en la información proporcionada

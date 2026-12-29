@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Mistral-Multimodal-Embed-1B-MLX-6bit es una versión cuantizada a 6 bits en formato MLX del modelo Clipstral (Mistral Multimodal Embed), un codificador dual de 1,24B parámetros desarrollado por Mistral AI que proyecta imágenes, vídeos y texto multilingüe a un mismo espacio de embeddings de 1.024 dimensiones. La cuantización la publica Xylolabs con el objetivo de ejecutar el modelo en Apple Silicon mediante mlx-vlm, reduciendo el peso a 1,56 GB.
+Mistral-Multimodal-Embed-1B-MLX-6bit es una conversión cuantizada a 6 bits, en formato MLX, del modelo de embeddings multimodales Mistral-Multimodal-Embed-1B (cuyo nombre en clave es Clipstral), desarrollado por Mistral AI y convertido por Xylolabs. El modelo base es un codificador dual (dual encoder) de 1.240 millones de parámetros que proyecta texto multilingüe, imágenes y vídeos a un único espacio compartido de 1.024 dimensiones, de modo que texto y contenido visual relacionados quedan próximos entre sí.
 
-El modelo base resuelve tareas de recuperación imagen-texto, vídeo-texto y texto-vídeo, así como clasificación zero-shot y deduplicación de conjuntos de datos multimodales. La versión de 6 bits mantiene las Torres de visión, el codificador temporal de vídeo, las normas y las cabezas de proyección en BF16, y solo cuantiza el embedding de tokens de texto y las 14 capas del transformer de texto.
+Su relevancia reside en que permite usar un mismo espacio vectorial para recuperación texto-imagen y texto-vídeo (y la inversa), clasificación zero-shot de imágenes y vídeos, y curación de conjuntos de datos como deduplicación o detección de pares mal emparejados. La conversión de Xylolabs reduce el peso del repositorio a 1,6 GB y está pensada para su uso con la librería mlx-vlm sobre Apple Silicon.
 
-Es relevante ahora porque permite ejecutar un encoder multimodal de referencia en un portátil con Apple Silicon sin salir del ecosistema MLX, manteniendo una puntuación de nDCG@10 de 36,76 en NanoBEIR, ligeramente superior a la referencia BF16 (36,27) y a la variante de 8 bits del mismo autor.
+Esta ficha describe, por una parte, la conversión cuantizada de Xylolabs (detalles de cuantización, métricas de fidelidad y rápido despliegue) y, por otra, las características del modelo base original de Mistral AI.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador dual contrastivo multimodal: transformer de texto + vision transformer por fotograma + codificador espacio-temporal de 4 capas para vídeo |
-| Parámetros totales | 1,24B (modelo base) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | Sin límite de contexto fijo en la torre de texto (tokenizador multilingüe de 131.000 entradas) |
-| Tipos de cuantización | 6 bits afín, grupo 64 (MLX); torre de visión, codificador temporal, normas y cabezas en BF16 |
-| Idiomas soportados | Multilingüe (no se detalla la lista de idiomas) |
+| Arquitectura | Codificador dual (dual encoder) con torre de texto transformer, torre de visión y codificador espacio-temporal de vídeo de 4 capas |
+| Parametros totales | 1,24B (el repositorio cuantizado tiene 1,6 GB de tamaño) |
+| Parametros activos | No es MoE, no aplica |
+| Longitud de contexto | Sin límite fijo de contexto en la torre de texto (tokenizador multilingüe de 131k entradas); 16 fotogramas por clip en vídeo |
+| Tipos de cuantizacion | 6 bits afín con grupo de 64 en MLX; existente también versión de 8 bits de Xylolabs |
+| Idiomas soportados | Multilingüe (sin lista detallada disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 1,56 GB en 6 bits |
+| Formato de pesos | safetensors en formato MLX (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-Clipstral es un codificador dual: por un lado, un transformer de texto y, por otro, un vision transformer que procesa cada imagen a su resolución y relación de aspecto nativas, con precisión estable entre 224 y 1036 px. Para vídeo añade un codificador espacio-temporal ligero de 4 capas que atiende conjuntamente a los tokens de parche de todos los fotogramas (16 fotogramas por clip en entrenamiento y evaluación). Ambos caminos se proyectan a un espacio compartido de 1.024 dimensiones entrenado con pérdida contrastiva (tag `mistral_contrastive`).
+El modelo base es un codificador dual que alinea tres modalidades en un espacio común de 1.024 dimensiones. La torre de visión es un transformer de visión que procesa cada imagen a su resolución y relación de aspecto nativas, con precisión estable entre 224 y 1036 px. Para vídeo, un codificador espacio-temporal ligero de 4 capas atiende conjuntamente a los tokens de parche de todos los fotogramas (16 por clip en entrenamiento y evaluación). La torre de texto emplea un tokenizador multilingüe de 131k entradas y no impone un límite fijo de contexto.
 
-Los detalles de entrenamiento no están disponibles en la información proporcionada. La conversión a MLX cuantiza el embedding de tokens y las 14 capas del transformer de texto a 6 bits (grupo 64) y conserva el resto de componentes en BF16, lo que integra un tamaño de 1,56 GB frente a los 1,75 GB de la variante de 8 bits del mismo autor.
+En la conversión de Xylolabs, la embedding de tokens de texto y las 14 capas transformer de texto se cuantizan a 6 bits (grupo 64), mientras que la torre de visión, el codificador temporal de vídeo, las normalizaciones y las cabezas de proyección permanecen en BF16. No se dispone de detalles sobre el dataset de entrenamiento (número de tokens, composición, uso de RLHF/DPO) ni sobre innovaciones adicionales no recogidas en la información proporcionada.
 
 ## Capacidades
 
-- Generación de embeddings conjuntos para texto, imagen y vídeo en un espacio de 1.024 dimensiones.
-- Recuperación texto-a-imagen, imagen-a-texto, texto-a-vídeo y vídeo-a-texto (tags `image-text-retrieval`, `video-text-retrieval`, `text-to-video-retrieval`).
-- Clasificación zero-shot de imágenes y vídeos.
-- Búsqueda visual usando una imagen o un vídeo como consulta.
-- Deduplicación y filtrado de pares mal emparejados en curaduría de datos.
-- Soporte multilingüe (tokenizador de 131.000 entradas).
-- No dispone de tool calling, agentes, modo de razonamiento ni capacidades generativas: es un modelo de extracción de características (`feature-extraction`).
+- Generación de embeddings multimodales compartidos para texto, imagen y vídeo.
+- Recuperación texto-imagen, texto-vídeo, imagen-texto y vídeo-texto (video-text-retrieval y text-to-video-retrieval).
+- Clasificación zero-shot de imágenes y vídeos mediante similitud en el espacio de embeddings.
+- Búsqueda visual usando una imagen o vídeo como consulta.
+- Procesamiento de texto multilingüe con tokenizador de 131k entradas.
+- Manejo de resolución y relación de aspecto nativas en imagen (estabilidad entre 224 y 1036 px).
+- Extracción de características (pipeline feature-extraction).
+- No es un modelo generativo de texto: no dispone de decodificación autoregresiva ni, según la información disponible, de tool calling o modo de razonamiento.
 
 ## Casos de uso
 
-- Búsqueda semántica en bibliotecas de imágenes y vídeos: indexar una colección con el vision transformer y el codificador temporal, y consultar con texto en lenguaje natural usando distancia coseno en el espacio de 1.024 dimensiones.
-- Moderación y clasificación de catálogos visuales: usar clasificación zero-shot para etiquetar imágenes y clips de vídeo sin entrenar un clasificador específico.
-- Curaduría de datasets multimodales: detectar y eliminar duplicados cercanos y pares imagen-texto mal alineados calculando similitudes entre embeddings.
-- Recomendación de contenido audiovisual: generar embeddings de vídeo en la ingesta y almacenarlos en una base vectorial para alimentar un sistema de recomendación basado en similitud.
-- Búsqueda en archivos corporativos de vídeo: transcribir o describir clips y permitir búsquedas tipo «un puente sobre un río al atardecer» gracias a la atención espacio-temporal sobre 16 fotogramas.
-- Prototipado en portátil Apple Silicon: ejecutar el modelo en 6 bits con mlx-vlm (menos de 2 GB de pesos) para validar ideas de recuperación multimodal sin GPU dedicada.
-- Filtrado de conjuntos de entrenamiento para otros modelos generativos: descartar pares texto-imagen con baja similitud antes de entrenar modelos de difusión o VLMs.
+- Búsqueda texto-imagen y texto-vídeo en producción: se indexan imágenes y clips de vídeo con el modelo y se consulta con descripciones en lenguaje natural; la naturaleza dual encoder y el espacio compartido de 1.024 dimensiones permiten escalar el índice con una única GPU NVIDIA H100 según los datos de Mistral.
+- Clasificación zero-shot de contenidos visuales: se calculan embeddings de etiquetas textuales y de imágenes/vídeos y se asigna la clase de mayor similitud, evitando entrenamiento supervisado en dominios nuevos.
+- Curación y deduplicación de datasets multimodales: se detectan pares imagen-texto mal emparejados o elementos casi duplicados comparando distancias coseno en el espacio común; es el uso explícito indicado por Mistral para el modelo base.
+- Moderación y filtrado de catálogos de vídeo: un pipeline puede comparar cada clip con descripciones de contenido no permitido usando búsqueda texto-vídeo; el codificador temporal de 16 fotogramas cubre clips cortos representativos.
+- Búsqueda visual en bancos de imágenes (reverse image search): usar una imagen o un fotograma como consulta y recuperar texto o medios relacionados en el índice común.
+- Inferencia en Apple Silicon: la conversión MLX de 6 bits (1,56 GB de pesos) permite ejecutar extracción de embeddings en Mac sin GPU dedicada, usando mlx-vlm 0.8.2 o superior según la guía del autor.
+- Evaluación de fidelidad de compresión en equipos de ML: la conversión viene acompañada de métricas frente a la referencia BF16, lo que facilita comparar el impacto de la cuantización en tareas propias de NanoBEIR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo cuantizado en la información disponible más allá de la evaluación de fidelidad frente a la referencia BF16 del modelo base. Se reproduce a continuación la comparativa publicada en la model card; las métricas de la referencia BF16 de Transformers son un nDCG@10 macro de 36,27 sobre 57.001 filas en 13 conjuntos públicos NanoBEIR.
+Métricas de la conversión cuantizada de Xylolabs evaluadas sobre 57.001 filas de 13 conjuntos públicos NanoBEIR (recuperación) y 50 pares imagen-texto de COCO. La referencia Transformers en BF16 obtiene un nDCG@10 macro de 36,27 en NanoBEIR.
 
-| Cuantización | Pesos (GB) | NanoBEIR nDCG@10 | Cos texto (media) | Cos texto (mín.) | Cos imagen (mín.) |
+| Variante | Peso (GB) | NanoBEIR nDCG@10 | Coseno texto (media) | Coseno texto (mín.) | Coseno imagen (mín.) |
 |---|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 1,75 | 36,56 | 0,99977 | 0,99578 | 0,99986 |
 | Xylolabs MLX 6-bit | 1,56 | 36,76 | 0,99831 | 0,97930 | 0,99986 |
 
-El autor no ha publicado resultados de benchmarks de recuperación y clasificación del modelo base completo en esta página; solo se indica que, entre modelos de hasta 4B parámetros, Clipstral es el mejor recuperador de imagen y vídeo y segundo en clasificación de imagen y vídeo.
+En cuanto al modelo base, Mistral AI indica que, entre modelos de hasta 4B de parámetros, Clipstral es el mejor recuperador de imagen y vídeo y el segundo en clasificación de imagen y vídeo, dentro de un protocolo zero-shot de 37 benchmarks (6 de recuperación de imagen, 18 de clasificación de imagen, 5 de recuperación de vídeo y 8 de clasificación de vídeo), evaluados a 224, 336, 672 y 1036 px. La tabla comparativa completa de esos resultados no está disponible en la información proporcionada, por lo que no se reproducen números concretos adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,56 GB en 6 bits para los pesos; con el resto de componentes en BF16 y activaciones, el pico de memoria ronda los 3-4 GB.
-- Compatibilidad: MLX está diseñado para Apple Silicon (M1/M2/M3/M4); no hay soporte oficial CUDA en este formato de pesos.
-- GPU recomendadas: equipos Apple Silicon con memoria unificada de 8 GB o más; la versión BF16 del modelo base puede ejecutarse en una NVIDIA H100 para indexar grandes colecciones según la model card.
-- Cabe en GPU de consumo: sí, en Mac con 8 GB o más; para GPU NVIDIA consumer (RTX 4090, etc.) habría que usar el modelo base en safetensors con Transformers.
-- Opciones de despliegue: `mlx-vlm` (versión 0.8.2 o superior, requisito de la model card); para otros entornos, `mistralai/Mistral-Multimodal-Embed-1B` con Transformers.
-- Latencia y throughput: no disponible.
+- Peso del repositorio cuantizado: 1,6 GB totales; los pesos MLX de 6 bits ocupan 1,56 GB frente a 1,75 GB en la versión de 8 bits.
+- Destinado a Apple Silicon mediante la librería MLX y el paquete mlx-vlm (>= 0.8.2 según la guía del autor); el modelo base se describe para indexación de grandes colecciones en una sola NVIDIA H100.
+- No se dispone de requisitos de VRAM explícitos para la variante MLX; por el tamaño de pesos, el modelo cuantizado cabe en equipos de consumo con memoria unificada de Apple Silicon, pero no se especifican modelos concretos en la información disponible.
+- Opciones de despliegue: mlx-vlm para la variante MLX; el modelo base dispone de código de inferencia propio empaquetado en el repositorio, además de un demo Gradio en el repositorio GitHub de Mistral.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Mistral-Multimodal-Embed-1B-MLX-6bit | 1,24B | Sin límite fijo | Apache 2.0 | MLX safetensors | Cuantización del base para Apple Silicon |
-| Mistral-Multimodal-Embed-1B-MLX-8bit | 1,24B | Sin límite fijo | Apache 2.0 | MLX safetensors | 1,75 GB, nDCG@10 36,56 |
-| mistralai/Mistral-Multimodal-Embed-1B (base) | 1,24B | Sin límite fijo | Apache 2.0 | safetensors BF16 | Referencia original, nDCG@10 36,27 |
-| CLIP / OpenCLIP (referencia clásica) | Varios (0,3B-1B) | 77 tokens | MIT o similar | safetensors / GGUF | Solo texto e imagen, sin código multimodal |
-| Qwen3-VL-Embedding-8B | 8B | No disponible | No disponible | No disponible | Referencia mayor en la tasa comparativa de Clipstral |
+| Modelo | Parametros | Contexto | Rendimiento en recuperación | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-Multimodal-Embed-1B-MLX-6bit (esta ficha) | 1,24B | Texto sin límite fijo; vídeo 16 fotogramas | NanoBEIR nDCG@10 36,76 (cuantizado 6 bits) | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs MLX 8-bit (mismo modelo) | 1,24B | Igual | NanoBEIR nDCG@10 36,56 | Apache 2.0 | Hugging Face, MLX |
+| mistralai/Mistral-Multimodal-Embed-1B (base BF16) | 1,24B | Igual | NanoBEIR nDCG@10 36,27 (referencia) | Apache 2.0 | Hugging Face |
+| Qwen3-VL-Embedding-8B | 8B (referencia más grande citada por Mistral) | No disponible | No disponible en esta información | No disponible | No disponible |
+
+Mistral AI compara Clipstral con 13 codificadores open-weight de hasta 4B de parámetros, además de Qwen3-VL-Embedding-8B como referencia mayor, en 37 benchmarks; sin embargo, la tabla completa no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de extracción de características: no genera texto, código ni respuestas, por lo que no debe usarse como VLM conversacional.
-- La cuantización a 6 bits reduce ligeramente la similitud coseno de los embeddings de texto (media 0,99831, mínimo 0,97930), aunque el benchmark de recuperación publicado no muestra degradación.
-- El formato MLX está orientado a Apple Silicon; para inferencia en GPU NVIDIA o en servidores Linux hay que usar el modelo base en safetensors.
-- Los detalles del dataset de entrenamiento y la composición de idiomas no están disponibles, por lo que pueden existir sesgos no documentados en la cobertura lingüística.
-- No se documentan tasas de alucinación porque el modelo no genera texto, pero sí puede devolver recuperaciones incorrectas si la colección indexada carece de contenido relevante.
-- La licencia Apache 2.0 permite uso comercial, pero la atribución de la conversión corresponde a Xylolabs y a Mistral AI según el archivo NOTICE.
-- El recuento de parámetros y el tamaño de pesos son los indicados por la model card; verificar antes de dimensionar infraestructura.
+- Es un modelo de embeddings y extracción de características: no genera texto ni mantiene conversaciones, por lo que no debe usarse como modelo de chat.
+- La cuantización a 6 bits introduce pequeñas diferencias frente a BF16; el coseno mínimo en texto baja a 0,97930 en la evaluación del autor, aunque el nDCG@10 en NanoBEIR no empeora.
+- No hay una lista detallada de idiomas soportados, solo la etiqueta multilingüe y el tokenizador de 131k entradas.
+- El codificador de vídeo se entrenó y evaluó con 16 fotogramas por clip; no hay datos sobre el comportamiento con clips más largos.
+- Las capacidades de recuperación y clasificación se han evaluado en un protocolo zero-shot; el rendimiento fuera de los dominios evaluados no está garantizado.
+- Licencia Apache 2.0, igual que el modelo base de Mistral AI, con atribución de conversión a Xylolabs incluida en el fichero NOTICE; permite uso comercial con las obligaciones habituales de la licencia.
+- La variante MLX depende de mlx-vlm y de hardware Apple; para despliegue en GPUs NVIDIA deberá usarse el modelo base o su conversión en otro formato no disponible en esta información.
+- No se dispone de análisis de sesgos del modelo base en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face (esta variante): https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-MLX-6bit
-- Variante 8 bits: https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-MLX-8bit
+- Repositorio Hugging Face (conversión MLX 6 bits): https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-MLX-6bit
+- Repositorio Hugging Face (versión MLX 8 bits): https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-MLX-8bit
 - Modelo base: https://huggingface.co/mistralai/Mistral-Multimodal-Embed-1B
-- Guía de ejecución: https://modelzoo.xylolabs.com/m/mistral-multimodal-embed-1b-mlx-6bit/
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/mistral-multimodal-embed-1b-mlx-6bit/
 - Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
-- Paper: https://www.alphaxiv.org/abs/2611.clipstral-mistral-multimodal-embed-1b
+- Paper de Clipstral: https://www.alphaxiv.org/abs/2611.clipstral-mistral-multimodal-embed-1b
 - Blog de Mistral AI: https://mistral.ai/news/mistral-multimodal-embed
-- Repositorio oficial: https://github.com/mistralai/mistral-multimodal-embed
-- Métricas completas: BENCHMARKS.md y accuracy-by-size.csv en el repositorio de la variante MLX.
+- Repositorio GitHub de Mistral: https://github.com/mistralai/mistral-multimodal-embed
+- Métricas detalladas de la conversión: https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-MLX-6bit/blob/main/BENCHMARKS.md y https://huggingface.co/Xylolabs/Mistral-Multimodal-Embed-1B-MLX-6bit/blob/main/accuracy-by-size.csv

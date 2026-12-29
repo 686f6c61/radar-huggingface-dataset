@@ -1,98 +1,83 @@
 # the1905/icepick-core
 
 ## Resumen
+`the1905/icepick-core` es un repositorio de Hugging Face publicado por el autor `the1905` que no contiene pesos de un modelo de lenguaje, sino capas de motor (pod engine layers) en formato OCI para Icepick, una herramienta de despliegue distribuida a traves del dominio icepick.mos6581.cc. El repositorio empaqueta imagenes con manifiestos versionados y verificacion por bloques mediante SHA-256 antes de desempaquetar, lo que permite arrancar instalaciones de Icepick con integridad comprobada.
 
-`the1905/icepick-core` no es un modelo de lenguaje en sentido estricto, sino un repositorio de capas OCI direccionadas por contenido que empaquetan el runtime de Icepick Pod para pods con GPU RTX 5090. Segun la model card, el contenido se limita a binarios compilados y librerias de runtime minimas, sin codigo fuente, con un manifiesto de version 0.5.4 que declara 8 capas no base y 115,91 MiB comprimidas en gzip-9.
+El contenido declarado se orienta a la ejecucion en GPU NVIDIA: la imagen 0.5.5 soporta arquitectura Blackwell (`sm_120`) para RTX 5090 y RTX PRO 4500/4000/5000; la imagen 0.5.6-ampere-ada soporta Ampere (`sm_86`) y Ada (`sm_89`) para RTX 3090, RTX 3090 Ti, RTX A5000, RTX 4090, RTX A6000 y A40; y la imagen 0.5.4 se mantiene como legado para Blackwell. Las descargas de arranque son pequenas (115,9 MiB y 147,6 MiB), lo que indica que el repositorio distribuye capas de inicializacion y no el modelo completo.
 
-El repositorio agrupa los tags `icepick`, `llama.cpp` y `rtx-5090`, lo que sugiere que el runtime esta destinado a ejecutar inferencia con llama.cpp sobre GPU NVIDIA de la generacion Blackwell (RTX 5090) dentro de pods gestionados por Icepick. Se publica bajo el autor `the1905`, con fecha de creacion y actualizacion el 26 de diciembre de 2026, y ocupa 0,1 GB en disco.
-
-Su relevancia es acotada: no aporta pesos, arquitectura ni datos de entrenamiento, pero puede interesar a quienes desplieguen cargas de llama.cpp en infraestructura con RTX 5090 y necesiten reproducir una capa de runtime concreta identificada por su hash `sha256`. Al tratarse de un artefacto de infraestructura sin model card de modelo, la mayor parte de las especificaciones habituales figura como no disponible.
+Es relevante ahora porque ilustra un patron de distribucion emergente: usar Hugging Face como espejo de artefactos de despliegue (capas OCI con verificacion criptografica) para herramientas de inferencia local en GPU consumer y profesional. El tamano total del repositorio es de 0,4 GB, la licencia es MIT y no se han publicado metadatos de pipeline, idiomas ni especificaciones de modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (artefacto de runtime OCI; no es un modelo) |
+| Arquitectura | no disponible (el repositorio contiene capas OCI de motor, no pesos de un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (capas OCI con binarios compilados y librerias de runtime) |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| ID en Hugging Face | the1905/icepick-core |
-| Autor | the1905 |
-| Fecha de creacion | 2026-12-26T14:47:41Z |
-| Ultima actualizacion | 2026-12-26T14:47:54Z |
-| Tamano del repositorio | 0,1 GB |
-| Manifiesto | sha256:fba4739bebfb476a9ffd02fa29ed45f01b9b19e96c9492a48da697e9acf8cefc |
-| Capas no base | 8 |
-| Tamano comprimido | 115,91 MiB (gzip-9) |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline | no disponible |
+| Licencia | MIT |
+| Formato de pesos | capas OCI (manifiestos con verificacion SHA-256; no se indican safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+No hay informacion sobre arquitectura de red neuronal ni sobre entrenamiento: el repositorio no describe un modelo de lenguaje, sino un conjunto de imagenes OCI etiquetadas como `icepick`, `oci` y `cuda`, destinadas a la herramienta Icepick. Las imagenes se segmentan por arquitectura de GPU (`sm_120` para Blackwell; `sm_86` y `sm_89` para Ampere y Ada) y cada manifiesto se verifica por bloques con SHA-256 antes de extraerse, lo que constituye el mecanismo de integridad del despliegue.
 
-No procede: el repositorio no contiene un modelo entrenado. Segun la model card, `core` es un conjunto de capas OCI direccionadas por contenido para Icepick RTX 5090 pods, formadas exclusivamente por binarios compilados y librerias de runtime minimas, sin codigo fuente. La version documentada es la 0.5.4, con un manifiesto identificado por el hash `sha256:fba4739bebfb476a9ffd02fa29ed45f01b9b19e96c9492a48da697e9acf8cefc`, 8 capas no base y 115,91 MiB en gzip-9.
-
-El tag `llama.cpp` indica que el runtime esta orientado a ejecutar inferencia con llama.cpp, y `rtx-5090` que el binario esta compilado para GPU RTX 5090. No hay informacion disponible sobre tokens de entrenamiento, composicion de datos ni tecnicas de ajuste, puesto que no existe un proceso de entrenamiento asociado.
+Los manifiestos verificados documentados son tres: 0.5.5 (Image A, Blackwell `sm_120`, descarga de arranque de 115,9 MiB, SHA-256 `sha256:575b98d0b8bc40ef918bb8cfba1355cc9fa9eb3c2f8a6a33439dea353a3c4502`), 0.5.6-ampere-ada (Image B, Ampere `sm_86` y Ada `sm_89`, descarga de arranque de 147,6 MiB, SHA-256 `sha256:c40a24c735ea169c388ad06e4b750e02617cfddb694f68a3e73c0b78aaebdee4`) y 0.5.4 legacy (Blackwell `sm_120`, RTX 5090, descarga de arranque de 115,9 MiB, SHA-256 `sha256:fba4739bebfb476a9ffd02fa29ed45f01b9b19e96c9492a48da697e9acf8cefc`). Los manifiestos antiguos se mantienen fijados para que las instalaciones existentes sigan arrancando.
 
 ## Capacidades
-
-- Distribucion de capas OCI direccionadas por contenido, verificables mediante el hash del manifiesto.
-- Empaquetado de binarios compilados y librerias de runtime minimas para pods con GPU RTX 5090.
-- Soporte de ejecucion de llama.cpp sobre hardware RTX 5090, segun los tags declarados.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas ni vision propias.
-- No dispone de tool calling, function calling ni soporte de agentes.
-- No dispone de capacidades multilingues declaradas.
-- No dispone de modo thinking, audio ni otras capacidades de modelo.
+- Distribucion de capas de motor en formato OCI a traves de Hugging Face como espejo.
+- Verificacion de integridad por bloques con SHA-256 antes del desempaquetado.
+- Seleccion de imagen por arquitectura de GPU: Blackwell (`sm_120`), Ampere (`sm_86`) y Ada (`sm_89`).
+- Soporte documentado para GPU de 24 a 72 GB: RTX 5090, RTX PRO 4500/4000/5000, RTX 3090, RTX 3090 Ti, RTX A5000, RTX 4090, RTX A6000 y A40.
+- Compatibilidad retroactiva mediante manifiestos antiguos fijados (imagen 0.5.4 legacy).
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes; no disponible.
 
 ## Casos de uso
-
-- Reproducibilidad de despliegues: fijar el manifiesto `sha256:fba473...` en la definicion del pod permite reconstruir exactamente la misma capa de runtime en cualquier nodo con RTX 5090.
-- Aprovisionamiento de pods de inferencia: usar las 8 capas no base como imagen base de un pod Icepick que ejecute llama.cpp sobre RTX 5090, reduciendo el tamano de la imagen al limitarse a binarios y librerias minimas.
-- Auditoria de cadena de suministro: al ser artefactos direccionados por contenido y sin codigo fuente, se puede verificar integridad comparando hashes antes de desplegar en produccion.
-- Estandarizacion de entornos entre equipos: distribuir la misma capa de runtime a varios desarrolladores con RTX 5090 evita diferencias de versiones de librerias CUDA o de compilacion de llama.cpp.
-- Cache local en registros OCI: las capas gzip-9 de 115,91 MiB se pueden almacenar en un registro compatible con OCI y reutilizar entre pods, reduciendo transferencias repetidas.
-- Pruebas de compatibilidad de hardware: desplegar el runtime en un nodo RTX 5090 para validar que los binarios compilados arrancan correctamente antes de incorporar pesos de modelos concretos.
-- Base para imagenes derivadas: partir de `icepick-core` y anadir capas superiores con los pesos GGUF del modelo que se quiera servir con llama.cpp.
+- Aprovisionamiento de entornos Icepick en estaciones con RTX 4090 o A6000: se descarga la imagen 0.5.6-ampere-ada, se verifica el manifiesto SHA-256 `c40a24c7...` y se extraen las capas OCI, con lo que el arranque se limita a una descarga inicial de 147,6 MiB.
+- Despliegue en GPU Blackwell (RTX 5090 o RTX PRO 5000): se usa la imagen 0.5.5 para `sm_120` con una descarga de arranque de 115,9 MiB, evitando kernels incompatibles con arquitecturas anteriores.
+- Integridad de la cadena de suministro en CI/CD: el pipeline puede comparar el SHA-256 del manifiesto con el valor fijado en el repositorio antes de permitir el arranque, bloqueando capas manipuladas o truncadas.
+- Mantenimiento de flotas heterogeneas: un parque mixto de RTX 3090 (Ampere) y RTX 4090 (Ada) puede usar la misma imagen 0.5.6-ampere-ada, mientras que los nodos con RTX 5090 usan la 0.5.5, reduciendo el numero de artefactos a gestionar.
+- Replicacion en entornos sin acceso directo a internet: el repositorio de 0,4 GB actua como espejo descargable desde Hugging Face y permite arrancar Icepick en redes internas con la verificacion local activada.
+- Continuidad de instalaciones existentes: las instalaciones que ya apuntan al manifiesto 0.5.4 legacy siguen arrancando sin cambios, lo que facilita migraciones graduales a 0.5.5 sin romper nodos en produccion.
+- Auditoria de artefactos de despliegue: al publicar los hashes SHA-256 de cada imagen en la model card, un equipo de seguridad puede registrar que version exacta de capas se ejecuto en cada nodo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable y la model card no incluye metricas de latencia, throughput ni calidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- GPU: RTX 5090, segun el tag `rtx-5090` de la model card; no se declaran otros modelos de GPU compatibles.
-- VRAM estimada para inferencia: no disponible (el repositorio no incluye pesos de modelo).
-- GPU recomendadas: RTX 5090; no se especifican alternativas como A100, H100 u otras.
-- Compatibilidad con GPU de consumo: el tag apunta a una GPU de consumo (RTX 5090), pero no hay datos de rendimiento ni de consumo de VRAM.
-- Opciones de despliegue: pods Icepick con capas OCI; el tag `llama.cpp` sugiere ejecucion mediante llama.cpp, sin que se detallen comandos ni configuracion.
-- Latencia y throughput estimados: no disponible.
-- Almacenamiento: 0,1 GB en el repositorio; 115,91 MiB comprimidos en gzip-9 para las 8 capas no base.
+- VRAM: el repositorio declara soporte para GPU de 24 a 72 GB, pero no especifica el consumo de VRAM de ningun modelo concreto porque no distribuye pesos.
+- GPU soportadas por imagen: 0.5.5 para Blackwell `sm_120` (RTX 5090, RTX PRO 4500, RTX PRO 4000, RTX PRO 5000); 0.5.6-ampere-ada para Ampere `sm_86` y Ada `sm_89` (RTX 3090, RTX 3090 Ti, RTX A5000, RTX 4090, RTX A6000, A40); 0.5.4 legacy solo para RTX 5090.
+- GPU consumer: si, las imagenes cubren RTX 3090, RTX 3090 Ti, RTX 4090 y RTX 5090, todas con 24 GB o mas de VRAM.
+- Despliegue: capas OCI gestionadas por Icepick; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento y red: descarga de arranque de 115,9 MiB (imagenes 0.5.5 y 0.5.4) o 147,6 MiB (0.5.6-ampere-ada); el repositorio completo ocupa 0,4 GB.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos o artefactos comparables de la misma categoria (capas OCI de runtime para llama.cpp en RTX 5090).
+| Criterio | the1905/icepick-core | Alternativas de pesos abiertos (p. ej. repositorios GGUF/safetensors) |
+|---|---|---|
+| Contenido | Capas OCI de motor con manifiestos SHA-256 | Pesos de un modelo de lenguaje |
+| Parametros | no disponible | Variable segun modelo |
+| Contexto | no disponible | Variable segun modelo |
+| Verificacion de integridad | SHA-256 por bloques declarado | Habitual en safetensors, no siempre por bloques |
+| Restriccion de hardware | Exigida por arquitectura CUDA (`sm_86`, `sm_89`, `sm_120`) | Habitualmente portable entre CPU y GPU |
+| Licencia | MIT | Variable |
+| Disponibilidad | Hugging Face (0 descargas, 0 likes en el momento de la consulta) | Variable |
+
+No se dispone de modelos comparables directos en la informacion proporcionada; la comparativa con alternativas concretas queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto, no razona y no puede usarse para tareas de inferencia sin anadir pesos y un motor como llama.cpp.
-- La model card no declara licencia, por lo que no se puede asumir uso comercial permitido ni restricciones concretas; conviene contactar con el autor antes de redistribuir.
-- El repositorio contiene solo binarios compilados y librerias, sin codigo fuente, lo que impide auditar el contenido mas alla de la verificacion por hash.
-- No se especifican versiones de CUDA, drivers ni del propio llama.cpp, lo que puede provocar incompatibilidades con entornos distintos al previsto.
-- El tag de hardware se limita a RTX 5090; no hay garantia de funcionamiento en otras GPU NVIDIA ni en CPU.
-- El repositorio tiene 0 descargas y 0 likes y se creo y actualizo el mismo dia (26 de diciembre de 2026), por lo que no existe validacion de la comunidad.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo asociado.
+- El repositorio no contiene un modelo de lenguaje: no debe evaluarse como tal ni esperarse capacidades de generacion, razonamiento o codigo.
+- No se declaran idiomas soportados ni pipeline; los metadatos de la ficha de Hugging Face aparecen vacios en esos campos.
+- Las imagenes estan ligadas a arquitecturas CUDA concretas: usar una imagen `sm_120` en una GPU Ampere o Ada, o viceversa, no esta soportado segun la tabla de manifiestos.
+- El soporte se limita a GPU de 24 a 72 GB de las familias listadas; no hay informacion sobre GPU de menos VRAM ni sobre ejecucion en CPU.
+- La imagen 0.5.4 es legacy y solo cubre RTX 5090; no se recomienda para instalaciones nuevas.
+- No se publican benchmarks, latencias ni throughput, por lo que no es posible estimar rendimiento en produccion.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta y fue creado el 26 de diciembre de 2026, por lo que no hay evidencia publica de adopcion ni de mantenimiento a largo plazo.
+- La licencia MIT permite uso comercial, pero se aplica al contenido del repositorio (capas OCI y manifiestos), no a posibles modelos o servicios que Icepick ejecute por encima.
+- La verificacion SHA-256 solo protege la integridad de las capas descargadas; no sustituye una auditoria del contenido ni de la herramienta Icepick que las ejecuta.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/the1905/icepick-core
-- Manifiesto de la version 0.5.4: sha256:fba4739bebfb476a9ffd02fa29ed45f01b9b19e96c9492a48da697e9acf8cefc (referenciado en la model card)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Sitio de Icepick: https://icepick.mos6581.cc

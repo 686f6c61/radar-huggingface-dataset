@@ -2,98 +2,106 @@
 
 ## Resumen
 
-Bommy es un modelo ligero de síntesis de voz (text-to-speech) desarrollado por RahulPi que genera audio en una voz femenina natural de inglés indio. Se distribuye como un paquete de grafos ONNX autocontenido de 148,07 MB que no depende de PyTorch ni de la librería transformers en tiempo de inferencia, lo que facilita su despliegue en entornos restringidos.
+Bommy es un modelo ligero de texto a voz (TTS) desarrollado por RahulPi y publicado en Hugging Face. Sintetiza voz femenina en inglés de la India de forma natural, con especial atencion a nombres propios indios, ciudades, siglas y frases coloquiales Hinglish. Su principal atractivo es que funciona completamente en local y en CPU sin necesidad de GPU, lo que lo hace suitable para despliegues en entornos con recursos limitados.
 
-La arquitectura combina Matcha-TTS con un backbone lingüístico ALBERT-base-v2 (capas con pesos compartidos), un codificador de texto con 6 capas Transformer con RoPE, predictores de duración y prosodia basados en Conv1d y BiLSTM, un decodificador de flujo 1D U-Net en dos etapas y un vocoder Vocos congelado a 24 kHz. El modelo tiene 38,11 millones de parámetros desplegados (24,58 M acústicos y 13,53 M del vocoder congelado) y está pensado para ejecutarse completamente offline en CPU.
+La arquitectura combina un codificador lingüístico ALBERT-base-v2 con un TTS de flow matching condicional basado en Matcha-TTS (OT-CFM) y un vocoder Vocos a 24 kHz. El modelo completo pesa 38,11 M de parámetros en formato ONNX (148,07 MB en FP32) e incluye un lexicón de 5.165 entradas IPA de inglés indio para mejorar la pronunciación de terminología local.
 
-Su relevancia radica en cubrir un nicho poco servido: TTS de calidad aceptable para inglés indio con pronunciación específica para nombres indios, ciudades, acrónimos locales (UPI, OTP, GST) y expresiones en Hinglish, sin necesidad de GPU. El lexicón de 1.747 sustituciones IPA para inglés indio es su principal diferencial técnico respecto a modelos genéricos.
+Con más de 6× tiempo real en CPU (RTF medio de 0,1587) y sin dependencias de PyTorch ni Transformers en inferencia, Bommy es relevante para aplicaciones de accesibilidad, asistentes embebidos y pipelines de audio en servidores modestos que necesiten síntesis de voz en inglés indio sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-ALBERT-Vocos V3 (text-to-speech con decodificación por flow matching) |
-| Parametros totales | 38,11 M en ONNX (24,58 M acústicos + 13,53 M vocoder Vocos congelado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el paquete se ofrece en FP32) |
-| Idiomas soportados | inglés (variante inglés indio; soporta expresiones Hinglish de forma parcial) |
-| Licencia | MITNC-1.1 (MIT + No Capture License) |
-| Formato de pesos | ONNX (opset 17), más `speaker_embeddings.npy`, tokenizador JSON y metadatos JSON |
+| Arquitectura | TTS condicional con flow matching (Matcha-TTS / OT-CFM) + ALBERT-base-v2 + Vocos-24kHz |
+| Parametros totales | 38,11 M en ONNX (24,58 M acústicos + 13,53 M del Vocos preentrenado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos ONNX en FP32) |
+| Idiomas soportados | Inglés (inglés de la India, `en`) |
+| Licencia | MIT + No Capture License (MITNC-1.1) |
+| Formato de pesos | ONNX (opset 17) + `speaker_embeddings.npy` + `tokenizer.json` + ficheros JSON de configuracion |
 
 ## Arquitectura y entrenamiento
 
-Bommy sigue el patrón Matcha-TTS, adaptado con un backbone lingüístico ALBERT-base-v2 de 12 capas con pesos compartidos (d=768, 12 cabezas, FFN de 3072). Sobre ese backbone, el codificador de texto tiene 6 capas Transformer con RoPE (d=256, 4 cabezas, FFN 1024) y una compuerta de fusión con valor σ(g)=0,538. El modelo incorpora un predictor de duración (dos Conv1d con kernel 3 y un BiLSTM de 256 dimensiones) y un predictor de prosodia con la misma estructura que emite log F0, UV y energía.
+Bommy es un TTS híbrido construido sobre Matcha-TTS con flow matching condicional (OT-CFM). El pipeline consta de: un codificador lingüístico ALBERT-base-v2 (12 capas con pesos compartidos, d=768, 12 cabezas, FFN 3072) que procesa el texto; un codificador de fonemas formado por 6 capas Transformer con RoPE (d=256, 4 cabezas, FFN 1024) más una fusión con compuerta (σ(g)=0,538); un predictor de duración (2 Conv1d con k=3 + 1 BiLSTM de d=256); un predictor de prosodia (2 Conv1d con k=3 + 1 BiLSTM de d=256) que estima log F₀, voicing (UV) y energía; un decodificador de flujo en U-Net 1D de dos etapas (canales 256/256, cuello de botella con 2 capas RoPE, NFE=24, CFG s=1,30); y un vocoder Vocos-24kHz preentrenado (8 bloques ConvNeXt, d=512) con iSTFT. El audio de salida se genera a 24 kHz con espectrograma log-mel de 100 bins (n_fft=1024, hop=256).
 
-La síntesis se realiza con un decodificador de flujo en dos etapas de 1D U-Net (canales 256/256, con cuello de botella RoPE), 24 evaluaciones de función (NFE=24) y guiado libre de clasificador con escala s=1,30. El vocoder es un Vocos-24kHz congelado de 8 bloques ConvNeXt (d=512) más iSTFT, sin capas ConvTranspose1d. El formato de audio es 24 kHz, mel de 100 bins, n_fft=1024 y hop=256.
-
-El modelo trabaja con vocabularios de entrada de 55 fonemas IPA, 4 marcas de acento, 5 marcas de límite de palabra y 30.000 subpalabras de ALBERT. Incluye un lexicon de 1.747 sustituciones IPA para inglés indio en el archivo `indian_overrides.json`, que cubre nombres propios y términos como "bommy", "live", "hello", "status" o "invalid". No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El vocabulario de entrada combina 55 tokens fonéticos/control IPA, 4 niveles de acento, 5 clases de frontera de palabra y 30.000 subwords. Además, se incorpora un lexicón de 5.165 entradas IPA de inglés indio (`lexicon_en_in.json`) para pronunciación de nombres, ciudades y siglas locales. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales más allá de las propias de Matcha-TTS y Vocos.
 
 ## Capacidades
 
-- Generación de voz a partir de texto (speech synthesis) en inglés indio con voz femenina.
-- Manejo de nombres propios indios, ciudades, acrónimos locales (UPI, OTP, GST) y expresiones Hinglish cotidianas.
-- Pronunciación ajustada mediante lexicon IPA de 1.747 entradas específicas para inglés indio.
-- Inferencia completamente offline y ejecución en CPU sin GPU.
-- Control de prosodia mediante parámetros de inferencia ajustables: `length_scale`, `pause_scale`, `f0_scale`, `energy_scale`, `temperature`.
-- Efecto de voz configurable mediante una tabla de embeddings de hablante (2 × 64).
-- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- Síntesis de voz femenina en inglés de la India a 24 kHz.
+- Pronunciación cuidada de nombres propios indios, ciudades y siglas mediante lexicón IPA específico.
+- Manejo de frases coloquiales Hinglish.
+- Ejecución offline completa en CPU con ONNX Runtime, sin PyTorch ni Transformers.
+- Inferencia rápida en CPU: RTF medio de 0,1587 (≈6,3× tiempo real) con 4 hilos.
+- Control fino de prosodia a través de parámetros de inferencia (F₀, energía, pausas, duración, temperatura).
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es multimodal: solo texto a audio (voz).
+- No dispone de modo thinking.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en telecomunicaciones y banca india: el modelo puede leer respuestas de IVR o resúmenes de conversación con nombres y acrónimos locales (UPI, OTP, GST) pronunciados correctamente gracias al lexicon de inglés indio.
-- Lectura de notificaciones en aplicaciones móviles: la inferencia en CPU con un RTF de 0,1587 (6,3 veces más rápido que tiempo real) permite integrar Bommy en apps Android o de escritorio sin dependencia de servicios en la nube.
-- Audiolibros o podcasting de bajo coste: el paquete de 148,07 MB y una carga de 0,425 s permiten generar grandes volúmenes de audio en servidores modestos con múltiples hilos de CPU.
-- Accesibilidad en dispositivos sin GPU: la combinación de ejecución offline, bajo consumo de memoria (RSS pico de 424,2 MB) y ausencia de dependencias de PyTorch encaja en entornos educativos, sanitarios o kioscos con hardware limitado.
-- Sistemas de anuncios en comercios y transporte público: la baja latencia y la capacidad de generar frases sueltas en tiempo real en CPU permiten emitir avisos como anuncios de parada o mensajes promocionales con pronunciación local.
-- Prototipado de asistentes de voz para el mercado indio: el modelo sirve para generar datasets sintéticos de inglés indio o para probar pipelines de reconocimiento y diarización sin depender de APIs externas.
-- Locución de vídeos corporativos y tutoriales para público indio: la variante de inglés indio con voz femenina reduce la necesidad de grabación humana en contenidos de formación interna.
+- **Lectores de pantalla y accesibilidad**: integración en aplicaciones de lectura de texto para generar voz natural en CPU sin GPU, gracias a su bajo consumo de memoria (RSS pico de 424,2 MB) y RTF de 0,1587.
+- **Asistentes de voz embebidos**: despliegue en dispositivos de recursos limitados (Raspberry Pi, mini-PC, servidores sin GPU) mediante el bundle ONNX de 148,07 MB.
+- **Atención al cliente automatizada en inglés indio**: respuesta hablada en IVRs y chatbots centrados en usuarios de la India, con pronunciación correcta de nombres locales y siglas.
+- **Locución de notificaciones y alertas**: generación de avisos de voz en sistemas de monitorización o domótica con latencia baja y sin dependencia de servicios externos.
+- **Generación de audio para contenidos educativos**: locución de material didáctico en inglés indio, con control de velocidad, pausas y entonación mediante los parámetros de inferencia.
+- **Prototipado de aplicaciones TTS Hinglish**: uso de plataforma para experimentar con síntesis en contextos de código mixto hindi-inglés, apoyándose en el lexicón IPA y en los tokens de control.
+- **Pipelines de audio en servidores modestos**: integración en backends con CPU sin aceleradores, aprovechando el tiempo de carga de 0,425 s y la ausencia de dependencias de PyTorch.
+- **Herramientas de lectura de documentos técnicos**: lectura en voz alta de manuales y guías con abundancia de nombres propios indios y acrónimos gracias al lexicón de 5.165 entradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica una medición de rendimiento en CPU con 20 frases no vistas, usando el preset `D_expressive_brisk` (NFE=24, cfg_scale=1,30, length_scale=0,84, pause_scale=0,70, min_vowel_frames=4, f0_scale=1,35, energy_scale=1,15, temperature=0,62):
+La model card no reporta resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí publica un benchmark propio de inferencia en CPU:
 
 | Metrica | Valor |
 |---|---|
-| Mean RTF | 0,1587 (6,3× tiempo real) |
-| RTF p95 | 0,1750 |
-| RTF maximo | 0,1874 |
+| Entorno | 20 frases no vistas, 4 hilos CPU, ONNX Runtime |
+| Audio total generado | 115,84 s en 18,23 s de cómputo |
+| RTF medio (p95 / max) | 0,1587 (0,1750 / 0,1874) |
+| Factor tiempo real | ≈6,3× |
 | Tiempo de carga del modelo | 0,425 s |
 | RSS pico | 424,2 MB |
-| Tamano en disco del paquete | 148,07 MB |
-| Audio generado / tiempo de proceso | 115,84 s generados en 18,23 s |
-| Hilos de CPU | 4 |
+| Tamano en disco del bundle | 148,07 MB |
+
+Parámetros por defecto usados: `NFE=24`, `cfg_scale=1.30`, `length_scale=0.84`, `pause_scale=0.70`, `min_vowel_frames=4`, `f0_scale=1.35`, `energy_scale=1.15`, `temperature=0.62`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se requiere GPU; la inferencia medida es en CPU.
-- GPU recomendadas: no aplica; el modelo está orientado a CPU.
-- Cabe en consumer GPU: sí, aunque no es el objetivo; el paquete ONNX FP32 de 148 MB cabe en cualquier GPU con más de 1 GB de VRAM.
-- Memoria RAM recomendada: entorno de 0,5 GB de RSS en la medición del autor; se recomienda al menos 1 GB libre para margen.
-- Opciones de despliegue: paquete ONNX con `onnxruntime` (opsets 17), más el repositorio CLI/TUI en GitHub. No se ofrecen versiones oficiales GGUF, vLLM, Ollama ni TGI.
-- Latencia y throughput: RTF medio de 0,1587 con 4 hilos de CPU; carga del modelo en 0,425 s.
+- **VRAM**: no aplica; el modelo está pensado para CPU. En GPU el uso de memoria sería mínimo (<500 MB en FP32), pero no se proporcionan medidas en GPU.
+- **CPU**: se recomienda al menos 4 hilos para alcanzar el RTF 0,1587 publicado.
+- **RAM**: RSS pico de 424,2 MB, por lo que cabe en sistemas con 512 MB disponibles.
+- **GPU recomendadas**: no disponible; la model card no documenta requisitos de GPU ni aceleración.
+- **Cabe en GPU consumer**: sí, aunque el fabricante no documenta rendimiento con GPU; en una RTX 4090 o similar el cuello de botella no sería memoria sino el soporte de ONNX Runtime.
+- **Opciones de despliegue**: ONNX Runtime (único runtime documentado). No hay soporte explícito de vLLM, llama.cpp, Ollama ni TGI (son runtimes orientados a LLM, no aplican).
+- **Latencia y throughput**: RTF 0,1587 en CPU (4 hilos), carga del modelo en 0,425 s, aprox. 6,3× tiempo real.
+- **Almacenamiento**: 148,07 MB para el bundle completo (ONNX más tokenizer, lexicón y embeddings).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Vocoder | Licencia | Ejecucion en CPU |
+| Modelo | Tamano | Contexto | Factor RTF en CPU | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bommy | 38,11 M (ONNX) | Matcha + ALBERT + flow matching | Vocos congelado | MITNC-1.1 | Sí (RTF 0,1587) |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Bommy | 38,11 M ONNX (148 MB) | No disponible | 0,1587 (≈6,3× tiempo real) | MITNC-1.1 | Hugging Face + GitHub |
+| Matcha-TTS (referencia) | ~18 M | No aplica | No disponible | MIT (habitualmente) | GitHub |
+| Piper TTS (referencia) | Variable por voz (~15-70 M) | No aplica | No disponible | MIT | GitHub / ONNX Runtime |
+| VITS (referencia) | ~30-40 M | No aplica | No disponible | MIT | Múltiples repos |
 
-No se dispone de información de otros modelos comparables en la información proporcionada.
+La model card no incluye comparativas con otros modelos TTS. Bommy comparte base arquitectónica con Matcha-TTS y Vocos, y se posiciona frente a Piper o VITS por su enfoque offline en CPU con lexicón IPA de inglés indio. No hay datos públicos comparables de tasas RTF de los modelos de la tabla para una comparación cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: el lexicon y los datos están específicamente orientados a inglés indio; el modelo no está destinado a otras variantes del inglés ni a otros idiomas.
-- Soporte de Hinglish parcial: la model card menciona manejo de expresiones Hinglish cotidianas, pero no se documentan métricas de calidad para este uso.
-- Riesgo de alucinación o mala pronunciación en nombres propios fuera del lexicon: las entradas no cubiertas por los 1.747 overrides pueden pronunicarse de forma inesperada.
-- Licencia: MITNC-1.1 («No Capture»); incluye restricciones adicionales sobre la captura y uso de la salida que deben revisarse en el archivo LICENSE antes de integrarla en producción comercial.
-- No se han publicado benchmarks perceptuales (MOS) ni evaluaciones comparativas en la información disponible.
-- El modelo ha sido publicado en diciembre de 2026 con 0 descargas y 0 likes; no existe todavía evidencia de uso en producción ni comunidad que lo valide.
-- Longitud de contexto y límites de texto por inferencia no están documentados.
-- No se documenta soporte de marcas de control como etiquetas de expresividad; la model card solo indica `strip_expressive_tags=True` como opción del preset.
+- **Sesgo de acento**: el modelo está entrenado específicamente para inglés de la India; el rendimiento en inglés británico o americano no está documentado.
+- **Idioma único**: solo soporta inglés (`en`); no gestiona otros idiomas.
+- **Riesgo de alucinación en audio**: como todo TTS, puede malinterpretar abreviaturas o texto no cubierto por el lexicón, generando pronunciaciones incorrectas.
+- **Sin contexto documentado**: no se especifica la longitud máxima de texto que puede procesarse en una sola pasada.
+- **Licencia específica**: la MITNC-1.1 (MIT + No Capture) restringe el uso para captura de datos, lo que puede afectar a pipelines de entrenamiento o evaluaciones que graben las salidas.
+- **Runtime restrictivo**: solo ONNX Runtime; no hay conversión oficial a GGUF ni soporte para otros runtimes.
+- **Sin garantías de naturalidad frente a modelos grandes**: al ser un modelo de 38 M de parámetros, su calidad subjetiva no se ha comparado con modelos basados en LLM TTS ni con sistemas de mayor tamaño.
+- **Sin benchmarks estándar públicos**: no hay puntuaciones MOS ni evaluaciones formales de inteligibilidad.
+- **Autoría única y pocas descargas**: 51 descargas y 0 likes; no hay comunidad amplia validando el modelo en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RahulPi/Bommy
-- Repositorio GitHub (CLI/TUI): https://github.com/RahulGPi/Bommy
+- GitHub (TUI/CLI): https://github.com/RahulGPi/Bommy

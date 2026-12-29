@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 892,
+  "downloads_30d": 1048,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nexiabf/Nexa-1-Nano",
+  "renamed_at": "2026-12-29T16:51:12.321Z",
   "benchmarks": [],
   "sources": []
 }

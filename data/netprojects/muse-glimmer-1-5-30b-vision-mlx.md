@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Vision-MLX es un complemento de vision (vision add-on) para los builds de texto de Muse Glimmer 1.5 30B en MLX, publicado por NetProjects. No es un modelo completo: contiene unicamente el codificador de vision que convierte imagenes en representaciones que el modelo de texto puede interpretar. El repositorio ocupa 1,7 GB y se descarga y carga de forma perezosa solo cuando se envia la primera imagen.
+Muse-Glimmer-1.5-30B-Vision-MLX es el codificador visual independiente ("add-on") de Muse Glimmer 1.5 30B, empaquetado en formato MLX para Apple Silicon por NetProjects a partir del release INT4 de Meta Superintelligence Labs. Se trata de la parte del modelo multimodal que convierte una imagen en representaciones que el modelo de texto puede leer; por sí solo no genera respuestas, sino que se combina con los builds de texto de NetProjects (LayerFit TCQ 2-bit y 2.5-bit) para habilitar entrada de imágenes.
 
-El modelo base es meta-models/Muse-Glimmer-1.5-30B-INT4, una cuantizacion INT4 del Muse Glimmer 1.5 30B de Meta Superintelligence Labs. Los pesos del codificador de vision proceden de esa release INT4 de Meta, con sus codigos de peso de 4 y 8 bits sin modificar, reempaquetados para MLX. El complemento esta disenado para funcionar junto a los builds de texto LayerFit TCQ de NetProjects (2-bit y 2.5-bit) en Apple Silicon mediante mlx-vlm.
+El repositorio ocupa 1,7 GB y se descarga y carga únicamente cuando el usuario envía la primera imagen dentro de MLX-VLM. Según el autor, el pico de memoria para un chat corto es de unos 10,5 GB con el build de texto 2-bit y una imagen (frente a 8,5 GB solo texto), medido en un MacBook Pro M5 Max con 128 GB el 21 de diciembre de 2026. Está pensado para desarrolladores que quieran capacidades de visión local en Mac sin cargar un modelo completo de visión.
 
-Es relevante para desarrolladores que despliegan modelos multimodales en Mac con Apple Silicon y necesitan anadir entrada de imagen sin duplicar el coste de almacenamiento ni de memoria: el add-on solo se carga cuando hay una imagen en la peticion, y las conversaciones de texto siguen funcionando sin el.
+Su relevancia actual es doble: demuestra el patrón de "add-on opcional" para modelos multimodales en lugar de pesos monolíticos, y permite ejecutar un modelo de 30B (INT4) con visión en memoria unificada de Apple Silicon. La licencia es Apache 2.0 con la Usage Policy de Meta, y el proyecto no está afiliado a Meta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador de vision (vision encoder) para modelo multimodal; arquitectura interna no disponible |
-| Parametros totales | No disponible (el repo de 1,7 GB contiene solo el codificador de vision; el modelo de texto asociado es de 30B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Encoder de visión (componente multimodal de Muse Glimmer 1.5); el modelo de texto asociado no es de tipo transformer estándar descrito en la ficha |
+| Parámetros totales | No disponible (el repo contiene solo el encoder de visión, 1,7 GB en INT4; el build base se denomina "30B") |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos con codigos de 4 y 8 bits heredados de la release INT4 de Meta; builds de texto asociados en 2-bit y 2.5-bit LayerFit TCQ |
+| Tipos de cuantización | Pesos INT4 originales de Meta con códigos de 4 y 8 bits sin cambios, reempaquetados para MLX |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0, con Usage Policy de Meta incluida en el repo |
-| Formato de pesos | MLX (reempaquetado para Apple Silicon); libreria mlx, mlx-vlm |
+| Licencia | Apache 2.0 + Usage Policy de Meta |
+| Formato de pesos | MLX (repositorio de 1,7 GB; safetensors/GGUF no indicados) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene exclusivamente el codificador de vision de Muse Glimmer 1.5, la parte del modelo multimodal que transforma una imagen en una representacion legible por el modelo de texto. Los pesos son los del codificador de vision de la release INT4 oficial de Meta, con sus codigos de peso de 4 y 8 bits intactos, reempaquetados para el formato MLX. No se ha realizado reentrenamiento ni fine-tuning: es una conversion de formato y empaquetado.
+El repositorio contiene exclusivamente el encoder de visión de Muse Glimmer 1.5, extraído del release oficial INT4 de Meta Superintelligence Labs. Los pesos conservan sin modificar los códigos de 4 y 8 bits del release original y se han reempaquetado para el formato MLX de Apple Silicon. El encoder es el mismo que incorporan los builds LayerFit de NetProjects, que sí incluyen visión de serie.
 
-El complemento se integra con los builds de texto de NetProjects, generados con su receta LayerFit (https://github.com/internet-projects/layerfit), que produce cuantizaciones TCQ de 2 y 2.5 bits. La carga es perezosa: el codificador se descarga y se mantiene en memoria solo tras la primera imagen y permanece hasta cerrar el modelo. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, las técnicas de alineación (RLHF/DPO) ni innovaciones concretas del encoder. Lo que sí está documentado es el proceso de empaquetado ("LayerFit™", marca de NetProjects, receta disponible en GitHub) y el diseño de carga bajo demanda: el add-on no se descarga ni se carga hasta que se envía la primera imagen, y permanece en memoria hasta cerrar el modelo. La integración se hace vía MLX-VLM 0.8.6 o superior; los chats solo texto no necesitan este repositorio.
 
 ## Capacidades
 
-- Entrada de imagen: convierte imagenes en representaciones para el modelo de texto asociado (pipeline declarado: image-feature-extraction).
-- Generacion de texto y razonamiento: heredados del modelo de texto Muse Glimmer 1.5 30B al que acompana.
-- Conversaciones multimodales: chats con y sin imagenes mediante el servidor de mlx-vlm.
-- Carga perezosa del codificador: las conversaciones solo de texto no requieren el add-on.
-- Ejecucion en Apple Silicon mediante MLX y mlx-vlm.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras modalidades: no disponible en la informacion proporcionada.
+- Entrada de imágenes: codifica una imagen en representaciones consumibles por el modelo de texto Muse Glimmer 1.5 30B.
+- Habilitación de QA visual y chats multimodal: funciona en modo CLI y servidor de MLX-VLM (puerto 8000) con peticiones con y sin imagen.
+- Carga opcional y bajo demanda: el add-on se obtiene en la primera imagen y queda residente en memoria.
+- Descarga anticipada para uso offline mediante `hf download`.
+- Compatibilidad con los builds de texto LayerFit TCQ 2-bit y 2.5-bit de NetProjects.
+- Pipeline declarado en Hub: `image-feature-extraction`.
+- Generación de texto, razonamiento, código, matemáticas, tool calling, agentes y multilingüismo: no documentado para este add-on (depende del build de texto, no cubierto en la información disponible).
 
 ## Casos de uso
 
-- Descripcion de imagenes en local en Mac: con mlx-vlm generate se envia una foto y un prompt ("What is in this picture?") y el modelo de texto asociado genera la respuesta; el codificador de vision solo se carga al recibir la primera imagen.
-- Servidor multimodal para chat interno: `mlx_vlm server` expone un endpoint que atiende conversaciones con y sin imagenes, util para prototipos en equipos con Apple Silicon sin GPU dedicada.
-- Analisis de capturas y documentos escaneados: el pipeline image-feature-extraction permite extraer caracteristicas de imagenes para tareas de clasificacion o recuperacion combinadas con el modelo de texto.
-- Asistentes de accesibilidad: descripcion de contenido visual en tiempo real en un MacBook, aprovechando que el add-on ocupa solo 1,7 GB y se mantiene en memoria tras la primera carga.
-- Evaluacion de modelos multimodales en investigacion: permite comparar el comportamiento del codificador de vision de Meta en cuantizacion INT4 frente a los builds LayerFit 2-bit y 2.5-bit en el mismo entorno MLX.
-- Procesamiento offline de imagenes: tras `hf download`, el add-on queda disponible sin conexion para lotes de imagenes en pipelines locales.
-- Integracion en aplicaciones macOS nativas: al ser MLX, puede embeberse en apps de Apple Silicon con requisitos de memoria moderados (10,5-12,0 GB pico con imagen segun el build de texto).
+- Chat multimodal local en Mac: usar `mlx_vlm server` con un build de texto de NetProjects y añadir este add-on para responder preguntas sobre fotos en un asistente de escritorio, con un pico de ~10,5 GB en 2-bit.
+- Análisis de documentos con imagen: enviar capturas, diagramas o PDFs escaneados como imagen a un pipeline de preguntas y respuestas ejecutado íntegramente en Apple Silicon, sin depender de API externas.
+- Clasificación y recuperación de imágenes: aprovechar el pipeline `image-feature-extraction` para extraer características y alimentar un buscador o sistema de etiquetado.
+- Prototipado de agentes con visión: conectar el modelo en modo servidor a un orquestador que envíe imágenes en pasos intermedios; el add-on se carga solo cuando aparece el primer paso visual.
+- Aplicaciones offline en entornos sin conexión: descargar el add-on una vez y ejecutar chats con imagen en un Mac sin red, útil en investigación de campo o entornos aislados.
+- Evaluación de modelos multimodales: comparar el build 2-bit (9,2 GB totales) y el 2.5-bit (10,8 GB) con la misma entrada de imagen para medir el intercambio calidad/memoria.
+- Automatización de accesibilidad: describir imágenes automáticamente en flujos de publicación o archivo, generando texto alternativo de forma local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada (MacBook Pro M5 Max, 128 GB, chat corto en MLX-VLM):
-  - Build de texto 2-bit LayerFit TCQ: 8,5 GB solo texto; 10,5 GB con imagen (9,2 GB en disco con el add-on).
-  - Build de texto 2.5-bit LayerFit TCQ: 9,9 GB solo texto; 12,0 GB con imagen (10,8 GB en disco con el add-on).
-- El add-on en si ocupa 1,7 GB en disco y se carga solo al recibir la primera imagen.
-- GPU recomendadas: Apple Silicon (el autor reporta mediciones en MacBook Pro M5 Max); no se indican requisitos para GPU NVIDIA/AMD porque el formato es MLX.
-- Cabe en GPU de consumo: si, en Mac con memoria unificada suficiente (el pico medido es de 10,5-12,0 GB).
-- Opciones de despliegue: mlx-vlm (CLI `generate` y `server`), mlx-lm para los builds de texto sin vision; no aplica vLLM, llama.cpp, Ollama ni TGI por ser formato MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Diseñado específicamente para Apple Silicon con MLX (el autor midió en MacBook Pro M5 Max con 128 GB).
+- Memoria pico documentada: 8,5 GB solo texto + add-on = 10,5 GB con una imagen en el build 2-bit; 9,9 GB solo texto + add-on = 12,0 GB en el build 2.5-bit.
+- Tamaño de descarga del add-on: 1,7 GB; builds de texto asociados: 7,5 GB (2-bit) y 9,1 GB (2.5-bit).
+- GPU CUDA (A100, H100, RTX 4090) no son compatibles con este repositorio: los pesos están en MLX.
+- Despliegue: MLX-VLM >= 0.8.6 (`python -m mlx_vlm generate` y `python -m mlx_vlm server`); los builds de texto también funcionan en mlx-lm estándar para solo texto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño | Visión | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Vision-MLX (este) | Codificador de vision de 1,7 GB; texto 30B asociado | No disponible | Si (add-on) | Apache 2.0 | Hugging Face, MLX |
-| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text | 30B (texto) | No disponible | No (requiere este add-on) | Apache 2.0 | Hugging Face, MLX |
-| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit-text | 30B (texto) | No disponible | No (requiere este add-on) | Apache 2.0 | Hugging Face, MLX |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 | 30B | No disponible | Si (release original) | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-1.5-30B-Vision-MLX (este) | Add-on de encoder visual | 1,7 GB | Sí, como complemento | Apache 2.0 + Usage Policy de Meta | MLX / Apple Silicon |
+| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text | Build de texto | 7,5 GB | No (requiere add-on) | Apache 2.0 + Usage Policy de Meta | MLX / Apple Silicon |
+| Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit-text | Build de texto | 9,1 GB | No (requiere add-on) | Apache 2.0 + Usage Policy de Meta | MLX / Apple Silicon |
+| Builds MLX de NetProjects con encoder incluido | Builds completos | No disponible | Sí, integrada | Apache 2.0 + Usage Policy de Meta | MLX / Apple Silicon |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de información sobre modelos comparables de otros autores; todos los alternativos citados son del mismo repositorio de NetProjects.
 
 ## Limitaciones y advertencias
 
-- Es un complemento, no un modelo autonomo: sin un build de texto compatible no genera respuestas.
-- Solo funciona en Apple Silicon con MLX y mlx-vlm; no es portable a CUDA ni a otros runtimes sin conversion.
-- La carga perezosa implica que la primera peticion con imagen descarga 1,7 GB si no se ha precargado con `hf download`.
-- El codificador de vision conserva los codigos de 4 y 8 bits de la release INT4 de Meta; no se ha validado su calidad frente a la version sin cuantizar en la informacion disponible.
-- Licencia Apache 2.0 con Usage Policy de Meta incluida; revisar las restricciones de uso de la policy antes de uso comercial.
-- NetProjects no esta afiliado a Meta; el repositorio es un build de terceros.
-- Riesgo de alucinacion, sesgos conocidos y limitaciones de idioma: no disponibles en la informacion proporcionada.
-- Longitud de contexto y rendimiento real: no disponibles; no asumir cifras sin medir en el entorno objetivo.
+- No es un modelo autónomo: solo codifica imágenes; necesita un build de texto compatible para responder.
+- Exclusivo de Apple Silicon/MLX: no se puede ejecutar en GPU CUDA con este paquete.
+- Idiomas soportados no documentados.
+- Sesgos, tasa de alucinación y calidad del encoder no documentados en la ficha.
+- Longitud de contexto y resolución máxima de imagen no disponibles.
+- Licencia Apache 2.0 sujeta a la Usage Policy de Meta, incluida en el repositorio; revisar antes de usos comerciales o sensibles.
+- El modelo base del que deriva es el release INT4 de Meta; el reempaquetado por NetProjects puede introducir diferencias numéricas no cuantificadas.
+- Memoria unificada de Apple Silicon: los builds de texto 2-bit y 2.5-bit exigen unos 8,5-9,9 GB solo texto, lo que descarta equipos con menos memoria.
+- Requiere MLX-VLM >= 0.8.6 y `--trust-remote-code`, con la implicación de seguridad que ello conlleva.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-Vision-MLX
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-Vision-MLX
 - Build de texto 2-bit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2bit-text
 - Build de texto 2.5-bit: https://huggingface.co/netprojects/Muse-Glimmer-1.5-30B-LayerFit-TCQ-MLX-2.5bit-text
 - Receta LayerFit: https://github.com/internet-projects/layerfit
-- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- NetProjects: https://netprojects.com/
+- Web de NetProjects: https://netprojects.com/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentos de licencia en el repo: LICENSE, USAGE_POLICY.md y NOTICE

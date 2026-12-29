@@ -2,91 +2,86 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-mlx-m2pro32 es una cuantización en formato MLX del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario zoloziak el 26 de diciembre de 2026. Se trata de una conversión específica para memoria unificada de Apple, calibrada para ejecutarse en un Apple M2 Pro con 32 GB de memoria unificada, lo que la convierte en una alternativa orientada al ecosistema `mlx-lm` / `mlx-vlm` frente a las distribuciones habituales en GGUF o safetensors pensadas para GPU dedicadas.
+Nemotron-Labs-Cascade-3-30B-A3B-mlx-m2pro32 es una cuantizacion mixta en formato MLX del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, un modelo de arquitectura MoE (Mezcla de Expertos) con 30.000 millones de parametros totales y 3.000 millones activos. La publica el usuario zoloziak, no NVIDIA, y esta optimizada especificamente para ejecutarse en Apple Silicon con 32 GB de memoria unificada (M2 Pro), con un repositorio de 26,2 GB que cabe completamente en RAM sin paginacion a SSD.
 
-El modelo base es un transformer de arquitectura híbrida MoE (etiquetada como `nemotron_h` en los tags), con 30B parámetros totales y 3B activos por token, según la denominación 30B-A3B del identificador. No obstante, el recuento de parámetros exacto y la longitud de contexto no figuran en la información disponible.
+La relevancia de esta ficha radica en que no es una cuantizacion uniforme a 4 bits, sino una receta por tensor que asigna mas bits a las capas sensibles (attention, embeddings y lm_head a 8 bits) y mantiene las proyecciones MLP a 6 bits con distintos tamanos de grupo (32 para down-projections, 64 para gate/up). El modelo base procede de NVIDIA Labs y su arquitectura declarada es nemotron_h, lo que sugiere una implementacion hibrida propia que requiere codigo personalizado para cargarse.
 
-Su relevancia radica en que permite ejecutar un MoE de 30B en un portátil Apple Silicon de gama pro sin salir del ecosistema MLX, mediante cuantización mixta por tensor. La evaluación de rendimiento está pendiente según la model card y no hay métricas publicadas, por lo que debe considerarse una publicación experimental con 0 descargas y 0 likes en el momento de la consulta.
+La model card indica explicitamente que la evaluacion esta pendiente y que no hay afirmaciones de rendimiento hasta que se midan en el hardware objetivo, por lo que esta ficha recoge solo los datos disponibles y marca como no disponibles los que no se han publicado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE, tipo `nemotron_h` (etiqueta de los tags); detalles exactos no disponibles |
-| Parámetros totales | 30B según denominación del modelo base; recuento exacto no disponible |
-| Parámetros activos | 3B según denominación A3B del modelo base; no verificado en la información |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Mixta affine por tensor (6-bit en el identificador y tag `6-bit`): tensores sensibles (atención, embeddings, `lm_head`, experto compartido, MTP donde aplique) en 8-bit; MLP y expertos en 4–6 bits con tamaños de grupo por tensor |
-| Idiomas soportados | No disponibles |
-| Licencia | `other` (heredada del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B) |
-| Formato de pesos | MLX safetensors con `custom_code`; tamaño del repositorio 26,2 GB |
-
-Otros metadatos: identificador primario de la librería `mlx`; etiquetas `safetensors`, `quantized`, `m2pro32` y `region:us`; receta de cuantización adjunta en `recipe-m2pro32.json`.
+| Arquitectura | MoE (Mezcla de Expertos) de tipo nemotron_h, codigo personalizado requerido |
+| Parametros totales | 30B (segun nombre del modelo y model card) |
+| Parametros activos | 3B (segun nombre del modelo y model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta por tensor: 8 bits (attention, embeddings, lm_head), 6 bits con grupo 32 (MLP down-projections), 6 bits con grupo 64 (MLP gate/up), minimo 4 bits con grupo 32 en tablas de embeddings N-gram; cabeceras MTP y expertos compartidos protegidos |
+| Idiomas soportados | no disponibles |
+| Licencia | other (hereda la del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B) |
+| Formato de pesos | safetensors con cuantizacion MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Nemotron-Labs Cascade de NVIDIA y utiliza una arquitectura tipo `nemotron_h` con diseño Mixture-of-Experts, como indica la nomenclatura 30B-A3B (30B totales con 3B activos). La model card menciona la presencia de "MTP" (multi-token prediction) como uno de los componentes tratados con mayor precisión durante la cuantización, junto con atención, embeddings, `lm_head` y el experto compartido. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon fases de RLHF, DPO u otras técnicas de alineamiento.
+El modelo base es una arquitectura MoE con 30B de parametros totales y 3B activos por token. La etiqueta de arquitectura nemotron_h y la necesidad de cargar codigo personalizado (custom_code) indican que se trata de una arquitectura hibrida definida por NVIDIA Labs, que probablemente combina atencion con componentes recurrentes o de estado, aunque no se ha publicado el detalle en la informacion disponible. La model card menciona la existencia de expertos compartidos y cabeceras MTP (Multi-Token Prediction), lo que apunta a decodificacion especulativa integrada y a una distribucion de expertos con algunos always-on.
 
-La contribución técnica específica de esta publicación reside en la receta de cuantización mixta: en lugar de aplicar un único número de bits al conjunto de los pesos, los tensores sensibles al error numérico se mantienen en 8-bit y los bloques de MLP y expertos se comprimen a 4–6 bits con tamaños de grupo ajustados por tensor. El objetivo declarado es que un modelo de 30B quepa y se ejecute de forma razonable en 32 GB de memoria unificada de un M2 Pro. La receta completa se publica en `recipe-m2pro32.json`, lo que permite reproducir o adaptar la cuantización a otras configuraciones de memoria. No hay detalles sobre métodos de decodificación especulativa ni sobre atención lineal en la información disponible.
+No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Lo que si se documenta es la receta de cuantizacion aplicada por zoloziak: una prediccion afin por tensor sobre mlx-lm/mlx-vlm, con verificacion previa del numero de tensores antes de escribir los pesos, y un archivo recipe-m2pro32.json que detalla la asignacion de bits por tensor. La justificacion tecnica de la mezcla es que las tablas de embeddings y las proyecciones de attention son las mas sensibles a la cuantizacion, mientras que los expertos enrutados toleran cuantizaciones mas agresivas, una conclusion que, segun la card, coincide con la de metodos calibrados como GSQ-RCO y MACaQ-R.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general a partir del modelo base MoE; la model card no detalla capacidades concretas más allá de la categoría del modelo.
-- Soporte de procesamiento de imágenes/datos visuales inferido indirectamente porque la model card indica que se ejecuta con `mlx-vlm`; no se confirma el modo multimodal del modelo base en la información disponible.
-- Pensamiento multi-paso y uso como modelo de razonamiento: no disponible de forma explícita en la model card. Se menciona MTP (multi-token prediction) entre los componentes del modelo, lo que sugiere decodificación con predicción de tokens adicionales, sin que se detalle su uso en inferencia.
-- Soporte de `tool calling` / `function calling`: no disponible en la información proporcionada.
-- Soporte de agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Modo `thinking` con etiquetas think: no disponible en la información proporcionada.
-- Compatibilidad de ejecución con `mlx-lm` y `mlx-vlm` en Apple Silicon.
+- Generacion de texto autoregresiva con un modelo MoE de 30B totales y 3B activos por token.
+- Decodificacion especulativa potencial gracias a las cabeceras MTP mencionadas en la model card (protegidas de la cuantizacion agresiva).
+- Compatibilidad con mlx-lm y mlx-vlm, lo que permite flujos de inferencia y generacion de texto e imagen-texto en Apple Silicon.
+- Ejecucion completamente residente en 32 GB de memoria unificada sin paginacion a SSD.
+- Ejecucion con el comando estandar mlx_lm.generate.
+- Capacidades multilingues: no disponibles.
+- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portátiles Apple Silicon: ejecutar un MoE de 30B (3B activos) en un M2 Pro de 32 GB mediante `mlx-lm`, aprovechando que la cuantización mixta reduce el peso del repositorio a 26,2 GB y deja margen para el contexto y el KV cache en memoria unificada.
-- Desarrollo y prototipado sin GPU dedicada: ingenieros que trabajen en macOS pueden validar prompts, cadenas de razonamiento y pipelines de generación de texto antes de desplegar la versión completa del modelo en un servidor con GPU.
-- Evaluación comparativa de cuantizaciones: al publicarse junto a `recipe-m2pro32.json`, sirve como punto de partida para estudiar el impacto de los bits por tensor (8-bit en atención y expertos compartidos, 4–6 bits en MLP y expertos) en perplejidad y calidad de generación frente al modelo base sin cuantizar.
-- Aplicaciones de asistencia y generación de texto en un entorno privado: al ejecutarse localmente, permite procesar documentos o conversaciones sin enviar datos a servicios en la nube, siempre que el licenciamiento del modelo base lo permita.
-- Experimentación con arquitecturas MoE en investigación: útil para probar técnicas de enrutamiento de expertos, comparar latencias con modelos densos de tamaño equivalente o estudiar la degradación introducida por cuantizaciones agresivas en las capas de expertos.
-- Integración en aplicaciones macOS con `mlx-vlm`: la model card indica compatibilidad con `mlx-vlm`, lo que abre la puerta a uso en pipelines visuales si el modelo base expone esa modalidad, algo no confirmado en la información disponible.
-- Base para cuantizaciones específicas de otros chips Apple (M1 Max 64 GB, M3 Max, M4 Pro): la receta por tensor puede adaptarse y publicarse como variantes separadas con identificadores análogos al `m2pro32` actual.
+- Inferencia local en Mac con 32 GB: el caso de uso principal es ejecutar un MoE de 30B en un M2 Pro de 32 GB sin depender de la nube, usando MLX y mlx-lm. La receta mixta permite que el modelo quepa en RAM con espacio para una cache KV real.
+- Prototipado de agentes en portatil: gracias a la compatibilidad con mlx-vlm y a las cabeceras MTP, puede usarse como backend local para probar flujos de generacion y vision antes de llevarlos a produccion en GPU.
+- Desarrollo de herramientas para Apple Silicon: el repositorio sirve como referencia para implementar cuantizaciones mixtas por tensor con predicados MLX y verificacion previa de tensores.
+- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir la perdida de calidad de una quant mixta (8/6/6/4 bits) frente a una cuantizacion uniforme de 4 bits en el mismo modelo base.
+- Generacion de texto offline en entornos con privacidad: la ejecucion local completa en RAM evita enviar datos a servicios externos, adecuada para documentos sensibles en equipos personales.
+- Reproducibilidad de recetas de cuantizacion: el archivo recipe-m2pro32.json permite reproducir y adaptar la asignacion de bits a otros tamanos de memoria (por ejemplo, M2 Max o M3).
+- Educacion y experimentacion: modelo util para aprender como interactuan las capas sensibles (embeddings, attention) con la cuantizacion en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "Evaluation pending - no benchmark claims yet", por lo que no existen datos de MMLU, HumanEval, GSM8K u otras métricas para esta cuantización ni para el modelo base en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que la evaluacion esta pendiente y que no se haran afirmaciones de rendimiento hasta medir en el hardware objetivo.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada estimada: el repositorio pesa 26,2 GB; con pesos cargados en memoria unificada se requiere al menos ese espacio más el margen para el KV cache y activaciones, lo que encaja en los 32 GB de un M2 Pro, configuración objetivo declarada.
-- GPU recomendadas: Apple Silicon con al menos 32 GB de memoria unificada para la configuración objetivo (M2 Pro 32 GB). En GPU dedicadas, esta cuantización MLX no es la opción nativa; sería preferible ejecutar el modelo base o sus versiones GGUF en GPU con VRAM suficiente para 30B en 4–8 bits, aunque no se proporcionan requisitos oficiales del base.
-- ¿Cabe en GPU de consumo? En Apple Silicon, sí al menos en M2 Pro 32 GB. En GPU dedicadas (RTX 4090 24 GB, por ejemplo), 26,2 GB de pesos no caben sin cuantización adicional, y esa cuantización no es compatible con MLX fuera de Apple Silicon.
-- Opciones de despliegue: `mlx-lm` y `mlx-vlm` (herramientas indicadas en la model card); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI, que no cargan pesos MLX.
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con 3B activos, es de esperar una velocidad mayor que un modelo denso de 30B, pero no hay mediciones publicadas.
+- VRAM/ memoria unificada: 26,2 GB de repositorio, con 24 GB de pesos en disco segun la model card; requiere 32 GB de memoria unificada para estar completamente residente.
+- GPU recomendadas: Apple M2 Pro de 32 GB (objetivo declarado). Cualquier Apple Silicon con al menos 32 GB de memoria unificada deberia poder cargarlo.
+- En GPU consumer NVIDIA: no es directamente compatible, ya que el formato es safetensors cuantizado en MLX; requeriria reconversion a GGUF u otro formato.
+- Opciones de despliegue: mlx-lm y mlx-vlm (libreria mlx). No se mencionan vLLM, llama.cpp, Ollama ni TGI para esta version.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Destino principal |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zoloziak/Nemotron-Labs-Cascade-3-30B-A3B-mlx-m2pro32 | 30B totales, 3B activos (según denominación) | No disponible | MLX safetensors, cuantización mixta 4–8 bits | `other` (heredada del base) | Apple M2 Pro 32 GB (`mlx-lm` / `mlx-vlm`) |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B | 30B (3B activos según denominación) | No disponible | Safetensors sin cuantizar | No disponible en esta información | Servidores con GPU; base de cuantizaciones |
-| Versiones GGUF de modelos MoE de 30B (p. ej. familia Qwen3-30B-A3B) | ~30B totales, ~3B activos | No disponible en esta información | GGUF | Varía según el modelo | GPU dedicada y Apple Silicon vía llama.cpp/Ollama |
+| Nemotron-Labs-Cascade-3-30B-A3B-mlx-m2pro32 | 30B totales / 3B activos | no disponible | no disponible | other (heredada del base) | Hugging Face, 33 descargas, 0 likes |
+| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (base) | 30B totales / 3B activos | no disponible | no disponible | other | Hugging Face (modelo base) |
+| Cuantizacion uniforme 4-bit de modelos MoE 30B en MLX | 30B totales / ~3B activos | no disponible | no disponible | variable | no disponible en la informacion |
 
-La comparación con otras cuantizaciones MLX del mismo modelo base o con alternativas GGUF equivalentes no dispone de datos de rendimiento que permitan una comparación cuantitativa: la model card no incluye benchmarks y el repositorio no cuenta todavía con descargas ni likes, por lo que no hay señales de uso que indiquen madurez.
+La comparativa mas directa es con el modelo base sin cuantizar y con cuantizaciones uniformes de la misma familia; no hay datos de rendimiento publicados para ninguna de las versiones en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Evaluación pendiente: la model card declara explícitamente que no hay resultados de benchmarks, por lo que la pérdida de calidad frente al modelo base es desconocida.
-- Cuantización agresiva en expertos: los bloques de MLP y expertos se cuantizan a 4–6 bits con grupos por tensor; en modelos MoE esto puede degradar el enrutamiento o la coherencia de respuestas, aunque es precisamente lo que debe medirse en una evaluación posterior.
-- Licencia `other`: las condiciones de uso heredan del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B y no se detallan en esta ficha; debe revisarse el archivo de licencia del modelo base antes de cualquier uso comercial.
-- Restricción de plataforma: los pesos en MLX solo se ejecutan en Apple Silicon con `mlx`/`mlx-lm`/`mlx-vlm`. No son cargables por vLLM, TGI, llama.cpp u Ollama, lo que limita su uso en producción con GPU NVIDIA.
-- `custom_code`: el modelo requiere ejecutar código personalizado al cargarse, lo que implica revisar los archivos de la librería `mlx` y el código asociado antes de confiar en la ejecución.
-- Idiomas no especificados: no hay información sobre cobertura multilingüe, por lo que no debe asumirse buen rendimiento en español u otros idiomas sin pruebas.
-- Ventana de contexto no disponible: no puede planificarse el tamaño máximo de prompt ni de salida sin consultar la configuración de `config.json` del repositorio.
-- Sin historial de uso: 0 descargas y 0 likes en el momento de la consulta, por lo que se trata de una publicación reciente o de uso puramente personal.
-- Recuento de parámetros sin verificar: el tamaño 30B-A3B proviene de la denominación del modelo y no ha sido confirmado en la información de la Hugging Face page.
+- Modelo cuantizado: la cuantizacion mixta introduce perdida de precision, aunque la receta protege las capas mas sensibles. No hay mediciones que cuantifiquen esa perdida.
+- Sin evaluacion publicada: la model card no aporta benchmarks, por lo que no se puede garantizar la calidad de las salidas.
+- Idiomas no documentados: se desconoce que idiomas maneja con soltura.
+- Licencia "other": debe revisarse la licencia del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B antes de cualquier uso comercial, ya que esta version la hereda.
+- Requiere codigo personalizado (custom_code) y MLX: no es portable sin reconversion a otros formatos y backends.
+- Hardwaramente muy especifica: optimizada para M2 Pro de 32 GB; en maquinas con menos memoria puede requerir paginacion a SSD, degradando el rendimiento.
+- No hay informacion sobre tool calling ni comportamiento en produccion; conviene validar en el caso de uso concreto antes de desplegar.
+- Riesgo de alucinacion: no se dispone de datos especificos para este modelo; como cualquier LLM generativo, debe validarse en aplicaciones criticas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zoloziak/Nemotron-Labs-Cascade-3-30B-A3B-mlx-m2pro32
+- Repositorio Hugging Face: https://huggingface.co/zoloziak/Nemotron-Labs-Cascade-3-30B-A3B-mlx-m2pro32
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Receta de cuantización: `recipe-m2pro32.json` (dentro del repositorio anterior)
-- Librería de ejecución mencionada: `mlx-lm` y `mlx-vlm` (no se han proporcionado URLs directas en la información disponible)
+- Receta de cuantizacion incluida en el repo: recipe-m2pro32.json (referenciada en la model card)

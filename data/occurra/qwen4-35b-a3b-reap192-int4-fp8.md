@@ -2,91 +2,85 @@
 
 ## Resumen
 
-`occurra/Qwen4-35B-A3B-REAP192-int4-FP8` es un checkpoint derivado de Qwen4-35B-A3B, un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado por Qwen. El modelo original se compone de una arquitectura de mezcla de expertos del orden de 35B parametros totales con 3B activos por token. La version de occurra aplica dos modificaciones: por un lado un recorte de expertos enrutados hasta 192 por capa MoE (REAP, sin que la model card aclare la expansion del acronimo), y por otro una cuantizacion mixta que almacena los expertos enrutados en `int4` mientras que las proyecciones de atencion y los expertos compartidos permanecen en `fp8`.
+`occurra/Qwen4-35B-A3B-REAP192-int4-FP8` es una version modificada y cuantizada del modelo Mixture-of-Experts Qwen4-35B-A3B de Qwen, publicada por el usuario occurra el 26 de diciembre de 2026. El modelo aplica una reduccion de expertos enrutados (REAP) hasta dejar 192 expertos por capa MoE, con cuantizacion int4 para los expertos enrutados y FP8 para las proyecciones de atencion, los expertos compartidos y `lm_head`. El objetivo declarado es obtener un artefacto que vLLM pueda cargar directamente.
 
-La ficha corresponde a un repositorio recien publicado (0 descargas, 0 likes en el momento de la consulta), con un peso total aproximado de 39.2 GB en formato safetensors y generado por el script `build_reap_model.py` de Occurra VMS, cuyo proposito explicito es que el checkpoint pueda cargarse con vLLM. El interes practico de este tipo de artefacto es reducir la huella de memoria de un MoE grande manteniendo un rendimiento de inferencia competitivo en GPUs de gama alta.
+La relevancia de esta publicacion es practica: reduce el coste de memoria y de computo del modelo base manteniendo el formato `compressed-tensors`, compatible con el ecosistema vLLM. El repositorio ocupa 42,1 GB y acumula 63 descargas en sus primeros dias, sin likes ni documentacion tecnica detallada por parte del autor.
 
-No obstante, la documentacion disponible es muy escasa: no se proporciona informacion sobre cantidades exactas de parametros tras el recorte, contexto efectivo, datos de entrenamiento, benchmark ni licencia de redistribucion, por lo que estos apartados se marcan como no disponibles.
+Se trata de un modelo derivado, no oficial, por lo que las cifras de rendimiento, la licencia efectiva y los idiomas soportados deben verificarse contra el modelo base `Qwen/Qwen4-35B-A3B`. La model card no proporciona datos de evaluacion ni detalles de entrenamiento adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (modelo base `qwen4_moe`), con expertos enrutados en `int4` y proyecciones de atencion + expertos compartidos en `fp8` |
-| Parametros totales | No disponible (el modelo base se denomina Qwen4-35B-A3B; el recorte REAP a 192 expertos enrutados por capa modifica el conteo, que no se publica) |
-| Parametros activos | No disponible (el nombre base sugiere 3B activos, pero no se verifica tras el recorte) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mixta: `int4` en expertos enrutados, `fp8` en proyecciones de atencion y expertos compartidos; repo en `compressed-tensors` |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (`compressed-tensors`) |
-| Tamano del repositorio | 39.2 GB |
-| Modelo base | Qwen/Qwen4-35B-A3B (commit `c93e56b`) y Qwen/Qwen4-35B-A3B-FP8 (commit `96ea0a8`) |
-| Herramienta de conversion | `build_reap_model.py` (Occurra VMS) |
+| Arquitectura | MoE (mixture of experts) del tipo `qwen4_moe`, derivada de Qwen4-35B-A3B |
+| Parametros totales | no disponible (el ID indica 35B, dato no verificado) |
+| Parametros activos | no disponible (el ID indica A3B, dato no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int4 en expertos enrutados; FP8 en proyecciones de atencion, expertos compartidos y `lm_head`; formato `compressed-tensors` |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (formato `compressed-tensors` para vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de Qwen4-35B-A3B, un transformer con capas MoE (tipo `qwen4_moe`). Sobre esa base, occurra aplica el metodo REAP, que reduce el numero de expertos enrutados por capa a 192, y construye pesos cuantizados con una politica heterogenea: los expertos enrutados se codifican en `int4` y el resto de los componentes sensibles (proyecciones de atencion y expertos compartidos) se mantienen en `fp8`. La carga se realiza a traves de `compressed-tensors`, un formato tambien soportado por vLLM, lo que sugiere que el checkpoint esta pensado para despliegue con este motor.
+La arquitectura de partida es Qwen4-35B-A3B, un modelo MoE con expertos enrutados y expertos compartidos. Sobre esa base, el autor aplica REAP (reduccion de expertos) en cada capa MoE para dejar 192 expertos enrutados por capa, mediante el script `build_reap_model.py` del proyecto Occurra VMS. Las proyecciones de atencion, los expertos compartidos y la cabeza de salida `lm_head` se mantienen en FP8, mientras que los expertos enrutados se cuantizan a int4. El resultado se empaqueta en el formato `compressed-tensors` que vLLM reconoce para cargar pesos cuantizados.
 
-No hay informacion disponible sobre datos de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO), ni sobre la tecnica de compresion adicional, ni sobre si el modelo conserva las capacidades del base tras el recorte. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal.
+No se documenta el dataset de entrenamiento, el numero de tokens ni si hubo fases de ajuste con RLHF o DPO. Tampoco se detalla el criterio de seleccion de los 192 expertos conservados (por ejemplo, relevancia de activacion o magnitud de pesos). Los commits de referencia del modelo base son `c93e56b88723044caa5fb44d752795e41f7a0cc8` para Qwen4-35B-A3B y `96ea0a8503cae69ab63ba4710bce595e50d2998e` para la variante FP8.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades heredadas del modelo base Qwen4-35B-A3B, no cuantificadas en el repositorio.
-- Generacion de codigo y matematicas: no verificadas en la documentacion disponible.
-- Tool calling y function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles (idiomas no especificados).
-- Capacidades especiales: la model card no las detalla. Se asume, por herencia del base, que existe modo de razonamiento con etiquetas think, pero no se confirma.
+- Generacion de texto y razonamiento heredados del modelo base Qwen4-35B-A3B; no se especifican capacidades concretas en la model card.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo pensamiento, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Inferencia de un MoE grande en una unica GPU con vLLM: el checkpoint esta disenado explicitamente para cargarse en vLLM, y la combinacion `int4`/`fp8` reduce la huella de memoria respecto al modelo en BF16.
-- Servicio de chat de largo contexto: si el base conserva su ventana de contexto original, el checkpoint sirve como backend eficiente para agregadores conversacionales.
-- Razonamiento asistido en agentes: pese a no estar documentado, un MoE de esta naturaleza puede emplearse en pipelines multi-turno con herramientas.
-- Generacion de codigo en entornos de desarrollo: estandar en modelos Qwen, aunque no se verifican cifras en este repositorio.
-- Evaluacion comparativa de tecnicas de compresion: util como referencia practica para medir perdida por REAP + cuantizacion mixta frente al base.
-- Prototipado en investigacion academica: su tamano en disco (39.2 GB) permite cargarlo en estaciones con 48-80 GB de VRAM.
-- Despliegue en produccion de bajo coste: la combinacion de activaciones dispersas (3B activos nominales) y cuantizacion permite throughput alto por GPU.
+- Despliegue en vLLM: el autor construye el modelo explicitamente para que vLLM lo cargue con el formato `compressed-tensors`. Es el caso de uso principal y el unico documentado por el autor.
+- Servicio de inferencia con requisitos de memoria reducidos: al combinar int4 en expertos enrutados con FP8 en el resto de pesos, el artefacto de 42,1 GB en disco puede encajar en GPUs de menor capacidad que las necesarias para el modelo base en precision completa, segun la configuracion de despliegue.
+- Evaluacion comparativa de tecnicas de reduccion de expertos: sirve como punto de partida para medir el impacto de REAP a 192 expertos frente al modelo base Qwen4-35B-A3B en tareas propias del equipo.
+- Prototipado interno de asistentes conversacionales: el modelo puede integrarse en entornos de desarrollo con vLLM como backend OpenAI-compatible, aunque la calidad frente al modelo base debe validarse.
+- Investigacion sobre cuantizacion mixta int4/FP8: el modelo es un ejemplo real de combinacion de precisiones por tipo de tensor en una arquitectura MoE, util para estudiar tradoffs de memoria y precision.
+- Base para ajuste fino ligero: los pesos en safetensors pueden servir de punto de partida para experimentos de adaptacion, siempre que la licencia del modelo base lo permita, dato que no se detalla en la ficha.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye mediciones de MMLU, HumanEval, GSM8K ni comparativas con el modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 39.2 GB en safetensors; para carga en vLLM con overhead de activaciones y KV cache se recomienda al menos 48 GB de VRAM.
-- GPUs recomendadas: NVIDIA A6000 48 GB, L40S 48 GB, A100 80 GB, H100 80 GB. El modelo cabe holgadamente en estas.
-- GPU de consumo: no es probable que quepa en una RTX 4090 (24 GB) sin cuantizacion adicional; se necesita al menos un par de 4090 o una GPU con 48 GB.
-- Despliegue: vLLM (motor objetivo explicito, soporte para `compressed-tensors`). llama.cpp u Ollama no estan documentados para este checkpoint; TGI no confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 42,1 GB en disco; el pico de VRAM en vLLM dependera del espacio de activaciones, del tamaño de lote y de la configuracion de offload.
+- GPU recomendadas: no disponible. Por el tamaño del artefacto, se puede considerar hardware de datacenter (A100, H100) o GPUs consumer de gran capacidad, pero el autor no publica recomendaciones.
+- Compatibilidad con GPU consumer: no verificada. El peso en disco de 42,1 GB supera la VRAM de la mayoria de GPUs consumer actuales, por lo que serian necesarios mecanismos de particionado o offload no documentados.
+- Opciones de despliegue: vLLM es la unica opcion mencionada por el autor, en formato `compressed-tensors`. No se indica compatibilidad con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| occurra/Qwen4-35B-A3B-REAP192-int4-FP8 | No disponible | MoE cuantizado (int4+fp8) | No disponible | No disponible | safetensors | HF |
-| Qwen/Qwen4-35B-A3B | ~35B / 3B activos | MoE BF16 | No disponible | Licencia del autor no disponible | safetensors | HF |
-| Qwen/Qwen4-35B-A3B-FP8 | ~35B / 3B activos | MoE FP8 | No disponible | Licencia del autor no disponible | safetensors | HF |
+| Modelo | Parametros (segun ID) | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| occurra/Qwen4-35B-A3B-REAP192-int4-FP8 | 35B / 3B activos (no verificado) | no disponible | int4 + FP8 (`compressed-tensors`) | no disponible | Hugging Face, 63 descargas |
+| Qwen/Qwen4-35B-A3B | 35B / 3B activos | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B / 3B activos | no disponible | FP8 | no disponible | Hugging Face (modelo base) |
 
-Ambos modelos base figuran como origen de este checkpoint; el REAP192 busca reducir expertos y VRAM frente a `Qwen4-35B-A3B-FP8` manteniendo una ruta de carga en vLLM.
+Las diferencias cuantitativas de rendimiento entre esta variante REAP y los modelos base no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados. Al derivar de Qwen4, hereda potencialmente los sesgos del modelo base, pero no hay analisis publicado en este repositorio.
-- Riesgo de alucinacion: no cuantificado; sin evidencia de evaluacion tras REAP.
-- Recorte de expertos: REAP elimina rutas del MoE, lo que puede degradar la calidad en dominios poco representados por el base.
-- Cuantizacion int4: los expertos enrutados pierden precision respecto a BF16; no hay medicion publicada del impacto.
-- Contexto e idiomas: no disponibles.
-- Licencia: no especificada en el repositorio; el uso comercial depende de la licencia del modelo base Qwen4-35B-A3B, que no se detalla aqui.
-- Advertencia de licencia: no se puede asumir uso comercial libre sin consultar la licencia original del base.
-- Estado del repositorio: 0 descargas y 0 likes; sin validacion comunitaria ni issues.
-- Script de conversion: no se detalla ni se distribuye; la reproducibilidad no esta garantizada.
+- Modelo derivado no oficial: la model card no documenta licencia, idiomas, benchmarks ni proceso de validacion.
+- La cuantizacion int4 en expertos enrutados y la reduccion a 192 expertos pueden degradar la calidad frente a Qwen4-35B-A3B; no hay evaluacion publicada que cuantifique esa perdida.
+- Riesgo de alucinacion: no evaluado para esta variante.
+- Sesgos conocidos: no documentados.
+- Restricciones de licencia para uso comercial: desconocidas; hay que remitirse a la licencia del modelo base Qwen/Qwen4-35B-A3B.
+- La compatibilidad se limita, segun el autor, a vLLM con `compressed-tensors`; otros motores no estan probados.
+- El número de descargas (63) y la ausencia de likes indican una adopcion muy baja, por lo que no hay evidencia comunitaria de estabilidad en produccion.
+- El alcance del recuento de parametros del ID no esta verificado; no deben inferirse requisitos de VRAM exclusivamente a partir del nombre del modelo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/occurra/Qwen4-35B-A3B-REAP192-int4-FP8
+- Hugging Face: https://huggingface.co/occurra/Qwen4-35B-A3B-REAP192-int4-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Repositorio del metodo REAP (Occurra VMS): no disponible
-- Paper o blog de REAP: no disponible
+- Variante FP8 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Commits de referencia: `c93e56b88723044caa5fb44d752795e41f7a0cc8` (Qwen4-35B-A3B) y `96ea0a8503cae69ab63ba4710bce595e50d2998e` (Qwen4-35B-A3B-FP8)
+- Proyecto Occurra VMS: no disponible (referencia textual del script `build_reap_model.py` en la model card, sin URL)

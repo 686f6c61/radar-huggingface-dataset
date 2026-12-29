@@ -2,108 +2,114 @@
 
 ## Resumen
 
-Wicked Dory2.0 4B GGUF es una cuantizacion en formato GGUF del modelo NVIDIA Nemotron-Labs Dory2.0 4B BF16, elaborada por el usuario MouseWurX mediante su metodo propio de cuantizacion mixta de precision llamado WickTrim, que emplea matrices de importancia (imatrix). El modelo base es un transformer de 4.116.202.816 parametros con modo de razonamiento ("looped model", segun los tags), disenado por NVIDIA para generar respuestas tras un proceso interno de pensamiento.
+Wicked-Dory2.0-4B-GGUF es una cuantización en formato GGUF del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, publicada por el usuario MouseWurX mediante su método propio denominado WickTrim, que combina cuantización de precisión mixta con matrices de importancia (imatrix). El modelo base lo desarrolla NVIDIA Labs dentro de su línea Nemotron, y se trata de un modelo denso de tipo "looped" (con iteraciones recurrentes sobre capas) orientado a razonamiento: genera razonamiento interno antes de responder.
 
-La relevancia de esta ficha radica en que el modelo original aun no es compatible con el llama.cpp estandar: requiere compilaciones especificas (Lamplight de MouseWurX o la rama propia de NVIDIA) hasta que se acepte su pull request. La cuantizacion permite ejecutar el modelo en GPUs de consumo con archivos de 2,4 a 3,0 GB, midiendo el error de divergencia frente al modelo BF16 original en seis dominios de texto.
+Con 4.116.202.816 parámetros en total (aproximadamente 4,1 mil millones), el principal atractivo de esta versión es su tamaño reducido: los ficheros GGUF van de 1,5 GB a 3,0 GB, lo que permite ejecutarlo íntegramente en tarjetas gráficas de consumo modestas, incluidas GPUs con 2-4 GB de VRAM. La información disponible no detalla la longitud de contexto ni el conjunto de idiomas más allá del inglés.
 
-Los datos disponibles cubren tres cuantizaciones (IQ4_XS, Q4_K_M y Q5_K_M), comparativas de error frente a cuantizaciones de otros autores y detalles del proceso de cuantizacion. No se publican resultados de benchmarks estandar (MMLU, HumanEval, etc.) en la informacion proporcionada.
+Es relevante ahora porque NVIDIA publicó el modelo original el 20-22 de diciembre de 2026 y esta cuantización apareció el 26 de diciembre de 2026, solo unos días después, ofreciendo una alternativa lista para llama.cpp con tamaños que caben en hardware muy limitado. No es una publicación oficial de NVIDIA; el autor declara explícitamente que NVIDIA no respalda esta versión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con modo de razonamiento (looped model, segun tags); detalles internos no disponibles |
-| Parametros totales | 4.116.202.816 |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer denso de tipo looped (capas iteradas recurrentemente); etiquetado como "dense" y "looped" |
+| Parametros totales | 4.116.202.816 (~4,1B) |
+| Parametros activos | No aplica (modelo denso, sin mezcla de expertos) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (2,4 GB), Q4_K_M (2,7 GB), Q5_K_M (3,0 GB); cuantizacion mixta con imatrix |
-| Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW-1.1 (etiqueta license: other en el Hub) |
+| Tipos de cuantizacion | IQ2_S, IQ2_M, IQ3_XXS, IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M (precisión mixta con imatrix, método WickTrim) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | OpenMDW-1.1 (campo license: other con license_name: openmdw-1.1) |
 | Formato de pesos | GGUF |
+| Tamaño del repositorio | 15,2 GB (conjunto completo de cuantizaciones) |
+| Tamaños de fichero individuales | 1,5 GB (IQ2_S) a 3,0 GB (Q5_K_M) |
+| Modelo base | nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 |
+| Pipeline | text-generation |
+| Librería | gguf (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Nemotron-Labs Dory2.0 4B, del que la informacion disponible indica que es un modelo pequeno que "piensa antes de responder" y que pertenece a la familia de modelos con bucles (looped models), segun los tags del repositorio. No se dispone de detalles sobre numero de capas, dimensiones, atencion, datos de entrenamiento, tokens procesados ni si hubo RLHF o DPO.
+El modelo base es un transformer denso de NVIDIA Labs de aproximadamente 4,1 mil millones de parámetros con una arquitectura "looped", en la que las capas se aplican de forma iterada o recurrente. Es un modelo de razonamiento: la model card lo describe como "un modelo pequeño que piensa antes de responder", lo que implica generación de razonamiento interno previo a la respuesta (etiquetas think). La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO sobre el modelo base.
 
-La cuantizacion WickTrim se realiza con precision mixta e imatrix, optimizando la asignacion de bits por capa o tensor para minimizar la divergencia respecto al modelo BF16 original. El autor evalua el error midiendo la distancia entre las distribuciones de prediccion del siguiente token del modelo cuantizado y del original, promediada sobre seis tipos de texto: Wikipedia, codigo, medicina, ciencia e ingenieria, matematicas y llamadas a herramientas. El autor indica que, en promedio, sus archivos tienen el menor error de todos los evaluados en IQ4_XS, Q4_K_M y Q5_K_M, aunque en texto de Wikipedia los archivos de Xylolabs son mejores a 2,7 GB y 3,0 GB (17% y 26% mas de error para WickTrim en esos tamanos). El layout GGUF es compatible con el de NVIDIA para poder abrirse en la rama de llama.cpp de NVIDIA, aunque el autor senala que esto no esta probado en su laboratorio.
+La contribución específica de esta publicación es el método de cuantización WickTrim, desarrollado por MouseWurX, que produce GGUF de precisión mixta guiados por una imatrix. El autor publica métricas de fidelidad frente al modelo BF16 completo, medidas como la tasa de coincidencia del siguiente token: los ficheros IQ2_S, IQ2_M, IQ3_XXS e IQ3_M alcanzan respectivamente un 87,0 %, 88,9 %, 91,6 % y 93,8 % de coincidencia media con el modelo original, con desgloses por dominio (Wikipedia, código, medicina, ciencia e ingeniería, matemáticas y llamadas a herramientas). El autor advierte que el fichero de 1,5 GB tiene 11 veces el error del de 2,4 GB, y reconoce que en Wikipedia las cuantizaciones de Xylolabs son mejores en los tamaños de 1,8, 2,1, 2,7 y 3,0 GB (entre un 8 % y un 26 % más de error en esta versión).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento con modo de pensamiento previo a la respuesta (el modelo base "piensa antes de responder").
-- Generacion de codigo (evaluado por el autor en el dominio de codigo).
-- Razonamiento matematico y cientifico (dominios evaluados en la medicion de error).
-- Llamadas a herramientas (tool calling), segun el dominio evaluado en la medicion de error.
-- Capacidad multilingue limitada al ingles (idioma declarado: en).
-- No se documentan capacidades de vision, audio ni agentes multi-paso.
+- Generación de texto conversacional en inglés, con pipeline text-generation.
+- Razonamiento explícito: el modelo "piensa antes de responder", generando una cadena de razonamiento interna antes de la respuesta final (etiquetas think).
+- Razonamiento matemático: la model card evalúa la fidelidad de la cuantización en el dominio de matemáticas, con tasas de coincidencia del 89,9 % a 95,1 % en los ficheros IQ2_S a IQ3_M.
+- Generación y comprensión de código: evaluado en el dominio de código (88,4 % a 94,4 % de coincidencia en IQ2_S a IQ3_M).
+- Llamadas a herramientas (tool calls): evaluado específicamente como dominio, con coincidencia del 93,6 % a 96,9 % en IQ2_S a IQ3_M.
+- Conocimiento sobre medicina, ciencia e ingeniería y Wikipedia: dominios evaluados en la tabla de fidelidad del autor.
+- Ejecución en llama.cpp sobre hardware de consumo, gracias al formato GGUF.
+- No hay capacidades de visión, audio ni multimodalidad declaradas (etiqueta "Text Only").
 
 ## Casos de uso
 
-- Ejecucion local en GPUs de consumo: los archivos de 2,4 a 3,0 GB permiten cargar el modelo en tarjetas con 6-8 GB de VRAM usando Lamplight (build de llama.cpp de MouseWurX desde la release 56) o la rama de llama.cpp de NVIDIA, que son los dos motores que el autor indica compatibles.
-- Asistencia conversacional en ingles: el modelo base esta disenado para generar respuestas con un paso previo de razonamiento, adecuado para chat tecnico en entornos sin conexion.
-- Generacion de codigo en local: el autor reporta errores bajos en el dominio de codigo (0,0104 en IQ4_XS, 0,0052 en Q4_K_M, 0,0024 en Q5_K_M frente al BF16), lo que permite usar el modelo en asistentes de codigo locales con recursos limitados.
-- Uso con tool calling: el modelo incluye soporte evaluado de llamadas a herramientas, util para integrarlo en flujos de agentes sencillos en ingles.
-- Investigacion sobre cuantizacion: los archivos y graficas del repositorio permiten comparar metodos de cuantizacion mixta (WickTrim frente a Xylolabs y otros) en seis dominios de texto, util para estudiar el impacto de la cuantizacion en modelos con razonamiento.
-- Despliegue en servidores de baja capacidad: al ser GGUF compatible con llama.cpp (via las build mencionadas), puede servirse con baja huella de memoria en contenedores o maquinas sin GPU dedicada, aunque la latencia no esta documentada.
-- Evaluacion de divergencia frente al modelo original: los datos de error por dominio sirven para decidir que cuantizacion usar segun el tipo de texto dominante (por ejemplo, Q5_K_M para codigo y matematicas, o archivos de otros autores para Wikipedia).
+- Asistentes conversacionales en local: el modelo soporta conversaciones multi-turno y puede desplegarse en tarjetas de 2-4 GB, lo que lo hace adecuado para prototipos de asistente personal en portátiles o equipos con GPUs modestas.
+- Razonamiento en dispositivos con recursos limitados: los ficheros IQ2_S e IQ2_M, de 1,5 y 1,6 GB, permiten ejecutar un modelo de razonamiento en GPUs con 1,5-2 GB libres, escenario relevante para edge computing o pruebas offline.
+- Agentes con llamadas a herramientas: la fidelidad en tool calls frente al modelo original (93,6-96,9 %) lo hace viable para agentes que encadenan funciones externas en flujos de varios pasos, siempre en inglés.
+- Generación y revisión de código asistida: el modelo muestra buenas tasas de fidelidad en el dominio de código (88-94 % en los tamaños pequeños), útil como asistente de programación local sin coste de API.
+- Tutoring o resolución de problemas matemáticos paso a paso: el modo de razonamiento previo a la respuesta es útil para explicar la resolución de ejercicios, con la salvedad de que la cuantización agresiva introduce divergencias.
+- Clasificación o extracción de texto con razonamiento en pipelines de CI/CD o scripts de servidor: al consumir pocos recursos, puede integrarse en pipelines donde no haya GPUs de datacenter, ejecutando llama.cpp en CPU o GPU compartida.
+- Pruebas comparativas de cuantizaciones: dado que el autor documenta la fidelidad por dominio de cada tamaño, es un modelo útil para investigar el efecto de la cuantización en modelos de razonamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica publicada es el error de divergencia frente al modelo BF16 original, por dominio:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo publica métricas de fidelidad de la cuantización frente al modelo BF16 (tasa de coincidencia del siguiente token), no benchmarks de calidad del modelo base (MMLU, HumanEval, GSM8K, etc.).
 
-| Archivo | Error medio (6 dominios) | Error Wikipedia | Error codigo |
-|---|---|---|---|
-| 2,4GB-IQ4_XS (WickTrim) | 0,0094 | 0,0134 | 0,0104 |
-| 2,7GB-Q4_K_M (WickTrim) | 0,0047 | 0,0068 | 0,0052 |
-| 3,0GB-Q5_K_M (WickTrim) | 0,0022 | 0,0031 | 0,0024 |
-| 2,4GB (Xylolabs, mismo tamano) | 0,0119 | 0,0146 | 0,0141 |
-| 2,7GB (Xylolabs) | 0,0051 | 0,0058 | 0,0060 |
-| 3,0GB (Xylolabs) | 0,0022 | 0,0025 | 0,0026 |
+Tabla de fidelidad frente al modelo original (datos del autor):
 
-El error se mide en la prediccion del siguiente token frente al modelo original BF16; 0 seria una copia perfecta. Otros autores evaluados en las graficas del repositorio incluyen netprojects, JoaoZaokk, Me-Daniel, niruai, superbolt-labs, maternion y tenet-lab.
+| Fichero | Descarga | VRAM solo del fichero | Media | Wikipedia | Código | Medicina | Ciencia e ingeniería | Matemáticas | Tool calls |
+|---|---|---|---|---|---|---|---|---|---|
+| 1.5GB-IQ2_S | 1,5 GB | 1,4 GB | 87,0 % | 81,4 % | 88,4 % | 84,8 % | 83,8 % | 89,9 % | 93,6 % |
+| 1.6GB-IQ2_M | 1,6 GB | 1,5 GB | 88,9 % | 84,0 % | 90,0 % | 87,0 % | 86,3 % | 91,4 % | 94,5 % |
+| 1.8GB-IQ3_XXS | 1,8 GB | 1,7 GB | 91,6 % | 88,1 % | 92,4 % | 90,0 % | 89,8 % | 93,5 % | 95,7 % |
+| 2.1GB-IQ3_M | 2,1 GB | 1,9 GB | 93,8 % | 91,2 % | 94,4 % | 92,6 % | 92,6 % | 95,1 % | 96,9 % |
+| 2.4GB-IQ4_XS | 2,4 GB | 2,2 GB | No disponible | | | | | | |
+| 2.7GB-Q4_K_M | 2,7 GB | 2,5 GB | No disponible | | | | | | |
+| 3.0GB-Q5_K_M | 3,0 GB | 2,8 GB | No disponible | | | | | | |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB para IQ4_XS, 3-4 GB para Q4_K_M y 3,5-4,5 GB para Q5_K_M, incluyendo margen para el contexto de chat (el autor recomienda "algo de espacio libre para el chat").
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM; no se especifican modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
-- Cabe en GPU de consumo: si, con 6-8 GB de VRAM es suficiente para los tres archivos, siempre que se use un motor compatible.
-- Opciones de despliegue: Lamplight (build de llama.cpp de MouseWurX, release 56 o superior) y la rama de llama.cpp de NVIDIA (hasta que se acepte el pull request ggml-org/llama.cpp#32766); Ollama, vLLM o TGI no estan mencionados como compatibles.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para la inferencia: el autor indica que la memoria gráfica ocupada por el fichero va de 1,4 GB (IQ2_S) a 2,8 GB (Q5_K_M). Como el modelo es denso y no tiene expertos que mover a memoria RAM, todo excepto los embeddings de palabras debe caber en la tarjeta para velocidad completa.
+- GPU recomendadas: no se especifican modelos concretos; con estos tamaños cabe en GPUs de consumo de 4 GB en adelante, y los ficheros más pequeños caben en tarjetas de 2 GB.
+- Cabe en GPU de consumo: sí; al menos los ficheros IQ2_S e IQ2_M deberían caber en GPUs con 1,5-2 GB libres, y todos los ficheros en GPUs de 4 GB o más.
+- Opciones de despliegue: llama.cpp (etiqueta de la model card), y cualquier herramienta compatible con GGUF (p. ej. Ollama, aunque no aparece mencionada en la información); el repositorio se marca como endpoints_compatible.
+- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 15,2 GB, lo que incluye todas las variantes de cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wicked Dory2.0 4B GGUF (WickTrim) | 4.116.202.816 | No disponible | Error 0,0094-0,0022 (6 dominios) | OpenMDW-1.1 | GGUF |
-| Xylolabs NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF | Mismo base (4B) | No disponible | Error 0,0119-0,0022 (mejor en Wikipedia a 2,7 y 3,0 GB) | OpenMDW-1.1 | GGUF |
-| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4.116.202.816 | No disponible | Referencia original (error 0 por definicion) | OpenMDW-1.1 | BF16 |
-| Otras cuantizaciones de Dory2.0 4B (netprojects, Me-Daniel, niruai, etc.) | Mismo base | No disponible | Error 0,0055-0,0230 segun archivo | OpenMDW-1.1 | GGUF |
-
-No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
+| Wicked-Dory2.0-4B-GGUF (esta versión, MouseWurX) | 4,1B denso, looped | No disponible | Fidelidad frente a BF16: 87-93,8 % en IQ2_S a IQ3_M; sin benchmarks de calidad | OpenMDW-1.1 | GGUF en HF, 24.053 descargas |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (original, NVIDIA) | 4,1B denso, looped | No disponible | Modelo de referencia (100 % por definición) | OpenMDW-1.1 | BF16 en HF, fuente oficial del modelo |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF (Xylolabs) | 4,1B denso, looped | No disponible | Según el autor de esta ficha, mejor que Wicked en Wikipedia en 1,8/2,1/2,7/3,0 GB (8-26 % menos de error) | No disponible en la información | GGUF en HF |
 
 ## Limitaciones y advertencias
 
-- El modelo solo esta declarado para ingles; no se garantiza calidad en otros idiomas.
-- Es una cuantizacion no oficial de NVIDIA; el autor indica explicitamente que NVIDIA no la respalda.
-- La compatibilidad con llama.cpp estandar es nula en el momento de la ficha: requiere Lamplight (release 56 o superior) o la rama de llama.cpp de NVIDIA, con el pull request ggml-org/llama.cpp#32766 pendiente de aceptacion.
-- La compatibilidad con la rama de NVIDIA se basa en mantener el layout de su GGUF, pero no esta probada en el laboratorio del autor.
-- El autor recomienda los archivos de Xylolabs para texto tipo Wikipedia a 2,7 GB y 3,0 GB, donde tienen 17% y 26% menos de error que los WickTrim.
-- La cuantizacion introduce divergencia frente al modelo BF16 original; el error depende del dominio de texto.
-- No hay datos sobre sesgos, tasa de alucinacion, longitud de contexto efectiva ni comportamiento en produccion.
-- Los archivos actuales tienen 0 descargas y 0 likes en el Hub; la validacion externa es practicamente inexistente.
-- La licencia OpenMDW-1.1 aparece con etiqueta license: other en el Hub; deben revisarse sus terminos para uso comercial.
+- Solo inglés: el modelo está etiquetado con language: en; no hay evidencia de soporte multilingüe.
+- Alucinación: es un riesgo inherente a los modelos de 4B; la cuantización introduce divergencias adicionales frente al BF16, más acusadas en los tamaños pequeños (el autor señala 11 veces más error en el fichero de 1,5 GB que en el de 2,4 GB).
+- Sesgos conocidos: no se documenta información sobre sesgos en la model card.
+- No es un lanzamiento oficial de NVIDIA: el autor aclara explícitamente que NVIDIA no respalda esta versión; para uso crítico se recomienda consultar el modelo BF16 oficial.
+- Restricciones de licencia: licencia OpenMDW-1.1; no se detallan en la información los términos exactos para uso comercial, por lo que deben verificarse en el fichero LICENSE.
+- Rendimiento inferior en Wikipedia: el autor reconoce que las cuantizaciones de Xylolabs tienen entre un 8 % y un 26 % menos de error en Wikipedia en los tamaños de 1,8, 2,1, 2,7 y 3,0 GB.
+- Memoria: al ser un modelo denso, todo el fichero salvo los embeddings debe residir en VRAM para velocidad completa; si no cabe, el rendimiento cae por el trasiego a RAM.
+- Longitud de contexto, benchmarks de calidad y throughput no disponibles: deben medirse antes de usar en producción.
+- Ficheros IQ4_XS, Q4_K_M y Q5_K_M sin métricas de fidelidad publicadas ("not saved").
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MouseWurX/Wicked-Dory2.0-4B-GGUF
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Cuantizacion de Xylolabs: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- GGUF oficial de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- Perfil del autor: https://huggingface.co/MouseWurX
-- Codigo WickTrim: https://github.com/MouseWurX/WickTrim
-- Informe tecnico (paper): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Video explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
-- Lamplight (build de llama.cpp): https://github.com/MouseWurX/lamplight/releases
-- Pull request de llama.cpp para Dory2.0: https://github.com/ggml-org/llama.cpp/pull/32766
-- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Articulos citados en los tags: arxiv:2505.22988, arxiv:2611.26157
+- Modelo base (BF16, NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Cuantizaciones alternativas (Xylolabs): https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Perfil del autor en Hugging Face: https://huggingface.co/MouseWurX
+- Papel técnico de WickTrim: https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Código de WickTrim en GitHub: https://github.com/MouseWurX/WickTrim
+- Repositorio Lamplight: https://github.com/MouseWurX/lamplight
+- Repositorio Lightsmith: https://github.com/MouseWurX/Lightsmith
+- Vídeo explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
+- Paper Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper
+- Historial de subidas (original NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16/commits/main
+- Historial de subidas (esta versión): https://huggingface.co/MouseWurX/Wicked-Dory2.0-4B-GGUF/commits/main
+- Licencia OpenMDW-1.1: https://huggingface.co/MouseWurX/Wicked-Dory2.0-4B-GGUF/blob/main/LICENSE

@@ -2,123 +2,104 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4 es una conversión comunitaria cuantizada del modelo Muse Glimmer 1.5 30B de Meta, publicada por el usuario magiccodingman. Se trata de un paquete de pesos en formato RAD2 pensado para ejecutarse con el motor Radiance (proyecto vllm-radiance) sobre GPU AMD RDNA4 (gfx1201), en concreto la Radeon AI PRO R9700 de 32 GiB. El modelo base es la release INT4 de Meta, y esta variante aplica cuantización trellis calibrada con asignación de precisión por sensibilidad (receta IQ4R V4), manteniendo la representación de offset fraccional entrenada en el embedding de tokens y la proyección de salida.
+Muse Glimmer 1.5 30B INT4 QAD IQ4R V4 es una conversión cuantizada en formato RAD2 del modelo base `meta-models/Muse-Glimmer-1.5-30B-INT4`, publicada por el usuario de la comunidad `magiccodingman` el 22 de diciembre de 2026. Se trata de una variante de 30.000 millones de parámetros cuantizada en INT4 con un esquema de cuantización adaptativa por calidad (QAD) que preserva el vocabulario empaquetado del modelo original y añade pesos de cinco bits a 20 proyecciones feed-forward adicionales. El resultado es un checkpoint de aproximadamente 14,37 GiB de pesos residentes en GPU (incluyendo el módulo de decodificación especulativa DFlash2), frente a los 18,97 GiB del paquete completo con visión.
 
-El paquete incluye dos ficheros: un target solo (13,38 GiB) y un bundle DFlash2 (17,24 GiB) que añade un modelo asistente de precisión mixta para decodificación especulativa. El autor reporta 124,3 tokens/s de decodificación ponderada en una R9700 y 204,6 tokens/s en dos, con una latencia al primer token de 201 ms y 123 ms respectivamente. Es relevante porque demuestra inferencia de un modelo de 30B en cuantización INT4 sobre hardware AMD de consumo/profesional con decodificación especulativa, un nicho con poca oferta frente al ecosistema NVIDIA.
-
-No se ha realizado entrenamiento adicional: es una conversión de pesos y un experimento de runtime. Los ficheros requieren plugins específicos de arquitectura Muse y vocabulario QAD empaquetado, por lo que no cargan con Transformers o vLLM estándar.
+El modelo está pensado para inferencia sobre hardware AMD con stack ROCm y arquitectura RDNA4 (gfx1201), y requiere la versión standalone de Radiance (runtime derivado de vLLM) con soporte del vocabulario QAD empaquetado de Muse. No es cargable directamente con Transformers estándar, llama.cpp ni los loaders habituales de vLLM. Su relevancia radica en que ofrece una alternativa de bajo consumo de VRAM (23,03 GiB medidos en una Radeon AI PRO R9700 antes de la primera petición, con contexto de 262.144 tokens por petición y KV cache INT8) para servir un modelo de 30B en hardware de gama profesional AMD, con una fidelidad al maestro INT4 medida mediante KL de 0,010917 nats sobre 65.536 posiciones de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura Muse), con decodificación especulativa DFlash2 en el bundle |
-| Parametros totales | 30B (según el nombre del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens máximos totales en la configuración medida; límite de benchmark de 8.192 tokens |
-| Tipos de cuantizacion | INT4 con cuantización trellis calibrada y asignación por sensibilidad (receta IQ4R V4); asistente con proyecciones de 4 bits en input/atención y 3 bits en feed-forward; KV cache INT8 en las mediciones |
+| Arquitectura | no disponible (conversión cuantizada de `meta-models/Muse-Glimmer-1.5-30B-INT4`, transformer presuntamente; no se detalla en la información) |
+| Parametros totales | 30B (según denominación del modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens por petición (límite configurado en el perfil de referencia de Radiance 2.14) |
+| Tipos de cuantizacion | INT4 QAD con proyecciones adicionales a 5 bits (IQ4R); variantes disponibles: IQ4R, IQ3R-L, IQ3R, IQ3R-S, IQ2R-L, IQ2R |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | RAD2 (.rad), específico de Radiance; no compatible con safetensors/GGUF estándar |
+| Formato de pesos | RAD2 (requiere Radiance standalone; no compatible con Transformers, llama.cpp ni vLLM estándar) |
 
 ## Arquitectura y entrenamiento
 
-El target parte del checkpoint INT4 de Meta (revisión `a40eef960bfbb0afd41ced4ba1fc168f46d968bf`) y el asistente del checkpoint INT4-assistant (revisión `1966a87abdb368b106ae19d1382667ecf6d0b928`). El embedding de tokens y la proyección de salida conservan la representación de offset fraccional entrenada; el decodificador usa cuantización trellis calibrada con asignación basada en sensibilidad, de modo que tensores individuales pueden tener precisiones distintas dentro de la familia IQ4R V4. El asistente de precisión mixta emplea proyecciones trellis de 4 bits para input y atención y de 3 bits para las capas feed-forward.
+No se detalla en la información disponible la arquitectura interna del modelo base (capas, atención, si es denso o MoE) ni sus datos de entrenamiento. Lo que sí se describe son las características de la conversión cuantizada: se mantiene el vocabulario empaquetado y entrenado del maestro INT4, se aplican pesos de cinco bits a 20 proyecciones feed-forward adicionales y se incluye un módulo de decodificación especulativa DFlash2 y una torre de visión de 3,58 GiB que puede cargarse desde disco bajo demanda (`vision-tower-placement: disk`) con retención configurable en RAM fijada (`RADIANCE_TOWER_DISK_HOLD_MS=300000`).
 
-La innovación principal es de runtime: el bundle DFlash2 combina target y draft model para decodificación especulativa, con una optimización de cabeza compartida que evita mantener residente en GPU una proyección de vocabulario adicional del draft (aunque los bytes siguen en el fichero). El kernel de salida empaquetado agrupa el trabajo por filas; con dos GPU el particionador mantiene juntas las secuencias trellis completas y con una sola GPU el plugin verifica que posee el vocabulario completo de 202.048 filas. No hubo entrenamiento adicional en esta conversión.
+La evaluación de fidelidad se realizó decodificando los pesos a BF16 y midiendo la divergencia KL desde el maestro INT4 QAD hacia cada variante sobre 65.536 posiciones congeladas que cubren C#, Python, documentación, tareas de agente, libros, matemáticas, JSON, texto multilingüe y contextos largos. Para IQ4R, la KL media bajó de 0,012979 a 0,010917 nats (reducción del 15,9%), con una KL p99 de 0,1544, 66 cambios de token ganador con margen alto y una perplejidad de 3,4748 frente a 3,4582 del maestro. La concordancia top-1 es del 96,95%.
 
 ## Capacidades
 
-- Generación de texto en modo chat, código, edición de ficheros, JSON estructurado, matemáticas, prosa, razonamiento y resumen (categorías evaluadas en BetterBench).
-- Decodificación especulativa mediante el asistente DFlash2, con streaming de varios tokens simultáneos.
-- Enrutado automático (`--route auto`) para cargas de peticiones cambiantes y modo `--route long` para sesiones largas de programación de unos 32K tokens de entrada.
-- Soporte de hasta 32 slots concurrentes y caché de prefijos de 2.048 MiB en la configuración medida.
-- Capacidades multilingües: no disponible.
-- Tool calling, function calling y uso de agentes: no disponible en la información proporcionada.
-- Modo thinking: la información disponible no menciona etiquetas think ni modo de razonamiento explícito.
+- Generación de texto y modelos de lenguaje de propósito general (se infiere de la tarea declarada y del perfil de evaluación del autor).
+- Decodificación especulativa nativa mediante DFlash2 adaptativo.
+- Procesamiento de visión multimodelo a través de una torre de visión de 3,58 GiB cargada bajo demanda desde NVMe.
+- Evaluación documentada en C#, Python, JSON, matemáticas y texto multilingüe (según la composición del conjunto de calibración).
+- Soporte de tool calling, agentes y modo de razonamiento: no disponible, no se menciona explícitamente en la información.
+- Soporte de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de programación de sesión larga: con `--route long` y un contexto de hasta 131.072 tokens totales, el modelo puede mantener una sesión de edición de código de ~32K tokens de entrada sin perder el hilo del repositorio, aprovechando la decodificación especulativa para reducir la latencia por token.
-- Generación de JSON estructurado en servicios backend: la categoría JSON alcanza 145,6 tokens/s en TP1 y 238,6 tokens/s en TP2, lo que permite usarlo para extracción de datos y respuestas con esquema fijo en pipelines de integración.
-- Edición de ficheros automatizada: la categoría File edit rinde 157,1 tokens/s (TP1) y 277,0 tokens/s (TP2), adecuada para agentes que aplican parches y reescrituras sobre ficheros de código.
-- Resumen de documentos largos: con 183,6 tokens/s en TP1 y 273,3 tokens/s en TP2 en la categoría de resumen, y una ventana de 131.072 tokens, sirve para condensar informes o transcripciones extensas.
-- Servicio de chat multi-usuario en una sola GPU: la configuración de un R9700 soporta 32 slots y 96 peticiones concurrentes completadas (96/96), con 332,4 tokens/s agregados en C8, suficiente para un equipo pequeño.
-- Despliegue escalado en dos GPU para mayor concurrencia: con TP2 se alcanzan 577,0 tokens/s agregados en C8 y 93,1 tokens/s de decodificación mediana por petición, útil para cargas de producción con muchas peticiones simultáneas.
-- Evaluación comparativa de cuantizaciones: el fichero target-only (13,38 GiB) sirve como línea base no especulativa para validar que las salidas del bundle DFlash2 coinciden con la inferencia estándar.
+- Inferencia local y on-premise sobre RDNA4: despliegue de un modelo de 30B en una o dos Radeon AI PRO R9700 con 23,03 GiB de VRAM inicial para cuatro slots concurrentes y techo de 262.144 tokens por petición.
+- Atención al cliente con contexto largo: la ventana de 262.144 tokens por petición permite mantener sesiones extensas de diálogo con historial y base documental sin truncado agresivo.
+- Análisis de documentos y código: el conjunto de evaluación del autor cubre C#, Python, JSON y documentación, lo que lo hace apto para asistencia de generación y revisión de código en repositorios internos.
+- Visión bajo demanda en entornos con memoria limitada: la colocación en disco de la torre de visión evita mantener 3,58 GiB residentes en GPU cuando no se procesan imágenes; la primera carga requiere unos 0,63 s de lectura en un servidor con NVMe dual-R9700.
+- Razonamiento matemático y tareas estructuradas: la perplejidad de 3,4748 en IQ4R y la concordancia top-1 del 96,95% con el maestro lo respaldan para tareas de extracción y generación de JSON.
+- Prototipado de agentes multi-paso mediante Rad2 y vLLM-Radiance: el runtime expone 32 slots de texto en los benchmarks del autor, útil para cargas de alto paralelismo.
+- Investigación en cuantización: sirve de punto de referencia reproducible (KL media, p99, cambios de margen alto y perplejidad) para estudiar el efecto de la cuantización INT4/INT2 en modelos de 30B.
 
 ## Benchmarks y rendimiento
 
-BetterBench 0.2.2 sobre Radeon AI PRO R9700 (32 GiB, gfx1201), Radiance 2.11.0, solo texto, KV INT8, 4.096 tokens por lote, 32 slots, 131.072 tokens totales máximos, caché de prefijos de 2.048 MiB, muestreo greedy, límite de benchmark de 8.192 tokens.
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros).
 
-| Metrica | Una R9700 | Dos R9700 |
-|---|---:|---:|
-| Decodificacion ponderada mediana (tokens/s) | 124,3 | 204,6 |
-| TTFT ponderado mediano (ms) | 201 | 123 |
-| Agregado C1 (tokens/s) | 109,0 | 172,9 |
-| Agregado C2 (tokens/s) | 162,0 | 259,6 |
-| Agregado C4 (tokens/s) | 249,7 | 406,3 |
-| Agregado C8 (tokens/s) | 332,4 | 577,0 |
-| Decodificacion mediana por peticion en C8 (tokens/s) | 54,6 | 93,1 |
-| Flujos individuales / peticiones concurrentes completadas | 80/80 · 96/96 | 80/80 · 96/96 |
+Los datos de fidelidad frente al maestro publicados por el autor son los siguientes:
 
-Desglose por tarea (decodificación mediana en tokens/s y TTFT en ms):
+| Variante | Pesos en GPU con DFlash2 (GiB) | Descarga total (GiB) | KL media (nats) ↓ | Perplejidad | Concordancia top-1 |
+|---|---:|---:|---:|---:|---:|
+| IQ4R | 14,37 | 18,97 | 0,010917 | 3,4748 | 96,95% |
+| IQ3R-L | 13,34 | 17,94 | 0,016425 | 3,4799 | 96,20% |
+| IQ3R | 12,26 | 16,86 | 0,026670 | 3,5032 | 95,15% |
+| IQ3R-S | 11,25 | 15,84 | 0,040735 | 3,5446 | 93,90% |
+| IQ2R-L | 10,08 | 14,68 | 0,069978 | 3,6117 | 92,07% |
+| IQ2R | 9,02 | 13,61 | 0,117438 | 3,7723 | 89,65% |
 
-| Tarea | TP1 decode | TP2 decode | TP1 TTFT | TP2 TTFT |
-|---|---:|---:|---:|---:|
-| Chat | 159,4 | 267,0 | 200,7 | 123,7 |
-| Code | 113,7 | 192,8 | 200,2 | 122,7 |
-| File edit | 157,1 | 277,0 | 202,5 | 125,2 |
-| JSON | 145,6 | 238,6 | 200,2 | 122,9 |
-| Math | 137,6 | 230,8 | 198,5 | 121,3 |
-| Prose | 76,8 | 152,9 | 200,2 | 122,3 |
-| Reasoning | 96,7 | 138,4 | 200,4 | 122,7 |
-| Summarization | 183,6 | 273,3 | 202,7 | 125,6 |
-| Ponderado | 124,3 | 204,6 | 200,6 | 123,1 |
-
-Nota del autor: el perfil de una tarjeta usó drafting adaptativo y el de dos tarjetas usó cabeza compartida con 15 propuestas bajando a tres, por lo que la comparación no aísla el escalado por número de GPU. Cada nivel de concurrencia cubrió 24 peticiones y el agregado incluye la espera del primer token. No se publican resultados de MMLU, HumanEval, GSM8K ni similares en la información disponible.
+Maestro INT4 QAD de referencia: perplejidad 3,4582.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero target ocupa 13,38 GiB y el bundle DFlash2 17,24 GiB en disco; en las mediciones se usó una Radeon AI PRO R9700 de 32 GiB por tarjeta con KV INT8, caché de prefijos de 2.048 MiB y 32 slots.
-- GPU recomendadas: Radeon AI PRO R9700 (gfx1201, RDNA4), una o dos unidades en TP1/TP2. No se documenta soporte para otras GPU AMD ni para NVIDIA.
-- GPU de consumo: no se indica compatibilidad con GPU consumer; el runtime exige arquitectura RDNA4 (gfx1201).
-- Opciones de despliegue: Radiance 2.11.0 standalone con plugins personalizados de arquitectura Muse y vocabulario QAD empaquetado, desde el repositorio vllm-radiance. No es cargable con Transformers o vLLM estándar, ni se mencionan llama.cpp, Ollama o TGI.
-- Latencia y throughput: TTFT mediano de 201 ms (TP1) y 123 ms (TP2); decodificación ponderada de 124,3 y 204,6 tokens/s; agregado de hasta 332,4 tokens/s (TP1) y 577,0 tokens/s (TP2) en C8.
+- VRAM inicial medida en una Radeon AI PRO R9700 (perfil de referencia con 4 slots concurrentes, techo de 262.144 tokens por petición, KV cache INT8, DFlash2 adaptativo y visión en disco): 23,03 GiB para IQ4R; 22,00 GiB para IQ3R-L; 20,92 GiB para IQ3R; 19,90 GiB para IQ3R-S; 18,73 GiB para IQ2R-L; 17,67 GiB para IQ2R.
+- Los pesos residentes en GPU excluyen la KV cache, el workspace del runtime y la torre de visión; además, el runtime mantiene los embeddings de tokens en RAM del host.
+- GPU objetivo: familia AMD RDNA4 (gfx1201), validada en Radeon AI PRO R9700. No se han publicado pruebas en GPU NVIDIA.
+- RTX 4090 / consumer: no se indica soporte; el stack requiere ROCm y Radiance, por lo que no hay datos para tarjetas NVIDIA de gama consumidor.
+- Despliegue: Radiance standalone (runtime basado en vLLM con soporte de vocabulario QAD empaquetado de Muse); no compatible con llama.cpp, Ollama, TGI ni vLLM estándar.
+- La torre de visión puede descartarse del archivo RAD2 para reducir el paquete a 13,685 GiB (solo texto) o a 15,392 GiB (texto + DFlash2).
+- Latencia y throughput: el README del autor enlaza a una sección de rendimiento medida, pero los datos concretos de tokens por segundo no aparecen en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4 (este) | 30B | 131.072 tokens totales en la config. medida | INT4 trellis IQ4R V4, RAD2 | apache-2.0 | AMD RDNA4 (R9700) |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 | 30B | no disponible | INT4, checkpoint de Meta | no disponible en la información | no disponible |
-| meta-models/Muse-Glimmer-1.5-30B-INT4-assistant | no disponible (modelo asistente) | no disponible | INT4, checkpoint de Meta | no disponible en la información | no disponible |
-| meta-models/Muse-Glimmer-1.5-30B | 30B | no disponible | pesos originales | no disponible en la información | no disponible |
+| Modelo / variante | Parámetros | Contexto | Calidad vs maestro (KL media) | Formato | Licencia | Runtime requerido |
+|---|---|---:|---:|---|---|---|
+| Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4 (este) | 30B | 262.144 | 0,010917 | RAD2 | Apache 2.0 | Radiance standalone |
+| Muse-Glimmer-1.5-30B-INT4-QAD-IQ3R-V4 | 30B | no disponible | 0,026670 | RAD2 | Apache 2.0 | Radiance standalone |
+| Muse-Glimmer-1.5-30B-INT4-QAD-IQ2R-V4 | 30B | no disponible | 0,117438 | RAD2 | Apache 2.0 | Radiance standalone |
+| Muse-Glimmer-1.5-30B-INT4-assistant (base) | 30B | no disponible | maestro | formato nativo | Apache 2.0 | según distribución de origen |
 
-No se dispone de datos de rendimiento de los modelos base de Meta en la información proporcionada, por lo que no es posible comparar cifras de benchmarks. Tampoco se identifican alternativas de otros fabricantes con datos verificables en esta ficha.
+Las variantes comparadas son distintas cuantizaciones del mismo modelo base; no se dispone de información sobre modelos de terceros comparables de 30B con soporte RDNA4.
 
 ## Limitaciones y advertencias
 
-- Requiere el runtime Radiance con plugins de arquitectura Muse y vocabulario QAD empaquetado; un cargador estándar de Transformers o vLLM no puede abrir los ficheros.
-- Los pesos son experimentales (RAD2) y están orientados a RDNA4/gfx1201; no hay evidencia de funcionamiento en otras GPU.
-- La comparación TP1 frente a TP2 no aísla el efecto del número de GPU, porque las configuraciones de drafting difieren.
-- El asistente usa proyecciones de 3 bits en feed-forward, lo que puede degradar la calidad respecto al target; el autor recomienda el fichero target-only como línea base para verificar salidas especulativas.
-- No se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K) ni datos de sesgo o alucinación en la información disponible.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- La licencia del paquete es apache-2.0, pero el autor remite a una política de uso upstream (USAGE_POLICY.md) que debe revisarse antes de uso comercial.
-- El repositorio tiene 4 descargas y 0 likes en el momento de la consulta; es una conversión comunitaria sin validación externa extensa.
-- No se debe concatenar ficheros ni suministrar un segundo asistente: cada fichero es un paquete de pesos autónomo.
-- El límite de benchmark fue de 8.192 tokens, aunque la configuración admite 131.072 tokens totales; el rendimiento en contextos muy largos no está medido.
+- Formato propietario RAD2: no se puede cargar con Transformers, llama.cpp, Ollama, TGI ni vLLM estándar; requiere la versión standalone de Radiance del autor.
+- Dependencia de un runtime mantenido por una sola persona: el repositorio vllm-radiance es de la comunidad, no oficial de AMD ni de Meta.
+- La variante IQ4R introduce cuantización de cinco bits en 20 proyecciones extra; respecto al maestro, provoca 66 cambios de token ganador con margen alto (frente a 1.574 en IQ2R) y una KL p99 de 0,1544.
+- Los datos de fidelidad y perplejidad provienen del propio autor y no han sido replicados por terceros.
+- Solo se ha validado en RDNA4 (gfx1201); hardware AMD anterior, NVIDIA y Apple Silicon no tienen soporte documentado.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones de seguridad, sesgo o tasas de alucinación para este checkpoint.
+- Idiomas soportados: no declarados en la model card; aunque la calibración incluye texto multilingüe, no hay lista oficial de idiomas.
+- La torre de visión exige lectura de 3,58 GiB desde NVMe (0,63 s en el servidor de referencia) en el primer uso; en sistemas sin NVMe rápido la latencia subirá notablemente.
+- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original antes de desplegarlo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4
-- Repositorio Radiance (runtime, instalación y documentación): https://github.com/magiccodingman/vllm-radiance
-- Modelo original Muse Glimmer 1.5 30B: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Checkpoint INT4 target de Meta (revisión a40eef960bfbb0afd41ced4ba1fc168f46d968bf): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf
-- Checkpoint INT4 assistant de Meta (revisión 1966a87abdb368b106ae19d1382667ecf6d0b928): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/tree/1966a87abdb368b106ae19d1382667ecf6d0b928
-- Fichero target: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4.rad
-- Bundle DFlash2: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4-DFlash2.rad
-- Checksums: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/SHA256SUMS
-- Licencia: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/LICENSE
-- Política de uso upstream: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/USAGE_POLICY.md
+- Repositorio de Radiance: https://github.com/magiccodingman/vllm-radiance
+- Perfil de rendimiento de Radiance para Muse IQ4R V4: https://github.com/magiccodingman/vllm-radiance/blob/main/performance/README.md#refreshed-muse-iqr-v4
+- Archivo IQ4R con visión y DFlash2: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4-DFlash2-Vision.rad
+- Checksums SHA256: https://huggingface.co/magiccodingman/Muse-Glimmer-1.5-30B-INT4-QAD-IQ4R-V4/blob/main/SHA256SUMS
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Modelo base auxiliar: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant

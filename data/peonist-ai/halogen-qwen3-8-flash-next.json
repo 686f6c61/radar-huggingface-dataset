@@ -5,7 +5,7 @@
   "author": "peonist-ai",
   "url": "https://huggingface.co/peonist-ai/halogen-qwen3.8-flash-next",
   "created_at": "2026-09-01T01:14:53.000Z",
-  "updated_at": "2026-12-26T18:37:11.000Z",
+  "updated_at": "2026-12-29T02:36:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 235,
+  "likes": 236,
   "downloads_30d": 0,
   "trending_score": 10,
   "parameters": null,

@@ -58,5 +58,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "idon-ai (IdonAI) - Hugging Face",
+      "url": "https://huggingface.co/idon-ai",
+      "snippet": "21.12.2026 ... IdonAI develops computing architectures, semiconductor IP and artificial intelligence models ... models 1 · idon-ai/Idon-Omega-1. Image-Text-to- ..."
+    }
+  ]
 }

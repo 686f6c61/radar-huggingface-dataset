@@ -5,7 +5,7 @@
   "author": "meetara-lab",
   "url": "https://huggingface.co/meetara-lab/meetara-voxtral-mini-3b-2507-gguf",
   "created_at": "2026-11-08T13:59:20.000Z",
-  "updated_at": "2026-11-08T14:24:25.000Z",
+  "updated_at": "2026-12-29T01:37:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-text-to-text",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 444,
+  "downloads_30d": 733,
   "trending_score": 0,
   "parameters": 4014136320,
   "parameters_human": "4.01B",
@@ -45,16 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mistralai/voxtral-mini-3b | Readme and Docs",
-      "url": "https://replicate.com/mistralai/voxtral-mini-3b/readme",
-      "snippet": "Voxtral Mini 1.0 (3B) - 2507 Voxtral Mini is an enhancement of Ministral 3B, incorporating state-of-the-art audio input capabilities while retaining best-in-class text performance. It excels at speech transcription, translation and audio understanding. Learn more about Voxtral in our blog post here. Key Features Voxtral builds upon Ministral-3B with powerful audio understanding capabilities ..."
-    },
-    {
-      "title": "mistralai/voxtral-mini-3b | Run with an API on Replicate",
-      "url": "https://replicate.com/mistralai/voxtral-mini-3b",
-      "snippet": "Voxtral Mini 1.0 (3B) - 2507 Voxtral Mini is an enhancement of Ministral 3B, incorporating state-of-the-art audio input capabilities while retaining best-in-class text performance. It excels at speech transcription, translation and audio understanding. Learn more about Voxtral in our blog post here. Key Features Voxtral builds upon Ministral-3B with powerful audio understanding capabilities ..."
-    }
-  ]
+  "sources": []
 }

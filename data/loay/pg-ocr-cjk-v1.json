@@ -62,6 +62,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (Simplified Chinese, 765p)",
+      "metric": "Overall (ZH-simp)",
+      "value": 65.87
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (Simplified Chinese, 765p)",
+      "metric": "Text Edit Distance",
+      "value": 0.1702
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (Simplified Chinese, 765p)",
+      "metric": "Formula CDM",
+      "value": 49.88
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (Simplified Chinese, 765p)",
+      "metric": "Table TEDS",
+      "value": 64.75
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (Simplified Chinese, 765p)",
+      "metric": "Table TEDS-S",
+      "value": 76.78
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (Simplified Chinese, 765p)",
+      "metric": "Reading Order Edit",
+      "value": 0.2699
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (ZH / KO / JA)",
+      "metric": "Overall (CJK)",
+      "value": 57.06
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (ZH / KO / JA)",
+      "metric": "Text Edit Distance",
+      "value": 0.12
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (ZH / KO / JA)",
+      "metric": "Reading Order Edit",
+      "value": 0.09
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (ZH / KO / JA)",
+      "metric": "Table TEDS",
+      "value": 26.11
+    }
+  ],
   "sources": []
 }

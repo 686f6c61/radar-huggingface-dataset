@@ -2,89 +2,88 @@
 
 ## Resumen
 
-EmbeddingGemma 2 es un modelo de embeddings de Google DeepMind que proyecta texto (incluido codigo), imagenes, video y audio a un unico espacio compartido de 768 dimensiones a traves de mas de 100 idiomas. Esta ficha corresponde a una conversion a ONNX y cuantizacion en 4 bits realizada por onnx-community y redistribuida sin cambios por el usuario konradjr007, pensada para inferencia en navegador y en entornos con poca memoria mediante ONNX Runtime y Transformers.js.
+EmbeddingGemma 2 es un modelo de embeddings de Google DeepMind que proyecta texto (incluido código), imágenes, vídeo y audio en un único espacio vectorial compartido de 768 dimensiones y más de 100 idiomas. Esta ficha cubre la conversión a ONNX y la cuantización a 4 bits realizada por onnx-community y redistribuida por konradjr007 en el repositorio `konradjr007/embeddinggemma-2-q4-ONNX`, que reduce el peso total a unos 0,8 GB frente a los pesos originales en precisión completa.
 
-El modelo base emplea Matryoshka Representation Learning (MRL), lo que permite truncar los embeddings a 512, 256 o 128 dimensiones sin reentrenamiento. La conversion separa tres grafos modulares (texto/fusion, audio y vision), de modo que la aplicacion solo carga las modalidades que necesita. El repo ocupa 0,5 GB e incluye unicamente los pesos q4 y los ficheros de configuracion y tokenizador, no los pesos en precision completa.
+La relevancia práctica de esta variante está en su despliegue: los grafos ONNX en q4 permiten ejecutar búsqueda semántica multimodal en navegador con Transformers.js, en entornos Rust con rten 0.28 o en equipos sin GPU dedicada, gracias a la truncación Matryoshka (MRL) a 512, 256 y 128 dimensiones y a la modularidad de los tres codificadores (texto/fusión, visión y audio), de modo que solo se cargan las modalidades que la aplicación necesita.
 
-Su relevancia practica reside en la combinacion de multimodalidad, multilingue y formato ONNX cuantizado: permite busqueda semantica y similitud de frases en cliente o en servidores sin GPU dedicada, con un unico modelo para varias modalidades.
+El repositorio no es una publicación oficial de Google ni de onnx-community: replica sus ficheros q4 sin modificaciones y añade una carpeta `rten/` con grafos reconstruidos para rten. El modelo se publica bajo licencia Apache 2.0 y el repositorio registra 48 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (backbone de texto y fusion, encoder de audio y encoder de vision, exportados a grafo ONNX) |
-| Parametros totales | no disponible (pesos q4 del repo: 166 MB texto/fusion, 180 MB audio, 104 MB vision) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4 (4 bits) en todas las modalidades |
-| Idiomas soportados | mas de 100 idiomas (multilingual) |
+| Arquitectura | Codificadores ONNX modulares (backbone de texto y fusión, codificador de visión y codificador de audio) derivados de google/embeddinggemma-2; la arquitectura interna del modelo base no se detalla en la información disponible |
+| Parametros totales | No disponible (el repositorio pesa 0,8 GB en q4; sin cifra de parámetros) |
+| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | q4 (cuantización de 4 bits) en text/fusion backbone, audio encoder y vision encoder |
+| Idiomas soportados | Multilingüe (más de 100 idiomas según la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (model_q4.onnx con pesos externos en .onnx_data; audio_encoder_q4.onnx; vision_encoder_q4.onnx) |
+| Formato de pesos | ONNX; ficheros `model_q4.onnx` + `model_q4.onnx_data`, `audio_encoder_q4.onnx` + `audio_encoder_q4.onnx_data`, `vision_encoder_q4.onnx` + `vision_encoder_q4.onnx_data`; tokenizer `tokenizer.json` (SentencePiece/BPE, 31 MB); grafos alternativos para Rust en `rten/memory-all.onnx`, `rten/see.onnx` y `rten/memory-words.bin` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base: se indica que es un modelo de embeddings multimodales con tres encoders modulares (texto con fusion, audio y vision) que convergen en un espacio compartido de 768 dimensiones. Se incorpora Matryoshka Representation Learning, que permite truncar la salida a 512, 256 o 128 dimensiones. El tokenizador es SentencePiece/BPE y el fichero tokenizer.json ocupa 31 MB.
+El modelo base, google/embeddinggemma-2 de Google DeepMind, es un modelo de embeddings multimodales con tres encoders modulares: un backbone de texto y fusión, un encoder de visión y un encoder de audio. Todos los vectores convergen en un espacio compartido de 768 dimensiones, y la Matryoshka Representation Learning (MRL) permite truncar la salida a 512, 256 o 128 dimensiones sin reentrenar. En esta variante ONNX se conservan los grafos cuantizados a 4 bits de onnx-community: el backbone de texto y fusión ocupa 166 MB de pesos, el encoder de audio 180 MB y el encoder de visión 104 MB, con grafos de 0,2–0,5 MB que actúan como entrada de cada submodelo.
 
-No hay datos publicados en esta ficha sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas del entrenamiento. La unica informacion de proceso disponible es la relativa a la conversion: onnx-community genero los grafos ONNX y cuantizo a 4 bits; konradjr007 redistribuye esos ficheros sin modificaciones, con solo los pesos q4, el tokenizador y la configuracion.
+La reconstrucción en `rten/` mantiene los mismos pesos de 4 bits y sustituye los zero points —que rten no admite— por un término adicional exacto. Los ficheros `memory-all.onnx` (189 MB), `see.onnx` (119 MB) y `memory-words.bin` (4 MB) permiten ejecutar texto, imágenes, vídeo y audio en Rust. Según la model card, la similitud coseno frente al modelo original es de al menos 0,9999999 en 13 entradas para `memory-all.onnx` y de al menos 0,99997 en 4 imágenes para la salida final tras `see.onnx`, que procesa los parches en bloques de 3x3 (entrada `pixel_values` de forma `[1, 9t, 768]` y `pixel_position_ids` de forma `[1, 9t, 2]`). No se dispone de información sobre número de tokens de entrenamiento, composición del dataset ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de embeddings para similitud de frases (sentence-similarity) y recuperacion semantica.
-- Embeddings multimodales: texto (incluido codigo), imagenes, video y audio en un espacio compartido de 768 dimensiones.
-- Truncado MRL a 512, 256 y 128 dimensiones para ajustar coste de almacenamiento y comparacion.
-- Cobertura multilingue en mas de 100 idiomas.
-- Carga modular de encoders: es posible cargar solo texto, o anadir audio y vision segun la aplicacion.
-- Inferencia en ONNX Runtime y en el navegador via Transformers.js (clase EmbeddingGemma2Model con dtype q4).
-- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no contemplado; es un modelo de extraccion de embeddings, no generativo.
+- Generación de embeddings de texto, incluido código, en más de 100 idiomas, con vectores de 768 dimensiones y truncación MRL a 512, 256 y 128.
+- Embeddings multimodales de imágenes, vídeo y audio en el mismo espacio vectorial que el texto.
+- Similitud semántica de frases y búsqueda semántica multimodal mediante coseno.
+- Carga selectiva de modalidades: los tres encoders son módulos independientes.
+- Ejecución con ONNX Runtime y con Transformers.js (`AutoProcessor`, `EmbeddingGemma2Model`, `dtype: "q4"`).
+- Ejecución en dispositivo con rten 0.28 en Rust: `memory-all.onnx` acepta `input_ids [1, n]` y `features [m, 512]`, con filas codificadas por token especial (258880 para imagen, 258884 para vídeo, 258881 para audio) y devuelve `sentence_embedding [1, 768]`.
+- El modelo es de extracción de características (feature-extraction): no genera texto ni usa tool calling, razonamiento multi-paso o modo pensamiento, que no están disponibles.
 
 ## Casos de uso
 
-- Busqueda semantica en navegador: con Transformers.js y los grafos q4 se puede ejecutar el modelo en cliente para buscar en documentos o conocimiento local sin enviar datos a servidores.
-- Busqueda code-to-code y code-to-text: al incluir codigo en el espacio comun, sirve para indexar repositorios y recuperar fragmentos por descripcion en lenguaje natural.
-- Recuperacion aumentada (RAG) multilingue: generar embeddings de trozos de documentos en mas de 100 idiomas y consultar en otro idioma dentro del mismo espacio vectorial.
-- Clasificacion de audio y busqueda por descripcion sonora: usando audio_encoder_q4 se pueden indexar clips de audio y buscar por texto o por otro audio.
-- Busqueda visual y deduplicacion de imagenes: con vision_encoder_q4 se pueden comparar imagenes por similitud y agrupar duplicados o casi-duplicados.
-- Recuperacion de video por contenido: al incorporar el tag de video, sirve para indexar fotogramas o segmentos y recuperarlos por consulta textual.
-- Sistemas de recomendacion basados en similitud: usar embeddings truncados a 128d o 256d para reducir memoria y acelerar distancias coseno en indices vectoriales.
-- Clasificacion ligera y clustering semantico en entornos edge: el formato q4 y la distribucion ONNX facilitan despliegue en dispositivos con CPU y poca memoria.
+- Búsqueda semántica en navegador: con Transformers.js y los pesos q4, se puede indexar y consultar texto, imágenes y audio del lado del cliente sin enviar datos al servidor; el tamaño del backbone de texto y fusión (166 MB en pesos) hace viable la descarga inicial en aplicaciones web.
+- Recuperación de código en herramientas de desarrollador: el modelo cubre código junto con lenguaje natural en el espacio de 768 dimensiones, por lo que sirve para búsqueda semántica de fragmentos de código y documentación técnica con truncación a 256 o 128 dimensiones para reducir el coste de almacenamiento del índice.
+- Búsqueda local de fotos y recuerdos en aplicaciones de escritorio: el escenario que documenta el autor con rten en la app Sol consiste en localizar charlas y fotos anteriores por significado; se usan `rten/see.onnx` para la parte visual y `rten/memory-all.onnx` para fusionar la fila de imagen con el texto de la consulta.
+- Clasificación y deduplicación de contenido multilingüe: embeddings normalizados de 128–512 dimensiones permiten agrupar documentos en más de 100 idiomas por similitud coseno en pipelines de filtrado, sin modelo generativo ni servicio externo.
+- Indexación de audio para recuperación por consulta textual: el encoder de audio q4 (180 MB) proyecta audio en el mismo espacio que el texto, útil para buscar clips o transcripciones asociadas a descripciones escritas.
+- Búsqueda de vídeo por lenguajes natural: la fila codificada con el token 258884 en `memory-all.onnx` integra la señal de vídeo en la representación de la consulta, apta para bibliotecas de clips pequeños con ejecución en CPU.
+- Sistemas de recomendación y detección de similitud en tiempo real: la latencia de un grafo ONNX q4 de este tamaño permite calcular embeddings por petición en CPU, y la truncación MRL ajusta el coste del vector al presupuesto del servicio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye una prueba cualitativa del grafo para rten: en una evaluacion con 22 imágenes y 43 preguntas, la imagen correcta fue la primera en 39 casos y la segunda en los otros 4. El propio autor advierte de que son demasiadas pocas imágenes para prometer una tasa.
 
 ## Requisitos de hardware
 
-- Memoria de los pesos q4: 166 MB para texto/fusion, 180 MB para audio y 104 MB para vision; alrededor de 0,5 GB en disco si se descargan todos los encoders.
-- VRAM/RAM estimada para inferencia: el modelo puede ejecutarse solo en CPU; no se indican cifras de memoria de trabajo, pero con los encoders q4 deberia caber en menos de 1 GB por modalidad, sin confirmacion del autor.
-- GPU recomendadas: no disponibles; no se requiere GPU para el uso previsto (ONNX Runtime).
-- Compatibilidad con GPU consumer: si, aunque el formato esta orientado a CPU y navegador; la cuantizacion q4 no se indica como optimizada para kernels GPU especificos.
-- Opciones de despliegue: ONNX Runtime (Python/JS), Transformers.js en navegador; no se indican soportes de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM o RAM para inferencia: unos 0,47 GB de pesos si se cargan las tres modalidades q4 (166 MB texto/fusión + 180 MB audio + 104 MB visión), y significativamente menos si solo se usa el backbone de texto y fusión (166 MB de pesos más el tokenizer de 31 MB).
+- Ejecución en CPU: el formato ONNX q4 está diseñado para inferencia en CPU con ONNX Runtime y Transformers.js; la model card menciona el uso en dispositivo con rten y la app Sol para búsqueda local de fotos y charlas.
+- GPU recomendadas: no se indica ninguna; con este tamaño de pesos cualquier GPU consumer puede ejecutar los grafos, pero no hay datos de latencia ni de throughput publicados.
+- Despliegue: ONNX Runtime, Transformers.js (`dtype: "q4"`) y rten 0.28; no se publican configuraciones para vLLM, llama.cpp, Ollama o TGI (no son aplicables a un modelo de feature-extraction).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidades | Dimensiones | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| konradjr007/embeddinggemma-2-q4-ONNX | Texto, imagen, audio, video | 768 (MRL a 512/256/128) | no disponible | Apache 2.0 | ONNX q4 |
-| google/embeddinggemma-2 | Texto, imagen, audio, video | 768 (MRL a 512/256/128) | no disponible | Apache 2.0 | no disponible |
-| onnx-community/embeddinggemma-2-ONNX | Texto, imagen, audio, video | 768 (MRL a 512/256/128) | no disponible | Apache 2.0 | ONNX (varias precisiones) |
+| Modelo | Parametros | Contexto | Dimension del embedding | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| konradjr007/embeddinggemma-2-q4-ONNX (esta ficha) | No disponible (0,8 GB en q4) | No disponible | 768 (MRL a 512/256/128) | Texto, imagen, vídeo y audio | Apache 2.0 | Hugging Face, ONNX y rten |
+| google/embeddinggemma-2 (base original) | No disponible | No disponible | 768 (MRL) | Texto, imagen, vídeo y audio | Apache 2.0 | Hugging Face |
+| onnx-community/embeddinggemma-2-ONNX (conversión ONNX de origen) | No disponible | No disponible | 768 (MRL) | Texto, imagen, vídeo y audio | Apache 2.0 | Hugging Face |
 
-La diferencia entre los tres es de empaquetado y precision: este repo es un subconjunto q4 de los ficheros de onnx-community, con los pesos identicos y sin modificaciones. No se dispone de datos de benchmarks para comparar rendimiento entre precisiones.
+No se dispone de datos de rendimiento comparado entre estas tres variantes en la información proporcionada; la única diferencia documentada es el formato y la cuantización, no el resultado de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No es una version oficial ni de Google DeepMind ni de onnx-community; es una redistribucion de ficheros ajenos.
-- Solo se incluyen los pesos q4 (model_q4, audio_encoder_q4, vision_encoder_q4); no hay pesos en mayor precision para comparar calidad o hacer reajustes finos.
-- La cuantizacion a 4 bits puede degradar la calidad de los embeddings respecto al modelo original; el autor no publica evaluacion al respecto.
-- No se dispone de la longitud de contexto del modelo base, por lo que no puede planificarse el tamaño de chunk en RAG sin consultar la model card original.
-- El modelo no genera texto ni razona; no debe usarse para tareas de generacion, agentes o tool calling.
-- Riesgo de sesgos y de representaciones deficientes en idiomas minoritarios o en dominios muy especializados: no hay evaluacion publicada en esta ficha.
-- El tokenizador (31 MB) y los grafos ONNX requieren un entorno que soporte ONNX Runtime; en navegador depende de Transformers.js y del soporte de la plataforma a los operadores del grafo.
-- Licencia Apache 2.0 en el modelo base y en la conversion, segun el autor; conviene verificar el aviso de licencia de los repositorios originales antes de uso comercial en produccion.
+- Este repositorio no es una publicación oficial de Google ni de onnx-community: replica sus ficheros q4 y añade la carpeta `rten/` reconstruida. La trazabilidad debe basarse en los SHA-256 listados en la model card.
+- Es un modelo de extracción de características: no genera texto, no hace tool calling y no mantiene conversaciones.
+- La arquitectura interna, el número de parámetros y la longitud de contexto del modelo base no se detallan en la información disponible, lo que limita la evaluación de su comportamiento en entradas largas.
+- La cuantización a 4 bits introduce una pérdida de precisión frente a los pesos originales; el autor reporta similitud coseno ≥0,9999999 en 13 entradas para el grafo de rten, pero se trata de una muestra reducida.
+- Los grafos `rten/see.onnx` y `rten/memory-all.onnx` tienen restricciones de interfaz: la imagen entra sin padding, los parches se procesan en bloques de 3x3 y las posiciones van con `pixel_position_ids`; un uso distinto invalida la comparación con el modelo original.
+- La prueba de recuperación de imágenes es de 22 imágenes y 43 preguntas: no es una evaluación de tasa de acierto fiable y no cubre audio ni vídeo.
+- No hay información sobre sesgos, idiomas con menor cobertura dentro de los "100+", ni sobre el efecto de la truncación MRL en la calidad de la recuperación en cada dimensión.
+- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base google/embeddinggemma-2 a la hora de redistribuir masivamente esta copia cuantizada.
 
 ## Enlaces
 
-- https://huggingface.co/konradjr007/embeddinggemma-2-q4-ONNX
-- https://huggingface.co/google/embeddinggemma-2
-- https://huggingface.co/onnx-community/embeddinggemma-2-ONNX
-- https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio Hugging Face: https://huggingface.co/konradjr007/embeddinggemma-2-q4-ONNX
+- Modelo base: https://huggingface.co/google/embeddinggemma-2
+- Conversión ONNX original: https://huggingface.co/onnx-community/embeddinggemma-2-ONNX
+- Proyecto rten (Rust): https://github.com/robertknight/rten
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

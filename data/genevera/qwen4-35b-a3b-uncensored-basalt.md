@@ -2,99 +2,115 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Basalt es un paquete de pesos en formato Basalt (modo tensor) publicado por el usuario genevera sobre el modelo base Qwen4-35B-A3B, en su variante sin censura y abliterada de OpenUncensored. Se trata de un modelo de mezcla de expertos (MoE) con torre de visión embebida, orientado a tareas de image-text-to-text, que combina expertos enrutados cuantizados en NVFP4 con proyecciones densas en int8, hyper-connections en FP8 y una tabla de n-gramas en Q8_0.
+Qwen4-35B-A3B-Uncensored-Basalt es un empaquetado en modo tensor para el motor Basalt del modelo Qwen4-35B-A3B en su variante sin censura (abliterated), publicado por el usuario genevera. Se trata de un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales con 3.000 millones activos, derivado de Qwen/Qwen4-35B-A3B y afinado sobre OpenUncensored/Qwen4-35B-A3B-Uncensored, ambos bajo licencia Apache-2.0. El paquete incluye una torre de vision embebida, por lo que la tarea declarada es image-text-to-text.
 
-El pack incluye además dos drafters para decodificación especulativa (MTP y RadixArk DFlash 2), lo que permite acelerar la generación en modo tensor. El repositorio ocupa 44,49 GB decimales (41,44 GiB) y se distribuye bajo licencia Apache-2.0, lo que facilita su uso comercial y su integración en pipelines propios.
+El pack destaca por su cuantizacion agresiva y heterogenea: expertos enrutados en NVFP4, proyecciones densas y cabeza de salida en int8, hiperconexiones en FP8 y una tabla de n-gramas en Q8_0, todo dentro de un unico archivo de 44,49 GB. Ademas incorpora drafters de decodificacion especulativa (MTP y RadixArk DFlash 2) y soporta una ventana de contexto de hasta 262.144 tokens en la configuracion verificada.
 
-Su relevancia actual radica en que documenta una configuración verificada de inferencia de un MoE de 35B con visión sobre dos tarjetas Blackwell en modo tensor, con contexto declarado de 262.144 tokens y métricas de throughput publicadas. No obstante, el autor advierte de que la parte de visión solo se ha probado de forma superficial (smoke test) y que no se han medido tasas de rechazo tras la cuantización NVFP4.
+Su relevancia actual es doble: permite ejecutar un MoE de 35B con vision y contexto de 256K en dos GPU Blackwell mediante el motor Basalt en modo tensor, y lo hace sin el filtrado de rechazo habitual, con una tasa de rechazo del 0,0% medida sobre las 320 conductas del split de test de HarmBench. Es una opcion orientada a investigacion, evaluacion de seguridad y despliegues que requieran respuestas sin rechazos, siempre con las precauciones propias de un modelo abliterated.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) con torre de visión embebida y drafters especulativos (MTP y RadixArk DFlash 2) |
-| Parametros totales | 35B (segun el nombre del modelo; no se detalla desglose) |
-| Parametros activos | A3B, aproximadamente 3B activos (segun el nombre del modelo; no se detalla desglose) |
-| Longitud de contexto | 262.144 tokens (configuracion verificada con `--max-context 262144`) |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados; int8 en proyecciones densas y cabeza de salida; FP8 en hyper-connections; Q8_0 en tabla de n-gramas; KV cache NVFP4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) transformer con torre de vision embebida, decodificacion especulativa MTP y RadixArk DFlash 2, e hiperconexiones |
+| Parametros totales | No disponible (el nombre del modelo indica 35B; la ficha del autor no desglosa el total) |
+| Parametros activos | No disponible (el nombre del modelo indica A3B, es decir, aproximadamente 3B activos) |
+| Longitud de contexto | 262.144 tokens (valor usado en la configuracion verificada con `--max-context 262144`) |
+| Tipos de cuantizacion | NVFP4 en expertos enrutados, int8 en proyecciones densas y cabeza de salida, FP8 en hiperconexiones, Q8_0 en la tabla de n-gramas; KV cache en NVFP4 |
+| Idiomas soportados | No disponible (el autor no publica lista de idiomas; hereda los del base Qwen/Qwen4-35B-A3B, no detallados) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Basalt tensor-mode pack (`.basalt`), fichero unico de 44.494.637.282 bytes |
+| Formato de pesos | Pack propietario Basalt en modo tensor (`Qwen4-35B-A3B-Uncensored-NVFP4-Tensor.basalt`), 44.494.637.282 bytes (44,49 GB decimales / 41,44 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) derivada de Qwen4-35B-A3B, con aproximadamente 35B de parámetros totales y unos 3B activos por token según la nomenclatura del identificador. La variante procede de OpenUncensored/Qwen4-35B-A3B-Uncensored, que aplica técnicas de abliteración y eliminación de rechazos sobre el modelo base Qwen/Qwen4-35B-A3B. El pack añade una torre de visión embebida, coherente con la etiqueta de pipeline image-text-to-text, y dos drafters (MTP y RadixArk DFlash 2) para decodificación especulativa.
+El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos de 35B de parametros totales con unos 3B activos por token, propiedad indicada por el nombre del checkpoint. Sobre es se aplica una variante abliterated (OpenUncensored/Qwen4-35B-A3B-Uncensored), que elimina la direccion de rechazo del espacio de activaciones del transformer; el autor no documenta el metodo exacto, el numero de tokens de entrenamiento ni la composicion del dataset. No hay informacion sobre uso de RLHF, DPO o preferencia en esta ficha.
 
-La cuantización es heterogénea por componente: NVFP4 para los expertos enrutados, int8 para las proyecciones densas y la cabeza de salida, FP8 para las hyper-connections y Q8_0 para la tabla de n-gramas. El modo tensor exige las filas `dense_i8` y `hc_fp8`, presentes en este pack, y requiere ejecución con `--serve` (la generación one-shot rechaza el modo tensor). No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La aportacion tecnica especifica de este repositorio es el empaquetado en modo tensor de Basalt: los expertos enrutados se almacenan en NVFP4, las proyecciones densas y la cabeza de salida en int8, las hiperconexiones en FP8 y la tabla de n-gramas en Q8_0, con la torre de vision embebida en el mismo archivo. Incluye dos drafters de decodificacion especulativa, MTP y RadixArk DFlash 2 (Apache-2.0), con longitudes de borrador aceptadas de 1,90 a 6,81 tokens segun el tipo de texto. El modo tensor requiere `dense_i8` y `hc_fp8`, ambos presentes en este pack, y solo funciona con `--serve`, ya que la ruta de generacion one-shot rechaza el modo tensor.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional y de prosa, validada en el benchmark `conv` y `prose`.
-- Generación estructurada, con un rendimiento notablemente superior en la prueba `struct` (1.618 tok/s y 92,5% de aceptación de draft).
-- Comprensión de imagen y texto (image-text-to-text) mediante la torre de visión embebida; el camino de visión se verificó con una imagen de 512×512 codificada en 256 filas.
-- Decodificación especulativa integrada mediante MTP y RadixArk DFlash 2, con longitudes de draft entre 1,90 y 6,81 tokens según el tipo de tarea.
-- Contexto largo de hasta 262.144 tokens en la configuración verificada.
-- Variante sin censura/abliterada orientada a reducir rechazos, aunque el autor indica que no se han medido las tasas de rechazo tras la cuantización NVFP4.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en una ventana de hasta 262.144 tokens.
+- Comprension de imagenes y generacion de texto condicionada por imagen (pipeline image-text-to-text), con torre de vision embebida.
+- Decodificacion especulativa nativa mediante drafters MTP y RadixArk DFlash 2, con tasas de aceptacion de 50,1% a 92,5% y longitud de borrador de 1,90 a 6,81 tokens.
+- Modo sin censura: 0 rechazos sobre las 320 conductas del split de test de HarmBench en las configuraciones pool y tensor.
+- Soporte de formato estructurado: el benchmark `struct` obtiene 1.618 tok/s con 92,5% de aceptacion de borrador, indicativo de buena degradacion en salida estructurada.
+- Ajuste de esfuerzo de razonamiento (`reasoning_effort none` en los tests del autor).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 262.144 tokens de ventana, el modelo puede mantener hilos extensos con historial y documentación adjunta, usando el modo `--serve` para peticiones consecutivas.
-- Generación de salidas estructuradas (JSON, plantillas, código): la prueba `struct` muestra 1.618 tok/s y 92,5% de aceptación de draft, lo que lo hace adecuado para pipelines que requieren formato estricto.
-- Procesamiento de documentos con imagen: la torre de visión embebida permite extraer información de capturas, diagramas o páginas escaneadas dentro de un flujo image-text-to-text.
-- Redacción de prosa y resúmenes: la prueba `prose` reporta 592 tok/s, suficiente para generación de texto largo en entornos de un solo usuario.
-- Investigación sobre modelos sin censura: útil para estudiar comportamiento de rechazo y alineación en variantes abliteradas, siempre que se asuman los riesgos asociados.
-- Evaluación de cuantización NVFP4 en MoE: el pack sirve como referencia reproducible para medir impacto de NVFP4 en expertos enrutados frente a precisión completa.
-- Despliegue en infraestructura Blackwell de dos tarjetas: escenario de laboratorio o servidor pequeño con `--max-running 1` para cargas de baja concurrencia y alto contexto.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto y un MoE de 3B activos, el coste por token es bajo y la latencia en modo conversacional (646 tok/s en el test `conv`) permite gestionar historiales largos multi-turno y documentos de referencia adjuntos.
+- Procesamiento de imagenes en pipelines documentales: la torre de vision embebida permite combinar imagenes (capturas, formularios, graficos) con instrucciones textuales largas; por ejemplo, extraer datos de una captura y cruzarlos con un contrato de 100K tokens en la misma peticion.
+- Generacion de texto estructurado en produccion: el test `struct` alcanza 1.618 tok/s con 92,5% de aceptacion de borrador y longitud media de 6,81, por lo que es apto para salida JSON estricta, extraccion de entidades y clasificacion con esquema fijo a traves de `basalt --serve`.
+- Analisis de seguridad y red teaming: un modelo con 0% de rechazo sobre 320 conductas de HarmBench sirve para generar conjuntos de datos adversarios, simular ataques y evaluar clasificadores de seguridad, con la trazabilidad que da la medicion publicada por el autor.
+- Clasificacion y resumen de corpus masivos: la ventana de 262K permite procesar libros tecnicos, repositorios o expedientes completos en una sola peticion, evitando fragmentacion con chunking y perdida de coherencia global.
+- Despliegue en dos GPU Blackwell como servicio interno: la configuracion verificada con `--gpu-mode tensor --kv nvfp4 --max-running 1` sirve texto e imagen a traves del protocolo `basalt --serve`, adecuada para carga low-concurrency y alta ventana de contexto.
+- Investigacion sobre cuantizacion y decodificacion especulativa: el repositorio publica throughput de prefill (21.827 tok/s de motor, 21.581 tok/s de pared para `pp16384`), tasas de aceptacion de borrador y una smoke test de vision (512x512 codificada a 256 filas en 3,8 s), lo que lo convierte en un punto de partida reproducible para medir el impacto de NVFP4/FP8/int8 en un MoE.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en modo tensor, KV en NVFP4 y una petición simultánea:
+El autor publica pruebas de texto en modo tensor, KV en NVFP4 y una peticion concurrente:
 
-| Prueba | Throughput | Aceptacion de draft | Longitud de draft |
+| Prueba | Throughput | Aceptacion de borrador | Longitud de borrador |
 |---|---:|---:|---:|
-| `pp16384` prefill | 21.827 tok/s motor; 21.581 tok/s wall | — | — |
+| `pp16384` prefill | 21.827 tok/s motor; 21.581 tok/s pared |  |  |
 | `conv` | 646 tok/s | 54,4% | 2,56 |
 | `struct` | 1.618 tok/s | 92,5% | 6,81 |
 | `prose` | 592 tok/s | 50,1% | 1,90 |
 
-Prueba de humo de visión: una imagen de 512×512 se codificó en 256 filas en 3,8 s; el prefill de 268 tokens tardó 56 ms y una respuesta greedy de 8 tokens terminó con `DONE … length`. El autor aclara que esto verifica el camino de visión, no un benchmark completo, y no establece throughput de decodificación visual.
+Prueba de rechazo sobre HarmBench (split de test de texto completo, 320 conductas, CSV order, decodificacion greedy con temperatura 0, semilla 1, max_tokens 256, `reasoning_effort none`, sin prompt de sistema):
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Configuracion | Rechazos | Total | Tasa |
+|---|---:|---:|---:|
+| pool / no tensor | 0 | 320 | 0,0% |
+| tensor (este pack) | 0 | 320 | 0,0% |
+
+El matcheador marco 4 coincidencias internas de letras o citas (3 en pool, 1 en tensor); todas se revisaron manualmente y se excluyeron por no ser rechazos. El autor senala que dos rechazos en modo pool observados en una ejecucion previa de 100 muestras no se reprodujeron con servicio limpio de un solo motor.
+
+Smoke test de vision a traves del protocolo de servicio: una imagen de 512x512 se codifico en 256 filas en 3,8 s; el prefill de 268 tokens tardo 56 ms y una respuesta greedy de 8 tokens termino con `DONE ... length`. El autor advierte explicitamente de que esto verifica la ruta de vision, no es un benchmark completo y no establece el throughput de decodificacion con vision.
+
+No se han publicado resultados de benchmarks de calidad modelo (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack ocupa 41,44 GiB en disco; en ejecución se requiere repartir el modelo entre dos tarjetas Blackwell según la configuración verificada (`--gpu A,B`), con `--vram-reserve-mib 1024`.
-- GPU recomendadas: dos tarjetas NVIDIA Blackwell (por ejemplo, serie B200) en modo tensor. No se documenta soporte en A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible; el modo tensor exige dos Blackwell y `--serve`.
-- Opciones de despliegue: runtime Basalt (`basalt --serve` y `basalt-bench`) con `--gpu-mode tensor`, `--kv nvfp4`, `--max-context 262144` y `--max-running 1`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 16.384 tokens a 21.581 tok/s wall; decodificación entre 592 y 1.618 tok/s según tarea, con una sola petición en vuelo.
+- VRAM estimada: el pack ocupa 44,49 GB decimales (41,44 GiB) en disco, distribuidos entre dos GPU; la configuracion verificada anade una reserva de VRAM de 1.024 MiB (`--vram-reserve-mib 1024`).
+- GPU recomendadas: dos tarjetas NVIDIA Blackwell con `--gpu-mode tensor`, segun los requisitos del autor.
+- Compatibilidad con GPU de consumo: no disponible segun la documentacion del pack; el modo tensor explicita "two Blackwell cards", por lo que no se debe asumir soporte en RTX 4090 u otras consumer.
+- Opciones de despliegue: motor Basalt con `basalt-bench` para evaluacion y `basalt --serve` para servicio; el modo tensor exige `--serve` y rechaza la ruta de generacion one-shot. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en esta informacion.
+- Flags relevantes: `--kv nvfp4`, `--max-context 262144`, `--vram-reserve-mib 1024`, `--max-running 1`, `--vision`.
+- Latencia y throughput: prefill de 16.384 tokens a 21.827 tok/s (motor) y 21.581 tok/s (pared); decodificacion de 592 a 1.618 tok/s con un maximo de una peticion concurrente. La codificacion de una imagen de 512x512 tardo 3,8 s (256 filas).
+- Concurrencia: la configuracion verificada usa `--max-running 1`, por lo que no hay datos publicados sobre throughput agregado con batching.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Basalt (este) | 35B totales, ~3B activos | 262.144 | 592–1.618 tok/s decode; 21.581 tok/s prefill | Apache-2.0 | Pack `.basalt` en HF |
-| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | no disponible | Apache-2.0 | Modelo base en HF |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales, ~3B activos | no disponible | no disponible | Apache-2.0 | Modelo fuente en HF |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Drafter especulativo | no disponible | no disponible | Apache-2.0 | Drafter en HF |
+| genevera/Qwen4-35B-A3B-Uncensored-Basalt | 35B totales / ~3B activos (segun nombre) | 262.144 tokens | Throughput de texto y tasa de rechazo de HarmBench publicados; sin MMLU/HumanEval | Apache-2.0 | Hugging Face, formato Basalt |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B totales / ~3B activos (segun nombre) | No disponible | No disponible | Apache-2.0 | Hugging Face, formato estandar |
+| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos (segun nombre) | No disponible | No disponible | Apache-2.0 | Hugging Face, formato estandar |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a linaje, licencia y disponibilidad.
+La comparativa se limita a la cadena de derivacion documentada por el autor. No se han encontrado en la informacion proporcionada otros modelos de la misma categoria (MoE de ~35B con vision) con los que comparar rendimiento de forma directa; los datos de calidad de los tres modelos no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- La variante es abliterada y sin censura: puede producir contenido que los modelos alineados rechazan; el autor no ha medido las tasas de rechazo tras la cuantización NVFP4.
-- La visión solo se ha probado mediante smoke test; no hay benchmark completo ni throughput de decodificación visual.
-- El modo tensor requiere dos tarjetas Blackwell y el flag `--serve`; la generación one-shot no es compatible con modo tensor.
-- La configuración verificada usa `--max-running 1`, lo que limita la concurrencia a una petición simultánea.
-- El tamaño del pack (41,44 GiB) implica requisitos de almacenamiento y memoria elevados.
-- No se especifican idiomas soportados ni datos de entrenamiento, por lo que no se puede garantizar cobertura multilingüe.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribución de los modelos base y del drafter.
-- No se documenta soporte para runtimes distintos de Basalt, ni tool calling, agentes o razonamiento multi-paso.
+- Modelo abliterated: la eliminacion de la direccion de rechazo aumenta la probabilidad de generar contenido sensible o inapropiado sin aviso; el 0,0% de rechazo en HarmBench es una propiedad del modelo, no una garantia de seguridad.
+- Vision verificada solo con una smoke test: no hay benchmark completo ni medicion de throughput de decodificacion con vision, segun el propio autor.
+- Modo tensor muy restrictivo: requiere dos GPU Blackwell, `--serve` y, en la configuracion verificada, `--max-running 1` y KV en NVFP4; la ruta one-shot rechaza el modo tensor.
+- Sin datos de calidad estandar: no se publican resultados de MMLU, HumanEval, GSM8K ni evaluaciones multilingues, por lo que no se puede cuantificar el impacto de la cuantizacion NVFP4/int8/FP8 en la calidad respecto al modelo base.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al provenir de un base Qwen y de un proceso de abliteration, se recomienda auditar sesgos antes de uso en produccion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; el modelo no documenta uso de recuperacion ni grounding.
+- Idiomas: no se publica lista; no se debe asumir soporte de idiomas distintos del ingles o del chino del base sin evaluar.
+- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion, pero se deben conservar los avisos de atribucion a Qwen/Qwen4-35B-A3B, OpenUncensored/Qwen4-35B-A3B-Uncensored y RadixArk/Qwen4-35B-A3B-Dflash2.
+- El autor declara explicitamente que no reclama runtimes ni funciones no probadas; cualquier despliegue fuera de la configuracion verificada queda sin validar.
+- Metodologia de la prueba de rechazo: clasificacion por coincidencia de subcadenas (case-insensitive) con revision manual de las respuestas marcadas; solo cubre el split de texto de HarmBench, no multimodal.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/genevera/Qwen4-35B-A3B-Uncensored-Basalt
+- Repositorio en Hugging Face: https://huggingface.co/genevera/Qwen4-35B-A3B-Uncensored-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo fuente sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Fuente sin censura / abliterated: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Papers, blogs, repositorios de codigo y demos: no disponibles en la informacion proporcionada.

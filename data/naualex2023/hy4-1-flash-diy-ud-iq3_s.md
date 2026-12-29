@@ -2,99 +2,90 @@
 
 ## Resumen
 
-Hy4.1-Flash-DIY-UD-IQ3_S es una cuantizacion GGUF en formato IQ3_S con mezcla UD (importance-ranked) del modelo base tencent/Hy4.1-flash, publicada por el usuario naualex2023 en Hugging Face. Se trata de una conversion comunitaria de los pesos oficiales BF16 de Tencent, verificados por SHA256 en 132 de 132 shards, orientada a despliegue local en un unico equipo con AMD Strix Halo (Ryzen AI Max+ 395, iGPU Radeon 8060S, 128 GB de memoria unificada), aunque funciona en cualquier x86 con RAM suficiente.
+Hy4.1-Flash-DIY-UD-IQ3_S es una cuantizacion GGUF de tipo IQ3_S con mezcla de tipos ponderada por importancia (UD, *Unsloth-style dynamic*) del modelo multimodal `tencent/Hy4.1-flash`, realizada por el usuario naualex2023. El modelo base es un modelo de imagen-texto-a-texto desarrollado por Tencent que, según los metadatos del Hub, ronda los 219.000 millones de parametros totales. Esta version cuantizada reduce el peso a unos 96,2 GiB (aproximadamente 3,75 bits por peso) para poder ejecutarse en hardware de memoria unificada, en concreto una placa AMD Strix Halo (Ryzen AI Max+ 395 con iGPU Radeon 8060S y 128 GB de memoria unificada).
 
-El archivo principal ocupa 96,2 GiB (103.304.971.104 bytes) con una tasa de aproximadamente 3,75 bits por peso (BPW), lo que permite ejecutar un modelo MoE de gran tamano en memoria unificada sin GPU dedicada de alta capacidad. La model card describe tambien un fichero de vision (`mmproj-Hy4.1-Flash-F16.gguf`, 927 MiB) que anade entrada de imagen mediante una torre ViT y un proyector de dos convoluciones, con soporte en llama.cpp master sin parches.
+El interes practico de esta ficha radica en que permite ejecutar localmente un modelo de casi 219.000 millones de parametros en un equipo de escritorio con memoria unificada, manteniendo entrada de texto e imagen mediante un proyector multimodal aparte (`mmproj-Hy4.1-Flash-F16.gguf`, 927 MiB). La cuantizacion se ha construido a partir de una matriz de importancia propia (imatrix) de 2000 fragmentos de 512 tokens y una mezcla de dominios (wiki 30 %, codigo 25 %, chat 25 %, razonamiento 10 %, ruso 10 %), con una desviacion KL reportada de 0,602 ± 0,018 frente a un proxy Q8_0 en las cabezas de wiki y 0,882 ± 0,025 en las de dominio.
 
-La relevancia de esta publicacion es practica: demuestra que el modelo base puede servirse en hardware de consumo con memoria unificada usando llama.cpp con Vulkan, delegando los expertos a CPU (`-ncmoe`) y manteniendo en GPU atencion y capas densas. El pipeline declarado es image-text-to-text.
+Su relevancia ahora es la de ofrecer una alternativa autocontenida y verificable (132/132 shards verificados por SHA-256 durante la conversion) para entornos sin GPU de datacenter. No obstante, la ausencia de datos claros sobre licencia, idiomas soportados y arquitectura detallada del modelo base limita su uso en produccion comercial sin una revision adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformadora con tabla PLE/engram `per_layer_token_embd`; torre ViT para vision en mmproj |
-| Parametros totales | no disponible (la tabla PLE contiene 660.006.416 x 96 entradas) |
+| Arquitectura | Modelo base de tipo multimodal (imagen-texto-a-texto) con arquitectura MoE segun las referencias del autor a expertos y enrutador; detalles de capas no disponibles |
+| Parametros totales | 218.938.353.741 (dato del Hub para el modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de servicio usa `-c 16384` |
-| Tipos de cuantizacion | IQ3_S con mezcla UD (escala mixta por importancia): expertos en ladder top/mid/early, atencion q5_k, densas y shexp q4_k, router/hc/indexer q6_k, tabla PLE en IQ4_NL |
-| Idiomas soportados | no disponible (el imatrix incluye un 10% de ruso; la model card menciona reasoning y respuesta en ruso) |
+| Longitud de contexto | 16.384 tokens (contexto de ejemplo con `-c 16384`; el proyector de vision usa una tabla de posiciones de 16.384 filas) |
+| Tipos de cuantizacion | IQ3_S con mezcla dinamica por importancia (UD): ladder de expertos, atencion q5_k, denso+shexp q4_k, router/hc/indexer q6_k; tabla PLE (`per_layer_token_embd`, 660.006.416 x 96) en IQ4_NL; ~3,75 BPW; proyector de vision en F16 |
+| Idiomas soportados | no disponible (el imatrix incluye un 10 % de ruso; la model card indica que el razonamiento y las respuestas en ruso son correctas con la plantilla de chat nativa) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (texto) + GGUF `mmproj` F16 para vision |
+| Formato de pesos | GGUF (texto: `Hy4.1-Flash-IQ3_S-UD.gguf`, 96,2 GiB / 103.304.971.104 B; vision: `mmproj-Hy4.1-Flash-F16.gguf`, 927 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es tencent/Hy4.1-flash, de arquitectura MoE segun se desprende de la referencia a expertos (`hy_v4_flash`, `-ncmoe`, ladder de expertos). Esta publicacion no es un entrenamiento nuevo sino una cuantizacion: los pesos provienen de la release oficial BF16, verificados por SHA256 por shard (132/132), y se convierten a GGUF con una matriz de importancia propia (`naualex2023/hy4-imatrix-calibration-mix`) calculada sobre 2.000 chunks de 512 tokens con una mezcla de dominios: 30% wiki, 25% codigo, 25% chat, 10% razonamiento y 10% ruso. La imatrix se computo sobre un proxy Q2_K del mismo origen BF16.
+El modelo base es `tencent/Hy4.1-flash`, un modelo multimodal de tipo imagen-texto-a-texto que, por las referencias de la model card (expertos, enrutador, capas densas y tabla de embeddings por capa PLE), corresponde a una arquitectura de mezcla de expertos (MoE). Los metadatos del Hub fijan 218.938.353.741 parametros totales, aunque no se publica el numero de parametros activos por token ni el numero de capas o expertos. La torre de vision del proyector (`mmproj`) contiene 441 tensores ViT y un proyector de dos convoluciones, con tipo de proyector `hy_v4_flash` en llama.cpp.
 
-La mezcla UD se define por ranking de importancia y produce 814 entradas de tipo, frente a las 123 entradas y 73 chunks de cuantizaciones de referencia de estilo AngelSlim. La tabla PLE/engram (660.006.416 x 96) se conserva en IQ4_NL dentro del mismo fichero. Para vision, el `mmproj` incluye una torre ViT de 441 tensores y un proyector de dos convoluciones, con tipo de proyector `hy_v4_flash` (nombre nativo de llama.cpp) y tabla de posiciones sin la fila CLS (16.384 filas); el GGUF de texto incorpora `rope.dimension_sections`. La model card reporta KLD frente a un proxy Q8_0 de 0,602 ± 0,018 (top-1 77,2%) en cabezas wiki y 0,882 ± 0,025 (top-1 76,4%) en cabezas de dominio, y 8 de 9 sondas de finalizacion cruda correctas (la fallida es un artefacto de modo en ruso; en modo chat con plantilla nativa el reasoning y la respuesta en ruso son correctos).
+La cuantizacion se ha generado a partir de los pesos BF16 oficiales, con verificacion SHA-256 por shard (132/132). La imatrix se calculo sobre un proxy Q2_K del mismo origen con 2000 fragmentos de 512 tokens y 814 entradas, frente a las 123 entradas y 73 fragmentos de cuantizaciones de referencia estilo AngelSlim. La model card reporta una prueba A/B: recolectar la imatrix sobre un proxy Q8_0 en lugar de uno de 2 bits produce una diferencia de top-1 de 0,23 pp (con error de ±0,52), por lo que la calibracion con proxy barato de 2 bits resulta suficiente. No hay informacion sobre el dataset de preentrenamiento del modelo base ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional mediante plantilla nativa (`--jinja`).
-- Razonamiento multi-paso (la model card menciona "reasoning" en el contexto del modo chat).
-- Entrada de imagen y texto (pipeline image-text-to-text) si se carga el `mmproj` F16 junto al GGUF de texto.
-- Ejecucion de expertos en CPU con capas de atencion y densas en GPU (`-ncmoe`, `-ngl`).
-- Compresion de clave y valor a q8_0 via `-ctk q8_0 -ctv q8_0`.
-- Capacidad multilingue parcialmente documentada (ruso verificado en modo chat); ingles presumible por la mezcla de datos, no confirmado en la model card.
-- No se documentan tool calling, function calling ni capacidades de audio en la informacion disponible.
+- Generacion de texto conversacional multi-turno (etiqueta `conversational` en el Hub).
+- Entrada de imagen y texto combinados (`image-text-to-text`) mediante el proyector `mmproj-Hy4.1-Flash-F16.gguf`.
+- Razonamiento y ejecucion de tareas de codigo, segun la composicion del imatrix (25 % codigo, 10 % razonamiento).
+- Soporte de plantilla de chat Jinja (`--jinja` en llama-server), lo que habilita el formateo de conversaciones nativo.
+- Compatibilidad con endpoints OpenAI (`endpoints_compatible` en las etiquetas).
+- Capacidad multilingue parcial: la model card menciona que el ruso obtiene respuestas correctas con la plantilla nativa, aunque no se listan idiomas oficialmente.
+- No se documenta soporte explicito de tool calling, agentes o modo de pensamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en un equipo Strix Halo con 128 GB de memoria unificada: usar `llama-server` con Vulkan, `-ngl 20 -ncmoe 42 -fit off -lm mmap -ctk q8_0 -ctv q8_0` para servir un MoE grande sin GPU dedicada.
-- Asistente conversacional con imagenes: cargar el `mmproj-Hy4.1-Flash-F16.gguf` (927 MiB) junto al GGUF de texto para tareas de descripcion de imagenes, preguntas sobre capturas o extraccion de informacion visual en local.
-- Prototipado de razonamiento asistido por chat: usar la plantilla nativa con `--jinja` y contexto de 16.384 tokens para tareas de analisis y sintesis en escritorio.
-- Evaluacion de cuantizaciones: servir la misma infraestructura con proxies Q8_0 y comparar KLD (0,602 wiki / 0,882 dominio) y top-1 para decidir la cuantizacion en produccion.
-- Generacion de codigo y documentacion tecnica offline: la imatrix incluye un 25% de codigo, y el modelo puede servirse sin conectividad en estaciones de trabajo con RAM abundante.
-- Investigacion sobre cuantizacion por importancia: reproducir la ladder UD (814 entradas, 2.000 chunks de 512 tokens) para estudiar el efecto del BW en MoE sobre calidad medida por KLD.
-- Aplicaciones multilingues en ruso: la model card confirma respuesta y razonamiento correctos en ruso en modo chat, util para asistencia tecnica en ese idioma.
+- Asistente local multimodal en estacion de trabajo: ejecutar un modelo de 219.000 millones de parametros en un equipo con 128 GB de memoria unificada (Strix Halo), procesando preguntas sobre capturas de pantalla o imagenes con `llama-server --mmproj`, sin depender de API externas.
+- Analisis de documentos escaneados en entornos con requisitos de privacidad: la entrada de imagen permite extraer informacion de formularios o capturas sin enviar datos a la nube, usando el contexto de 16.384 tokens para manejar documentos de varias paginas.
+- Prototipado de pipelines de vision-lenguaje: investigadores que necesitan validar tecnicas de prompting o evaluacion multimodal en local antes de escalar a modelos mayores en GPU de datacenter.
+- Experimentacion con cuantizacion extrema: la model card documenta el proceso de construccion (imatrix con 814 entradas, comparativa A/B Q2_K frente a Q8_0) y sirve como referencia reproducible para otros estudios de compresion.
+- Generacion y revision de codigo en local: el imatrix incluye un 25 % de codigo, por lo que el modelo es adecuado para tareas de programacion en entornos sin acceso a internet, siempre que el rendimiento sea suficiente para ejecucion interactiva.
+- Razonamiento en contextos de habla rusa o de habla hispana con plantilla nativa: el soporte de plantilla Jinja y la documentada correccion en ruso permiten usarlo como asistente conversacional multilingue en un servidor local expuesto con la API compatible con OpenAI.
+- Evaluacion de latencia y calidad en hardware heterogeneo: con los expertos ejecutandose en CPU (`-ncmoe 42`) y las capas de atencion en la iGPU (`-ngl 20`), sirve para medir el compromiso entre bits por peso y calidad en arquitecturas de memoria compartida.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible no incluye resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Los unicos datos cuantitativos son la KLD frente a un proxy Q8_0 y las sondas de finalizacion de la propia model card:
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-| Metrica | Valor |
+Los unicos datos de calidad reportados por el autor son metricas de la cuantizacion frente a un proxy Q8_0:
+
+| Metrica | Resultado |
 |---|---|
-| KLD vs Q8_0 (wiki) | 0,602 ± 0,018, top-1 77,2% |
-| KLD vs Q8_0 (dominio) | 0,882 ± 0,025, top-1 76,4% |
-| Sondas de finalizacion cruda | 8/9 (la fallida es artefacto de modo en ruso) |
-| BPW | ~3,75 |
-| Tamano del archivo | 96,2 GiB (103.304.971.104 B) |
-
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| KLD (wiki heads) | 0,602 ± 0,018 — top-1 77,2 % |
+| KLD (domain heads) | 0,882 ± 0,025 — top-1 76,4 % |
+| Sondas de finalizacion directa | 8/9 superadas (el fallo en ruso es un artefacto de finalizacion directa; con plantilla nativa es correcto) |
+| PPL(Q)/PPL(base) en wiki1100 | 0,958 (la cuantizacion IQ3_S UD supera ligeramente a su propio proxy Q8_0) |
+| Delta top-1 entre imatrix de proxy Q2_K y proxy Q8_0 | 0,23 pp (error ±0,52; indistinguible estadisticamente) |
 
 ## Requisitos de hardware
 
-- RAM/VRAM estimada para inferencia: el GGUF de texto ocupa 96,2 GiB y el `mmproj` 927 MiB; con memoria unificada se recomienda un equipo con al menos 128 GB (Strix Halo con Ryzen AI Max+ 395) y margen para el contexto.
-- GPU recomendadas segun la model card: Radeon 8060S iGPU en Strix Halo (Ryzen AI Max+ 395); no se documentan GPU dedicadas con 96 GiB de VRAM.
-- Cabio en GPU consumer: no cabe en tarjetas de 24 GB (RTX 4090); solo es viable con memoria unificada o descarga a disco con expertos en CPU via `-ncmoe <n_layer>`.
-- Opciones de despliegue: llama.cpp master (texto e imagen, sin parches) y `llama-server` con Vulkan; `-c`, `-ngl`, `-ncmoe`, `-fit off` obligatorio en Strix Halo por el limite de 1 GiB de carve-out de VRAM, `-lm mmap`, `-ctk q8_0`, `-ctv q8_0`, `--jinja`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Memoria: el archivo GGUF de texto ocupa 103.304.971.104 bytes (96,2 GiB) mas 927 MiB del proyector de vision; se necesita al menos 128 GB de RAM o memoria unificada para ejecutarlo comodamente, segun la configuracion objetivo (Strix Halo).
+- GPU: disennado y probado en AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S iGPU con 128 GB de memoria unificada). El autor indica que funciona en cualquier x86 con RAM suficiente.
+- Expertos en CPU: la configuracion de referencia envia los expertos a CPU con `-ncmoe 42` y mantiene 20 capas en la iGPU (`-ngl 20`), con `-fit off` obligatorio en Strix Halo para evitar que el autoajustador de buffers empaquete compuestos de mas de 1 GiB en la reserva de VRAM de 1 GiB y falle.
+- No cabe en GPU de consumo con 24 GB (por ejemplo, RTX 4090) sin un reparto agresivo entre RAM y GPU, que no se documenta. No se recomienda para A100 u H100 por el exceso de tamanio; el modelo base requeriria multiples GPUs o cuantizaciones mas agresivas.
+- Despliegue: llama.cpp master en modo servidor (`llama-server`) con soporte para Vulkan en Strix Halo, plantilla Jinja activada (`--jinja`) y cuantizacion de KV en q8_0 (`-ctk q8_0 -ctv q8_0`). La model card indica que tanto texto como imagen funcionan en llama.cpp master sin parches. No hay informacion sobre soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles. El autor no publica cifras de tokens por segundo ni tiempos de primera respuesta.
 
 ## Comparativa con modelos similares
 
-No hay alternativas comparables documentadas en la informacion disponible. La model card cita cuantizaciones de referencia de estilo AngelSlim (123 entradas, 73 chunks), pero sin datos de tamano, KLD ni licencia para comparar.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4.1-Flash-DIY-UD-IQ3_S | no disponible (MoE) | no disponible | KLD 0,602 wiki / 0,882 dominio | no disponible | GGUF en Hugging Face |
-| tencent/Hy4.1-flash (BF16 base) | no disponible | no disponible | referencia de la KLD (proxy Q8_0) | no disponible | Hugging Face |
-| Cuantizaciones de referencia AngelSlim | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se conocen modelos comparables de la misma categoria (cuantizaciones GGUF de rango 200B con soporte multimodal) dentro de la informacion proporcionada. Como referencia, la model card menciona cuantizaciones de terceros estilo AngelSlim con 123 entradas de imatrix y 73 fragmentos de calibracion, pero no se dan nombres ni resultados numericos comparables.
 
 ## Limitaciones y advertencias
 
-- Licencia no documentada: falta licencia explicita en la model card, por lo que no se puede confirmar el uso comercial de esta cuantizacion ni del modelo base.
-- Tamano elevado: 96,2 GiB de pesos; sin 128 GB de memoria unificada la ejecucion seria inviable.
-- Requisito de `-fit off` en Strix Halo: el auto-fitter de buffers empaqueta composites de mas de 1 GiB en el carve-out de 1 GiB de VRAM y falla.
-- Los expertos se ejecutan en CPU por diseno (`-ncmoe`), lo que limita throughput frente a una GPU dedicada.
-- Idioma: solo se confirma comportamiento correcto en ruso en modo chat; el ingles y otros idiomas no estan verificados en la model card.
-- Riesgo de alucinacion: no evaluado con benchmarks estandar; la unica medida de calidad es la KLD frente a un proxy Q8_0.
-- Sonda fallida en ruso en modo de finalizacion cruda (artefacto de modo, no de calidad del modelo, segun el autor).
-- Publicacion comunitaria con 0 descargas y 0 likes en el momento de la ficha: sin validacion externa conocida.
-- Imagen: la vision requiere cargar el `mmproj` F16 (927 MiB) y depende de llama.cpp master.
+- Licencia no declarada: la ausencia de informacion sobre la licencia del modelo base y de la cuantizacion impide confirmar permisos de uso comercial; es necesario consultar la ficha de `tencent/Hy4.1-flash` antes de cualquier despliegue en produccion.
+- Idiomas no documentados: no hay una lista oficial de idiomas soportados; solo se menciona que el ruso funciona correctamente con la plantilla de chat nativa. No hay confirmacion explicita de calidad en castellano.
+- Riesgo de alucinacion: al ser una cuantizacion a ~3,75 BPW, la calidad puede degradarse respecto al modelo BF16, especialmente en tareas de razonamiento estricto; los KLD de 0,602-0,882 son indicativos pero no garantizan correccion factual.
+- Contexto limitado: la configuracion de ejemplo usa 16.384 tokens, muy por debajo de los contextos de 128K habituales en modelos de este tamano, por lo que tareas que requieran ventanas largas no estan validadas.
+- Despliegue delicado en Strix Halo: `-fit off` es obligatorio; sin el, el autoajustador de buffers falla al empaquetar compuestos de mas de 1 GiB en la reserva de 1 GiB de VRAM. Los expertos van a CPU por diseno, lo que limita el throughput.
+- Soporte de herramientas y agentes no documentado: no se confirma tool calling, ejecucion multi-paso ni modo de pensamiento; las etiquetas de razonamiento no aparecen en la model card.
+- Rendimiento en hardware diferente no medido: la card no reporta pruebas fuera de Strix Halo ni modelos de GPU concretos; la afirmacion de que "funciona en cualquier x86 con RAM suficiente" no esta respaldada con cifras.
+- Estado reciente del repositorio: creado el 26 de diciembre de 2026 y actualizado el 28 de diciembre de 2026; con 1744 descargas y 0 likes, la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/naualex2023/Hy4.1-Flash-DIY-UD-IQ3_S
-- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Dataset de calibracion imatrix: https://huggingface.co/datasets/naualex2023/hy4-imatrix-calibration-mix
-- Documentacion citada en la model card: `PLAN.md` (dentro del repositorio del autor)
-- Otros enlaces relevantes: no disponibles
+- https://huggingface.co/naualex2023/Hy4.1-Flash-DIY-UD-IQ3_S
+- https://huggingface.co/tencent/Hy4.1-flash

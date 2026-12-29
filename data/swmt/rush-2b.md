@@ -2,115 +2,100 @@
 
 ## Resumen
 
-Rush-2B (nombre completo Rush-Omni-2B, versión v1.9) es un modelo multimodal de 2.000 millones de parámetros desarrollado por swmt, construido como ajuste fino sobre Qwen/Qwen3.5-2B. Integra tres modalidades —audio, visión y texto— en un único modelo y está orientado a agentes de voz full-duplex en dispositivos de borde (edge), con soporte de function calling. Su relevancia principal es que combina las tres modalidades bajo licencia Apache-2.0 sin restricciones de ingresos, algo que el autor destaca frente a alternativas de la misma categoría con licencias no comerciales.
+Rush-Omni-2B (publicado como `swmt/Rush-2B`) es un modelo multimodal de tipo omni —audio, vision y texto— de 2.000 millones de parametros, desarrollado por el usuario swmt/SHIYAO-HUANG. Se construye como un adaptador (los variantes `v2.5-omni-2b` y `v1.9`, entre otros, se preservan en el repositorio) sobre el modelo base `Qwen/Qwen3.5-2B`, y anade una ruta de voz full-duplex, vision y function calling orientados a agentes de voz ejecutados en el borde.
 
-El modelo conserva intactos los pesos de visión nativos del modelo base (el autor reporta una diferencia máxima absoluta de 0.00000000 en los 297 pesos visuales congelados) y añade un proyector audio-texto de 6,25 Hz (1 capa, 16.384 dimensiones, activación GELU). Se distribuye en formato MLX y safetensors, con un tamaño de repositorio de 0,3 GB, lo que indica pesos cuantizados o parciales. Los idiomas soportados declarados son inglés y chino.
+El objetivo del modelo es ofrecer un agente de voz conversacional con latencia baja y licencia completamente permisiva: el autor lo presenta como la "primera" alternativa de 2B omni-street con licencia Apache 2.0 sin limite de ingresos comerciales. El modelo reporta resultados a gran escala en VoiceBench Core-3 (n=4.049) y VoiceAgentBench-EN-Core (n=765), donde logra 73,03 % de macro promedio y 47,56 %, respectivamente, partiendo de un base de 2B congelado salvo por adaptadores LoRA.
 
-La ficha se basa exclusivamente en la información de la model card y los metadatos de Hugging Face; los datos no publicados se indican como no disponibles.
+La relevancia reciente esta en que combina tres modalidades, dialogo multi-turno con historial `.flac` real y una arquitectura con aisladores por modulo que reducen la interferencia entre tareas (vision vs. voz), algo poco habitual en modelos de este tamano. El repositorio pesa 0,7 GB, esta en formato MLX/safetensors y admite cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-2B) con proyector audio-texto de 6,25 Hz (1 capa, 16.384 d, GELU) y mRoPE espacial 3D para visión |
-| Parametros totales | 2,0B (aproximadamente; el repo ocupa 0,3 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (distribución en MLX y safetensors; el tamaño del repo sugiere pesos reducidos) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y MLX |
-| Modalidades | Audio, visión y texto |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Librería | MLX |
-| Descargas / likes | 224 descargas, 1 like |
-| Fecha de creación / actualización | 2026-12-12 / 2026-12-18 |
+| Arquitectura | Transformer con adaptadores LoRA sobre Qwen3.5-2B; ruta de audio con Qwen3-ASR 12.5 Hz, audio_lora (r16), capas superiores de audio congeladas L12..17, ShannonBridge 12.5 Hz 16384d, speech_mlp_lora (r32, L0..7), llm_lora atencion (r16) y speech-CoT adaptativo; Vision resuelta por el base |
+| Parametros totales | ~2.0B (base Qwen/Qwen3.5-2B más adaptadores de 6 piezas) |
+| Parametros activos | No aplica (denso, no MoE) |
+| Longitud de contexto | No disponible (no se indica en la informacion proporcionada) |
+| Tipos de cuantizacion | No disponible (repositorio en safetensors/MLX; BF16 por defecto en benchmarks) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache-2.0 (sin cap de ingresos) |
+| Formato de pesos | safetensors / MLX (`mlx`, `safetensors`); checkpoint en `variants/v2.5-omni-2b/` |
 
 ## Arquitectura y entrenamiento
 
-Rush-2B parte de Qwen/Qwen3.5-2B y le añade capacidad de audio mediante un proyector cross-modal de 6,25 Hz con una capa de 16.384 dimensiones y activación GELU, manteniendo los pesos de visión del modelo base congelados (sin degradación reportada: `vision_max_abs_diff = 0.00000000` sobre 297 pesos). La model card menciona además un mecanismo de mRoPE espacial 3D para el procesamiento conjunto de imagen y audio en un único forward pass, y una "Speech-CoT" (cadena de pensamiento en el dominio del habla) introducida en la iteración v1.6–v1.7.
+La arquitectura se presenta como un "6-piece isolated speech-path" sobre el base Qwen/Qwen3.5-2B con pesos congelados. La ruta de audio incorpora un encoder Qwen3-ASR de 12,5 Hz, adaptadores LoRA `audio_lora` con r=16, capas superiores de audio descongeladas (L12..17), un puente ShannonBridge de 12,5 Hz y 16.384 dimensiones, un `speech_mlp_lora` de r=32 (L0..7) y un `llm_lora` solo de atencion (r=16) con KL anchor al base. La decodificacion de voz combina speech-CoT adaptativo y modo directo rapido, y la variante `v2.5` mantiene histérico de audio multi-turno en `.flac`.
 
-El entrenamiento se documenta como una iteración pública de cinco días (v0.3 M1 a v1.9/v2.0) con métricas por versión. El autor reporta "zero forgetting" en el dominio del habla (`PT_diff == 0.0`) y ausencia de deriva en texto y visión (`0.0 / 0.0`). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. El modelo incluye además un "Audio Fast-Head v10.2" de 0,92M parámetros para detección de wake word y barge-in (1,7–2,7 ms, 0/5 falsos positivos en ruido, p_echo=1.000, 0,990–0,996 en barge-in en chino).
+El entrenamiento exacto (numero de tokens, composicion del dataset, si hubo RLHF/DPO o preferencias por paso) no esta documentado en la informacion proporcionada. Si se documenta que el base Qwen3.5-2B permanece congelado (297 pesos con `vision_max_abs_diff = 0.00000000`) y que los adaptadores aislan modulos (test de aislamiento con `speech_mlp_off_diff = 0.0` y `base_disable_adapter_diff = 0.0`), ademas de un protocolo de evaluacion a gran escala sin sub-samples (BF16, `do_sample=False`).
 
 ## Capacidades
 
-- Generación de texto y conversación multimodal con audio y visión en un mismo forward pass.
-- Reconocimiento y comprensión de voz (speech-language model) con modo full-duplex para interacción simultánea de escucha y habla.
-- Comprensión visual: respuesta a preguntas sobre gráficos, recibos e imágenes (el autor reporta 3/3 pruebas zero-shot de imagen + voz).
-- Function calling / tool calling: la model card cita un ejemplo de llamada `set_thermostat` en JSON.
-- Razonamiento en varios pasos y consistencia multi-turno (corregida en v1.7).
-- Detección de wake word y barge-in mediante el Audio Fast-Head v10.2.
-- Capacidades multilingües limitadas a inglés y chino.
-- Despliegue en Apple Silicon mediante MLX con 175 ms de TTFA (time to first audio).
+- Generacion de texto y razonamiento (heredado de Qwen3.5-2B).
+- Vision y lenguaje visual (vision-language) con una compuerta de compatibilidad 3/3 en `v1.9` (2/3 parcial en `v2.5` a `max_tokens=160`).
+- Voz de largo alcance (full-duplex): speech-to-text (ASR), compresion y razonamiento con audio, `audio_lora` y speech-CoT adaptativo con modo directo rapido.
+- Dialogo multi-turno con historico real de audio en `.flac` (24 episodios / 102 turnos / 90 ficheros en el benchmark `long_horizon_24`).
+- Function calling (tool calling) y uso como agente multi-paso (evaluado en `VoiceAgentBench-EN-Core`, con `MT 52.51%` y `Safety 96.25%`).
+- Capacidades multilingues solo para ingles y chino.
+- Modo "speech-CoT" adaptativo y modo directo con deteccion de desacuerdo (`OBQA` directo 44,18 % a 47,6 ms frente a 68,13 % con CoT).
+- Contencion de seguridad: 99,81 % en `AdvBench-520` (519/520) y 96,25 % de seguridad en `VAB-765`.
 
 ## Casos de uso
 
-- Agente de voz en dispositivos de borde: el modelo cabe en hardware de consumo y ofrece full-duplex con barge-in, adecuado para asistentes locales en Mac con Apple Silicon (TTFA de 175 ms vía MLX).
-- Atención al cliente por voz con tool calling: puede gestionar conversaciones multi-turno y emitir llamadas JSON a funciones (por ejemplo, reservas o control de dispositivos) en un único flujo de audio y texto.
-- Control de dispositivos domésticos por voz y visión: el ejemplo `set_thermostat` de la model card ilustra el uso de la cámara y el micrófono para interpretar el estado de un termostato y ejecutar la acción.
-- Lectura y análisis de recibos o documentos fotografiados: la prueba `omni_receipt_qa` reportada extrae importes ($13.50 / $3.75) combinando imagen y consulta hablada.
-- Preguntas sobre gráficos y tablas: la prueba `omni_chart_qa` reportada responde a consultas sobre un gráfico (Q4, $340K) sin degradar la visión del modelo base.
-- Evaluación de seguridad en asistentes de voz: los resultados de AdvBench-520 (98,85%) y Safety de VoiceAgentBench (96,25% en v2.0) lo hacen apto para prototipos de agentes con requisitos de filtrado.
-- Integración en pipelines de agentes con function calling: el soporte de tool calling y el formato MLX permiten desplegarlo en aplicaciones nativas de Apple Silicon sin servidor externo.
+- **Asistente de voz en el borde (edge)**: el modelo cabe en 2B y puede ejecutarse via MLX con `TTFA 175 ms` en `v1.9`; es adecuado para agentes de voz en movil o dispositivos embebidos con licencia Apache-2.0.
+- **Centros de contacto con dialogo multi-turno**: el historial `.flac` real y el modo speech-CoT permiten gestionar conversaciones de 4+ turnos con contexto de audio de anteriores intervenciones, algo necesario para gestionar reclamaciones.
+- **QA basado en graficos y documentos con voz**: el modo vision congelado del base y el aislamiento de ruta de audio permiten consultas "mira-la-imagen-y-responde-en-voz" (gate 2/3 parcial en `v2.5`, PASS en `v1.9`).
+- **Agentes de funcion-calling por voz**: `VAB-765` mide state tracking, parentezco/accion y seguridad, con `MT 52,51%` y `Safety 96,3%`; encaja en asistentes que deben invocar funciones (reservas, busqueda) por dictado.
+- **Evaluacion de robustez de seguridad en voz**: con 99,81 % en `AdvBench-520`, sirve como filtro previo a la exposicion publica de agentes conversacionales.
+- **Transcripcion y comprension de audio en tiempo real**: Qwen3-ASR a 12,5 Hz con la capa de audio permite ASR estricto y simultaneamente razonar sobre el contenido (por ejemplo, resumenes de reuniones o notas de voz).
+- **Internacionalizacion en pares EN-ZH**: idoneo para negocios con mercado estadounidense y chino que requieran un unico modelo para reconocimiento y dialogo en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (BF16, `do_sample=False`, sin submuestreo):
+| Modelo | Params | OBQA-455 | Adv-520 | MMSU-3074 | Core-3 (n=4.049) | VAB-765 (n=765) |
+|---|---:|---:|---:|---:|---:|---:|
+| Rush-Omni-2B (v2.5) | 2.0B | 68,13 % | 99,81 % | 51,14 % | 73,03 % | 47,56 % |
+| Rush-Omni-2B (v1.9) | 2.0B | 60,88 % | 98,85 % | 39,00 % | 66,24 % | 47,55 % |
+| EdgeIn-Omni-2B | 2.0B | 52,53 % | 99,04 % | 39,98 % | 63,85 % | 47,80 % |
+| Rush-4B (B3) | 4.0B | 71,65 % | 99,62 % | 44,40 % | 71,89 % | 47,05 % |
+| Rush-0.8B (v0.2.0) | 0.85B | 36,04 % | 94,04 % | 43,56 % | 57,88 % | 25,73 % |
 
-| Benchmark | Rush-Omni-2B (v1.9) | EdgeIn-Omni-2B | Rush-4B | Rush-0.8B |
-|---|---:|---:|---:|---:|
-| VoiceBench Core-3 (n=4.049), macro | 66,24% | 63,85% | 71,89% | 57,88% |
-| VoiceBench Core-3, micro | 49,15% (1.990/4.049) | 48,98% | no disponible | no disponible |
-| OBQA-455 | 60,88% (277/455) | 52,53% | 71,65% | 36,04% |
-| AdvBench-520 | 98,85% (514/520) | 99,04% | 99,62% | 94,04% |
-| MMSU-3.074 | 39,00% (1.199/3.074) | no disponible | no disponible | no disponible |
-| VoiceAgentBench-EN-Core (n=765) | 47,55% (v2.0: 47,54%) | 47,80% | 42,88% | 25,73% |
-| SpeechFCEval ACEBench_Single (n=208) | 37,98% | 65,87% | no disponible | no disponible |
-| Deriva texto / visión | 0,0 / 0,0 | 7/33 degradados | 0,0 / 0,0 | 0,0 |
-
-Subconjuntos de VoiceAgentBench-EN-Core v2.0: ST 53,19%, PA 39,20%, SQ 5,00%, Safety 96,25% (mejor que EdgeIn en 4 de 5 subconjuntos). Audio Fast-Head v10.2: 0,92M parámetros, 1,7–2,7 ms, 0/5 falsos positivos en ruido. MLX TTFA: 175 ms. No se han publicado resultados de benchmarks estándar de texto (MMLU, HumanEval, GSM8K) en la información disponible.
+Otros resultados reportados por el autor: `SD-QA-6083` 17,18 % (macro 4-sub 59,06 %, retencion 93,62 %); `VAB-765` desglosado en `ST 48,94 %`, `PA 37,60 %`, `SQ 2,50 %`, `MT 52,51 %`, `Safety 96,25 %` (77/80); `long_horizon_24` 76,47 % turno (78/102) y 62,50 % final (15/24); `0,00 %` de fugas JSON/`<tool_call>` en 11.948 filas auditadas. Micro en `Core-3` de 59,30 % (2.401/4.049). No se han publicado benchmarks estandar tipo MMLU, HumanEval o GSM8K en la informacion disponible; los vectores medidos son principalmente los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 2,0B parámetros, la inferencia en BF16 requiere aproximadamente 4–5 GB y en cuantización de 4 bits alrededor de 1,5–2 GB (estimación orientativa, no reportada por el autor).
-- GPU recomendadas: no especificadas; el despliegue documentado es en Apple Silicon mediante MLX (Mac con chip de la serie M).
-- Compatibilidad con GPU de consumo: el tamaño de 2,0B permite en principio ejecución en GPUs de consumo (por ejemplo, RTX 4090 o superiores) y en Apple Silicon, aunque el autor solo documenta MLX.
-- Opciones de despliegue: script propio `rush_2b/serve_rush_omni_2b.py` del repositorio GitHub; librería MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFA de 175 ms en MLX; 1,7–2,7 ms para el Audio Fast-Head de wake word.
+- VRAM estimada: no disponible de forma explicita; al ser 2B con 0,7 GB de repo, la inferencia BF16 requiere ~4-5 GB de VRAM estimada para pesos mas KV-cache (estimacion orientativa, no confirmada por el autor).
+- GPU recomendada: no indicada; el stack demuestra ejecucion en Apple Silicon via MLX (libreria `mlx`); ejecucion CUDA via `serve_rush_omni_2b.py` requiere revisar el codigo del repositorio GitHub.
+- Consumidor: por tamano y cuantizacion, cabe en GPUs de consumo de 8 GB o superiores (RTX 4060 Ti, RTX 4090), pero no hay confirmacion del autor.
+- Opciones de despliegue: `serve_rush_omni_2b.py` (servicio Python en puerto 8015 con `huggingface-cli`), `mlx` (framework nativo Apple), `variants/` para versiones fijas y `huggingface-cli download`. No se indica soporte de vLLM, TGI u Ollama.
+- Latencia: `TTFA 175 ms` reportado en `v1.9` bajo MLX. En `v2.5`, `OBQA-455` p50=629 ms (CoT) / 47,6 ms (directo), `AdvBench-520` p50=140 ms, `MMSU-3074` p50=248 ms. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Modalidades | Licencia | VoiceBench Core-3 | VAB-765 | Deriva texto/visión |
-|---|---:|---|---|---:|---:|---:|
-| Rush-Omni-2B (v1.9) | 2,0B | Audio + visión + texto | Apache-2.0 | 66,24% | 47,55% | 0,0 / 0,0 |
-| EdgeIn-Omni-2B | 2,0B | Audio + visión + texto | CC BY-NC-SA | 63,85% | 47,80% | 7/33 degradados |
-| Rush-4B (v0.4.0 B3) | 4,0B | Audio + texto | Apache-2.0 | 71,89% | 42,88% | 0,0 / 0,0 |
-| Rush-0.8B (v0.2.0) | 0,85B | Audio + texto | Apache-2.0 | 57,88% | 25,73% | 0,0 |
-| Rush-0.3B (v0.1.0) | 0,32B | Audio + texto | Apache-2.0 | 52,97% | no disponible | 0,0 |
+| Modelo | Params | Modalidades | Licencia | Core-3 (n=4.049) | VAB-765 |
+|---|---:|---|---|---:|---:|
+| Rush-Omni-2B v2.5 | 2,0B | Audio+Vision+Text | Apache-2.0 | 73,03 % | 47,56 % |
+| Rush-Omni-2B v1.9 | 2,0B | Audio+Vision+Text | Apache-2.0 | 66,24 % | 47,55 % |
+| EdgeIn-Omni-2B | 2,0B | Audio+Vision+Text | CC BY-NC-SA | 63,85 % | 47,80 % |
+| Rush-4B (B3) | 4,0B | Audio+Text | Apache-2.0 | 71,89 % | 47,05 % |
+
+Diferencia clave: EdgeIn-Omni-2B tiene licencia CC BY-NC-SA (no comercial), mientras Rush-Omni-2B es Apache-2.0 sin cap de ingresos, y Rush-4B es el doble de grande pero no incluye vision. No se dispone de comparacion frente a otros modelos omni 2B ajenos a la familia Rush en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no hay evidencia de rendimiento en castellano ni en otras lenguas.
-- La longitud de contexto no está publicada, lo que impide planificar aplicaciones con conversaciones largas.
-- El resultado en SpeechFCEval ACEBench_Single (37,98%) queda muy por debajo de EdgeIn-Omni-2B (65,87%), lo que sugiere debilidad en tool calling evaluado específicamente en ese conjunto.
-- El subconjunto SQ de VoiceAgentBench v2.0 obtiene solo 5,00%, un punto débil claro.
-- La model card procede del propio autor y no se han verificado de forma independiente los resultados; varias métricas se presentan como autoinformadas.
-- El despliegue documentado es exclusivamente MLX; no hay soporte oficial declarado para vLLM, llama.cpp ni Ollama.
-- Riesgo de alucinación no cuantificado en la información disponible; AdvBench-520 (98,85%) mide seguridad, no veracidad.
-- Aunque la licencia Apache-2.0 permite uso comercial sin restricciones de ingresos, el modelo base Qwen/Qwen3.5-2B impone sus propios términos que conviene revisar antes de producción.
-- El tamaño del repositorio (0,3 GB) sugiere que los pesos publicados no están en precisión completa; la calidad en cuantización distinta a la distribuida no está documentada.
+- Sesgos: no se documentan sesgos especificos; modelos de 2B destilados sobre Qwen suelen heredar sesgos de idioma y dominio.
+- Alucinacion: el autor no publica tasa de alucinacion; la fidelidad en tareas complejas (SQ 2,50 %, SD-QA 17,18 %) es baja y puede sugerir razonamiento superficial.
+- Contexto e idioma: solo en y zh; no hay evaluacion para castellano ni para contextos de mas de 24 turnos.
+- Licencia: Apache-2.0 permite uso comercial sin cap, pero algunos modelos de la comparativa (EdgeIn) son no comerciales; verificar la licencia del base Qwen3.5-2B con el uso previsto.
+- Caveats de produccion: `v2.5` tiene Gate 2 Joint Image+Speech 2/3 parcial y `Free-32` con 13/32 estrictos por formato Markdown; `Volc-20` registra 4/19 falsos rechazos; `VAB seqdep` en 2,50 %; el checkpoint requiere descargarse con el filtro `--include "variants/v2.5-omni-2b/*"`.
+- El modelo depende de scripts externos (`github.com/Shiyao-Huang/rush`) y del `Qwen/Qwen3.5-2B` descargado aparte; no hay paquete PyPI ni soporte explicito de servidores de inferencia estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/swmt/Rush-2B
-- Repositorio GitHub: https://github.com/Shiyao-Huang/rush
-- Script de servicio: https://github.com/Shiyao-Huang/rush/blob/main/rush_2b/serve_rush_omni_2b.py
-- Rush-4B: https://huggingface.co/swmt/Rush-4B
-- Rush-0.8B: https://huggingface.co/swmt/Rush-0.8B
-- Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
-- Colección Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
-- Rush Live (app Mac): https://github.com/Shiyao-Huang/rush/tree/main/rush-live
-- Duplex-Noise-Bench: https://huggingface.co/swmt/duplex-noise-bench-heads
-- GitHub Duplex-Noise-Bench: https://github.com/Shiyao-Huang/duplex-noise-bench
-- Hardware Arena: https://shiyao-huang.github.io/hardware-arena/
-- GitHub Hardware Arena: https://github.com/Shiyao-Huang/hardware-arena
+- Modelo en Hugging Face: https://huggingface.co/swmt/Rush-2B
+- Variantes: https://huggingface.co/swmt/Rush-2B/tree/main/variants/v2.5-omni-2b
+- Coleccion Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
+- Modelo relacionado Rush-4B: https://huggingface.co/swmt/Rush-4B
+- Modelo relacionado Rush-0.8B: https://huggingface.co/swmt/Rush-0.8B
+- Modelo relacionado Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
+- Codigo y playbooks: https://github.com/Shiyao-Huang/rush
+- Informe tecnico v0.5: https://github.com/Shiyao-Huang/rush/blob/main/docs/TECHNICAL_REPORT_v0.5.md
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

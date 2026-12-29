@@ -2,100 +2,114 @@
 
 ## Resumen
 
-Temple-Medium-Muse-Glimmer-1.5-30B-Complete es un paquete de publicación autocontenido de un modelo multimodal de tipo imagen-texto-a-texto desarrollado por el usuario LeonidasTGBU bajo las etiquetas temple-models y runa-os. El checkpoint declara 29.776.626.688 parámetros (~29,8 B) en precisión completa, arquitectura MuseGlimmerForConditionalGeneration y pesos distribuidos en dos shards safetensors que suman unos 57,97 GiB. El repositorio ocupa 62,5 GB e incluye, además de los pesos, parches de motor de inferencia, manifiesto de integridad SHA-256 y un cartucho de "engramas" v2 con métricas de reducción de perplejidad (base_nll=2,719; plugged_nll=0,306).
+Temple-Medium-Muse-Glimmer-1.5-30B-Complete es la variante BF16 completa (v4, "alpha=0.40 Verified Soup") de la familia Muse-Glimmer-1.5-30B, publicada por LeonidasTGBU bajo el paraguas de los proyectos Temple Models, Runa OS y SuperTern. El modelo parte de un checkpoint base personalizado (v3) y se refina mediante un LoRA de tipo SFT ("Riemann-8K-SFT") fusionado en FP32 con anclaje KL (KL_BETA=0.50) y un escalado de soup de alpha=0.40 sobre los 566 tensores. El pipeline declarado en el Hub es image-text-to-text, lo que indica soporte multimodal de texto e imagen.
 
-La arquitectura declarada es un transformer denso (is_moe=false) de 52 capas, hidden_size 6656, 32 cabezas de atención y solo 2 cabezas KV (GQA extremo), con head_dim 128, rope_theta 1.000.000 y max_position_embeddings de 1.048.576 tokens (1 M). El vocabulario es de 202.048 tokens. El bundle incorpora además un mecanismo de atención MLA (multi-head latent attention) con compresión de caché KV declarada de 17,07x y un resultado de needle-in-a-haystack a 200.000 tokens con recall 1,0.
+La relevancia de esta versión radica en las métricas declaradas por el autor: frente a v3 obtiene +5.06 puntos porcentuales en GPQA-Diamond (45.45% a 50.51%), mantiene paridad en HumanEval (89.63%) y mejora ligeramente IFEval, con una macro media de 5 benchmarks de 64.76% (+0.48 pp). Además, corrige una regresión del módulo Engram v2 desplazando la puerta `HotSwapEngramGate` a `layer_idx=2` antes del bucle, y publica artefactos de serving e inferencia especulativa (`kv_qat_fhead_sidecar.safetensors`, `dflash_drafter.pt` y `v4_engram_l2_gate.safetensors`).
 
-Es relevante porque propone una ventana de contexto de 1 M tokens en un modelo de ~30 B y acompaña los pesos con parches de vLLM, kernels de serving y scripts de evaluación; sin embargo, la ausencia de model card descriptiva, licencia, idiomas y benchmarks públicos obliga a tratar todas las cifras como declaraciones del autor no verificadas externamente.
+El modelo tiene 29.776.626.688 parámetros (aproximadamente 30B), un tamaño de repositorio de 298.3 GB (incluyendo cuantizaciones NVFP4 de 23.38 GB y SuperTern-v3.5 de 15.91 GB) y está publicado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (model_type `muse_glimmer_text`, `MuseGlimmerForConditionalGeneration`), 52 capas, hidden_size 6656, 32 cabezas de atencion, 2 cabezas KV (GQA), head_dim 128, rope_theta 1.000.000; con atencion MLA declarada en el recibo de serving |
-| Parametros totales | 29.776.626.688 (~29,8 B) segun metadatos del Hub; el recibo declara `active_params_b: 31.121` |
-| Parametros activos | No aplica: `is_moe: false` (modelo denso) |
-| Longitud de contexto | 1.048.576 tokens (`max_position_embeddings`); validado por el autor con NIAH a 200.000 tokens |
-| Tipos de cuantizacion | No disponible (el bundle solo documenta pesos en bfloat16; no se publican GGUF ni AWQ/GPTQ) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (2 shards, 57,97 GiB); requiere `trust_remote_code=True` |
-| Vocabulario | 202.048 tokens |
-| Modalidad | Image-text-to-text (pipeline del Hub) |
-| Tamano del repositorio | 62,5 GB |
+| Arquitectura | Transformer con modulo Engram v2 (puerta HotSwapEngramGate en layer_idx=2) y soporte WS-Loop-K3; detalles completos no disponibles |
+| Parametros totales | 29.776.626.688 (~30B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 completo (59.55 GB), NVFP4/NVFP4A16 (23.38 GB, cos=0.9955), SuperTern-v3.5 vq4d_256 (15.91 GB, cos=0.9474) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (repo de 298.3 GB); sidecars safetensors y `dflash_drafter.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 52 capas con ampliación de contexto mediante RoPE (theta 1.000.000) hasta 1.048.576 posiciones. El recibo de serving describe un esquema de atención con latente MLA (mla_latent_d_c=64, mla_rope_d_r=64, perfil `k4v2_g128`) que reduce el coste de caché KV de 53.248 bytes por token en bf16 a 3.120 bytes por token, es decir, una ratio de compresión de 17,07x: para 200.000 tokens esto supone pasar de 9,918 GiB a 0,5811 GiB de caché. El recibo también documenta una diferencia máxima absoluta de 4e-08 entre la atención absorbida y la de referencia, y un error máximo de RoPE en fp64 de 1,192e-07, además de una prueba NIAH con 4 aciertos sobre 4 profundidades (0,1; 0,4; 0,7; 0,95) y posiciones hasta 190.000 tokens.
+La model card describe una familia "Muse-Glimmer-1.5-30B" con innovaciones propietarias: un modulo llamado Engram v2 que actua como memoria/cartucho externo ("cartridge") con una puerta `HotSwapEngramGate`, soporte para `WS-Loop-K3` (esquema de bucle, probablemente recurrent), y un pipeline `image-text-to-text` que sugiere capacidad multimodal. El briefing técnico detalla que en v4 se movio la puerta Engram a la capa 2 antes del bucle para eliminar la regresion observada en v3 en `layer_idx=26`, logrando NLL estrictamente positivo (1.38574 frente a 1.38628 off y 1.38649 shuffled sobre 1.211 activaciones de cartucho).
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El recibo menciona una ruta interna `p2_rlvr_r1` y un flag `eval.fleet_200k_mla_3x_gate_v1`, lo que sugiere una fase de RLVR (refuerzo con recompensa verificable), pero no se aportan hiperparámetros ni curvas. El bundle incluye componentes propietarios del autor: un cartucho de "engramas" v2 en formato Cuckoo (`base_nll=2,719127`, `plugged_nll=0,306084`, ganancia de 2,413 nats) y scripts como `dual_engram_coadapt.py` y `packed_5trit_kernel.py`, que implican kernels empaquetados de 5 trits; su funcionamiento exacto no está documentado.
+El entrenamiento de v4 consiste en un LoRA SFT ("Riemann-8K-SFT") con mascara assistant-only y anclaje KL (`KL_BETA=0.50`), fusionado en FP32 con escala de soup `alpha=0.40` sobre los 566 tensores del modelo v3. La validacion se hizo con `lm_eval` en vLLM con tensor parallelism 2 sobre dos RTX 3090. El NLL held-out pasa de 1.14773 a 1.06532 (true_test_kl=0.22194). Tambien se reentreno un drafter para decodificacion especulativa (`dflash_drafter.pt`), reduciendo el MSE de 3.8176 a 3.2016. No se proporcionan datos sobre el dataset de preentrenamiento original, composicion del corpus ni si hubo RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional en modalidad imagen-texto-a-texto (pipeline declarado `image-text-to-text`).
-- Procesamiento de contexto muy largo: hasta 1.048.576 tokens según `max_position_embeddings`, con recuperación exacta declarada en NIAH a 200.000 tokens.
-- Razonamiento de múltiples pasos y matemáticas básicas: el quickstart del autor usa como ejemplo "Explain why 17 is prime.".
-- Integración con `transformers` mediante código remoto (`trust_remote_code=True`) y con vLLM a través del plugin incluido en `engine_patches/temple_vllm_plugin`.
-- "Engramas" v2 opcionales: un cartucho externo que el autor declara reducir la NLL de 2,719 a 0,306; la naturaleza y el alcance de esta mejora no están explicados.
-- Escritura de código, tool calling / function calling, capacidades de agentes, audio y modo thinking: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento de dominio cientifico (GPQA-Diamond 50.51%).
+- Generacion de codigo (HumanEval pass@1 89.63%) y matemticas (GSM8K strict-match 92.27%).
+- Seguimiento de instrucciones (IFEval), aunque con cifras moderadas (27.73% estricto).
+- Procesamiento multimodal texto-imagen segun el pipeline declarado (`image-text-to-text`).
+- Modo de razonamiento con etiquetas think, verificado como estable en v4 (3/3 con etiquetas think correctas, 0/3 degenerados).
+- Decodificacion especulativa nativa mediante `dflash_drafter.pt` (hidden MSE 3.2016).
+- Mecanismo Engram v2 activo con ganancia de NLL verificada sobre 1.211 hits.
+- Tool calling / function calling y soporte de agentes multistep: no disponibles documentados.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 1 M de tokens de contexto nominal y una caché KV comprimida (0,58 GiB para 200.000 tokens), puede resumir o responder preguntas sobre libros, expedientes o bases de código completas en una sola pasada.
-- Revisión de código en repositorios grandes: ingerir varios ficheros y el historial de commits y hacer preguntas cruzadas sobre dependencias o cambios, aunque no hay evidencia de rendimiento en HumanEval ni de tool calling.
-- Procesamiento de informes con imágenes: el pipeline es image-text-to-text, por lo que se puede usar para extraer texto o descripción de capturas, diagramas o páginas escaneadas combinadas con texto largo; no se documenta la resolución ni el número de imágenes admitidas.
-- Recuperación aumentada de contexto largo (long-context RAG): cargar decenas de miles de tokens de pasajes recuperados sin trocear agresivamente, aprovechando la baja huella de caché KV.
-- Servicio de inferencia con vLLM: el bundle incluye plugin y kernels de serving con un recibo de configuración (bfloat16, `--max-model-len 16384`, `--gpu-memory-utilization 0.85`), orientado a despliegues con API compatible con endpoints.
-- Verificación de integridad en entornos regulados: el repositorio incluye `SHA256SUMS.txt` con hashes de todos los ficheros, lo que permite auditar el bundle antes de desplegarlo en producción o en infraestructura aislada.
+- Evaluacion de razonamiento cientifico en investigacion: con GPQA-Diamond al 50.51% en cuantizacion NVFP4, es adecuado como modelo abierto para experimentacion en dominios STEM donde se requiere reproducibilidad en hardware consumer (dos RTX 3090).
+- Generacion asistida de codigo en entornos de desarrollo: con HumanEval al 89.63% y NB16 a baja latencia en una sola RTX 3090 (variante SuperTern-v3.5), puede integrarse en plugins de IDE o pre-commit para sugerencias y refactorizaciones locales sin depender de APIs externas.
+- Despliegue self-hosted en un solo GPU de 24 GB: la variante SuperTern-v3.5 (15.91 GB, cos 0.9474) permite servir el modelo completo en una RTX 3090, util para entornos on-premise con requisitos de privacidad.
+- Prototipado multimodal: el pipeline image-text-to-text lo habilita para tareas de descripcion de imagenes o QA visual en proyectos de investigacion, siempre que se valide su calidad real al no publicarse benchmarks multimodales.
+- Servicio con decodificacion especulativa: combinando NVFP4 y `dflash_drafter.pt` en configuracion vLLM tp=2 se reducen latencias de generacion en aplicaciones interactivas de chat o copilotos.
+- Fine-tuning sobre tarea especifica: al estar publicados los LoRA receipt y pesos BF16 completos, se puede partir de v4 para SFT adicional anclado con KL siguiendo la misma receta (alpha=0.40, KL_BETA=0.50).
+- Evaluaciones comparativas de tecnicas de cuantizacion: las tres variantes publicadas (BF16, NVFP4, SuperTern-v3.5) permiten estudiar el compromiso precision-eficiencia con cosenos reportados (0.9955 y 0.9474).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Solo constan las métricas internas del recibo del autor:
+Resultados declarados por el autor (`lm_eval`, `vllm tp=2`, dos RTX 3090). La columna "Antes" corresponde a v3 NVFP4; "Despues" a v4 alpha=0.40 Soup NVFP4.
 
-| Prueba | Metrica | Valor |
-|---|---|---|
-| NIAH 200k (4 profundidades, posiciones 20k/80k/140k/190k) | Needle recall | 1,0 (4/4) |
-| Caché KV, 200k tokens (bf16 de referencia) | GiB | 9,918 |
-| Caché KV, 200k tokens (MLA sub4, k4v2_g128) | GiB | 0,5811 |
-| Compresion de caché KV | Ratio | 17,07x |
-| Diferencia atención absorbida vs. referencia | Max abs diff | 4e-08 |
-| Error máximo RoPE en fp64 | Max err | 1,192e-07 |
-| Engramas v2 | NLL base / plugged | 2,719127 / 0,306084 |
+| Benchmark | Antes (v3) | Despues (v4) | Delta |
+|---|---:|---:|---:|
+| GPQA-Diamond (zeroshot) | 45.45% | 50.51% | +5.06 pp |
+| HumanEval (instruct, pass@1) | 89.63% | 89.63% | 0.00 pp |
+| IFEval (prompt-level strict) | 27.36% | 27.73% | +0.37 pp |
+| IFEval (inst-level loose) | 45.20% | 45.80% | +0.60 pp |
+| GSM8K (strict-match) | 93.18% | 92.27% | -0.91 pp |
+| ARC-Challenge | 65.78% | 63.65% | -2.13 pp |
+| Media macro 5 benchmarks | 64.28% | 64.76% | +0.48 pp |
+
+Metricas adicionales de palancas de entrenamiento:
+
+| Metrica | v3 | v4 |
+|---|---:|---:|
+| NLL held-out Riemann-8K-SFT | 1.14773 | 1.06532 |
+| Engram v2 on vs off NLL | +0.21912 (regresion L26) | -0.00054 (L2) |
+| dflash_drafter hidden MSE | 3.8176 | 3.2016 |
+| NVFP4A16 weight cosine | no disponible | 0.9955 |
+| SuperTern-v3.5 cosine | no disponible | 0.9474 |
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, MT-Bench ni pruebas multimodales (MMMU, DocVQA).
 
 ## Requisitos de hardware
 
-- Inferencia en bfloat16: 29,8 B de parámetros equivalen a unos 59,6 GB de pesos, por lo que hacen falta al menos dos GPU de 40 GB (A100 40GB) o dos H100/H200 de 80 GB; el recibo del autor reporta `weight_bytes` de 62.242.916.352 (57,97 GiB) y funciona con `device_map="auto"`.
-- Caché KV: gracias a la compresión MLA declarada, 200.000 tokens consumen unos 0,58 GiB frente a 9,9 GiB en bf16 estándar, lo que reduce mucho el presupuesto de VRAM en contextos largos.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en bfloat16 ni en fp16. Solo sería viable con cuantizaciones de 4 bits inferiores a 20 GB, que no se publican en el repositorio.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (ejemplo oficial), vLLM con el plugin incluido en `engine_patches/temple_vllm_plugin` (`--dtype bfloat16 --max-model-len 16384 --gpu-memory-utilization 0.85`), o el script `run_with_engrams.py`. No se documentan GGUF, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El recibo solo menciona kernels (`serving_kernels/`, `packed_5trit_kernel.py`) y un flag de evaluación (`eval.fleet_200k_mla_3x_gate_v1`) sin cifras de tokens por segundo.
+- BF16 completo: 59.55 GB, requiere al menos 64 GB de memoria de GPU agregada; recomendado 2xA100 80 GB, 2xH100 o 4xRTX 3090/4090 en tp.
+- NVFP4: 23.38 GB; cabe en 1x RTX 3090 (24 GB) o 1x RTX 4090 (24 GB) con margen estrecho para KV cache; requiere soporte de NVFP4 (Blackwell idealmente, o kernels especificos en Ada/Ampere).
+- SuperTern-v3.5: 15.91 GB; disenado explicitamente para 1x RTX 3090 (24 GB).
+- GPU recomendadas segun la model card y el briefing: 2x RTX 3090 (configuracion usada en la evaluacion con vLLM tp=2), RTX 4090, A100/H100 para despliegues de mayor concurrencia.
+- Despliegue: vLLM (tp=2 validado en la card). Otras opciones (llama.cpp, Ollama, TGI): no disponibles documentadas.
+- Decodificacion especulativa disponible con `dflash_drafter.pt`.
+- Fragmentacion de memoria: al tener 30B en BF16 (59.55 GB), es necesario tensor parallelism para consumidores.
 
 ## Comparativa con modelos similares
 
-No hay benchmarks publicados de este modelo que permitan una comparación rigurosa. A modo orientativo por tamaño y contexto:
+No disponible. La ficha no proporciona datos comparativos frente a otros modelos de la misma categoria (por ejemplo, modelos abiertos de 30B con contexto largo o multimodales). El unico referente en la informacion es la version previa v3 del propio proyecto.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Temple-Medium-Muse-Glimmer-1.5-30B-Complete | ~29,8 B (denso) | 1.048.576 | No disponible | Hugging Face, repo de 62,5 GB, 0 descargas |
-| Qwen2.5-32B-Instruct | ~32 B (denso, 64 capas) | 131.072 | Apache 2.0 (variantes) | Ampliamente disponible |
-| Llama 3.3 70B Instruct | ~70 B (denso) | 128.000 | Licencia comunitaria Llama | Ampliamente disponible |
-| Mistral Large 2 | ~123 B (denso) | 128.000 | Licencia comercial propietaria | Disponible con registro |
-
-La diferencia principal es la ventana de contexto nominal (1 M frente a 128 K en los modelos anteriores) y la compresión de caché KV declarada; a cambio, el modelo carece de licencia, idiomas, benchmarks y cuantizaciones publicadas, y exige `trust_remote_code`.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---:|---|---|---|
+| Temple-Medium-Muse-Glimmer-1.5-30B v4 (este) | ~30B | no disponible | apache-2.0 | BF16 59.55 GB, NVFP4 23.38 GB, SuperTern 15.91 GB |
+| Temple-Medium-Muse-Glimmer-1.5-30B v3 | ~30B | no disponible | apache-2.0 | Predecesor; +5 pp GPQA en v4 |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede determinar si el uso comercial está permitido; tratar como modelo con derechos reservados hasta que el autor publique términos.
-- Idiomas no declarados: no hay evidencia de calidad multilingüe ni de soporte de castellano.
-- Ausencia de benchmarks públicos: las únicas métricas son internas del autor (NIAH, NLL con engramas) y no comparables con resultados estándar.
-- `trust_remote_code=True` obligatorio: la arquitectura `MuseGlimmerForConditionalGeneration` y el script de engramas implican ejecutar código del autor; auditar antes de usar en producción.
-- Los "engramas" v2 son un mecanismo no documentado; la ganancia de NLL de 2,719 a 0,306 no tiene explicación metodológica publicada y no debe extrapolarse a tareas de usuario.
-- Riesgo de alucinación no evaluado: no hay estudios de fidelidad ni de tasa de error fuera del NIAH.
-- Repositorio creado y publicado el mismo día (2026-12-26), con 0 descargas y 0 likes: sin validación por parte de la comunidad.
-- Bundle de 62,5 GB con parches de vLLM y kernels propietarios: el plugin puede quedar desalineado con las versiones actuales de vLLM y no hay matriz de compatibilidad. El ejemplo de quickstart (`AutoModelForCausalLM`) no coincide exactamente con la arquitectura declarada (`ConditionalGeneration` multimodal).
-- Contexto nominal de 1 M no equivale a calidad útil a 1 M: solo se han publicado pruebas NIAH hasta 200.000 tokens.
+- La model card afirma el pipeline `image-text-to-text`, pero no se publican benchmarks multimodales; la calidad de la comprension de imagenes no esta verificada.
+- No se especifica la longitud de contexto soportada, lo que impide racionalizar el uso en tareas de contexto largo.
+- No se enumeran los idiomas soportados; el entrenamiento y evaluacion estan en ingles, sin garantias de rendimiento en castellano.
+- Caida de rendimiento en ARC-Challenge (-2.13 pp) y GSM8K (-0.91 pp) en v4 frente a v3, a pesar de la mejora global; el macro solo gana +0.48 pp.
+- IFEval en 27.73% estricto es bajo: el seguimiento estricto de instrucciones es una debilidad evidente.
+- El entrenamiento LoRA con alpha=0.40 soup sugiere un ajuste agresivo; puede producir deriva de estilo en dominios alejados del corpus Riemann-8K-SFT, mitigado por el KL_BETA=0.50 pero no eliminado.
+- El mecanismo Engram v2 se valida con solo 1.211 hits; la generalidad fuera de esos casos no esta probada.
+- El nombre del autor, los tags (runa-os, temple-models, supertern-v3.5) y el concepto de "HotSwapEngramGate" no tienen respaldo en papers revisados por pares; las metricas son autoinformadas sin verificacion independiente.
+- Variantes cuantizadas con cosine 0.9474 (SuperTern) implican perdida de precision apreciable; conviene validar downstream antes de produccion.
+- El modelo base aparece auto-referenciado (`base_model` igual al propio ID); no hay informacion sobre el linaje de preentrenamiento.
+- El repo ocupa 298.3 GB, lo que supone un coste de descarga importante; solo las variantes cuantizadas son practicas para consumo.
+- Licencia Apache 2.0 permite uso comercial, pero al no haber evaluado riesgos de sesgo, toxicidad ni seguridad, el despliegue en produccion requeriria evaluaciones propias.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Medium-Muse-Glimmer-1.5-30B-Complete
-- No se han encontrado en la información disponible otros enlaces (papers, blogs, repositorios de código ni demos).
+- Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Medium-Muse-Glimmer-1.5-30B-Complete
+- No se han encontrado otros enlaces (papers, blogs, repositorios, demos) en la informacion proporcionada.

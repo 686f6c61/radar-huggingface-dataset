@@ -1,120 +1,142 @@
 # loay/pg-ocr-latin-v1
 
 ## Resumen
-PG-OCR Latin v1 es un modelo especializado de reconocimiento óptico de caracteres (OCR) para escritura latina, modernas y documentación histórica europea, desarrollado por loay como parte de la familia PG-OCR (Pretty Good OCR). Se distribuye en formato ONNX y está diseñado para ejecutarse íntegramente en CPU con onnxruntime, sin necesidad de PyTorch, CUDA ni GPU, lo que reduce los requisitos de despliegue a un fichero de 21,59 MB en cuantización INT8.
 
-El modelo está pensado para digitalización y archivado de documentos, cubriendo desde páginas estructuradas contemporáneas (tablas, layout, orden de lectura) hasta libros impresos de los siglos XVII–XIX con tipografía antigua, ligaduras y diacríticos. Cubre 472 clases de caracteres en once idiomas: inglés, francés, alemán, español, italiano, portugués, neerlandés, polaco, turco, vietnamita y latín.
+PG-OCR Latin v1 es un modelo especializado de OCR para escritura latina desarrollado por el usuario loay dentro del proyecto Pretty Good OCR (PG-OCR). Se distribuye como grafo ONNX de ~21,6 MB (INT8) o ~34,4 MB (FP16) y está pensado para ejecutarse íntegramente en CPU con `onnxruntime`, sin PyTorch, CUDA ni GPU. Cubre tanto documentos estructurados modernos como libros de archivo europeos de los siglos XVII a XIX, con un vocabulario de 472 clases que incluye tipografía histórica (`ſ`, `æ/œ`, ligaduras, diacríticos).
 
-Su relevancia radica en ofrecer una alternativa ligera y con licencia Apache-2.0 frente a grandes modelos visión-lenguaje en GPU (de 0,3B a 9,6B parámetros), manteniendo un CER competitivo en OCR histórico y moderno con un consumo de recursos mínimo y cero bucles de repetición según los datos publicados por su autor.
+El modelo actúa como el componente de reconocimiento de texto del conjunto PG-OCR: se combina con `loay/pg-ocr-shared-v1` para detección de líneas, segmentación de layout, reconstrucción del orden de lectura, extracción de tablas en HTML y fórmulas en LaTeX. Además emite indicadores de calidad de página (`page_flags`) en torno a 7 ms/página para enrutar páginas manuscritas o complejas hacia un VLM. Su interés actual radica en que ofrece OCR multilingüe (11 idiomas declarados y cobertura ampliada a 47 lenguas latinas en DocAtlas-Bench) con un coste de cómputo mínimo, apto para digitalización masiva en infraestructura sin aceleradores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal con decodificación CTC (OCR de línea/página), exportada a ONNX; arquitectura interna concreta no disponible |
+| Arquitectura | Red neuronal de reconocimiento de texto con decodificación CTC (familia no detallada por el autor) |
 | Parametros totales | ~18M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen a texto); anchura de entrada dinámica hasta 2048 px con H=80 |
-| Tipos de cuantizacion | INT8 (recomendado, 21,59 MB) y FP16 (34,35 MB) |
-| Idiomas soportados | en, fr, de, es, it, pt, nl, pl, tr, vi, la (472 clases de caracteres) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; anchura dinámica de imagen hasta 2048 px, altura fija H=80 |
+| Tipos de cuantizacion | INT8 (`model_int8.onnx`), FP16 (`model_fp16.onnx`) |
+| Idiomas soportados | en, fr, de, es, it, pt, nl, pl, tr, vi, la (11 declarados); evaluación adicional sobre 47 lenguas latinas |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (onnxruntime), vocab.json, config.json, lexicon surface_freq.tsv.gz |
+| Formato de pesos | ONNX (`model_int8.onnx`, `model_fp16.onnx`), más `vocab.json`, `config.json` y léxico `surface_freq.tsv.gz` |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura de reconocimiento de texto basada en CTC con salida de 472 clases de caracteres, pensada para inferencia pura en ONNX Runtime. La configuracion admite anchura dinámica de entrada de hasta 2048 px con altura fija de 80 px. No se publica en la información disponible el detalle de capas (backbone convolucional o transformer ligero), ni el número de tokens de entrenamiento, composición del dataset o técnicas de ajuste como RLHF o DPO.
 
-La innovación destacada por el autor es su integración con el runtime compartido `pg-ocr-shared-v1`, que aporta detección de líneas, segmentación de layout, reconstrucción del orden de lectura, extracción de tablas a HTML y fórmulas matemáticas en LaTeX. Además, incorpora un router CPU a VLM basado en `page_flags` (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) que emite señales por página en ~7 ms, permitiendo descartar páginas en blanco o derivar páginas manuscritas o muy complejas a un modelo visión-lenguaje. Dispone de un léxico opcional `surface_freq.tsv.gz` de 1,5 MB para rescoring con beam search CTC en impresión histórica ruidosa.
+El autor describe un modelo de reconocimiento de texto con decodificación CTC y 472 clases de vocabulario, con altura de entrada fija de 80 px y anchura dinámica hasta 2048 px. El objetivo declarado es un especialista en escritura latina, moderna e histórica, ejecutable en CPU puro mediante `onnxruntime`. No se detallan en la información disponible la arquitectura interna concreta (número de capas, tipo de backbone), el volumen de tokens o imágenes de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO; estos datos deben considerarse no disponibles.
+
+Sí se documentan dos componentes auxiliares relevantes. Por un lado, un léxico opcional de frecuencias de superficie (`surface_freq.tsv.gz`, 1,5 MB) para reescorado con búsqueda por haz CTC en impresión de archivo ruidosa. Por otro, la emisión de `page_flags` (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) en aproximadamente 7 ms por página, que permite descartar páginas en blanco o derivar manuscritos y páginas muy complejas a un modelo de visión-lenguaje. El reconocimiento se integra con `pg-ocr-shared-v1` (v2.0.0) para layout, orden de lectura, tablas y fórmulas.
 
 ## Capacidades
-- Reconocimiento OCR de texto impreso moderno en scripts latinos (inglés, francés, alemán, neerlandés, español, italiano, portugués, polaco, turco, vietnamita, latín).
-- Lectura de tipografía histórica europea temprana: `ſ`, ligaduras `æ/œ`, diacríticos acentuados, símbolos como `€` y `№`.
-- OCR de página completa cuando se combina con `pg-ocr-shared-v1`: detección de líneas, segmentación de layout y orden de lectura.
-- Extracción de tablas a HTML con métricas TEDS reportadas.
-- Reconocimiento de fórmulas matemáticas a LaTeX (mediante el runtime compartido).
-- Generación de flags de calidad por página (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) en ~7 ms por página.
-- Inferencia pura en CPU mediante onnxruntime, sin dependencia de PyTorch, CUDA ni frameworks de deep learning pesados.
-- Rescoring opcional con léxico de frecuencias mediante CTC beam search.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni generación de texto libre; es un modelo especializado de OCR/imagen a texto.
+
+- Reconocimiento de texto impreso en escritura latina moderna e histórica (siglos XVII-XIX).
+- Cobertura de 472 clases de caracteres: ligaduras, `ſ`, `æ/œ`, diacríticos, `€` y `№`.
+- Soporte multilingüe declarado para 11 idiomas y evaluado en 47 lenguas latinas en DocAtlas-Bench.
+- Extracción de tablas en HTML y conservación de estructura (TEDS y TEDS-S reportados).
+- Reconstrucción del orden de lectura y segmentación de layout cuando se combina con `pg-ocr-shared-v1`.
+- Conversión de fórmulas matemáticas a LaTeX (métrica CDM reportada).
+- Señalización de calidad de página (`page_flags`) para enrutado automático a VLM.
+- Ejecución en CPU sin PyTorch, CUDA ni GPU, con anchura de página dinámica.
+- No se documentan capacidades de generación libre, razonamiento, tool calling, agentes ni audio/visión general más allá del OCR.
 
 ## Casos de uso
-- Digitalización de libros históricos de los siglos XVII–XIX: el modelo está entrenado para tipografía antigua, ligaduras y diacríticos, con CER de 1,86% mediano en el slice `strat300` de BHL, lo que lo hace adecuado para proyectos de archivado masivo en bibliotecas digitales.
-- Procesamiento de PDFs europeos con preservación de diacríticos y símbolos: reporta B3W de 0,066/0,062 y SK de 0,101/0,109 en el corpus `cast42` de PDFs neerlandeses, con 100% de diacríticos y `€` preservado.
-- Extracción de tablas de documentos administrativos: a través del runtime `pg-ocr-shared-v1` obtiene 73,9% TEDS medio y 85,5% TEDS mediano en el benchmark Latin Multi-Domain (n=179 páginas).
-- Automatización de pipelines de OCR en CPU sin GPU: al ejecutarse completamente con onnxruntime en un fichero de 21,59 MB, puede desplegarse en contenedores o dispositivos sin aceleración, reduciendo costes frente a soluciones basadas en VLM.
-- Enrutamiento previo en pipelines multi-modelo: los `page_flags` emitidos en ~7 ms por página permiten filtrar páginas en blanco, detectar manuscritos y derivar páginas difíciles a un VLM, evitando coste innecesario en GPU.
-- Digitalización de documentos multilingües europeos: cubre once idiomas latinos, lo que permite procesar colecciones mixtas (por ejemplo, libros latinos con fragmentos en alemán y francés) con un único modelo.
-- OCR sobre impresión ruidosa: el rescoring con el léxico de frecuencias (`surface_freq.tsv.gz`) mejora la precisión en impresiones históricas degradadas mediante CTC beam search.
+
+- Digitalización masiva de archivos históricos: el modelo reconoce tipografía de los siglos XVII-XIX y reporta 3,82% de CER relativo medio en BHL Historical Books con INT8 más léxico, lo que permite procesar lotes grandes en CPU.
+- Procesado de libros de la Biodiversity Heritage Library (BHL): el autor reporta 95,9% de recall y 100% de coincidencia de script en el conjunto `strat300`, adecuado para corpus científicos históricos.
+- Extracción de tablas en PDFs administrativos: la combinación con `pg-ocr-shared-v1` produce HTML de tabla con 69,14 de TEDS y 80,26 de TEDS-S en OmniDocBench (inglés, 755 páginas).
+- Filtrado previo en pipelines de OCR: los `page_flags` en ~7 ms/página permiten descartar páginas sin texto o derivar páginas manuscritas a un VLM antes de invocar el reconocedor completo.
+- Digitalización de PDFs neerlandeses con diacríticos y símbolo del euro: el autor reporta B3W 0,062-0,066 y SK 0,101-0,109 con preservación del 100% de diacríticos y del `€` en el conjunto `cast42`.
+- OCR de bajo coste en entornos sin GPU: al no depender de CUDA ni de PyTorch, puede integrarse en contenedores pequeños para servidores de archivo o dispositivos de borde.
+- Mejora de OCR ruidoso mediante léxico: el archivo `surface_freq.tsv.gz` permite reescorado por búsqueda por haz CTC para reducir errores en impresión degradada.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark Latin Multi-Domain (n=179 páginas, CPU):
+Resultados declarados por el autor en la model card (no verificados de forma independiente).
 
-| Benchmark | Modelo / Motor | CER mediano rel. ↓ | CER micro/medio rel. ↓ | CER estricto ↓ | TEDS / velocidad |
-|---|---|---:|---:|---:|---|
-| Latin Multi-Domain (n=179p) | PG-OCR Latin v1 (INT8 + léxico, CPU) | 9,98% | 15,42% | 19,12% | 73,9% medio / 85,5% mediano TEDS (97,7% rec.) |
-| Latin Multi-Domain (n=179p) | OCRia-nano-1.5.2 (CPU) | 13,87% | 18,62% | 22,11% | 66,7% TEDS |
-| Latin Multi-Domain (n=179p) | Tesseract-5.5.0 (CPU) | 20,82% | 22,08% | 25,94% | 0,0% TEDS |
-| Latin Multi-Domain (n=179p) | kraken-ppocrv6-medium (CPU) | 36,41% | 33,01% | — | 94,7 s/página CPU |
-| Latin Multi-Domain (n=179p) | PaddleOCR PP-OCRv5 (ONNX CPU) | 29,55% | 46,13% | 49,26% | 0,0% TEDS |
+**OmniDocBench (inglés, 755 páginas, split `v1.6_full_en`) — Document Parsing**
 
-Resultados en libros históricos BHL (`strat300`, 300 páginas estratificadas, 50 por volumen en EN, DE, FR, LA y mixto RU+LA):
+| Métrica | Valor |
+|---|---|
+| Overall (EN) | 79,15 |
+| Text Edit Distance | 0,08 |
+| Formula CDM | 76,3 |
+| Table TEDS | 69,14 |
+| Table TEDS-S | 80,26 |
+| Reading Order Edit | 0,1662 |
 
-| Modelo | Tipo y hardware | Params / tamaño | CER (total) ↓ | CER diplomático ↓ | Recall ↑ |
-|---|---|---:|---:|---:|---:|
-| Chandra-OCR-2 | VLM GPU | 5,30B | 0,0213 | 0,0930 | 98,1% |
-| PaddleOCR-VL-1.8 | VLM GPU | 0,96B | 0,0236 | 0,1205 | 97,4% |
-| LightOnOCR-3-4B | VLM GPU | 4,54B | 0,0307 | 0,0546 | 97,1% |
-| kraken PP-OCRv6 | CPU | 15,9M | 0,0338 | 0,0405 | 97,6% |
-| PG-OCR Multilingual v1 (`strat300`) | ONNX CPU | ~47M (51,5 MB) | 0,0360 | 0,0750 | 95,8% |
-| olmOCR-2 | VLM GPU | 8,29B | 0,0370 | 0,0576 | 95,7% |
-| PG-OCR Latin v1 (`strat300`) | ONNX CPU | ~18M (21,6 MB) | 0,0382 | 0,0774 | 95,9% |
-| LightOnOCR-3-0.8B | VLM GPU | 0,85B | 0,0437 | 0,0896 | 96,6% |
-| LiteParse + OCRia-nano-1 | CPU | 8,2M | 0,0462 | 0,0765 | 93,4% |
-| GLM-OCR | VLM GPU | 1,33B | 0,0527 | 0,0669 | 96,7% |
-| LightOnOCR-2 | VLM GPU | 1,01B | 0,0556 | 0,0864 | 96,9% |
-| Nemotron-3.5-Parse | VLM GPU | 0,63B | 0,0584 | 0,0962 | 92,0% |
-| Tesseract 5 | CPU | — | 0,0642 | 0,0788 | 92,1% |
+**DocAtlas-Bench (47 lenguas latinas, split `test_latin`) — Multilingual Document Parsing**
 
-Dutch PDFs (`cast42`, Raster / Native): PG-OCR Latin v1 INT8 + léxico obtiene B3W 0,066/0,062, SK 0,101/0,109, 100% diacríticos y `€` preservado.
+| Métrica | Valor |
+|---|---|
+| Overall (47 lenguas latinas) | 56,1 |
+| Text Edit Distance | 0,116 |
+| Reading Order Edit | 0,048 |
+| Table TEDS | 23,76 |
+
+**Latin Multi-Domain (`n=179p`), comparativa en CPU**
+
+| Modelo / motor | CER rel. mediana ↓ | CER rel. micro/media ↓ | CER estricto ↓ | TEDS |
+|---|---:|---:|---:|---|
+| PG-OCR Latin v1 (INT8 + léxico, CPU) | 9,98% | 15,42% | 19,12% | 73,9% media / 85,5% mediana (97,7% rec.) |
+| Indra OCR 1.3.1 (OpenRAIL-M, CPU) | 6,51% | 16,29% | 19,95% | 71,3% media / 80,1% mediana (0,45 s med.) |
+| Myna OCR 1.1.1 (Apache-2.0, CPU) | 13,26% | 18,57% | 21,97% | 70,2% media / 84,8% mediana (0,76 s med.) |
+| OCRia-nano-1.5.2 (CPU) | 13,87% | 18,62% | 22,11% | 66,7% |
+| Tesseract 5.5.0 (CPU) | 20,82% | 22,08% | 25,94% | 0,0% |
+| kraken-ppocrv6-medium (CPU) | 36,41% | 33,01% | no disponible | 94,7 s/página CPU |
+| PaddleOCR PP-OCRv5 (ONNX CPU) | 29,55% | 46,13% | 49,26% | 0,0% |
+
+**Otros conjuntos declarados**
+
+| Benchmark | CER rel. mediana ↓ | CER rel. medio ↓ | Otros datos |
+|---|---:|---:|---|
+| BHL Historical Books (`strat300`) | 1,86% | 3,82% | 7,74% dipl., 95,9% rec., 100% script match |
+| Dutch PDFs (`cast42`, raster/nativo) | no disponible | B3W 0,066 / 0,062; SK 0,101 / 0,109 | 100% diacríticos, `€` preservado |
+
+El autor menciona además una sección comparativa frente a VLMs de 0,3B-9,6B en GPU, pero los datos concretos de esa comparación no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
-- Inferencia pura en CPU con onnxruntime; no requiere GPU ni CUDA.
-- Tamaño de modelo: 21,59 MB (INT8, recomendado) o 34,35 MB (FP16); adicionalmente 1,5 MB de léxico opcional.
-- VRAM estimada: 0 GB, al ejecutarse en CPU (el consumo de memoria depende del tamaño de imagen de entrada; no se publica cifra exacta).
-- GPU recomendadas: no aplica; el modelo está orientado exclusivamente a CPU.
-- Cabe en cualquier CPU de consumo apta para onnxruntime; no se publican requisitos mínimos de CPU específicos.
-- Opciones de despliegue: onnxruntime (único runtime soportado explícitamente en la información disponible). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: emisión de `page_flags` en ~7 ms por página. El bundle completo con detección de líneas, layout y tablas se ejecuta en CPU; no se proporciona una cifra de throughput global por página más allá del dato de kraken-ppocrv6-medium (94,7 s/página).
+
+- No requiere GPU: ejecución en CPU con `onnxruntime`.
+- Huella de pesos: 21,59 MB (INT8, recomendado por defecto) o 34,35 MB (FP16); el repositorio completo ocupa 0,1 GB.
+- Consumo de memoria RAM para inferencia: no disponible de forma explícita; debe estimarse a partir del tamaño del grafo más los búferes de imagen (altura 80 px, anchura hasta 2048 px).
+- GPU recomendadas: no aplica; el autor no publica requisitos de GPU.
+- Cabe en cualquier equipo de consumo con CPU x86/ARM por el tamaño del grafo, aunque no hay cifras de latencia publicadas por núcleo.
+- Opciones de despliegue: `onnxruntime` (biblioteca declarada como `onnxruntime`), con el runtime compartido `loay/pg-ocr-shared-v1` para layout y lectura de página.
+- Latencia declarada: ~7 ms/página para la emisión de `page_flags`; el autor menciona cifras de otros sistemas en la comparativa (Indra OCR 0,45 s mediana, Myna OCR 0,76 s mediana, kraken 94,7 s/página CPU), pero no publica la latencia completa de PG-OCR Latin v1 en esta información.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo y hardware | Params / tamaño | CER (BHL strat300) ↓ | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| PG-OCR Latin v1 | ONNX CPU | ~18M (21,6 MB) | 0,0382 | Apache-2.0 | Hugging Face (loay/pg-ocr-latin-v1) |
-| PG-OCR Multilingual v1 | ONNX CPU | ~47M (51,5 MB) | 0,0360 | No disponible en la información | Hugging Face (loay/pg-ocr-multilingual-v1) |
-| kraken PP-OCRv6 | CPU | 15,9M | 0,0338 | No disponible | No disponible |
-| Tesseract 5 | CPU | No disponible | 0,0642 | Apache-2.0 (histórica) | No disponible en la información |
-| LiteParse + OCRia-nano-1 | CPU | 8,2M | 0,0462 | No disponible | No disponible |
-| PaddleOCR-VL-1.8 | VLM GPU | 0,96B | 0,0236 | No disponible | No disponible |
-| LightOnOCR-3-0.8B | VLM GPU | 0,85B | 0,0437 | No disponible | No disponible |
-| olmOCR-2 | VLM GPU | 8,29B | 0,0370 | No disponible | No disponible |
+| Modelo | Parámetros | Contexto / entrada | CER rel. mediana (Latin Multi-Domain) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PG-OCR Latin v1 | ~18M | Anchura dinámica hasta 2048 px, H=80 | 9,98% | Apache-2.0 | Hugging Face, ONNX |
+| Indra OCR 1.3.1 | no disponible | no disponible | 6,51% | OpenRAIL-M | Hugging Face (`datalab-to/indra-ocr`) |
+| Myna OCR 1.1.1 | no disponible | no disponible | 13,26% | Apache-2.0 | Hugging Face (`greasebird/myna-ocr`) |
+| Tesseract 5.5.0 | no disponible | no disponible | 20,82% | no disponible en esta ficha | distribución estándar |
+| PaddleOCR PP-OCRv5 (ONNX) | no disponible | no disponible | 29,55% | no disponible en esta ficha | distribución estándar |
 
-Los datos de licencia y disponibilidad de los modelos de comparación no aparecen en la información proporcionada y se marcan como no disponibles.
+En la comparativa declarada por el autor, PG-OCR Latin v1 supera a Indra, Myna, Tesseract y PaddleOCR en CER medio y en TEDS, aunque Indra obtiene mejor CER mediano. La diferencia de licencia es relevante: Indra usa OpenRAIL-M con restricciones de uso, mientras que PG-OCR y Myna son Apache-2.0.
 
 ## Limitaciones y advertencias
-- Modelo especializado exclusivamente en OCR/ imagen a texto con script latino; no cubre escrituras no latinas (cirílico, árabe, CJK, devanagari) salvo la mención de mezcla RU+LA en el benchmark BHL, donde el modelo se evalúa sobre páginas mixtas.
-- Al ser un modelo CTC de ~18M de parámetros, su precisión en páginas manuscritas o de muy alta complejidad es limitada; el autor recomienda derivar esas páginas a un VLM mediante `hard_page_recommend_vlm` e `is_handwritten`.
-- El CER diplomático de 0,0774 en BHL es peor que el de modelos VLM grandes como LightOnOCR-3-4B (0,0546), olmOCR-2 (0,0576) o PaddleOCR-VL-1.8 (0,1205 superado, pero por debajo de los dos primeros) y kraken PP-OCRv6 (0,0405); en escenarios de transcripción diplomática muy precisa puede ser preferible un modelo mayor.
-- Riesgo de errores en tipografía muy degradada, manchas, dobleces o impresión de baja calidad; el rescoring con léxico mitiga parcialmente estos errores pero no los elimina.
-- La salida CTC no genera texto libre ni razonamiento; no debe usarse para tareas generativas ni de comprensión semántica.
-- Licencia Apache-2.0: uso comercial permitido, pero se recomienda verificar el texto completo de la licencia y los términos de los componentes auxiliares como el léxico `surface_freq.tsv.gz`.
-- No se dispone de datos publicados sobre sesgos lingüísticos concretos del modelo, pero al entrenarse sobre corpora históricos europeos puede reflejar sesgos de esos materiales.
-- El tamaño de repo (0,1 GB) incluye los ficheros de modelo, vocabulario, configuración y léxico; el despliegue completo en producción debe contabilizar también el runtime `pg-ocr-shared-v1` para layout y tablas.
+
+- Todos los benchmarks de la model card están marcados como no verificados (`verified: false`): conviene reproducirlos antes de tomar decisiones de producción.
+- El alcance es exclusivamente escritura latina; no cubre alfabetos cirílico, árabe, CJK ni otros no latinos.
+- El rendimiento en conjuntos multilingües baja notablemente frente al caso inglés: Overall 56,1 y Table TEDS 23,76 en DocAtlas-Bench frente a 79,15 y 69,14 en OmniDocBench.
+- TEDS de tabla alto pero no perfecto: 69,14 en OmniDocBench y 23,76 en DocAtlas; no es apto para tablas críticas sin validación.
+- El orden de lectura tiene un error de edición de 0,1662 en OmniDocBench, lo que exige revisión en documentos con columnas o layout complejo.
+- Las páginas manuscritas y de alta complejidad se señalan mediante `page_flags` y se recomienda derivarlas a un VLM; el modelo por sí solo no las resuelve.
+- El léxico de reescorado es opcional y los resultados publicados los incluyen; sin él el CER será peor.
+- Riesgo de alucinación bajo en sentido generativo (es un reconocedor CTC, no un modelo de lenguaje), pero puede producir sustituciones de caracteres en impresión degradada.
+- No se documentan sesgos específicos; como modelo entrenado sobre corpus históricos y modernos, puede heredar sesgos tipográficos o lingüísticos de esos datasets.
+- Licencia Apache-2.0 permite uso comercial sin restricción de campos de uso, pero conviene revisar las licencias de los datasets de entrenamiento, que no se detallan.
+- El modelo depende de `loay/pg-ocr-shared-v1` para layout, orden de lectura y tablas; desplegarlo solo ofrece reconocimiento de línea, no parseo de página completo.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/loay/pg-ocr-latin-v1
+
+- Hugging Face: https://huggingface.co/loay/pg-ocr-latin-v1
+- Runtime compartido: https://huggingface.co/loay/pg-ocr-shared-v1
+- Modelo multilingüe: https://huggingface.co/loay/pg-ocr-multilingual-v1
+- Colección PG-OCR v1: https://huggingface.co/collections/loay/pretty-good-ocr-pg-ocr-v1
 - Perfil del autor: https://huggingface.co/loay
-- Runtime compartido PG-OCR: https://huggingface.co/loay/pg-ocr-shared-v1
-- Modelo multilingüe PG-OCR: https://huggingface.co/loay/pg-ocr-multilingual-v1
-- Colección completa OCR de loay: https://huggingface.co/collections/loay/open-vision-layout-and-ocr-models-by-loay
-- Repositorio, paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Dataset OmniDocBench: https://huggingface.co/datasets/opendatalab/OmniDocBench
+- Dataset DocAtlas-Bench: https://huggingface.co/datasets/ahmedheakl/DocAtlas-Bench
+- Indra OCR: https://huggingface.co/datalab-to/indra-ocr
+- Myna OCR: https://huggingface.co/greasebird/myna-ocr

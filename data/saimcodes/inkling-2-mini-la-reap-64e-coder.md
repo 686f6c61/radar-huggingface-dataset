@@ -2,115 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini-LA-REAP-64E-Coder es un checkpoint derivado de thinkingmachines/Inkling-2-Mini, un transformer con mezcla de expertos (MoE) y arquitectura de bucle iterativo (looped transformer), podado y especializado por Muhammad Saim (saimcodes) mediante la tecnica Loop-Aware REAP (LA-REAP). El modelo reduce los expertos enrutados de 128 a 64 por capa (50% de esparsidad de expertos), quedando en aproximadamente 14,15 mil millones de parametros totales, y se presenta como especialista en generacion de codigo, tool calling y agentes de terminal.
+Inkling-2-Mini-LA-REAP-64E-Coder es un checkpoint derivado de thinkingmachines/Inkling-2-Mini, publicado por Muhammad Saim (@saimcodes). Se trata de un transformer con mezcla de expertos (MoE) y arquitectura en bucle (looped transformer) que ha sido comprimido mediante un metodo propio denominado Loop-Aware REAP (LA-REAP): una poda de expertos guiada por pasada que reduce los expertos enrutados de 128 a 64 por capa (50,0 % de dispersión, aproximadamente 14,15B de parametros totales segun la model card).
 
-El checkpoint conserva la precision nativa NVFP4/MXFP8 del modelo base, la compatibilidad con el proyector de vision y el borrador especulativo DSpark (mtp.safetensors). Se calibro con 600 secuencias descontaminadas (60% codigo, 20% tool calling, 10% matematicas, 10% UI) y se ajusto con destilacion KL de router y cross-pass en 80 pasos, reduciendo el CodeKLD de 0,2147 a 0,1879. Es relevante ahora porque demuestra una via practica de comprimir modelos MoE con bucles reutilizando solo el 50% de los expertos y manteniendo un comportamiento razonable en tareas de codigo y function calling.
+El modelo mantiene la precision nativa de almacenamiento NVFP4/MXFP8 del checkpoint base, la compatibilidad con el proyector de vision y el borrador especulativo DSpark (mtp.safetensors). Ademas, se ha ajustado con 600 secuencias descontaminadas (60 % codigo, 20 % tool calling, 10 % matematicas, 10 % UI) y se ha "curado" con 80 pasos de destilacion KL de enrutador cruzada entre pasadas.
+
+Su relevancia radica en que demuestra un metodo reproductible para reducir el coste de despliegue de un MoE multimodal y de bucle, publicando codigo, paper (arXiv:2612.43567) y variantes GGUF. No obstante, el propio autor documenta una correccion de procedencia: las capas L16-L23 retuvieron los expertos 0-63 en orden de indice por un fallo en el scorer ante valores no finitos, y el paper excluye las comparativas afectadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con arquitectura de bucle (looped transformer); multimodal image-text-to-text |
-| Parametros totales | ~14,15 mil millones (segun model card del autor) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 64K (segun la tabla GGUF del autor) |
-| Tipos de cuantizacion | NVFP4, MXFP8 (nativos); GGUF: IQ4_XS, LA-Q4_Mix, Q4_K_M, Q8_0; 8-bit (modelopt) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE) en bucle (looped transformer), multimodal (image-text-to-text) |
+| Parametros totales | ~14,15B (segun model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4/MXFP8 nativos en safetensors; 8-bit (modelopt); GGUF en la variante -GGUF |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo principal, 12,3 GB); GGUF en repositorio companion |
+| Formato de pesos | safetensors (repo de 12,3 GB), GGUF en repo hermano |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal con transformer de bucles: las capas se aplican de forma iterativa, lo que permite reutilizar parametros en varios pases. LA-REAP realiza un podado estratificado por pase que elimina expertos enrutados de forma uniforme (128 -> 64 expertos por capa), una tecnica que el autor describe en el preprint "Loop-Aware Compression for Looped Mixture-of-Experts: Pass-Stratified Expert Pruning and L2-Anchored Differentiable GGUF Block-Scale Distillation". El checkpoint conserva la cuantizacion nativa NVFP4/MXFP8, el proyector de vision y el borrador especulativo DSpark para decodificacion especulativa.
+El modelo parte de thinkingmachines/Inkling-2-Mini (commit c9d028302cd0), un MoE multimodal con capas repetidas en bucle. La compresion LA-REAP poda los expertos enrutados de 128 a 64 por capa de forma uniforme, conservando el proyector de vision y el borrador especulativo DSpark (mtp.safetensors) para decodificacion especulativa.
 
-El ajuste posterior se realizo en dos fases: una calibracion con 600 secuencias descontaminadas ponderadas hacia codigo y tool calling, y una destilacion KL de router y cross-pass de 80 pasos sin sobreajuste. El autor reporta una trayectoria de healing que reduce el CodeKLD de 0,2147 (Tier-0 direct slice) a 0,1879 (Step 80), con Code PPL de 1,5463 a 1,5017 y Code Top-1 de 91,52% a 92,27%. Tambien publica una escalera de cuantizacion GGUF con una matriz de importancia ponderada por codigo (392 entradas) y un formato propietario LA-Q4_Mix que protege el nucleo de 4/5 bits en las capas con bucles.
+El afilado especifico para codigo se realizo con 600 secuencias descontaminadas y destilacion KL de enrutador/cross-pass en 80 pasos sin sobreajuste, con una trayectoria de CodeKLD de 0,2147 a 0,1879 y CodePPL de 1,5463 a 1,5017. Los detalles del metodo, incluida la destilacion de escalas de bloque GGUF anclada en L2, se describen en arXiv:2612.43567.
 
 ## Capacidades
 
-- Generacion de texto y codigo, con especializacion declarada en tareas de programacion.
-- Tool calling / function calling, con evaluacion especifica en modo no restringido y con `json_schema`.
-- Razonamiento multi-paso y soporte para agentes de terminal, segun la especializacion del autor.
-- Capacidades multimodales de vision (pipeline image-text-to-text y proyector de vision compatible).
-- Decodificacion especulativa mediante el borrador DSpark incluido en el repositorio.
-- Modo de razonamiento configurable mediante el parametro nativo "Thinking effort level" (los benchmarks se reportan con effort=0 y effort=0,2).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento, con especialidad en codigo y agentes de terminal.
+- Soporte de tool calling / function calling.
+- Multimodal: entrada de imagen y texto (pipeline image-text-to-text) mediante proyector de vision compatible.
+- Decodificacion especulativa con el borrador DSpark incluido.
+- Capacidades multilingues: no disponibles.
+- Cualquier modo de pensamiento o capacidad de audio: no disponible en la informacion.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo esta calibrado con 60% de secuencias de codigo y soporta tool calling, por lo que puede integrarse en pipelines de CI/CD para autocompletado, generacion de tests o revision de parches con llamadas a herramientas externas.
-- Agentes de terminal y automatizacion de shell: la especializacion en tool calling y agentes de terminal permite encadenar comandos y decisiones multi-paso con un contexto de 64K tokens.
-- Copiloto de programacion con entrada visual: al mantener el proyector de vision, puede recibir capturas de pantalla de errores, diagramas o interfaces y generar codigo o diagnosticos a partir de ellas.
-- Atencion a desarrolladores con function calling estructurado: la evaluacion con `json_schema` (100% en Tool-100) lo hace adecuado para APIs que exigen salidas JSON validadas.
-- Despliegue en hardware de consumo: la variante GGUF IQ4_XS (7,74 GB) cabe en una RTX 3060 de 12 GB con 54 tok/s segun el autor, lo que permite prototipos locales de asistentes de codigo.
-- Razonamiento asistido en tareas de matematicas basicas: con effort=0,2 reporta 33,3% en GSM8K-60, util como apoyo en calculos integrados en flujos de codigo.
-- Investigacion sobre compresion de MoE: el checkpoint y su toolkit de reproduccion sirven como referencia para estudiar el impacto del podado de expertos en modelos con bucles.
+- Asistencia de programacion en IDE: el checkpoint esta especializado en codigo y mantiene tool calling, lo que permite integrarlo como backend de completado y generacion de parches.
+- Agentes de terminal automatizados: la combinacion de codigo y tool calling lo hace adecuado para agentes que ejecutan y corrigen comandos de shell sobre el repositorio.
+- Revision de codigo con contexto visual: al ser multimodal, puede analizar capturas de interfaz o diagramas junto con fragmentos de codigo.
+- Generacion de codigo en CI/CD: puede llamarse desde pipelines para generar tests o documentacion tecnica a partir de diffs.
+- Prototipado de agentes multi-paso: su arquitectura en bucle y la decodificacion especulativa favorecen cadenas de herramientas iterativas.
+- Despliegue en GPU de consumo: con almacenamiento 8-bit y variante GGUF, resulta adecuado para entornos de prueba en estaciones de trabajo locales.
+- Extraccion estructurada de datos desde documentos con codigo o capturas, mediante prompts con tool calling.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (harness nativo `/completion`, llama-server b12818):
+Datos publicados por el autor (Tier-0, sin curar; el paper excluye la comparativa 64E-Coder y el salto de MMLU-Pro por la correccion de procedencia citada):
 
-| Modelo | Tamano | HumanEval-164 (effort=0) | MBPP-100 (effort=0) | Tool-100 sin restriccion | Tool-100 `json_schema` | HumanEval-164 (effort=0,2) | GSM8K-60 (effort=0,2) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 128E sin podar UD-IQ2_XXS | 8,49 GB | 88,4% | 82,0% | 100,0% | 100,0% | 60,4% | no disponible |
-| LA-REAP-64E-Coder (`LA-Q4_Mix`) | 8,86 GB | 57,3% | 38,0% | 71,0% | 100,0% | 58,5% | 33,3% |
-| LA-REAP-64E-Coder (`IQ4_XS`) | 7,74 GB | 61,6% | 46,0% | 75,0% | 100,0% | 55,5% | 25,0% |
-| Wave 1 LA-REAP-64E General (`IQ4_XS`) | 7,74 GB | 18,9% | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Escalera de esparsidad del autor (Wave 2, Tier-0 sin healing):
-
-| Expertos (esparsidad) | Mean KLD | Top-1 Agree | WikiText-2 PPL | Code KLD | ARC-Challenge (250) | MMLU-Pro 10-way (200) |
+| Expertos (disperc.) | Mean KLD | Top-1 Agree | WikiText-2 PPL | Code KLD | ARC-Challenge (250) | MMLU-Pro 10-way (200) |
 |---|---:|---:|---:|---:|---:|---:|
-| 128E (0,0%) | 0,0496 | 98,47% | 9,092 | 0,0034 | 95,2% | 36,5% |
-| 96E (25,0%) | 0,4397 | 83,12% | 10,945 | 0,0760 | 93,6% | 15,0% |
-| 80E (37,5%) | 0,6503 | 78,83% | 12,726 | 0,1682 | 92,0% | 11,5% |
-| 64E (50,0%) | 0,8451 | 74,04% | 15,724 | 0,3189 | 71,6% | 12,5% |
+| 128E (0,0 %) | 0,0496 | 98,47 % | 9,092 | 0,0034 | 95,2 % | 36,5 % |
+| 96E (25,0 %) | 0,4397 | 83,12 % | 10,945 | 0,0760 | 93,6 % | 15,0 % |
+| 80E (37,5 %) | 0,6503 | 78,83 % | 12,726 | 0,1682 | 92,0 % | 11,5 % |
+| 64E (50,0 %) | 0,8451 | 74,04 % | 15,724 | 0,3189 | 71,6 % | 12,5 % |
+| Ref. 128E UD-IQ2_XXS | — | — | — | — | 94,4 % | 33,5 % |
 
-Trayectoria de healing del checkpoint publicado:
+Trayectoria de cura del checkpoint 64E-Coder:
 
 | Etapa | Code KLD | Code PPL | Code Top-1 | Mean KLD | WikiText-2 PPL |
 |---|---:|---:|---:|---:|---:|
-| Tier-0 direct slice | 0,2147 | 1,5463 | 91,52% | 1,1081 | 25,001 |
-| Tier-1 router/cross-pass KL (paso 50) | 0,1961 | 1,5127 | 92,21% | 1,0917 | 24,656 |
-| Router/cross-pass KL extendido (paso 80, publicado) | 0,1879 | 1,5017 | 92,27% | 1,0843 | 24,468 |
+| Tier-0 (en disco) | 0,2147 | 1,5463 | 91,52 % | 1,1081 | 25,001 |
+| Tier-1 KL (paso 50) | 0,1961 | 1,5127 | 92,21 % | 1,0917 | 24,656 |
+| KL extendida (paso 80, publicada) | 0,1879 | 1,5017 | 92,27 % | 1,0843 | 24,468 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 8-10 GB para IQ4_XS (7,74 GB de pesos), 9-11 GB para LA-Q4_Mix (8,86 GB), 10-12 GB para Q4_K_M (9,31 GB) y 15-16 GB para Q8_0 (14,81 GB), mas el proyector de vision F16 (0,639 GB) y el borrador DSpark Q8_0 (0,504 GB) si se usan.
-- GPU recomendadas por el autor: RTX 3060 12 GB para IQ4_XS (54,0 tok/s con DSpark, 10,94 GiB de VRAM, 1,29 GiB de RSS, contexto 64K); 12 GB en Linux o 16 GB para LA-Q4_Mix y Q4_K_M; 24 GB para Q8_0.
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB o mas con cuantizaciones de 4 bits; las de 8 GB no estan recomendadas por el autor.
-- Opciones de despliegue: llama.cpp / llama-server (usado en los benchmarks, build b12818), GGUF en el repositorio companion; el repo principal usa transformers con safetensors; endpoints compatibles segun los tags.
-- Latencia y throughput: 54,0 tok/s con DSpark en RTX 3060 12 GB segun el autor; no se publican mas mediciones.
+- Aviso del autor: el recuento de parametros no esta verificado; no debe inferirse VRAM del tamano del repo (12,3 GB) sin comprobacion.
+- El propio autor recomienda, para servirlos en GPU de consumo de 12 GB, la variante saimcodes/Inkling-2-Mini-LA-Quant-GGUF (2,4-2,6 bpw, 128 expertos intactos), por lo que este checkpoint de 64 expertos no esta validado aun para ese tier.
+- GPU recomendadas: no disponibles en la informacion; al ser ~14,15B con almacenamiento 8-bit/NVFP4, cabria esperar despliegue en GPUs professionales (A100/H100) o consumer de gama alta, sin dato confirmado.
+- Opciones de despliegue: transformers (libreria declarada), GGUF (repo hermano, compatible con llama.cpp/Ollama), 8-bit via modelopt; vLLM/TGI no confirmados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-LA-REAP-64E-Coder | ~14,15B totales (64E) | 64K | HumanEval-164 61,6% (IQ4_XS); Tool-100 json_schema 100% | Apache-2.0 | Hugging Face (repo principal y GGUF) |
-| Inkling-2-Mini 128E sin podar (UD-IQ2_XXS) | No disponible (128E) | No disponible | HumanEval-164 88,4%; MBPP-100 82,0%; ARC-Challenge 94,4% | No disponible en la informacion | Referenciado en la model card |
-| Inkling-2-Mini-LA-REAP-64E General (Wave 1) | No disponible (64E) | No disponible | HumanEval-164 18,9% (IQ4_XS) | No disponible en la informacion | Referenciado en la model card |
-
-La comparativa con modelos de otros autores no esta disponible en la informacion proporcionada.
+| Inkling-2-Mini-LA-REAP-64E-Coder (este) | ~14,15B | no disponible | ver tabla (Code KLD 0,1879) | Apache-2.0 | HF, 136 descargas |
+| Inkling-2-Mini-LA-Quant-GGUF | no disponible | no disponible | 128 expertos intactos | Apache-2.0 | HF (recomendado por el autor para 12 GB) |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | referencia 128E (ARC 95,2 %, MMLU-Pro 36,5 %) | no disponible | HF |
 
 ## Limitaciones y advertencias
 
-- El podado al 50% de expertos degrada de forma notable el rendimiento general: en la escalera del autor, el 64E sin healing baja ARC-Challenge de 95,2% a 71,6% y MMLU-Pro de 36,5% a 12,5%.
-- Frente al modelo sin podar, el checkpoint pierde bastante en codigo: HumanEval-164 cae de 88,4% a 61,6% (IQ4_XS) y MBPP-100 de 82,0% a 46,0%.
-- El tool calling sin restricciones baja al 71-75%, aunque con `json_schema` se mantiene en 100%; en produccion conviene forzar esquemas JSON.
-- GSM8K-60 con effort=0,2 es bajo (25-33,3%), por lo que no es fiable para matematicas.
-- Los resultados provienen del harness y las metricas del propio autor; no hay evaluaciones independientes ni datos de benchmarks en la informacion proporcionada.
-- Los idiomas soportados no estan disponibles; no se puede asumir buen rendimiento multilingue.
-- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los componentes de terceros deben verificarse por separado.
-- El modelo es un checkpoint de investigacion con 106 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en produccion a gran escala.
-- El tag de parametros no esta verificado por Hugging Face; el tamano de ~14,15B proviene de la model card del autor.
+- Defecto documentado: un fallo en el scorer con valores no finitos dejo las capas L16-L23 con los expertos 0-63 en orden de indice, lo que invalida parte de la seleccion por saliencia en esas capas.
+- El paper arXiv:2612.43567 excluye la comparativa de calibracion por dominio de 64E-Coder y el dato de caida de MMLU-Pro (36,5 % a 15,0 %); las tablas previas se mantienen solo a efectos de trazabilidad.
+- El salto de rendimiento respecto al modelo base es notable (ARC-Challenge 71,6 % en la fila Tier-0 64E frente al 95,2 % de 128E); usar con cautela en produccion.
+- Riesgo de alucinacion no medido; al ser un checkpoint podado y destilado, puede degradar tareas fuera de codigo y tool calling.
+- Idiomas y contexto no documentados: no asumir soporte multilingue amplio.
+- El autor recomienda NO usar este checkpoint para GPU de 12 GB, sino la variante LA-Quant-GGUF.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-Coder
-- GGUF companion: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-Coder-GGUF
+- Modelo: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-Coder
+- Variante GGUF: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-REAP-64E-Coder-GGUF
+- Variante LA-Quant-GGUF: https://huggingface.co/saimcodes/Inkling-2-Mini-LA-Quant-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Preprint en Zenodo: https://doi.org/10.5281/zenodo.25058774
-- PDF del paper en GitHub: https://github.com/saim-x/inkling-prune/blob/main/paper/saim2026_loop_aware_moe_compression.pdf
+- Coleccion: https://huggingface.co/collections/saimcodes/inkling-2-mini-loop-aware-compression-la-quant-and-la-reap-6b216e0be882b9463fb23586
+- Paper: https://arxiv.org/abs/2612.43567
+- PDF: https://arxiv.org/pdf/2612.43567
+- AlphaXiv: https://www.alphaxiv.org/abs/2612.43567
+- DOI: https://doi.org/10.48550/arXiv.2612.43567
+- Preprint Zenodo: https://doi.org/10.5281/zenodo.25058774
 - Codigo y benchmarks: https://github.com/saim-x/inkling-prune
-- Perfil del autor en ORCID: https://orcid.org/0009-0002-0077-6012
-- Perfil del autor en X: https://x.com/saimcodes
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "zubairH123/clickcrowd",
+  "slug": "zubairh123-clickcrowd",
+  "author": "zubairH123",
+  "url": "https://huggingface.co/zubairH123/clickcrowd",
+  "created_at": "2026-12-29T19:06:20.000Z",
+  "updated_at": "2026-12-29T19:11:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "seo",
+    "ctr-prediction",
+    "click-through-rate",
+    "page-titles",
+    "title-tag",
+    "headline-analyzer",
+    "ab-testing",
+    "learning-to-rank",
+    "onnxruntime-web",
+    "en",
+    "dataset:zubairH123/clickcrowd-50m",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:quantized:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 52778497,
+  "parameters_human": "52.8M",
+  "storage_bytes": 266526388,
+  "storage_human": "267 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Pick the headline with more clicks",
+      "dataset": "ClickCrowd-50M title tests",
+      "metric": "Pair accuracy, pairs with a clear winner",
+      "value": 0.7651
+    }
+  ],
+  "sources": []
+}

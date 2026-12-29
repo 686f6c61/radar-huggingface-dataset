@@ -2,87 +2,85 @@
 
 ## Resumen
 
-`kekj/psionic-qwen4-abliterated-gguf` es una conversión a formato GGUF del adaptador (LoRA PEFT) publicado por OpenAgents sobre el modelo base `Qwen/Qwen4-35B-A3B`, un MoE de Qwen con 35 000 millones de parámetros totales y unos 3000 millones activos por token. El adaptador aplica una modificación de tipo "abliterated" mediante un LoRA quirúrgico que elimina la capa de rechazo del modelo original, de modo que el resultado es un modelo sin censura orientado a generación de texto y razonamiento.
+kekj/psionic-qwen4-abliterated-gguf es una conversion a formato GGUF de un adaptador LoRA ya fusionado, OpenAgents/psionic-qwen4-abliterated, derivado a su vez del modelo base Qwen/Qwen4-35B-A3B. El autor, kekj, publica en diciembre de 2026 un repositorio de 0,1 GB con los pesos convertidos y un script que corrige una etiquetacion errónea de las matrices QKV, un defecto habitual en conversiones de modelos MoE con nombres de tensores no estándar.
 
-El repositorio lo mantiene el usuario `kekj` y su aportación diferencial respecto al adaptador original es doble: la conversión a GGUF (necesaria para ejecutar el modelo en llama.cpp u Ollama) y la corrección de un etiquetado incorrecto en las proyecciones QKV que afectaba a la conversión, con el script de corrección incluido en el propio repo. La licencia declarada es Apache 2.0 y el idioma declarado es únicamente inglés.
+El modelo hereda la arquitectura MoE del Qwen4-35B-A3B (35 000 millones de parametros totales segun la nomenclatura del modelo base, con parametros activos no confirmados en la informacion disponible) y anade una capa de ajuste quirurgico de tipo LoRA orientada a eliminar los mecanismos de rechazo o censura (abliteration). El resultado es un modelo de generacion de texto sin filtros conversacionales, etiquetado como reasoning y uncensored, con licencia Apache 2.0.
 
-Su relevancia es acotada: se trata de una publicación reciente (diciembre de 2026) con 0 descargas y 0 likes, y el README no aporta detalles sobre el proceso de entrenamiento, los datos usados ni resultados de evaluación. Debe tratarse, por tanto, como una variante experimental dirigida a entornos de investigación o despliegue local de modelos sin censura y no como un release con garantías de calidad.
+Su relevancia inmediata es limitada pero concreta: se trata de un artefacto de distribucion para un adaptador muy reciente (menos de 150 descargas, cero likes) que resuelve un problema tecnico puntual de conversion y que sirve a quien necesite ejecutar el modelo abliterado en motores compatibles con GGUF (llama.cpp, Ollama, LM Studio) sin tocar las etiquetas de tensores a mano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según el modelo base `Qwen/Qwen4-35B-A3B`; la model card no detalla la arquitectura) |
-| Parametros totales | No disponible (el modelo base Qwen4-35B-A3B indica 35B en el nombre, pero el autor no publica el dato verificado) |
-| Parametros activos | No disponible (el sufijo A3B del modelo base sugiere ~3B activos, sin verificar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (el repo incluye un fichero GGUF; no se listan niveles concretos como Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer MoE (heredada de Qwen/Qwen4-35B-A3B); pesos convertidos a GGUF desde adaptador LoRA fusionado |
+| Parametros totales | 35B segun el identificador del modelo base (no verificado en la informacion disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo pesa 0,1 GB, compatible con cuantizaciones de un adaptador o de una variante muy reducida; no se especifican tipos concretos) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (conversión del adaptador PEFT/LoRA) |
-
-Otros datos del repo: tamaño del repositorio 0,1 GB, pipeline `text-generation`, librería `peft`, creado el 2026-12-26 y actualizado el mismo día.
+| Formato de pesos | GGUF (convertidos desde PEFT/LoRA; safetensors no indicado en el repo) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no es un modelo entrenado desde cero, sino una conversión a GGUF de un adaptador LoRA publicado por OpenAgents sobre el modelo MoE `Qwen/Qwen4-35B-A3B`. La etiqueta `base_model_relation: adapter` confirma que el artefacto original es un adaptador PEFT, y las etiquetas `surgical-lora`, `lora`, `peft` y `abliterated` apuntan a una modificación localizada de pesos orientada a eliminar la conducta de rechazo del modelo base. El proceso de abliteración y el entrenamiento del adaptador no están documentados en el README.
+La arquitectura subyacente corresponde a Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4, segun los tags qwen4 y qwen4_moe. Sobre el modelo base se aplica un adaptador PEFT/LoRA (tags peft, lora, surgical-lora, abliterated) cuyo objetivo declarado es la supresion de las direcciones de activacion responsables del comportamiento de rechazo. Los detalles de datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-La aportación técnica documentada del repositorio es la conversión a GGUF y la corrección de un error de etiquetado en las proyecciones QKV ("fixed issue of mislabeled qkv"), junto con el script de corrección incluido en el propio repositorio. No hay información sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones de arquitectura más allá de las heredadas del modelo base. Las etiquetas `reasoning`, `openagents` y `confidential-cloud` sugieren un contexto de uso en agentes y despliegue en nube confidencial, sin más detalle disponible.
+La innovacion tecnica concreta de este repositorio es la correccion de etiquetas de las matrices QKV en la conversion a GGUF: el autor incluye un script en el repositorio para arreglar tensores mal etiquetados que, de otro modo, producirian una carga erronea de los pesos de atencion. Esta correccion es la razon de existir de esta fork frente al adaptador original de OpenAgents.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredados del modelo base Qwen4 MoE y del ajuste con etiqueta `reasoning`.
-- Comportamiento "uncensored" / "abliterated": el adaptador elimina o reduce los mecanismos de rechazo del modelo base.
-- Conversión a GGUF para ejecución local en llama.cpp, Ollama u otros runtimes compatibles.
-- Idiomas: únicamente inglés declarado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles (la etiqueta `reasoning` y `openagents` no van acompañadas de documentación).
-- Capacidades multimodales (visión, audio): no disponibles.
+- Generacion de texto en ingles con pipeline text-generation.
+- Modo de razonamiento declarado en los tags (reasoning, openagents); el formato concreto de las etiquetas think no se detalla en la informacion disponible.
+- Comportamiento sin rechazo cortical (abliterated, uncensored) para consultas que el modelo base rechazaria.
+- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente, aunque el tag openagents sugiere integracion con frameworks de agentes.
+- Capacidades multilingues: solo ingles declarado en el campo language.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- **Evaluación de seguridad y red-teaming**: el modelo, al estar abliterado, sirve para probar políticas de filtrado y medir la eficacia de guardarraíles externos frente a un modelo deliberadamente sin alineación de rechazo, desplegado en local vía GGUF.
-- **Generación de texto creativo sin restricciones en entornos de investigación**: útil para proyectos de escritura creativa o estudios sobre sesgo y seguridad donde se necesita un modelo que no rechace peticiones, ejecutado en llama.cpp junto con controles propios.
-- **Investigación sobre abliteración y LoRA quirúrgico**: comparar el comportamiento del adaptador sobre Qwen4-35B-A3B frente al modelo base permite estudiar el impacto de esta técnica en razonamiento y calidad, aunque no hay benchmarks publicados.
-- **Despliegue local como asistente en una estación de trabajo**: el formato GGUF permite cargar el modelo en llama.cpp u Ollama en una máquina con GPU de gama alta o memoria unificada, siempre que se respalde una capa adicional de moderación propia.
-- **Integración en pipelines experimentales de razonamiento**: el carácter MoE heredado del modelo base y la etiqueta `reasoning` permiten usar el modelo en tareas de cadena de pensamiento, evaluando la degradación introducida por el LoRA respecto al base.
-- **Reproducción de la conversión GGUF**: el script de corrección de QKV incluido en el repo sirve como referencia para otros desarrolladores que quieran convertir adaptadores LoRA de Qwen4 MoE a GGUF sin arrastrar el error de etiquetado.
+- Evaluacion de seguridad y red teaming: investigacion academica sobre resistencia a jailbreaks y sobre los efectos de la abliteration en la utilidad del modelo subyacente, ejecutando la variante localmente con llama.cpp sin depender de APIs.
+- Generacion creativa sin restricciones tematicas: ficcion de genero, guiones o worldbuilding con contenido adulto o violento donde el modelo base aplicaria rechazos, aprovechando la capa de abliteration.
+- Investigacion sobre comportamiento de modelos MoE 35B-A3B: este artefacto permite estudiar un adaptador PEFT conocido (surgical-lora) con pesos verificables y una conversion corregida de QKV, util como caso de referencia en papers de interpretabilidad.
+- Despliegue en infraestructura confidencial o air-gapped: el tag confidential-cloud y el formato GGUF habilitan ejecucion local o en entornos aislados sin telemetria ni filtros externos, relevante en entornos de investigacion con datos sensibles.
+- Prototipado de agentes con OpenAgents: el tag openagents indica compatibilidad funcional con ese ecosistema de agentes open source; util para pruebas de integraciones multi-paso en un modelo de 35B.
+- Benchmark cualitativo de conversiones GGUF: el script de correccion de etiquetas QKV incluido en el repositorio sirve como ejemplo reproducible para otros desarrolladores que conviertan modelos MoE con especialistas de atencion agrupados.
+- Generacion de codigo en entornos locales: heredada de Qwen4 en la medida en que el adaptador no degrade la capacidad de codigo, aunque no hay benchmarks que lo confirmen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible. El tamaño del repo (0,1 GB) corresponde al adaptador convertido o a una parte del artefacto, no al modelo completo; no debe usarse para inferir la VRAM necesaria.
-- **GPU recomendadas**: no disponibles para el modelo final. A modo de referencia orientativa, un MoE de ~35B totales con ~3B activos requiere cargar en memoria todos los pesos, por lo que en GGUF cuantizado a 4 bits rondaría aproximadamente 18-20 GB de VRAM; este cálculo es una estimación no verificada en el repo.
-- **Cabe en GPU de consumo**: no disponible; dependerá del nivel de cuantización del GGUF y de la VRAM. Con un nivel de 4 bits podría plantearse en tarjetas de 24 GB (RTX 4090 o similar), extremo no confirmado por el autor.
-- **Opciones de despliegue**: llama.cpp, Ollama u otros runtimes compatibles con GGUF. vLLM y TGI no aparecen documentados para este artefacto.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada: no disponible de forma concreta. El repositorio pesa 0,1 GB y contiene principalmente el adaptador y el script de correccion, por lo que la VRAM real dependera del modelo base Qwen4-35B-A3B al que se aplique o del GGUF fusionado que el autor no documenta.
+- GPU recomendadas: no especificadas. Para un MoE de 35B en cuantizacion 4 bits se requeririan del orden de 20-25 GB de VRAM, lo que en la practica implica A100 40 GB, H100 80 GB o dos RTX 4090; esta cifra es una estimacion generica y no figura en la informacion proporcionada.
+- Compatible con consumer GPU: no confirmado; depende de la cuantizacion elegida y del soporte del motor GGUF.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio por el formato GGUF; vLLM y TGI no estan confirmados para esta conversion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| kekj/psionic-qwen4-abliterated-gguf | No disponible (base Qwen4-35B-A3B) | No disponible | Apache 2.0 | GGUF (LoRA convertido) | HF, 0 descargas |
-| OpenAgents/psionic-qwen4-abliterated | No disponible | No disponible | No disponible | PEFT/LoRA (adaptador) | HF |
-| Qwen/Qwen4-35B-A3B | 35B totales (según nombre), ~3B activos (según nombre) | No disponible | No disponible en la información | Safetensors (probable) | HF |
+| kekj/psionic-qwen4-abliterated-gguf | 35B totales (base Qwen4-35B-A3B, MoE) | no disponible | Apache 2.0 | Hugging Face, GGUF | Abliterated, conversion corregida de QKV, 148 descargas |
+| OpenAgents/psionic-qwen4-abliterated | no disponible | no disponible | Apache 2.0 (por herencia) | Hugging Face, PEFT/LoRA | Version original sin correccion de QKV documentada |
+| Qwen/Qwen4-35B-A3B | 35B (MoE) | no disponible | Apache 2.0 | Hugging Face | Modelo base con filtros conversacionales intactos |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni de otras alternativas de la categoría "qwen4 abliterated" en la información proporcionada.
+No se dispone de datos de benchmarks ni de contexto para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- **Ausencia total de documentación técnica**: el README solo indica la conversión GGUF y la corrección de QKV; no hay datos de entrenamiento, evaluación ni arquitectura detallada.
-- **Modelo abliterated**: se ha eliminado intencionadamente la capa de rechazo, por lo que puede generar contenido sensible o dañino; requiere moderación externa en cualquier uso real, incluso en investigación.
-- **Idioma restringido**: solo declarado inglés; no hay evidencia de calidad en castellano.
-- **Sin datos de contexto**: no se indica la ventana de contexto efectiva tras el adaptador, lo que dificulta dimensionar aplicaciones de contexto largo.
-- **Riesgo de alucinación**: inherente a los modelos de razonamiento y no evaluado por el autor; no hay benchmarks que lo cuantifiquen.
-- **Licencia Apache 2.0**: permite uso comercial con atribución, pero la licencia del modelo base (`Qwen/Qwen4-35B-A3B`) debe verificarse por separado antes de usarlo en producción, ya que no aparece declarada en esta model card.
-- **Fiabilidad de la conversión**: la presencia de un error de etiquetado QKV corregido manualmente sugiere que el artefacto no ha pasado por una validación exhaustiva; conviene probar el resultado antes de integrarlo.
-- **Métricas nulas**: 0 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad.
+- Alucinacion: la abliteration puede reducir la coherencia y la precision factual del modelo base, ya que elimina una direccion de activacion sin verificar su impacto en el resto de capacidades.
+- Sesgos: no se documentan evaluaciones de sesgo; la supresion de mecanismos de rechazo incrementa el riesgo de completar contenido danino o sesgado si se usa en aplicaciones productivas.
+- Idioma: solo ingles; el ajuste no ha sido validado en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 exige conservar avisos de derechos de autor y atribuciones; aunque la licencia es permisiva, el autor del adaptador debe respetar las condiciones del modelo base Qwen4.
+- Fiabilidad del repositorio: el identificador keckj/psionic-qwen4-abliterated-gguf es de un autor con un modelo sin likes ni descargas previas significativas; la correccion QKV esta documentada pero no verificada por terceros.
+- Contexto y cuantizacion: no se ofrece informacion sobre longitud de contexto soportada, tipos de cuantizacion publicados ni degradacion numerica por conversion.
+- Uso comercial: legal bajo Apache 2.0, pero el contenido generado sin salvaguardas puede incurrir en responsabilidades que el usuario debe evaluar caso por caso.
 
 ## Enlaces
 
-- [kekj/psionic-qwen4-abliterated-gguf en Hugging Face](https://huggingface.co/kekj/psionic-qwen4-abliterated-gguf)
-- [OpenAgents/psionic-qwen4-abliterated](https://huggingface.co/OpenAgents/psionic-qwen4-abliterated)
-- [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- Hugging Face del modelo: https://huggingface.co/kekj/psionic-qwen4-abliterated-gguf
+- Adaptador original citado: OpenAgents/psionic-qwen4-abliterated (repositorio de Hugging Face bajo esa ruta; URL no proporcionada en la informacion disponible)
+- Modelo base: Qwen/Qwen4-35B-A3B (repositorio de Hugging Face bajo esa ruta; URL no proporcionada en la informacion disponible)

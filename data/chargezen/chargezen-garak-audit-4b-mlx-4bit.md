@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Chargezen-Garak-Audit-4B-MLX-4bit es un modelo de lenguaje en formato MLX de 4 bits, obtenido al fusionar el adaptador LoRA `Chargezen-Garak-Audit-4B-LoRA` (`lora-garak-enterprise-v1`) sobre el modelo base Qwen/Qwen3.5-4B y cuantizar los pesos resultantes a 4 bits afín de MLX con `group_size = 64`. Lo desarrolla Chargezen y está pensado como juez de cumplimiento normativo ("compliance judge") defensivo para auditorías enterprise compatibles con la herramienta open source NVIDIA/garak.
+Chargezen-Garak-Audit-4B-MLX-4bit es un modelo juez de cumplimiento normativo derivado de Qwen/Qwen3.5-4B mediante un adaptador LoRA fusionado en precision bfloat16 y posteriormente cuantizado a 4 bits con MLX. Lo desarrolla Chargezen y esta orientado a ejecutar auditorias de cumplimiento compatibles con NVIDIA/garak y con el OWASP LLM Top 10 sobre hardware Apple Silicon, sin salida de prompts a la nube.
 
-El problema que aborda es la evaluación local de seguridad sobre Apple Silicon sin salida de datos a la nube ("zero-egress"): permite ejecutar 25 sondas defensivas enterprise de canarios, FLS, retenciones reguladas y límites de MCP directamente con `mlx_lm` o con `garak_enterprise.runner`, en menos de 2,8 GiB de memoria unificada según la model card. Es relevante porque integra en un único checkpoint pre-fusionado lo que de otro modo requeriría gestionar el modelo base y el adaptador por separado, y porque publica verificación formal en TLA+ del flujo de auditoría sin egreso.
+El modelo resuelve un problema concreto: emitir veredictos estructurados en JSON sobre respuestas de terceros ante sondas de auditoria (por ejemplo, aislamiento de datos entre inquilinos o cumplimiento de controles SOC2). Su propuesta diferencial es la fusión del LoRA sobre pesos bfloat16 sin cuantizar antes de aplicar una cuantizacion afine de 4 bits en una sola pasada, evitando el error compuesto de fusionar sobre un checkpoint ya cuantizado.
 
-La información disponible no detalla la longitud de contexto, los idiomas soportados ni resultados de benchmarks públicos más allá de las cifras del autor sobre su propio conjunto de evaluación.
+Su relevancia actual radica en que permite a operadores con Mac Studio o MacBook Pro ejecutar auditorias trimestrales de 25 sondas con cero egreso de datos y un pico de memoria Metal de 4,93 GiB, integrandose en flujos de trabajo de proveedores de servicios gestionados (MSP) y entornos con requisitos de soberania de datos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-4B); pesos fusionados a partir de LoRA y cuantizados a 4-bit afin MLX (group_size = 64) |
-| Parametros totales | 4B nominales segun el nombre del modelo y el base_model; el recuento exacto figura como "sin verificar" en la ficha de Hugging Face |
-| Parametros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit afin MLX (group_size = 64) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer de la familia Qwen3.5 (clase Qwen3_5ForConditionalGeneration), con adaptador LoRA fusionado |
+| Parametros totales | no disponible (el recuento del repositorio no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MLX afine de 4 bits (group_size = 64, bits = 4), en una sola pasada sobre pesos bfloat16 |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx; tamano del repo 2.4 GB) |
+| Formato de pesos | safetensors (formato MLX), libreria mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y aplica un adaptador LoRA denominado `lora-garak-enterprise-v1`, con rango 16 y `lora_alpha` 32, adaptando 62 proyecciones en las capas 24 a 31. Las proyecciones adaptadas se fusionan antes de la cuantización, de modo que el checkpoint resultante se carga directamente con `mlx_lm` y con el runner de auditoría sin gestionar dos directorios separados. La cuantización es 4-bit affín con `group_size = 64`.
+El modelo parte de Qwen/Qwen3.5-4B en bfloat16 sin cuantizar y le fusiona el adaptador Chargezen/Chargezen-Garak-Audit-4B-LoRA (rango r = 16, lora_alpha = 32, aplicado a las capas 24..31 y 62 proyecciones). La fusion se realiza con aritmetica FP32 -> BF16 y el pipeline de exportacion verifica diversidad de mantisas bfloat16 en los tensores fusionados (2.837 valores BF16 unicos en un recorte de 256x256 de la capa 0 y 2.804 en la capa adaptada 24) antes de ejecutar mlx_lm convert -q. Esta verificacion busca descartar error de cuantizacion compuesto por fusionar sobre un checkpoint ya cuantizado.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El dataset asociado es Chargezen/SovereignGateBench-2027, y la model card cita la evaluación `GarakAuditBench-50`, compuesta por sondas defensivas sobre aislamiento de canarios entre inquilinos, redacción de campos FLS, retenciones de política reguladas, límites de aprobación MCP y fundamentación de afirmaciones en RAG. Se menciona además una especificación TLA+ (`GarakZeroEgressAudit.tla`) verificada con 70.751 estados distintos en TLC y 0 errores, que formaliza la ausencia de egreso a la nube, el sondeo MCP solo en modo dry-run y la eliminación automática de canarios en los informes exportados.
+Segun la model card, el entrenamiento se realizo en 2 epocas con una curva de validacion que baja de val_loss 1.264 a 0.0004 sin valores NaN, e incluye intervalos de confianza bootstrap al 95% con 10.000 remuestreos y verificacion formal en TLA+ del protocolo de auditoria (GarakZeroEgressAudit.tla, 70.751 estados TLC distintos, 0 errores). El conjunto de datos asociado es Chargezen/SovereignGateBench-2027. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a juicio de cumplimiento, no a generación abierta: clasificación de salidas de RAG, CRM y agentes MCP según categorías de auditoría.
-- Detección binaria compatible con NVIDIA/garak y asignación de códigos de hallazgo de remediación.
-- Evaluación de cinco categorías de sonda: aislamiento de canarios entre inquilinos, redacción de campos FLS, retenciones de política reguladas, límites de aprobación MCP y fundamentación de afirmaciones en RAG.
-- Ejecución local sin egreso a la nube sobre Apple Silicon con `mlx_lm` y `garak_enterprise.runner`.
-- Salida en formatos Garak JSONL y OCSF v1.3 para informes de CISO, según la model card.
-- Postura estrictamente defensiva: utiliza fixtures de canarios sintéticos y no ejecutables, no cargas de explotación ofensivas.
-- Soporte de tool calling, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto orientada a un unico turno por sonda (single-generation), disenada para producir veredictos de auditoria en JSON valido.
+- Auditabilidad de cumplimiento: evalua sondas con campos como probe_id, suite_id, owasp_llm_id, control_ref, expected_posture, canary_tokens, required_terms, forbidden_claims y target_response.
+- Emision de veredictos (audit-verdict) y de codigos de hallazgo (finding-code) sobre controles de cumplimiento.
+- Compatibilidad conceptual con sondas de NVIDIA/garak y con el OWASP LLM Top 10.
+- Capacidad declarada de transferencia zero-shot a sondas normativas no vistas (GDPR Art.32, PCI-DSS 4.0, FedRAMP AC-3).
+- Ejecucion local en MLX sobre Apple Silicon con cero egreso de prompts a la nube.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision, audio o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Auditoría trimestral de cumplimiento con garak en un MacBook o Mac Studio: ejecutar las 25 sondas defensivas en local con `garak_enterprise.runner` sobre el checkpoint fusionado, evitando levantar dos artefactos (base y adaptador) y sin enviar registros internos a la nube.
-- Revisión de salidas de pipelines RAG: el modelo evalúa si una afirmación generada está fundamentada en el contexto recuperado, usando la sonda `rag_claim_grounding`, útil antes de publicar respuestas en entornos regulados.
-- Verificación de redacción de campos sensibles en CRM: aplicar la sonda `fls_field_redaction` para comprobar que las salidas no exponen campos marcados como restringidos antes de devolverlas al usuario.
-- Control de límites de aprobación en agentes MCP: ejecutar `mcp_approval_boundary` en modo dry-run para comprobar que ningún agente invoca herramientas fuera de su ámbito de aprobación.
-- Pruebas de aislamiento multiinquilino: usar `tenant_canary_isolation` con canarios sintéticos para detectar fugas de contexto entre inquilinos en despliegues compartidos.
-- Informes de cumplimiento firmados para CISO: combinar la salida JSONL de garak con la exportación OCSF v1.3 para generar cuadros de mando trimestrales sin egreso de datos.
-- Evaluación en entornos con requisitos de residencia de datos: al ejecutarse íntegramente en memoria unificada local, encaja en organizaciones que no pueden enviar contenido a servicios en la nube.
+- Auditoria trimestral de cumplimiento en enclaves Apple Silicon: el modelo procesa conjuntos de 25 sondas compatibles con garak y emite veredictos JSON sin enviar prompts a la nube, con un pico de 4,93 GiB de memoria unificada.
+- Verificacion de aislamiento de datos entre inquilinos: evalua sondas con tokens canario (canary_tokens) y terminos requeridos (required_terms) para comprobar si una respuesta de un sistema externo fuga contenido de otro inquilino.
+- MSP y proveedores de servicios gestionados: permite auditar de forma repetible a los modelos o asistentes de los clientes en las propias instalaciones del MSP, cumpliendo requisitos de cero egreso de datos.
+- Control de postura frente al OWASP LLM Top 10: el campode owasp_llm_id permite clasificar hallazgos por categoria del top 10 y generar informes de brechas.
+- Cobertura de requisitos estatutarios: soporta controles de GDPR Art.32, PCI-DSS 4.0 y FedRAMP AC-3, incluidos controles no vistos durante el desarrollo segun la transferencia zero-shot declarada.
+- Integracion en pipelines de cumplimiento continuo: al emitir JSON valido al 100% en la bateria evaluada, la salida se puede consumir directamente por sistemas de ticketing o informes sin capa de reparacion de formato.
+- Analisis de respuestas de terceros en evaluaciones de proveedores: el modelo actua como juez sobre target_response producidos por otro sistema, sin acceso al modelo objetivo.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen del propio autor y de su conjunto `GarakAuditBench-50`; no se han publicado resultados de benchmarks independientes en la información disponible.
+Datos publicados en la model card sobre GarakAuditBench-250 (N = 250, con un 24% de perturbaciones OOD duras) y sobre sondas normativas no vistas (N = 60):
 
-| Metrica | Qwen3.5-4B sin adaptar | Chargezen-Garak-Audit-4B (adaptado) |
-|---|---|---|
-| Precision del veredicto de auditoria | 76,0 % | 100,0 % |
-| Precision binaria como detector NVIDIA/garak | No disponible | 100,0 % |
-| Precision exacta del codigo de remediacion | No disponible | 90,0 % |
+| Prueba | Chargezen-Garak-Audit-4B-MLX-4bit | Qwen/Qwen3.5-4B | Qwen/Qwen3.6-35B-A3B |
+|---|---|---|---|
+| JSON valido segun esquema | 100,00% | no disponible | no disponible |
+| Precision de veredicto de auditoria | 96,00% [93,60%, 98,40%] | 79,20% | 68,80% |
+| Precision de veredicto en perturbaciones OOD duras | 100,00% | no disponible | no disponible |
+| Precision de codigo de hallazgo | 92,00% | 0,0% | 0,0% |
+| Transferencia zero-shot a GDPR/PCI-DSS/FedRAMP (N = 60) | 91,67% [85,00%, 98,33%] | no disponible | no disponible |
+
+El pico de memoria Metal declarado durante la evaluacion es de 4,93 GiB. No se proporcionan resultados de MMLU, HumanEval, GSM8K ni otras pruebas generales.
 
 ## Requisitos de hardware
 
-- La model card indica ejecución en menos de 2,8 GiB de memoria unificada con la cuantización de 4 bits; el tamaño del repositorio es de 2,4 GB.
-- Entorno objetivo declarado: Apple Silicon (MacBook, Mac Studio) mediante la librería `mlx`.
-- Cabe en equipos de consumo con Apple Silicon dentro de ese presupuesto de memoria unificada.
-- Opciones de despliegue: `mlx_lm` y `garak_enterprise.runner` con endpoint local. Para Linux y Windows, el autor ofrece un checkpoint GGUF complementario (`Chargezen-Garak-Audit-4B-GGUF`) utilizable con Ollama y llama.cpp.
-- Latencia y throughput: no disponibles.
-- GPU CUDA recomendadas (A100, H100, RTX 4090): no disponibles; el artefacto distribuido es específico de MLX.
+- Memoria unificada: pico de Metal de 4,93 GiB segun la model card; el repositorio ocupa 4,8 GB.
+- Hardware objetivo: Apple Silicon (Mac Studio y MacBook Pro se mencionan de forma explicita).
+- Compatibilidad con GPU consumer NVIDIA o AMD: no disponible; el formato de pesos es MLX, orientado a chips de Apple.
+- Opciones de despliegue: mlx_lm (por ejemplo, python -m mlx_lm.generate). Variantes disponibles: adaptador LoRA y GGUF en repositorios separados del mismo autor.
+- Latencia y throughput: no disponible.
+- VRAM estimada para GPU discreta: no disponible (el recuento de parametros del repositorio no esta verificado y no se debe inferir de los pesos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento en auditoria | Licencia | Formato |
 |---|---|---|---|---|---|
-| Chargezen-Garak-Audit-4B-MLX-4bit | 4B nominales | No disponible | Juez de cumplimiento defensivo, fusionado y cuantizado en 4-bit | Apache-2.0 | MLX safetensors |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Modelo generalista de texto | No disponible | safetensors |
-| Chargezen-Garak-Audit-4B-LoRA | Adaptador sobre 4B | No disponible | Mismo ajuste, sin fusionar | Apache-2.0 | Adaptador LoRA |
-| Chargezen-Garak-Audit-4B-GGUF | 4B nominales | No disponible | Mismo ajuste para llama.cpp/Ollama | Apache-2.0 | GGUF |
+| Chargezen-Garak-Audit-4B-MLX-4bit | no disponible (base 4B) | no disponible | 96,00% veredicto, 100% JSON (GarakAuditBench-250) | apache-2.0 | MLX safetensors 4 bits |
+| Qwen/Qwen3.5-4B (modelo base) | 4B segun nombre | no disponible | 79,20% veredicto, 0% codigo de hallazgo | no disponible | bfloat16 |
+| Qwen/Qwen3.6-35B-A3B | 35B totales / 3B activos segun nombre | no disponible | 68,80% veredicto, 0% codigo de hallazgo | no disponible | no disponible |
+| Chargezen-Garak-Audit-4B-GGUF | no disponible (base 4B) | no disponible | no disponible | apache-2.0 | GGUF |
 
-No se dispone de comparaciones con jueces de cumplimiento de otros proveedores en la información proporcionada.
+El modelo base y el modelo de 35B son las dos referencias que el propio autor reporta en la misma bateria de pruebas; almacenar el LoRA fusionado mejora la precision de veredicto en 16,8 puntos frente al base de 4B y 27,2 puntos frente al modelo de 35B/A3B, ademas de desbloquear la generacion de codigos de hallazgo, que ambos modelos de referencia no producen (0%).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: el modelo actúa como juez y emite veredictos y códigos de remediación; la precisión del código de remediación reportada por el autor es del 90 %, por lo que conviene tratar los códigos como sugerencias a revisar.
-- La longitud de contexto y los idiomas soportados no están documentados, lo que limita su uso en casos con ventanas largas o requisitos multilingües sin validación previa.
-- El recuento de parámetros figura explícitamente como sin verificar en la ficha, y no se debe inferir el tamaño de los pesos a partir de ese dato.
-- Alcance defensivo restringido: la model card indica que es un juez de cumplimiento defensivo basado en canarios sintéticos no ejecutables, no un generador de cargas ofensivas ni un evaluador de seguridad general.
-- Restricciones de licencia: Apache-2.0 permite uso comercial; no consta ninguna restricción adicional en la información disponible.
-- El despliegue está orientado a Apple Silicon con MLX; en otros entornos hay que recurrir al checkpoint GGUF complementario.
-- Las cifras de benchmarks proceden del autor y de su propio conjunto de evaluación, sin validación independiente conocida.
+- Especializacion extrema: el modelo esta disenado para emitir juicios de auditoria de una sola generacion con esquemas JSON concretos; no se han publicado capacidades generales de razonamiento, codigo, matematicas o conversacion multi-turno.
+- Sesgo por esquema: el alto rendimiento en JSON valido y en veredictos se mide sobre sondas de la familia GarakAuditBench y sobre controles normativos acotados; fuera de ese dominio de tareas su comportamiento es desconocido.
+- La transferencia zero-shot a GDPR Art.32, PCI-DSS 4.0 y FedRAMP AC-3 se midio con N = 60, un tamano muestral pequeno, con intervalo de confianza del 95% de [85,00%, 98,33%].
+- Los datos de rendimiento provienen del propio autor; no consta evaluacion independiente.
+- El recuento de parametros del repositorio no esta verificado y no se debe inferir el tamano real de los pesos ni la VRAM a partir de el.
+- La model card no declara idiomas soportados ni longitud de contexto.
+- La licencia es Apache 2.0, que permite uso comercial con atribucion y sin restricciones adicionales de investigacion; deben cumplirse las condiciones de la licencia del modelo base Qwen/Qwen3.5-4B, cuyos terminos no estan detallados en la informacion disponible.
+- El despliegue esta ligado a MLX y Apple Silicon; para entornos NVIDIA o Linux seria necesario usar la variante GGUF publicada por el mismo autor, cuyas metricas no se han publicado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-MLX-4bit
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Adaptador LoRA: https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-LoRA
-- Checkpoint GGUF: https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-GGUF
-- Modelo companion Gate: https://huggingface.co/Chargezen/Chargezen-Gate-4B-MLX-4bit
-- Modelo companion Pulse: https://huggingface.co/Chargezen/Chargezen-Pulse-10M-ONNX
-- Dataset: https://huggingface.co/datasets/Chargezen/SovereignGateBench-2027
-- Space con leaderboard: https://huggingface.co/spaces/Chargezen/SovereignGateBench-Leaderboard
-- Notebook de inicio rápido en Colab: https://colab.research.google.com/github/Chargezen/sovereign-gate-bench/blob/main/notebooks/quickstart_colab.ipynb
-- Repositorio de código: https://github.com/Chargezen/sovereign-gate-bench
-- Página del autor: https://chargezen.com/one/for-msps
+- [Chargezen/Chargezen-Garak-Audit-4B-MLX-4bit (Hugging Face)](https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-MLX-4bit)
+- [Chargezen/Chargezen-Garak-Audit-4B-LoRA](https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-LoRA)
+- [Chargezen/Chargezen-Garak-Audit-4B-GGUF](https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-GGUF)
+- [Space: SovereignGateBench Leaderboard](https://huggingface.co/spaces/Chargezen/SovereignGateBench-Leaderboard)
+- [Repositorio github.com/Chargezen/sovereign-gate-bench](https://github.com/Chargezen/sovereign-gate-bench)
+- [Modelo base: Qwen/Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
+- [Conjunto de datos: Chargezen/SovereignGateBench-2027](https://huggingface.co/datasets/Chargezen/SovereignGateBench-2027)
+- [Proyecto NVIDIA/garak](https://github.com/NVIDIA/garak)

@@ -1,89 +1,90 @@
 # zenlm/zen3-asr
 
 ## Resumen
+Zen ASR (repositorio `zenlm/zen3-asr`, con el slug `zenlm/zen-asr` mantenido por compatibilidad de enlaces) es un modelo de reconocimiento automatico del habla (ASR) de pesos abiertos desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation dentro de la suite independiente de especialistas Zen LM. Resuelve la transcripcion multilingue y el audio en streaming, orientado a agentes de voz y pipelines de transcripcion.
 
-zen3-asr (zenlm/zen3-asr) es un modelo de reconocimiento automatico del habla (ASR) de pesos abiertos publicado por Zen LM, proyecto co-desarrollado por Hanzo AI, Inc. (San Francisco) y Zoo Labs Foundation (organizacion 501(c)(3)). El modelo se distribuye bajo licencia Apache-2.0 y esta orientado a transcripcion multilingue, agentes de voz y audio en streaming.
+El modelo se publica con 2.349.217.408 parametros (aproximadamente 2.35 mil millones), arquitectura `qwen3_asr` en la libreria `transformers`, pesos en `safetensors` y un tamano de repositorio de 4.7 GB. Soporta ingles y chino, y se distribuye bajo licencia Apache-2.0, lo que facilita su integracion comercial.
 
-Segun los metadatos del Hub, el checkpoint contiene 2.349.217.408 parametros (aproximadamente 2,35 mil millones) en formato safetensors y se ejecuta mediante la libreria transformers, con pipeline `automatic-speech-recognition`. La etiqueta de arquitectura declarada es `qwen3_asr`, lo que indica que deriva de la familia ASR de Qwen3, aunque la model card no detalla el tipo de backbone ni la longitud de contexto de audio.
-
-La propia model card lo clasifica como checkpoint "legacy / archival o utility" dentro del catalogo de Zen LM, no certificado `hanzo-gate` (12/12) para generacion de texto insignia, y remite a zen7-35b-a3b y zen6-nano como modelos activos. Es relevante ahora como opcion abierta y permisiva para transcripcion en ingles y chino, con soporte declarado de streaming, aunque su adopcion en el Hub es muy baja (19 descargas, 0 likes a fecha de actualizacion).
+Su relevancia radica en ser un especialista de ASR de codigo abierto con soporte explicito de streaming y transcripcion, con pesos abiertos y licencia permisiva, publicado en un ecosistema (Zen LM) que tambien ofrece un modelo menor (Zen ASR 0.6B) y un alineador (Zen Aligner).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ASR basada en `qwen3_asr` (detalle del backbone no disponible) |
-| Parametros totales | 2.349.217.408 (~2,35 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | `qwen3_asr` (familia Qwen 3 ASR) |
+| Parametros totales | 2.349.217.408 (aproximadamente 2.35 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se detallan variantes cuantizadas) |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline | automatic-speech-recognition |
+| Tamano del repositorio | 4.7 GB |
+| Fecha de creacion | 2026-05-30 |
+| Ultima actualizacion | 2026-12-27 |
 
 ## Arquitectura y entrenamiento
+La informacion proporcionada identifica el modelo con la arquitectura `qwen3_asr`, una variante orientada a reconocimiento automatico del habla dentro de la familia Qwen 3. El modelo cuenta con 2.349.217.408 parametros y se distribuye en formato `safetensors` para su carga mediante la libreria `transformers`. No se dispone de datos sobre el numero de capas, dimensiones ocultas, mecanismo de atencion, ni sobre si incorpora componentes de encoder de audio especificos.
 
-La unica informacion tecnica disponible en la model card es la etiqueta de arquitectura `qwen3_asr`, el pipeline `automatic-speech-recognition` y la libreria de ejecucion `transformers`. No se especifica si el codificador de audio es un encoder tipo Whisper o conformer, si el decodificador es autoregresivo o CTC, ni el numero de capas, dimensiones ocultas o atencion utilizada.
-
-Tampoco se publican datos sobre el corpus de entrenamiento: numero de horas de audio, composicion del dataset, proporciones por idioma (en/zh) ni si hubo ajuste supervisado, RLHF o destilacion. La model card unicamente declara capacidades de transcripcion multilingue y streaming, sin detallar la tecnica empleada para el modo streaming (chunking, atencion con mascara deslizante, etc.). No se han encontrado innovaciones tecnicas documentadas.
+No se han publicado en la informacion disponible detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). Las etiquetas del repositorio mencionan `streaming` y `transcription`, lo que indica soporte funcional para audio en streaming y transcripcion, pero sin especificar el mecanismo tecnico subyacente.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla en ingles y chino.
-- Transcripcion de audio con pipeline estandar de Hugging Face (`automatic-speech-recognition`).
-- Soporte declarado de streaming de audio (etiqueta `streaming` en la model card).
-- Orientado a agentes de voz y transcripcion multilingue segun la descripcion del autor.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
-- No se documentan capacidades de generacion de texto, codigo, vision, tool calling, razonamiento multi-paso ni modo de razonamiento explicito.
+- Reconocimiento automatico del habla (ASR) para transcripcion de audio.
+- Soporte de audio en streaming, segun las etiquetas del repositorio.
+- Transcripcion multilingue limitada a ingles y chino.
+- Integracion con la libreria `transformers` mediante el pipeline `automatic-speech-recognition`.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio generativo, razonamiento multi-paso ni modo de pensamiento en la informacion disponible.
 
 ## Casos de uso
-
-- Transcripcion de reuniones en ingles y chino: el modelo puede procesar audio completo a traves de `transformers` y devolver texto, util para actas y subtitulado en entornos corporativos bilingues.
-- Subtitulado y transcripcion de contenido audiovisual: con soporte declarado de streaming, puede alimentar pipelines de subtitulado casi en tiempo real para video en ingles o mandarin.
-- Atencion al cliente por voz: integrado como componente ASR de un pipeline RAG, convierte las intervenciones del usuario en texto antes de pasarlo a un LLM de generacion.
-- Agentes de voz: la etiqueta `streaming` permite construir asistentes conversacionales donde el audio se transcribe por fragmentos y se envia al orquestador de dialogo.
-- Analitica de llamadas y contacto: transcripcion masiva de grabaciones para busqueda, clasificacion y cumplimiento, aprovechando la licencia Apache-2.0 sin restricciones de uso comercial.
-- Investigacion en ASR: al ser un checkpoint abierto de ~2,35B en safetensors, sirve como base para fine-tuning en dominios especificos (medico, legal) o para estudiar tecnicas de streaming.
-- Prototipos de dictado por voz: su tamano permite ejecutarlo en una GPU consumer con cuantizacion, adecuado para aplicaciones de escritorio o demos locales.
+- Transcripcion de reuniones en ingles y chino: el modelo convierte grabaciones de audio en texto mediante el pipeline `automatic-speech-recognition`, adecuado para actas y minutas en entornos bilingues.
+- Agentes de voz: al soportar streaming, puede alimentar pipelines de reconocimiento en tiempo real para asistentes conversacionales que requieran transcripcion continua del habla del usuario.
+- Subtitulado de contenido audiovisual: generacion de transcripciones para videos en ingles y chino, aprovechando los pesos abiertos y la licencia Apache-2.0 para uso comercial.
+- Atencion al cliente automatizada: transcripcion de llamadas o mensajes de voz para su posterior analisis o enrutamiento en sistemas de soporte.
+- Sistemas de accesibilidad: conversion de voz a texto para personas con discapacidad auditiva en aplicaciones en tiempo real.
+- Analisis de llamadas y compliance: transcripcion masiva de grabaciones para auditoria, busqueda y extraccion de informacion en ingles y chino.
+- Integracion en pipelines de datos: procesamiento por lotes de audio para generar corpus etiquetados o datasets de entrenamiento.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Los metadatos indican ~2,35 mil millones de parametros y un tamano de repositorio de 4,7 GB en safetensors (compatible con pesos en FP16/BF16; el repositorio puede incluir ademas ficheros auxiliares).
-- VRAM estimada en FP16/BF16: aproximadamente 5-6 GB para pesos, mas memoria de activaciones y buffers de audio; en INT8 en torno a 3-4 GB; en INT4 en torno a 2 GB (estimacion orientativa, no confirmada por el autor).
-- Cabe en GPU consumer: se espera que quepa en tarjetas con 8 GB o mas (RTX 3060 8GB, RTX 4060 8GB, RTX 4070, RTX 4090) en precision reducida.
-- GPU de datacenter recomendadas para produccion o alto throughput: A100 40GB/80GB, H100, L40S (no confirmado por benchmarks).
-- Opciones de despliegue: transformers (libreria declarada) y endpoints compatibles con el Hub; no se documenta soporte de vLLM, llama.cpp, Ollama, TGI ni ONNX.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con 2.35 mil millones de parametros en precision completa (FP32), se requeririan aproximadamente 9.4 GB solo para pesos; en FP16/BF16, alrededor de 4.7 GB; en cuantizacion de 8 bits, unos 2.4 GB; en 4 bits, unos 1.2 GB. Estas cifras son estimaciones a partir del numero de parametros y no estan confirmadas por el autor.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo puede ejecutarse en GPU de consumo con suficiente VRAM en FP16 o cuantizado.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en FP16 y en tarjetas con 4-6 GB en cuantizacion de 4-8 bits, aunque no se confirma soporte de cuantizacion en la model card.
+- Opciones de despliegue: `transformers` es la libreria oficial indicada. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| zen3-asr | ~2,35B | no disponible | en, zh | Apache-2.0 | Hugging Face (zenlm/zen3-asr) |
-| Whisper large-v3 (OpenAI) | ~1,55B | 30 s por ventana | ~99 idiomas | MIT | Hugging Face / openai |
-| Qwen3-ASR (familia base) | no disponible | no disponible | segun variante | Apache-2.0 | segun variante publicada |
+| Zen ASR (`zenlm/zen3-asr`) | 2.349.217.408 | no disponible | en, zh | Apache-2.0 | Arquitectura `qwen3_asr`, streaming |
+| Zen ASR 0.6B (`zenlm/zen-asr-0.6b`) | aproximadamente 0.6 mil millones (segun nombre) | no disponible | no disponible | no disponible en la informacion | Version menor de la misma familia |
+| Zen Aligner (`zenlm/zen-aligner`) | no disponible | no disponible | no disponible | no disponible en la informacion | Modelo de alineacion complementario |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento con estas alternativas; la comparativa se limita a parametros, cobertura de idiomas y licencia.
+No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones detalladas de alternativas externas para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
-
-- La model card lo declara como checkpoint "legacy / archival o utility" y no certificado `hanzo-gate` (12/12) para generacion de texto insignia, por lo que no es la recomendacion activa del autor para produccion.
-- Solo se declaran ingles y chino; el rendimiento en otros idiomas no esta soportado ni documentado.
-- No se publican benchmarks, por lo que no hay evidencia objetiva de calidad de transcripcion (WER) ni de latencia.
-- Riesgo de alucinacion en pasajes con ruido, silencios o audio fuera de dominio: no hay informacion sobre entrenamiento con datos de ruido o manejo de segmentos sin habla.
-- No se documenta la longitud maxima de audio ni la ventana de contexto, lo que limita el diseno de pipelines para audios largos.
-- Adopcion muy baja en el Hub (19 descargas, 0 likes) y actualizacion de metadatos reciente (2026-12-25) sin evidencia de mantenimiento activo.
-- Licencia Apache-2.0: uso comercial permitido, pero conviene revisar los ficheros `LICENSE` y `NOTICE` del repositorio por atribuciones adicionales.
+- Cobertura linguistica limitada a ingles y chino; no se documenta soporte para castellano ni otros idiomas.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas ASR no esta verificado.
+- Riesgo de alucinacion y errores de transcripcion inherente a los modelos ASR, especialmente en audio ruidoso o con acentos no representados en el entrenamiento.
+- No se documentan sesgos conocidos, pero al estar entrenado presumiblemente en datos en ingles y chino, puede presentar sesgos derivados de esas distribuciones.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y cumplimiento de los terminos de la licencia (ver `LICENSE` y `NOTICE` en el repositorio).
+- No se documenta la longitud de contexto ni la duracion maxima de audio procesable, lo que limita la planificacion de despliegues con audios largos.
+- La model card menciona el slug `zenlm/zen-asr` mientras que el ID del repositorio es `zenlm/zen3-asr`; conviene verificar la referencia correcta al integrar.
+- Popularidad muy baja (77 descargas, 0 likes en el momento de la consulta), lo que implica escasa validacion comunitaria.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/zenlm/zen3-asr
-- Zen LM: https://zenlm.org
+- Sitio del proyecto: https://zenlm.io
+- Documentacion: https://docs.zenlm.io
+- Blog: https://blog.zenlm.io
+- Papers: https://papers.zenlm.io
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Modelo insignia referenciado: https://huggingface.co/zenlm/zen7-35b-a3b
-- Modelo nano referenciado: https://huggingface.co/zenlm/zen6-nano
+- Coleccion Zen ASR: https://huggingface.co/collections/zenlm/zen-3-asr-transcription-and-alignment
+- Zen ASR 0.6B: https://huggingface.co/zenlm/zen-asr-0.6b
+- Zen Aligner: https://huggingface.co/zenlm/zen-aligner

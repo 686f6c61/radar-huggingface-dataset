@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Mordant-3B-Think-LiteRT es la conversión on-device del modelo Kezmark/Mordant-3B-Think, un fine-tune completo de ibm-granite/granite-4.1-3b orientado a la composición de prompts para generación de imágenes mediante razonamiento en cadena de pensamiento (chain-of-thought). El paquete lo publica el usuario mlboydaisuke y no modifica los pesos del modelo original: únicamente los empaqueta en formato `.litertlm` para el runtime LiteRT-LM de Google AI Edge, con el objetivo de ejecutarlo en teléfonos y equipos de escritorio sin conexión a servicios en la nube.
+Mordant-3B-Think-LiteRT es la conversion on-device del modelo Kezmark/Mordant-3B-Think a un paquete `.litertlm` para el runtime LiteRT-LM de Google AI Edge. El modelo original es un ajuste fino completo (full fine-tune) de ibm-granite/granite-4.1-3b especializado en la composicion de prompts para generacion de imagenes mediante IA, con razonamiento en cadena de pensamiento (chain-of-thought). El repositorio lo publica mlboydaisuke y el credito del modelo original corresponde a su autor.
 
-La relevancia de esta ficha está en el formato: LiteRT-LM es una vía para desplegar modelos de 3B parámetros en Android y macOS con aceleración GPU, algo que los formatos GGUF o los servidores de inferencia tradicionales no cubren con la misma integración en apps móviles. El bundle incluye una cuantización int8 dinámica de 3,76 GB y requiere litert-lm ≥ 0.16.
+Con 3.000 millones de parametros cuantizados en int8 dinamico (3,76 GB), el paquete esta pensado para ejecutarse en telefonos y equipos de escritorio sin GPU dedicada de datacenter. El valor practico reside en que permite generar prompts de imagen razonados completamente en el dispositivo, sin enviar datos a la nube.
 
-El modelo base es un transformer denso de 3B parámetros con licencia Apache 2.0, especializado en generar prompts de imagen con un bloque `<think>` previo. La conversión preserva la plantilla de chat original y elimina el token de inicio espurio que, según el autor, provoca bucles de repetición en el checkpoint bf16.
+La relevancia actual estriba en la combinacion de un modelo de 3B con modo de razonamiento y un runtime movil (LiteRT-LM, requerido en version 0.16 o superior), que alcanza 71,9 tokens/s de decodificacion en GPU en un Apple M4 Max segun las mediciones del autor. El paquete incluye la plantilla de chat original con etiquetas think integradas y una comprobacion de calidad de 8/8 respuestas correctas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de ibm-granite/granite-4.1-3b) |
-| Parametros totales | 3B (aproximado, según el nombre del modelo base) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | int8 dinámica (linears + embedding); único archivo publicado |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); tamaño del repo 7,5 GB, bundle int8 de 3,76 GB |
+| Arquitectura | Transformer (heredada de ibm-granite/granite-4.1-3b) |
+| Parametros totales | 3.000 millones (3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int8 dinamico en capas lineales y en la tabla de embeddings |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | .litertlm (bundle de LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Mordant-3B-Think es un fine-tune completo (no LoRA) de ibm-granite/granite-4.1-3b, un transformer denso de 3B parámetros. El ajuste se orienta a una tarea concreta: componer prompts para generación de imágenes con un razonamiento previo explícito, de modo que la plantilla de chat abre el turno del asistente con `<think>` y el modelo emite un bloque `<think>…</think>` antes del prompt final. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+El modelo base es un full fine-tune de ibm-granite/granite-4.1-3b orientado a la composicion de prompts para generacion de imagenes, con razonamiento en cadena de pensamiento: la plantilla de chat abre el turno del asistente con etiquetas think y el modelo produce un bloque de razonamiento seguido de la respuesta final. El repositorio LiteRT no reentrena el modelo, solo lo empaqueta: la cuantizacion es int8 dinamico sobre lineales y embeddings, y la plantilla de chat del finetune se incrusta literalmente (1474 de 1474 bytes identicos al `chat_template.jinja` del checkpoint).
 
-La conversión a LiteRT-LM se realizó con la herramienta hf-to-litertlm en un solo comando (2026-08-25). El proceso conserva la plantilla de chat del fine-tune de forma byte a byte (1474/1474 respecto a `chat_template.jinja`), elimina el token de inicio que el runtime anteponía —la familia declara `bos == eos == <|end_of_text|>`, por lo que un BOS añadido se interpreta como fin de documento y provocaba un bucle de bloques de código en la salida greedy bf16— y reduce la escalera de firmas de prefill a 7 firmas con embedder externalizado, ya que la escalera completa de 11 firmas provoca el cierre de la app en iOS durante la inicialización de Metal. El autor reporta una puerta de calidad de 8/8 en un conjunto de 8 preguntas de sanidad.
+La conversion se realizo con la herramienta hf-to-litertlm el 25 de agosto de 2026, con un unico comando. Entre los ajustes de ingenieria destacan la eliminacion del token BOS espurio (esta familia declara bos igual a eos igual a `<|end_of_text|>`, y un BOS antepuesto por el motor provoca un bucle de vallas de codigo en salida greedy con el checkpoint bf16), la reduccion a 7 firmas (6 longitudes de prefill y decodificacion) porque las 11 completas provocan fallos en Metal init en iOS, y una verificacion de calidad de 8/8 respuestas correctas en 8 preguntas. No hay informacion sobre datos de entrenamiento, numero de tokens ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de prompts para modelos de imagen: produce un bloque de razonamiento `<think>…</think>` seguido del prompt compuesto, que es su función principal.
-- Razonamiento en cadena de pensamiento: el modo thinking está siempre activo y no puede desactivarse en este bundle.
-- Generación de texto general, heredada del modelo base Granite 4.1 3B.
-- Ejecución on-device: inferencia local en CPU y GPU mediante LiteRT-LM, sin dependencia de red.
-- Procesamiento de image-prompt: la etiqueta `image-prompt` indica que la entrada típica es una descripción de imagen que el modelo expande.
-- Idiomas: únicamente inglés.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: no disponible; el flujo descrito es de un único turno con razonamiento interno.
-- Visión o audio: no disponible; el pipeline es text-generation.
+- Generacion de texto en ingles con razonamiento en cadena de pensamiento obligatorio (bloque think previo a la respuesta).
+- Composicion de prompts para modelos de generacion de imagenes, su tarea principal.
+- Uso en dispositivo: inferencia local en telefonos Android y equipos de escritorio mediante LiteRT-LM.
+- Modo de razonamiento no desactivable: `ThinkingConfig(enable_thinking=False)` no tiene efecto segun el autor; es necesario configurar `thinking_token_budget`.
+- Soporte de etiquetas de prompt de imagen (tag `image-prompt`).
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni capacidades matematicas o de codigo fuera del razonamiento general.
 
 ## Casos de uso
 
-- Composición de prompts para generación de imágenes en apps móviles: el usuario escribe una descripción breve y el modelo devuelve un prompt detallado con razonamiento previo, todo ejecutado en el dispositivo con LiteRT-LM y sin enviar datos a un servidor.
-- Asistentes creativos offline en Android: integrado en una app que embebe el motor LiteRT-LM (por ejemplo, hosts tipo Google AI Edge Gallery), permite generar prompts de imagen en modo avión o en entornos sin conectividad.
-- Herramientas de escritorio para artistas y diseñadores: en macOS con backend GPU, el modelo alcanza 71,9 tok/s de decodificación y 0,24 s de TTFT en un M4 Max, suficiente para una experiencia interactiva de sugerencia de prompts.
-- Prototipado de pipelines de imagen: dado que el modelo separa el razonamiento del prompt final, se puede parsear el bloque `<think>` para auditar por qué se eligieron ciertos términos y usar solo el texto posterior como entrada del generador de imágenes.
-- Privacidad en flujos creativos sensibles: al ejecutarse localmente, las descripciones del usuario no salen del dispositivo, lo que encaja en entornos con requisitos de confidencialidad.
-- Evaluación de runtimes on-device: sirve como banco de pruebas para medir prefill, decode y TTFT de un modelo de 3B en hardware móvil y comparar backends CPU frente a GPU.
-- Educación y demos de razonamiento: el bloque `<think>` visible permite mostrar a estudiantes o usuarios cómo un modelo descompone una instrucción breve en un prompt estructurado.
+- **Generacion de prompts en el movil**: una app Android puede embeber el motor LiteRT-LM y llamar al bundle para componer prompts de imagen a partir de una idea breve en lenguaje natural, sin conexion a red ni coste de API, gracias a los 3,76 GB del paquete int8.
+- **Asistentes de creacion visual para usuarios finales**: el modo de razonamiento desglosa la peticion (sujeto, estilo, iluminacion, composicion) antes de escribir el prompt final, lo que produce descripciones mas detalladas que una instruccion directa.
+- **Generacion offline de prompts publicitarios o de concept art**: el modelo puede ejecutarse en portatiles con CPU o GPU convencional mediante `litert-lm run`, lo que permite generar lotes de prompts en entornos aislados.
+- **Integracion en hosts estilo Google AI Edge Gallery**: el bundle se carga directamente en apps que embeben el motor LiteRT-LM, sin necesidad de servidores intermedios.
+- **Procesamiento de datos sensibles**: al ejecutarse localmente, las ideas de prompts no salen del dispositivo, lo que resulta adecuado para equipos con requisitos de privacidad.
+- **Investigacion en modelos on-device**: como ejemplo de conversion de un transformer de 3B con razonamiento a LiteRT-LM, sirve de linea base para medir latencia y throughput en hardware movil.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de inferencia medidas en Apple M4 Max con litert-lm 0.16.0, `-p 256 -d 256 --runs 3 --cache no`:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se documentan mediciones de rendimiento de inferencia en Apple M4 Max con litert-lm 0.16.0 (`-p 256 -d 256 --runs 3 --cache no`):
 
 | Backend | Prefill (tok/s) | Decode (tok/s) | TTFT |
 |---|---:|---:|---:|
 | CPU | 97,3 | 20,2 | 2,68 s |
 | GPU | 1129 | 71,9 | 0,24 s |
 
-Como puerta de calidad, el autor reporta 8/8 en un conjunto de 8 preguntas de sanidad con presupuesto de thinking, sin salidas degeneradas.
+El autor menciona ademas un control de calidad de 8/8 respuestas correctas sobre 8 preguntas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el bundle int8 ocupa 3,76 GB en disco; se necesita al menos esa cantidad de memoria libre para cargarlo, más el espacio de trabajo del runtime y la caché KV.
-- GPU recomendadas: el autor mide en Apple M4 Max con backend GPU (Metal). No se proporcionan datos para A100, H100 ni RTX 4090; el formato LiteRT-LM está orientado a dispositivos móviles y equipos de escritorio, no a servidores con GPU de datacenter.
-- GPU de consumo: cabe en hardware Apple Silicon de gama alta (M4 Max medido); en Android se ejecuta mediante apps que embeben el motor LiteRT-LM. No hay datos publicados para GPUs NVIDIA de consumo.
-- Despliegue: LiteRT-LM ≥ 0.16 (CLI `litert-lm run`), con integración en apps Android (Kotlin, C++) y web. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.litertlm` es específico del runtime.
-- Latencia y throughput: en M4 Max, TTFT de 0,24 s y 71,9 tok/s en GPU; 2,68 s y 20,2 tok/s en CPU. En móviles no se aportan cifras.
-- Nota operativa: en litert-lm 0.18.x y 0.19.0, una llamada bloqueante `send_message` que siga generando tras 10 minutos falla con `DEADLINE_EXCEEDED` y puede provocar el cierre del proceso; conviene usar `send_message_async` o reducir `max_output_tokens`.
+- **VRAM estimada**: no disponible como cifra de VRAM; el paquete int8 ocupa 3,76 GB, por lo que se necesita esa cantidad de memoria (dispositivo o unificada) para cargarlo.
+- **GPU recomendadas**: no se especifican GPU de datacenter; las mediciones se hicieron en la GPU integrada de un Apple M4 Max. En Android, el backend depende del motor LiteRT-LM embebido.
+- **Cabe en consumer**: si, en telefonos modernos y ordenadores de escritorio via CPU o GPU integrada; no se dispone de datos para GPUs discretas concretas.
+- **Opciones de despliegue**: LiteRT-LM (obligatorio, version 0.16 o superior; el autor indica que la version 0.18 introduce content-parts al chat template). No es compatible con vLLM, llama.cpp, Ollama ni TGI porque el formato es `.litertlm`.
+- **Latencia y throughput**: segun la tabla anterior; en GPU, 0,24 s de TTFT y 71,9 tok/s de decodificacion en M4 Max. El autor advierte de un `DEADLINE_EXCEEDED` fijo a 10 minutos en `send_message` bloqueante en litert-lm 0.18.x y 0.19.0.
+- **Ajuste de longitud**: el razonamiento consume tokens; el autor recomienda fijar `thinking_token_budget` y un limite superior a ese presupuesto (ejemplo: con 700 tokens de tope y 300 de thinking se resolvio 17 x 23).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| Mordant-3B-Think-LiteRT | 3B | no disponible | `.litertlm` (int8) | Apache 2.0 | Prompts de imagen on-device con thinking |
-| Kezmark/Mordant-3B-Think | 3B | no disponible | safetensors (bf16) | Apache 2.0 | Modelo original, pensado para servidor/escritorio |
-| ibm-granite/granite-4.1-3b | 3B | no disponible | safetensors, GGUF | Apache 2.0 | Modelo generalista base |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mordant-3B-Think-LiteRT | 3B int8 | no disponible | apache-2.0 | LiteRT-LM (on-device) |
+| Kezmark/Mordant-3B-Think | 3B (bf16) | no disponible | no disponible en esta ficha | Hugging Face, formato original |
+| ibm-granite/granite-4.1-3b | 3B | no disponible | no disponible en esta ficha | Hugging Face, modelo base |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | no disponible en esta ficha | LiteRT-LM (mencionado en el texto como ejemplo de medicion) |
 
-La comparación con alternativas de la misma categoría (modelos de 3B para prompts de imagen en formato móvil) no está disponible en la información proporcionada. La diferencia principal frente a su modelo base es el formato y la cuantización: el bundle LiteRT-LM permite ejecución local en móvil, mientras que el checkpoint original requiere un stack de inferencia convencional.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Thinking no desactivable: `ThinkingConfig(enable_thinking=False)` no tiene efecto en este archivo; con un límite de 400 tokens el canal de pensamiento consume todo el presupuesto y no aparece texto de respuesta. Es necesario fijar `thinking_token_budget` y un límite superior a ese presupuesto.
-- Defecto de caché KV en conversaciones multiturno: a partir del segundo turno, tras una respuesta sin bloque `<think>`, LiteRT-LM inserta el token de parada de la respuesta anterior en la caché KV con embedding cero, lo que puede hacer que respuestas posteriores difieran de las obtenidas en un único prompt. El autor lo midió en otros bundles, no en este archivo. Una pregunta por conversación evita el problema.
-- Puntuación final perdida en versiones antiguas: en LiteRT-LM anterior a 0.17.0, si la respuesta termina en un signo de puntuación tokenizado por separado, ese signo no se emite, porque el runtime lo retiene a la espera de `<|end_of_text|>` y un salto de línea. Corregido en 0.17.0 y posteriores.
-- Fallo con prefill de prefacio y herramientas: si se crea una conversación con herramientas y sin mensajes y se activa `prefillPrefaceOnInit`, la plantilla falla con `Failed to apply template: undefined value`.
-- Timeout de 10 minutos en llamadas bloqueantes, con riesgo de cierre del proceso.
-- Riesgo de alucinación: no cuantificado en la información disponible; es un modelo de 3B especializado, por lo que la fiabilidad fuera de su dominio (prompts de imagen) es limitada.
-- Sesgos: no documentados por el autor.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero el autor del bundle no ofrece garantías sobre el modelo base ni sobre el runtime LiteRT-LM.
-- Madurez: 0 descargas y 1 like en el momento de la consulta; el ecosistema LiteRT-LM es reciente y acumula incidencias documentadas por el propio autor.
+- **Solo ingles**: el tag de idioma es `en`; no se documenta soporte multilingue.
+- **Razonamiento no desactivable**: `ThinkingConfig(enable_thinking=False)` no funciona en este archivo; con un tope de 400 tokens el canal de pensamiento agota el presupuesto y no aparece respuesta. Es imprescindible configurar `thinking_token_budget`.
+- **Defecto de cache KV en conversaciones multi-turno**: segun el autor, en LiteRT-LM 0.16.0 a 0.18.1, tras una respuesta sin bloque think y desde el segundo turno, el runtime inserta el token de parada de la respuesta anterior en la cache KV con embedding cero, lo que puede alterar respuestas posteriores. Una pregunta por conversacion o iniciar una nueva con el historial previo evita el problema.
+- **Puntuacion final perdida en versiones antiguas**: en LiteRT-LM anteriores a 0.17.0, la puntuacion final que forma un token propio puede desaparecer porque la lista de paradas incluye `<|end_of_text|>` y un salto de linea tras 13 caracteres; 0.17.0 y posteriores lo corrigen.
+- **Fallo con prefaces de herramientas**: una conversacion con herramientas y sin mensajes provoca `Failed to apply template: undefined value` porque la plantilla lee `messages[0]` sin comprobar que la lista no este vacia.
+- **Limite de 10 minutos**: en litert-lm 0.18.x y 0.19.0, `send_message` bloqueante falla con `DEADLINE_EXCEEDED` tras 10 minutos y la generacion en curso puede tumbar el proceso; usar `send_message_async`.
+- **Dependencia de runtime**: requiere LiteRT-LM 0.16 o superior; no es portable a otros motores sin reconversion.
+- **Riesgo de alucinacion**: no se documenta una evaluacion especifica; como modelo de 3B en tarea de generacion de prompts, la salida debe revisarse.
+- **Licencia**: apache-2.0 en el repositorio de empaquetado; la licencia del modelo base no se indica en la informacion disponible y debe comprobarse antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mlboydaisuke/Mordant-3B-Think-LiteRT
+- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/Mordant-3B-Think-LiteRT
 - Modelo base: https://huggingface.co/Kezmark/Mordant-3B-Think
 - Modelo original de IBM: https://huggingface.co/ibm-granite/granite-4.1-3b
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Herramienta de conversión: https://github.com/john-rocky/hf-to-litertlm
+- Herramienta de conversion: https://github.com/john-rocky/hf-to-litertlm

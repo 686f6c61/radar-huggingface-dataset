@@ -1,100 +1,88 @@
 # loay/pg-ocr-burmese-v1
 
 ## Resumen
+PG-OCR Burmese (Myanmar) v1 es un modelo de OCR para birmano/myanmar desarrollado por el usuario loay como parte de su colección Pretty Good OCR (PG-OCR). Está diseñado para ejecutarse íntegramente en CPU mediante ONNX Runtime, sin dependencias de PyTorch ni GPU, con un tamaño inferior a 22 MB en su versión INT8. Resuelve la digitalización de libros impresos y documentos de archivo en escritura birmana, un idioma con glifos apilados, medias consonantes y formas circulares que complican el reconocimiento.
 
-PG-OCR Burmese (Myanmar) v1 es un modelo de reconocimiento óptico de caracteres (OCR) para escritura birmana/myanmar publicado por el usuario `loay` como parte de la familia Pretty Good OCR (PG-OCR). Se distribuye en formato ONNX y está diseñado para ejecutarse íntegramente en CPU mediante `onnxruntime`, sin necesidad de GPU, CUDA ni PyTorch. El objetivo declarado es la digitalización de libros impresos y documentos de archivo en birmano.
+El modelo tiene unos 18 millones de parámetros, una arquitectura CTC de lectura de líneas con 302 clases y soporta anchuras dinámicas de hasta 2048 px con altura fija de 80 px. Se integra con el runtime compartido `loay/pg-ocr-shared-v1` para detección de líneas, segmentación de layout, reconstrucción de orden de lectura, extracción de tablas HTML y fórmulas LaTeX, además de emitir indicadores de calidad de página (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) en unos 7 ms por página.
 
-El modelo sigue una arquitectura CTC image-to-text con unos 18 millones de parámetros y un vocabulario de 302 clases de caracteres, con anchura dinámica de entrada de hasta 2048 px y altura fija de 80 px. El archivo recomendado pesa 21,52 MB en cuantización INT8 y procesa páginas completas en 2,33 s por página en CPU puro.
-
-Su relevancia actual radica en que cubre un nicho poco atendido (OCR de birmano de calidad utilizable en hardware modesto) y en que se acompaña de un runtime compartido (`loay/pg-ocr-shared-v1`) que añade detección de líneas, segmentación de layout, reconstrucción de orden de lectura, extracción de tablas en HTML y un enrutador ligero CPU-a-VLM que marca páginas manuscritas o difíciles para derivarlas a un modelo de visión-lenguaje.
+Su relevancia actual radica en la combinación de precisión y coste: según los datos publicados por el autor, reduce el CER relativo a la mitad respecto a OCRia-nano-1.5.2 y a casi una quinta parte respecto a Tesseract-5.5.0 en un conjunto de 87 páginas, manteniendo un tiempo de 2,33 s por página en CPU pura.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | OCR image-to-text basada en CTC (lector de lineas/pagina, entrada RGB con H=80 y anchura dinamica hasta 2048 px) |
-| Parametros totales | ~18 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision a texto; sin ventana de contexto textual) |
+| Arquitectura | OCR CTC de líneas sobre ONNX Runtime (con receptor CTC, decodificación por clases de carácter); arquitectura detallada no disponible |
+| Parametros totales | ~18 millones (según model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de imagen H=80 px con anchura dinámica hasta 2048 px) |
 | Tipos de cuantizacion | INT8 (`model_int8.onnx`, 21,52 MB) y FP16 (`model_fp16.onnx`, 34,22 MB) |
-| Idiomas soportados | birmano/myanmar (`my`) |
+| Idiomas soportados | Birmano/myanmar (`my`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model_int8.onnx`, `model_fp16.onnx`), acompanado de `vocab.json` y `config.json` |
+| Formato de pesos | ONNX (`model_int8.onnx`, `model_fp16.onnx`) + `vocab.json` y `config.json` |
 
 ## Arquitectura y entrenamiento
+Se trata de un modelo OCR basado en CTC (Connectionist Temporal Classification) para lectura de líneas, exportado a ONNX Runtime y pensado para inferencia en CPU. El vocabulario contiene 302 clases de carácter, orientadas a resolver correctamente medias consonantes apiladas, kinzi y glifos circulares del birmano. La entrada del lector de líneas trabaja a altura fija de 80 px con ancho dinámico hasta 2048 px, lo que permite procesar líneas y páginas completas sin reescalado rígido.
 
-El modelo es un reconocedor CTC de imagen a texto orientado a lineas y paginas completas, con salida limitada a un vocabulario de 302 clases que cubre caracteres, mediudiales apiladas, kinzi y glifos circulares del birmano. Se ejecuta sobre ONNX Runtime con soporte de hilos configurable (`num_threads`) y sin dependencias de aprendizaje profundo pesado. El repositorio ocupa aproximadamente 0,1 GB.
-
-No se especifica en la informacion disponible ni el numero de tokens o imagenes de entrenamiento, ni la composicion del dataset, ni si hubo etapas de ajuste supervisado con datos especificos de archivo. Tampoco se detalla la arquitectura interna de red (tipos de capas, backbone convolucional o atencion). Lo unico documentado es la configuracion de inferencia pura en `config.json`, el tamaño aproximado de parametros y la precision de los dos pesos distribuidos.
-
-Como innovacion practica, el sistema incluido en el runtime compartido emite `page_flags` (banderas de calidad de pagina: `no_text`, `is_handwritten`, `hard_page_recommend_vlm`) en aproximadamente 7 ms por pagina, lo que permite enrutar selectivamente entre OCR local en CPU y un VLM mayor.
+La model card no detalla la composición del dataset de entrenamiento, el número de tokens o muestras, ni si se aplicó RLHF/DPO o entrenamiento supervisado con datos sintéticos. El modelo forma parte de un ecosistema más amplio con un runtime compartido que añade detección de líneas, segmentación de layout, reconstrucción del orden de lectura, extracción de tablas en HTML y detección de fórmulas LaTeX, así como un router CPU-a-VLM mediante banderas de página. Como innovaciones técnicas destacables, la model card cita la salida Unicode limpia y la emisión de `page_flags` para enrutar páginas difíciles a un VLM en aproximadamente 7 ms por página.
 
 ## Capacidades
-
-- Reconocimiento de texto impreso en escritura birmana/myanmar con salida en Unicode limpio (302 clases, resuelve mediales apiladas, kinzi y glifos circulares).
-- Modo linea (`--mode line`) para recortes de una sola linea y modo pagina (`--mode page`) para paginas completas.
-- Salida estructurada en Markdown, con extraccion de tablas a HTML y formulas matematicas en LaTeX (segun la model card, gracias al runtime `pg-ocr-shared-v1`).
-- Salida JSON opcional con `--output-json`, que incluye `page_flags` y latencias.
-- Enrutador de calidad de pagina integrado (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) para derivar paginas complejas a un VLM.
-- Ejecucion en CPU sin GPU y sin PyTorch, mediante `onnxruntime`.
-- API de Python sencilla (`OnnxLineReader`) y CLI (`infer.py`).
-- NO soporta de forma declarada tlpo tool calling ni comportamiento de agentes, al no ser un modelo generativo conversacional.
+- Reconocimiento óptico de caracteres en birmano/myanmar impreso y documentos de archivo, con salida Unicode limpia de 302 clases.
+- Lectura de líneas individuales (modo `line`) y de páginas completas (modo `page`) con salida en Markdown, tablas HTML y fórmulas LaTeX cuando se usa el runtime compartido.
+- Salida estructurada en JSON con banderas de página (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) y métricas de latencia.
+- Detección y enrutamiento de páginas: enruta páginas manuscritas o de alta complejidad a un VLM y procesa el resto localmente en CPU.
+- Extracción de tablas en HTML y fórmulas matemáticas en LaTeX (a través de `loay/pg-ocr-shared-v1`).
+- Ejecución pura en CPU con `onnxruntime`, sin PyTorch, CUDA ni GPU.
+- Soporte de lectura de documentos con anchura dinámica hasta 2048 px y altura de línea fija de 80 px.
+- No dispone de tool calling, agentes multi-paso, visión generalista, audio ni modo de razonamiento extendido (no es un VLM de propósito general).
 
 ## Casos de uso
-
-- Digitalizacion de libros impresos en birmano: el modelo procesa paginas completas en 2,33 s en CPU y con un CER mediano del 4,08 %, adecuado para lotes de escaneo masivo en servidores sin GPU.
-- Archivo de documentos historicos birmanos: el enrutador de `page_flags` permite detectar de antemano paginas en blanco o manuscritas y derivar solo esas a un VLM, manteniendo el coste de computo bajo.
-- Extraccion de tablas de documentos administrativos: con el runtime compartido se obtiene salida HTML de tablas directamente en el flujo de OCR de pagina.
-- OCR dentro de un entorno sin GPU: por su huella de 21,52 MB en INT8 y dependencias ligeras, puede integrarse en equipos de escritorio o contenedores CPU-only.
-- Pipeline de digitalizacion con enrutamiento adaptativo: combinar el modelo local para el 90-95 % de paginas y un VLM para las dificiles, controlado por las banderas de calida
-- Extraccion de lineas individuales para tareas de indexacion: el modo `line` habilita procesar recortes de titulares o campos concretos sin ejecutar la pagina completa.
-- Preservacion de documentos con calculo reproducible: por distribuir pesos ONNX fijos y licencia Apache-2.0, es adecuado para proyectos de archivo a largo plazo que requieren trazabilidad del modelo.
+- Digitalización de libros impresos en birmano: escaneo página a página con `mode page` para producir Markdown y texto Unicode limpio, aprovechando los 2,33 s/página en CPU y la baja tasa de error (4,08 % de CER mediano relativo).
+- Archivo y preservación documental: procesamiento por lotes en servidores sin GPU de colecciones históricas birmanas, con la bandera `no_text` para omitir láminas en blanco.
+- Extracción de datos de formularios y oficios administrativos: uso del runtime compartido para segmentar layout y extraer tablas HTML de documentos estructurados impresos.
+- Pipeline mixto CPU/VLM con coste controlado: aplicar el router `page_flags` para escalar solo el 5-10 % de páginas más difíciles (manuscritas o dañadas) a un VLM, manteniendo el resto en CPU.
+- Búsqueda y recuperación documental: indexar texto OCR limpio en motores de búsqueda o bases vectoriales para consultar corpus birmanos digitalizados.
+- Digitalización de publicaciones periódicas y revistas: lectura de columnas estrechas con el detector de líneas y reconstrucción del orden de lectura del runtime compartido.
+- Integración en aplicaciones de escritorio o móviles de bajo recurso: el modelo INT8 de 21,52 MB cabe en entornos sin GPU y puede distribuirse como parte de una aplicación local offline.
 
 ## Benchmarks y rendimiento
+Los resultados publicados por el autor en la model card, sobre un conjunto de 87 páginas en birmano/myanmar ejecutado en CPU pura con ONNX Runtime, son los siguientes:
 
-Resultados publicados en la model card para el conjunto birmano/myanmar con `n=87` paginas en CPU puro:
+| Benchmark | Modelo / Motor | CER mediano rel. ↓ | CER micro/medio rel. ↓ | CER estricto ↓ | WER | Velocidad |
+|---|---|---:|---:|---:|---:|---:|
+| Birmano/myanmar (`n=87p`) | PG-OCR Burmese v1 (INT8, CPU) | 4,08 % | 6,95 % | 7,03 % | 34,7 % | 2,33 s/pg |
+| Birmano/myanmar (`n=87p`) | OCRia-nano-1.5.2 (CPU) | 13,07 % | 13,85 % | 14,04 % | 75,1 % | 3,32 s/pg |
+| Birmano/myanmar (`n=87p`) | Tesseract-5.5.0 (CPU) | 26,82 % | 30,88 % | 31,96 % | 129,7 % | 2,99 s/pg |
 
-| Benchmark | Motor | CER rel. mediano | CER rel. micro/medio | CER estricto | Notas |
-|---|---|---|---|---|---|
-| Birmano/myanmar (`n=87p`) | PG-OCR Burmese v1 (INT8, CPU) | 4,08 % | 6,95 % | 7,03 % | WER 34,7 %; 2,33 s/pg |
-| Birmano/myanmar (`n=87p`) | OCRia-nano-1.5.2 (CPU) | 13,07 % | 13,85 % | 14,04 % | WER 75,1 %; 3,32 s/pg |
-| Birmano/myanmar (`n=87p`) | Tesseract 5.5.0 (CPU) | 26,82 % | 30,88 % | 31,96 % | WER 129,7 %; 2,99 s/pg |
-
-Según la model card, el modelo obtiene un CER 2 veces menor que OCRia-nano-1.5.2 y 4,4 veces menor que Tesseract en este conjunto.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que se trata de un modelo de OCR y no de un LLM.
 
 ## Requisitos de hardware
-
-- VRAM: 0 GB; el modelo está pensado para ejecución en CPU.
-- CPU: se recomienda al menos 2-4 hilos (`num_threads` configurable) para acercarse a los 2,33 s por pagina publicados.
-- GPU: no aplica para el flujo basico; la model card indica que VLMs de 1B-5B en GPU todavía pueden superar a modelos CTC CPU en paginas gravemente degradadas.
-- Almacenamiento: ~0,1 GB para el repositorio completo; `model_int8.onnx` 21,52 MB y `model_fp16.onnx` 34,22 MB.
-- Opciones de despliegue: `onnxruntime` en Python, CLI `infer.py`, y el runtime compartido `loay/pg-ocr-shared-v1` para layout, lectura de orden, tablas y formulas.
-- Latencia/throughput: 2,33 s por pagina (INT8, CPU) segun los benchmarks; `page_flags` en ~7 ms por pagina.
-- Compatible con cualquier ordenador de sobremesa o portatil; no requiere CUDA ni PyTorch.
+- VRAM estimada: 0 GB; el modelo está diseñado para inferencia en CPU pura con `onnxruntime`.
+- GPU recomendadas: no aplica; no requiere GPU ni CUDA.
+- Memoria y tamaño en disco: `model_int8.onnx` de 21,52 MB (recomendado) o `model_fp16.onnx` de 34,22 MB; el repositorio completo ocupa 0,1 GB.
+- CPU: funciona en CPUs estándar; el ejemplo de la model card usa `num_threads=4`.
+- Opciones de despliegue: ONNX Runtime directamente, con el script `infer.py` y el runtime compartido `loay/pg-ocr-shared-v1` (descargable vía `huggingface_hub` o variable de entorno `PG_OCR_SHARED_DIR`). No se indican integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un LLM.
+- Latencia y throughput: 2,33 s por página en CPU (según la tabla de benchmarks); las banderas de página se emiten en aproximadamente 7 ms por página.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto / entrada | CER mediano (BP, n=87) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PG-OCR Burmese v1 (INT8, CPU) | ~18 M | Pagina con altitude dinamica hasta 2048 px, 302 clases | 4,08 % | Apache-2.0 | Hugging Face (`loay/pg-ocr-burmese-v1`) |
-| OCRia-nano-1.5.2 (CPU) | no disponible | no disponible | 13,07 % | no disponible | citado en la model card |
-| Tesseract 5.5.0 (CPU) | no disponible | no disponible | 26,82 % | Apache-2.0 (Tesseract) | proyecto open source ampliamente disponible |
+| Modelo | Tipo | Tipo de ejecución | CER mediano rel. (birmano) | WER | Velocidad (CPU) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| PG-OCR Burmese v1 (INT8) | OCR CTC ONNX (~18M params) | CPU pura | 4,08 % | 34,7 % | 2,33 s/pg | Apache-2.0 | Hugging Face (`loay/pg-ocr-burmese-v1`) |
+| OCRia-nano-1.5.2 | OCR | CPU | 13,07 % | 75,1 % | 3,32 s/pg | No disponible | Usado como comparativa en la model card |
+| Tesseract-5.5.0 | OCR clásico (LSTM) | CPU | 26,82 % | 129,7 % | 2,99 s/pg | Apache-2.0 (no confirmado en la información) | Ampliamente disponible |
+| PG-OCR Multilingual v1 | OCR multiidioma | CPU | No disponible | No disponible | No disponible | Apache-2.0 (según la colección) | Hugging Face (`loay/pg-ocr-multilingual-v1`) |
 
 ## Limitaciones y advertencias
-
-- Enfocado a texto impreso y documentos de archivo: no está pensado para escritura manuscrita libre en cursiva.
-- Paginas manuscritas, revistas ornamentadas o texto muy deteriorado pueden benefic iar de un VLM mayor; la model card recomienda usar `page_flags` (`is_handwritten`, `hard_page_recommend_vlm`) para derivar ese 5-10 % de paginas mas dificiles.
-- Solo cubre birmano/myanmar (`my`); no se documenta soporte multilingue en este modelo concreto (existe una variante separada `loay/pg-ocr-multilingual-v1`, pero no se aportan datos de la misma aquí).
-- No contiene un decoder generativo ni mecanismo de contexto semantico; la calidad en paginas degradadas depende de la senal visual, no de conocimiento linguistio profundo.
-- No se publican datos de sesgo ni evaluacion en dominios distintos al archivo impreso.
-- No se documentan restricciones especificas de licencia: Apache-2.0 permite uso commercial e comercialización con atribucion y terminos de la licencia.
-- Riesgo de errores en caracteres apilados o marcas diacriticas en necesitas de alta resolucion, aunque la model card declara el uso de salida Unicode limpia y 2x menor CER que el competidor.
-- El uso de modos pagina, tablas y formulas depende del runtime compartido `pg-ocr-shared-v1`; sin el, las capacidades se limitan al reconocimiento CTC de lineas.
+- Está orientado a texto impreso y documentos de archivo; la model card indica explícitamente que no está pensado para escritura cursiva libre.
+- El birmano tiene glifos complejos y apilados; aunque el modelo declara 302 clases para resolverlos, la precisión puede degradarse en escaneos de baja calidad, manchas o tinta perdida.
+- Riesgo de alucinación o lectura incorrecta en páginas severamente degradadas: la model card reconoce que los VLMs de 1B-5B parámetros en GPU pueden superar a los modelos CTC en CPU cuando se necesita contexto semántico profundo para reconstruir caracteres perdidos.
+- Un idioma: solo birmano/myanmar (`my`); no cubre otros idiomas sin usar el modelo multilingüe de la colección.
+- Dependencia de un runtime externo (`loay/pg-ocr-shared-v1`) para layout, tablas, fórmulas y banderas de página; sin él, solo ofrece lectura de líneas.
+- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene revisar las condiciones de los modelos compartidos de la colección si se integran en producción.
+- Proyecto personal independiente del autor loay; el soporte y la actualización continua no están garantizados.
+- En la información disponible no figuran detalles sobre el dataset de entrenamiento, posibles sesgos o evaluación con muestras representativas fuera del conjunto de 87 páginas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/loay/pg-ocr-burmese-v1
 - Runtime compartido: https://huggingface.co/loay/pg-ocr-shared-v1
-- Modelo multilingue: https://huggingface.co/loay/pg-ocr-multilingual-v1
-- Coleccion completa de OCR de loay: https://huggingface.co/collections/loay/open-vision-layout-and-ocr-models-by-loay
+- Modelo multilingüe: https://huggingface.co/loay/pg-ocr-multilingual-v1
+- Colección PG-OCR v1: https://huggingface.co/collections/loay/pretty-good-ocr-pg-ocr-v1
 - Perfil del autor: https://huggingface.co/loay

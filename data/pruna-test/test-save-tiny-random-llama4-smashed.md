@@ -2,100 +2,87 @@
 
 ## Resumen
 
-`pruna-test/test-save-tiny-random-llama4-smashed` es un checkpoint de texto de la familia Llama 4 (`llama4_text` en Transformers) publicado por la organizacion `pruna-test` el 2 de octubre de 2025 y actualizado el 25 de diciembre de 2026. El nombre y la model card indican que se trata de un modelo de test de tamano minimo con pesos inicializados de forma aleatoria ("tiny-random"), generado para validar el flujo de guardado y carga de la libreria de optimizacion Pruna. No es un modelo entrenado para producir texto coherente.
+`pruna-test/test-save-tiny-random-llama4-smashed` es un modelo de generación de texto publicado por la cuenta de pruebas `pruna-test` mediante la librería Pruna, un framework de optimización de modelos desarrollado por PrunaAI. El modelo deriva de `hf-internal-testing/tiny-random-llama4`, una variante aleatoria y de tamaño mínimo de la arquitectura Llama 4 que se emplea habitualmente en pruebas internas de la librería `transformers`.
 
-El checkpoint cuenta con 6.519.792 parametros totales segun los metadatos del Hub y se distribuye en formato `safetensors` con integracion nativa en `transformers` y compatibilidad con endpoints. La configuracion de compresion almacenada en `smash_config.json` tiene todos los metodos de optimizacion desactivados (`awq`, `gptq`, `hqq`, `llm_int8`, `torchao`, `torch_compile`, `kvpress`, etc. a `false`), con `batch_size: 1` y `device: "cpu"`, lo que confirma que el artefacto sirve como fixture de pruebas del pipeline de Pruna y no como modelo de produccion.
+Con 6.519.792 parámetros de pesos totales, su propósito no es la inferencia en producción, sino servir de artefacto de verificación para el flujo de guardado y carga de modelos "smashed" (optimizados) de Pruna. La configuración `smash_config.json` incluida en el repositorio confirma que no se aplicó ninguna técnica de compresión: todas las banderas de optimización (AWQ, GPTQ, HQQ, llama_cpp, torch_compile, cuantizaciones, etc.) están a `false`, con `batch_size: 1` y `device: "cpu"`.
 
-Su relevancia es, por tanto, instrumental: permite a desarrolladores e investigadores comprobar la compatibilidad de Pruna con la arquitectura Llama 4, la serializacion en `safetensors` y la carga mediante `PrunaModel.from_pretrained` sin coste computacional. Para cualquier tarea real de generacion de texto debe sustituirse por un modelo Llama 4 entrenado.
+Su relevancia es, por tanto, metodológica: demuestra el formato de empaquetado de Pruna y la compatibilidad con la pipeline `text-generation` de `transformers`, además de figurar como endpoint compatible en el Hub. No debe evaluarse como un modelo de lenguaje funcional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama 4 de texto (`llama4_text`), transformer con pesos aleatorios |
+| Arquitectura | llama4_text (transformer de tipo Llama 4, variante aleatoria de tamaño mínimo) |
 | Parametros totales | 6.519.792 |
-| Parametros activos | no disponible (no se indica configuracion MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (todos los metodos de compresion de Pruna desactivados en `smash_config.json`) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible (la configuracion registra todas las cuantizaciones a `false`) |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Tamano del repositorio | 0.0 GB (segun metadatos del Hub) |
-| Etiquetas | transformers, safetensors, llama4_text, text-generation, pruna-ai, endpoints_compatible, region:us |
-| Descargas | 2.558 |
-| Likes | 0 |
-| Fecha de creacion | 2025-10-02T16:46:42.000Z |
-| Ultima actualizacion | 2026-12-25T00:55:04.000Z |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `llama4_text` implementada en Transformers, es decir, un transformer decoder-only con atencion por cabezas y capas de MLP, pero con pesos generados aleatoriamente en lugar de entrenados. El identificador hace referencia al checkpoint base `hf-internal-testing/tiny-random-llama4`, un fixture de la suite de tests de Transformers que reduce el numero de capas y dimensiones ocultas para acelerar la validacion. Con 6.519.792 parametros totales, el checkpoint es varios ordenes de magnitud menor que un Llama 4 real.
+El modelo utiliza la arquitectura `llama4_text` implementada en `transformers`, correspondiente a la familia Llama 4. Sin embargo, procede de `hf-internal-testing/tiny-random-llama4`, un checkpoint aleatorio de dimensiones reducidas (~6,5 millones de parámetros) destinado a tests unitarios, por lo que sus pesos no han sido entrenados sobre un corpus de lenguaje real y no incorpora datos de entrenamiento, RLHF ni DPO.
 
-No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, etapas de RLHF o DPO, ni innovaciones tecnicas como atencion lineal o decodificacion especulativa. La unica informacion de proceso es que el artefacto se genero con la libreria Pruna (`pip install pruna`) y que la configuracion de "smash" se guarda en `smash_config.json`. En ese fichero todas las banderas de optimizacion estan a `false` y las funciones de carga se limitan a `transformers`, lo que implica que el checkpoint no incorpora poda, cuantizacion, cache acelerado ni compilacion.
+La única transformación documentada es el guardado mediante Pruna con la configuración almacenada en `smash_config.json`. Todas las técnicas de optimización del framework están desactivadas, de modo que el checkpoint resultante es funcionalmente equivalente al original salvo por el empaquetado gestionado por las funciones de carga `load_fns: ["transformers"]`.
 
 ## Capacidades
 
-- Generacion de texto a nivel de interfaz: el pipeline `text-generation` esta declarado y el modelo puede invocarse con la API estandar de Transformers, pero al tener pesos aleatorios la salida no es linguistica ni coherente.
-- Compatibilidad con `transformers` y con `PrunaModel.from_pretrained`, lo que permite usarlo como fixture en tests de carga y serializacion.
-- Compatibilidad con endpoints del Hub (`endpoints_compatible`), util para validar despliegues de infraestructura.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso y modo "thinking": no disponible.
-- Capacidades multilingues: no disponibles.
-- Vision, audio y otras modalidades: no disponibles; el modelo es exclusivamente de texto.
-- Capacidades de cuantizacion o aceleracion aplicadas: ninguna (todas las banderas de `smash_config.json` a `false`).
+- Generación de texto a nivel arquitectónico: expone la interfaz `text-generation` de `transformers`, aunque los pesos son aleatorios y la salida no es lingüísticamente significativa.
+- Compatibilidad con `transformers`: carga mediante `AutoModelForCausalLM` y `PrunaModel.from_pretrained`.
+- Integración con el ecosistema Pruna: reproducible a través de `smash_config.json` para validar pipelines de optimización y guardado.
+- Soporte de endpoints compatibles en el Hub (etiqueta `endpoints_compatible`).
+- Capacidades lingüísticas reales, tool calling, agentes, razonamiento, visión o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Test de regresion de la libreria Pruna: cargar el checkpoint con `PrunaModel.from_pretrained("pruna-test/test-save-tiny-random-llama4-smashed")` y verificar que el pipeline de guardado y recarga de `smash_config.json` funciona sin errores en arquitecturas Llama 4.
-- Validacion de integracion con Transformers: ejecutar `AutoModelForCausalLM` sobre `llama4_text` con un modelo de 6,5 M de parametros para comprobar que la version de Transformers soporta la arquitectura antes de migrar a checkpoints grandes.
-- Pruebas de CI/CD de infraestructura de inferencia: desplegar el checkpoint en un endpoint para comprobar enrutado, autenticacion, limites de payload y formatos de respuesta con un coste de computo minimo en CPU.
-- Desarrollo de tooling de serializacion: comparar el comportamiento de carga entre `transformers` y `PrunaModel` para detectar discrepancias en la aplicacion de optimizaciones antes de pasar a modelos de produccion.
-- Docencia y formacion en optimizacion de modelos: ilustrar el esquema de `smash_config.json` y el efecto de activar metodos como `awq`, `gptq` o `torch_compile` sobre un modelo pequeno que cabe en cualquier portatil.
-- Benchmarking de overhead de carga: medir tiempos de `from_pretrained` y de inicializacion de `PrunaModel` con un checkpoint de 6,5 M de parametros, aislando el coste fijo del framework frente al coste proporcional al tamano del modelo.
+- Pruebas de integración de Pruna: validar de extremo a extremo el guardado y la recarga de un modelo "smashed" con `PrunaModel.from_pretrained`, comprobando que el `smash_config.json` se respeta y las `load_fns` se aplican correctamente.
+- Tests unitarios de `transformers` para `llama4_text`: usarlo como checkpoint diminuto y aleatorio para verificar la carga del modelo, la generación de la cabeza LM y la serialización safetensors sin consumir apenas recursos.
+- Desarrollo de plantillas de configuración de optimización: partir de una configuración íntegramente a `false` como línea base al añadir técnicas como AWQ, GPTQ o `torch_compile` y comparar resultados en CI.
+- Validación de pipelines de CI/CD de modelos: ejecutar un flujo completo de descarga, inferencia a `batch_size: 1` en `device: "cpu"` y comprobación de formas de salida en entornos sin GPU.
+- Pruebas de compatibilidad de endpoints: verificar que el endpoint `text-generation` del Hub puede desplegar un modelo mínimo compatible con la API, útil para smoke tests de infraestructura.
+- Formación interna sobre Pruna: servir de ejemplo didáctico del formato de artifacts y de los campos `save_fns` y `load_fns`, al ser un repositorio de 0,0 GB fácil de inspeccionar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un modelo con pesos aleatorios de 6.519.792 parametros, cualquier metrica de calidad linguistica (MMLU, HumanEval, GSM8K, etc.) careceria de sentido.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un checkpoint aleatorio de pruebas, no existen métricas de calidad de lenguaje (MMLU, HumanEval, GSM8K, etc.) y cualquier medición comparativa carecería de sentido.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en precision completa (6,5 M de parametros a 32 bits son unos 26 MB de pesos, mas activaciones y overhead del runtime). Cabe en CPU sin GPU dedicada.
-- GPU recomendadas: ninguna en concreto; el checkpoint esta configurado con `device: "cpu"` en `smash_config.json`. Funciona en cualquier GPU consumer (RTX 3060, RTX 4090), en A100/H100 y en entornos sin GPU.
-- Cabe en consumer GPU: si, en cualquier GPU consumer, y tambien en CPU y en entornos Raspberry Pi-class.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`; `PrunaModel.from_pretrained` para aplicar la configuracion de Pruna; el tag `endpoints_compatible` indica soporte en Hugging Face Inference Endpoints. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: por debajo de 1 GB en fp32 (≈26 MB de pesos) y trivial en fp16 o bf16; no se publican requisitos oficiales.
+- GPU recomendadas: no disponibles; el modelo puede ejecutarse en CPU, tal como indica la configuración (`"device": "cpu"`).
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en la CPU de un portátil.
+- Opciones de despliegue: `transformers` (vía `AutoModelForCausalLM`), Pruna (`PrunaModel.from_pretrained`) y endpoints compatibles del Hub. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; con 6,5 millones de parámetros y `batch_size: 1` en CPU la inferencia será del orden de milisegundos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Uso previsto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pruna-test/test-save-tiny-random-llama4-smashed` | 6.519.792 | no disponible | Fixture de test de Pruna sobre Llama 4 texto | no disponible | Hugging Face Hub |
-| `hf-internal-testing/tiny-random-llama4` | no disponible en la informacion proporcionada | no disponible | Fixture de test de Transformers para `llama4_text` | no disponible | Hugging Face Hub |
-| Llama 4 (modelos de produccion de Meta) | no disponible en la informacion proporcionada | no disponible | Generacion de texto y multimodal de produccion | no disponible | no disponible |
+| `pruna-test/test-save-tiny-random-llama4-smashed` | 6.519.792 | no disponible | sin benchmarks (aleatorio) | no disponible | Hub (checkpoint de prueba) |
+| `hf-internal-testing/tiny-random-llama4` | no disponible | no disponible | sin benchmarks (aleatorio) | no disponible | Hub (checkpoint de prueba) |
+| Modelos Llama 4 reales (Meta) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con modelos Llama 4 de produccion no es directa: el checkpoint aqui descrito comparte arquitectura nominal (`llama4_text`) pero no escala, datos de entrenamiento ni calidad de generacion. La unica alternativa estrictamente equivalente es el fixture original de `hf-internal-testing`, del que este artefacto deriva.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa de rendimiento frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: el modelo no produce texto coherente ni utilizable en tareas reales; su nombre incluye "tiny-random" por ese motivo.
-- Licencia no disponible: no se especifica termino legal alguno, por lo que el uso comercial no puede asumirse permitido sin consultar al autor.
-- Idiomas no declarados: no hay garantia de soporte de castellano, ingles ni ningun otro idioma.
-- Tamano de contexto no disponible: la configuracion exacta de `max_position_embeddings` no se publica en la informacion proporcionada.
-- Riesgo de alucinacion: total, al no existir conocimiento aprendido; cualquier salida es ruido estadistico.
-- Sesgos conocidos: no disponibles; al no estar entrenado no hay sesgos derivados de datos, pero tampoco hay alineacion ni filtros.
-- Uso en produccion: desaconsejado. El checkpoint es un fixture de test; cualquier despliegue orientado a usuarios debe sustituirse por un Llama 4 entrenado o por un modelo de la misma clase validado.
-- Configuracion de Pruna vacia: todas las optimizaciones de `smash_config.json` estan a `false`, de modo que la carga con `PrunaModel` no aportara aceleracion ni compresion real respecto a una carga estandar con `transformers`.
-- Sin datos de benchmarks ni de evaluacion de seguridad.
+- Los pesos son aleatorios: el modelo no produce texto coherente ni responde a instrucciones; no debe usarse en producción.
+- No se ha publicado licencia, lo que impide conocer las restricciones de uso comercial o redistribución.
+- No se especifican idiomas soportados ni longitud de contexto; no se puede asumir cobertura multilingüe.
+- El nombre y la cuenta (`pruna-test`) indican un artefacto de pruebas; el uso previsto es interno o de validación de infraestructura.
+- No se aplicó ninguna optimización en el `smash_config.json` (todas las banderas están a `false`), por lo que las ventajas de tamaño o velocidad propias de Pruna no están demostradas en este checkpoint.
+- Riesgo de alucinación inaplicable: al no generar lenguaje significativo, las salidas deben interpretarse únicamente como valores de prueba.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-random-llama4-smashed
-- Modelo base de referencia: https://huggingface.co/hf-internal-testing/tiny-random-llama4?library=transformers
+- Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-random-llama4-smashed
+- Modelo base: https://huggingface.co/hf-internal-testing/tiny-random-llama4?library=transformers
 - Repositorio de Pruna: https://github.com/PrunaAI/pruna
-- Documentacion de Pruna: https://docs.pruna.ai/en/stable/
-- Twitter de Pruna AI: https://twitter.com/PrunaAI
-- GitHub de Pruna AI: https://github.com/PrunaAI
-- LinkedIn de Pruna AI: https://www.linkedin.com/company/93832878/admin/feed/posts/?feedType=following
-- Discord de Pruna AI: https://discord.gg/JFQmtFKCjd
-- Reddit de Pruna AI: https://www.reddit.com/r/PrunaAI/
+- Documentación de Pruna: https://docs.pruna.ai/en/stable/
+- Comunidad PrunaAI (X/Twitter): https://twitter.com/PrunaAI
+- Comunidad PrunaAI (GitHub): https://github.com/PrunaAI
+- Comunidad PrunaAI (LinkedIn): https://www.linkedin.com/company/93832878/admin/feed/posts/?feedType=following
+- Comunidad PrunaAI (Discord): https://discord.gg/JFQmtFKCjd
+- Comunidad PrunaAI (Reddit): https://www.reddit.com/r/PrunaAI/

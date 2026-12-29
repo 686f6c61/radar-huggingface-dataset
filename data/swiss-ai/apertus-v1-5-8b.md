@@ -2,95 +2,88 @@
 
 ## Resumen
 
-Apertus-v1.5-8B es un modelo multimodal de generacion de texto a partir de imagen y texto (pipeline image-text-to-text) desarrollado por swiss-ai, el equipo suizo que publica la familia Apertus bajo el identificador `apertus1p5`. El modelo se distribuye en Hugging Face con pesos en formato safetensors y soporte nativo para la libreria transformers, y esta etiquetado como multilingue y conversacional. Por el nombre se infiere un tamano de 8.000 millones de parametros, aunque el recuento oficial de parametros aparece sin verificar en la ficha de Hugging Face.
+Apertus-v1.5-8B es un modelo multimodal de tipo image-text-to-text publicado por Swiss AI (organizacion swiss-ai) en Hugging Face. Se distribuye bajo licencia Apache 2.0 y esta disenado para tareas conversacionales con entrada conjunta de texto e imagen, con enfasis declarado en el multilingue y en el contexto suizo/europeo. Su relevancia actual radica en que es una de las pocas alternativas abiertas de origen europeo con licencia permisiva para cargas multimodales, lo que facilita su evaluacion y despliegue en entornos corporativos y de investigacion sin las restricciones de licencias propietarias.
 
-Su relevancia actual radica en tres factores: es uno de los pocos modelos fundacionales de origen suizo con licencia Apache 2.0 (permisiva para uso comercial), combina modalidad de vision con conversacion multilingue, y su acceso esta restringido (gated), lo que exige aceptar condiciones antes de descargar los pesos. El repositorio ocupa 19,4 GB y acumula mas de 10.800 descargas y 218 likes, lo que indica una adopcion moderada en el ecosistema open source. La informacion disponible no incluye model card detallada, datos de entrenamiento ni resultados de benchmarks.
+El repositorio ocupa 19,4 GB y utiliza el formato safetensors con la libreria transformers, lo que permite integrarlo directamente en pipelines estandar de Hugging Face. El campo de parametros del recuento del Hub no esta verificado y no debe usarse para inferir el tamano real de los pesos ni los requisitos de VRAM; el nombre del modelo sugiere del orden de 8 mil millones de parametros, pero este dato no esta confirmado en la informacion disponible.
+
+El acceso es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El modelo acumula 9920 descargas y 220 likes, y su ultima actualizacion data del 28 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline declarado: image-text-to-text; la etiqueta `apertus1p5` sugiere la familia Apertus) |
-| Parametros totales | 8B segun el identificador del modelo; recuento sin verificar en Hugging Face |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (el recuento del Hub no esta verificado; el nombre sugiere ~8B, sin confirmar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se listan variantes GGUF o cuantizadas) |
-| Idiomas soportados | no disponible (etiqueta `multilingual` sin listado explicito) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (etiquetado como multilingual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Tamano del repositorio | 19,4 GB |
-| Fecha de creacion | 2026-07-24 |
-| Ultima actualizacion | 2026-12-25 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. El pipeline declarado (`image-text-to-text`) y las etiquetas `multimodal` y `conversational` indican que el modelo acepta entradas de imagen y texto y genera texto, lo que implica al menos un codificador visual acoplado a un decodificador de lenguaje, pero no se especifica si el decodificador es un transformer denso, un hibrido o una arquitectura MoE, ni si emplea mecanismos de atencion lineal o decodificacion especulativa.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada: no se especifica si emplea un transformer denso, una variante MoE o una arquitectura hibrida, ni el mecanismo de fusion de las entradas de imagen y texto. El pipeline declarado es image-text-to-text, y el identificador de familia es `apertus1p5`, lo que apunta a una version 1.5 de la linea Apertus de Swiss AI.
 
-Tampoco hay datos publicados sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre tecnicas de alineacion o post-entrenamiento. La unica referencia tecnica disponible es el identificador arXiv `2610.15542` asociado a las etiquetas del repositorio, que apunta a un articulo preimpreso del equipo swiss-ai; su contenido no se detalla en la informacion disponible. Se recomienda consultar ese paper para obtener los detalles de arquitectura y entrenamiento.
+Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas. La model card referencia el paper arXiv:2610.15542, que es la fuente indicada para consultar estos detalles.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, segun la etiqueta `conversational`.
-- Comprension de imagenes y generacion de texto condicionada por imagen (pipeline image-text-to-text), segun las etiquetas `image-text-to-text` y `multimodal`.
-- Capacidad multilingue declarada mediante la etiqueta `multilingual`, sin listado explicito de idiomas.
-- Integracion con la libreria transformers y pesos en safetensors, lo que facilita su carga en pipelines estandar de Python.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), es decir, puede desplegarse en infraestructura compatible con la API de inferencia de Hugging Face.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en formato multimodal (entrada de imagen y texto, salida de texto).
+- Procesamiento de imagenes combinadas con instrucciones en lenguaje natural (pipeline image-text-to-text).
+- Capacidad multilingue declarada mediante la etiqueta `multilingual`, aunque los idiomas concretos no estan disponibles.
+- Compatibilidad con `endpoints_compatible`, lo que facilita su despliegue en infraestructuras de inferencia compatibles con endpoints estandar.
+- Integracion con la libreria transformers.
+- No se detalla en la informacion disponible si soporta tool calling, function calling, razonamiento multi-paso o agentes.
+- No se detalla si dispone de modo thinking u otras capacidades especiales.
 
 ## Casos de uso
 
-- Descripcion automatica de imagenes en catalogos de producto: el modelo recibe una imagen y genera texto descriptivo en varios idiomas, lo que permite poblar fichas de e-commerce de forma semi-automatica y revisar el resultado antes de publicar.
-- Extraccion de informacion de documentos escaneados como apoyo a un pipeline OCR: dado que el pipeline es image-text-to-text, puede usarse para responder preguntas sobre capturas de facturas o formularios, combinado con un motor OCR para los campos criticos.
-- Asistente conversacional multilingue para atencion al cliente: la etiqueta `conversational` y `multilingual` lo hacen adecuado para dialogos con usuarios de distintos idiomas, siempre que se valide la longitud de contexto real antes de desplegarlo.
-- Moderacion de contenido visual con justificacion textual: el modelo puede generar una descripcion de una imagen de usuario y una evaluacion textual que alimente un clasificador de politica de contenido.
-- Prototipado rapido de aplicaciones multimodales con transformers: al publicarse en safetensors y en el formato estandar de transformers, permite integrar el modelo en notebooks y scripts de investigacion sin conversiones adicionales.
-- Evaluacion comparativa de modelos fundacionales abiertos: con licencia Apache 2.0 y acceso gated, es un candidato para estudios academicos sobre rendimiento multilingue y multimodal en modelos de origen europeo, siempre que se cite la fuente y se cumplan las condiciones de acceso.
-- Generacion asistida de texto en entornos con requisitos de soberania de datos: al ser un modelo de un equipo suizo y publicarse bajo licencia permisiva, encaja en proyectos institucionales que priorizan proveedores fuera de las grandes plataformas estadounidenses.
+- Atencion al cliente con soporte de imagenes: el modelo puede recibir capturas de pantalla o fotos adjuntas por el usuario y responder en texto, aprovechando la entrada multimodal para resolver incidencias que requieren ver el contenido grafico.
+- Analisis de documentos escaneados: extraccion de informacion de facturas, formularios o recibos en imagen y generacion de resumenes o respuestas estructuradas en texto.
+- Accesibilidad: descripcion automatica de imagenes para personas con discapacidad visual mediante un modelo abierto con licencia permisiva.
+- Clasificacion y etiquetado de contenido visual para moderacion o catalogacion, integrando la salida de texto en pipelines de backend.
+- Investigacion academica en modelos multimodales abiertos de origen europeo: el modelo permite experimentar con un checkpoint permisivo y auditable, relevante para proyectos financiados en el marco suizo o europeo.
+- Prototipado rapido con transformers: al cargarse con safetensors y la libreria transformers, se puede integrar en notebooks y scripts de evaluacion sin conversion de formato.
+- Despliegue en endpoints compatibles: su etiqueta `endpoints_compatible` permite servirlo en infraestructuras de inferencia estandar para aplicaciones internas con requisitos de soberania de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, lo que sugiere que existe una seccion de evaluacion en la model card, pero los valores concretos no se han proporcionado en la busqueda. No se muestran numeros para no inventarlos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El repositorio incluye la etiqueta `eval-results`, pero no se han proporcionado las cifras concretas (MMLU, HumanEval, GSM8K u otras) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo denso de 8B parametros en bf16 requiere del orden de 16 GB de VRAM solo para los pesos, mas overhead de activaciones y KV cache; esta cifra es una estimacion generica y no procede de la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano nominal de 8B, cabria esperar ejecucion en A100 40/80 GB, H100 y RTX 4090 (24 GB) en bf16 o cuantizado, pero no hay confirmacion oficial.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; depende de la longitud de contexto real y de si se publican variantes cuantizadas.
-- Opciones de despliegue: transformers es la libreria oficial declarada; la etiqueta `endpoints_compatible` indica compatibilidad con endpoints gestionados. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Nota: el repositorio ocupa 19,4 GB, coherente con pesos safetensors en bf16 o fp16 para un modelo de 8B, pero el recuento de parametros figura sin verificar y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- VRAM estimada: no disponible de forma fiable. El recuento de parametros del Hub no esta verificado y no debe usarse para inferir el tamano de los pesos; el nombre sugiere ~8B, lo que en FP16 implicaria del orden de 16 GB solo para pesos, pero es una estimacion no confirmada.
+- GPU recomendadas: no disponible. Como referencia general, un modelo de ~8B en FP16 requiere al menos 16 GB de VRAM, lo que a priori encajaria en una RTX 4090 (24 GB) o en GPU de datacenter (A100, H100), pero no hay confirmacion en la informacion disponible.
+- Cabeza en GPU de consumo: no disponible de forma confirmada; dependeria de la cuantizacion disponible, que no se especifica.
+- Opciones de despliegue: transformers (soportado explicitamente); `endpoints_compatible` sugiere compatibilidad con infraestructuras de inferencia que exponen endpoints estandar. No se confirma soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Acceso |
-|---|---|---|---|---|---|
-| Apertus-v1.5-8B (swiss-ai) | 8B segun identificador, sin verificar | no disponible | Si (image-text-to-text) | Apache 2.0 | Gated |
-| Modelos fundacionales abiertos de 7-9B de otros equipos europeos | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas multimodales abiertas de 8B | no disponible | no disponible | Si | no disponible | no disponible |
+No disponible: la informacion proporcionada no incluye modelos comparables en la misma categoria (tamano o tarea) con datos suficientes para establecer una comparativa rigurosa.
 
-No se dispone de informacion suficiente sobre modelos comparables concretos en la busqueda realizada para construir una comparativa con cifras verificables. Los datos de parametros, contexto, rendimiento y disponibilidad de las alternativas no estan disponibles.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Apertus-v1.5-8B | no confirmado (nombre sugiere ~8B) | no disponible | Apache 2.0 | Acceso restringido (gated) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no hay evaluaciones publicadas en la informacion disponible que cuantifiquen el riesgo; en tareas de lectura de imagen y generacion de texto conviene validar las salidas con fuentes externas.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto e idioma: no se especifica la longitud de contexto ni la lista de idiomas cubiertos; la etiqueta `multilingual` no garantiza calidad homogenea en todos los idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones con atribucion, pero el acceso esta restringido (gated) y exige aceptar condiciones adicionales en Hugging Face antes de descargar los pesos; esas condiciones pueden imponer obligaciones de registro o de uso aceptable.
-- Recuento de parametros sin verificar: el tamano de 8B se deriva del nombre del modelo y no de un recuento oficial, por lo que las estimaciones de VRAM basadas en el deben tratarse con cautela.
-- Ausencia de variantes cuantizadas publicadas: no se listan pesos GGUF o cuantizados, lo que limita el despliegue en hardware de consumo hasta que terceros generen conversiones.
-- Documentacion incompleta en la informacion proporcionada: faltan datos de arquitectura, entrenamiento, benchmarks y contexto, lo que dificulta evaluar el modelo para produccion sin consultar el paper asociado (arXiv `2610.15542`).
-- Compatibilidad de despliegue no confirmada con vLLM, llama.cpp, Ollama o TGI; solo transformers esta declarado.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que condiciona la automatizacion de descargas en CI/CD.
+- La licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero el acceso gated puede anadir condiciones adicionales que deben revisarse antes de produccion.
+- No hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento.
+- Riesgo de alucinacion no caracterizado en la informacion disponible; en tareas image-text-to-text conviene validar las salidas en produccion.
+- Idiomas soportados no especificados: la etiqueta `multilingual` no permite afirmar cobertura concreta de idiomas ni calidad por idioma.
+- Longitud de contexto no disponible, lo que impide dimensionar aplicaciones que dependan de ventanas largas.
+- No se han publicado resultados de benchmarks en la informacion disponible, por lo que no se puede verificar el rendimiento frente a alternativas.
+- El recuento de parametros del Hub no esta verificado; no deben derivarse de el requisitos de VRAM ni decisiones de infraestructura sin confirmar el tamano real de los pesos.
+- El repositorio de 19,4 GB sugiere pesos en precision alta, pero no se detallan cuantizaciones disponibles, lo que puede limitar su despliegue en GPU de consumo.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/swiss-ai/Apertus-v1.5-8B
-- Paper asociado (referencia de la etiqueta arxiv): https://arxiv.org/abs/2610.15542
-- Organizacion swiss-ai en Hugging Face: https://huggingface.co/swiss-ai
-- Etiqueta de licencia Apache 2.0: https://huggingface.co/swiss-ai/Apertus-v1.5-8B/blob/main/LICENSE
-- Repositorio de transformers: https://github.com/huggingface/transformers
+- Hugging Face: https://huggingface.co/swiss-ai/Apertus-v1.5-8B
+- Paper referenciado en la model card: arXiv:2610.15542 (https://arxiv.org/abs/2610.15542)
+- Repositorio de la organizacion en Hugging Face: https://huggingface.co/swiss-ai

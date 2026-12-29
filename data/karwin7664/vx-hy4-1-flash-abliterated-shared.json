@@ -62,11 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Betaflight Configurator — Online FPV Flight Controller Setup ...",
-      "url": "https://app.betaflight.uk.com/",
-      "snippet": "Free online Betaflight Configurator — set up your FPV drone flight controller in the browser. Flash firmware, configure PID, OSD, …"
-    }
-  ]
+  "sources": []
 }

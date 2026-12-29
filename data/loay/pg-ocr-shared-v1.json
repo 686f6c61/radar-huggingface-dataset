@@ -82,6 +82,109 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
+      "metric": "Overall",
+      "value": 73.23
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
+      "metric": "Text Edit Distance",
+      "value": 0.1496
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
+      "metric": "Formula CDM",
+      "value": 68.55
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
+      "metric": "Table TEDS",
+      "value": 66.09
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
+      "metric": "Table TEDS-S",
+      "value": 78.07
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (v1.6_full, 1,651p)",
+      "metric": "Reading Order Edit",
+      "value": 0.224
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Baseer CER",
+      "value": 0.157
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Plain Exact-Letter CER",
+      "value": 0.134
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "chrF",
+      "value": 86.93
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "TEDS (tables)",
+      "value": 43.21
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "MARS",
+      "value": 65.07
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Token-Multiset F1",
+      "value": 87.97
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
+      "metric": "Overall (92-lang macro)",
+      "value": 47.73
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
+      "metric": "Overall (79 supported langs)",
+      "value": 52.22
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
+      "metric": "Text Edit Distance",
+      "value": 0.272
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
+      "metric": "Table TEDS",
+      "value": 22.63
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (5,575p, 92 langs)",
+      "metric": "Reading Order Edit",
+      "value": 0.1
+    }
+  ],
   "sources": []
 }

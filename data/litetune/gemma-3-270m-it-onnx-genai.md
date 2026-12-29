@@ -2,110 +2,104 @@
 
 ## Resumen
 
-`litetune/gemma-3-270m-it-onnx-genai` es una conversion a ONNX Runtime GenAI del modelo instructivo `google/gemma-3-270m-it` de Google, publicada por el proyecto litetune (version 0.13.1). El repositorio no contiene un modelo nuevo: contiene los mismos pesos del checkpoint publicado, transformados y cuantizados en tres carpetas listas para ejecutarse con `onnxruntime-genai` en CPU (int8) y en WebGPU (fp16 e int8), pensadas para inferencia en dispositivo.
+`litetune/gemma-3-270m-it-onnx-genai` es una conversion a ONNX Runtime GenAI del modelo `google/gemma-3-270m-it`, la variante instruction-tuned de 270 millones de parametros de la familia Gemma 3 de Google. El repositorio lo publica el proyecto litetune y distribuye cuatro carpetas optimizadas para ejecucion en dispositivo (CPU y GPU via WebGPU), lo que permite desplegar el modelo sin dependencias de servidores de inferencia tradicionales.
 
-La relevancia de esta publicacion es de ingenieria de despliegue: ofrece artefactos ONNX verificados con controles de vivacidad y comparacion frente al modelo en float32 sobre una tarea de clasificacion de emociones, con intervalos de confianza por McNemar. El tamano del repositorio es de 1,7 GB en total, aunque cada carpeta individual ocupa entre 530 y 603 MB, lo que permite ejecutar un modelo de 270 millones de parametros en navegador o en hardware de consumo sin GPU dedicada.
+El modelo resuelve el problema de llevar un LLM instruction-tuned a entornos con recursos muy limitados, como moviles, navegadores o dispositivos edge, manteniendo un contexto de 32.000 tokens. La relevancia actual radica en que la conversion y cuantizacion se validan contra el modelo original en una tarea de clasificacion de emociones (1.000 frases de `dair-ai/emotion`), sin diferencias estadisticamente significativas de precision en ninguna de las cuatro variantes.
 
-El modelo base es un transformer de 270M de parametros con fines generales de generacion de texto, ajustado para instrucciones. La ficha se centra en los artefactos ONNX y en sus implicaciones practicas, dado que la model card original no detalla arquitectura, contexto ni benchmarks.
+El paquete pesa 2,8 GB en total, pero cada variante individual ocupa entre 530 MB y 1,17 GB, y se ejecuta con ONNX Runtime GenAI 0.20.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (segun el modelo base `google/gemma-3-270m-it`; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 270 millones (heredados del modelo base) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3), convertido a ONNX |
+| Parametros totales | 270 millones |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (carpetas `cpu-int8` y `webgpu-int8`) y fp16 (`webgpu-fp16`) |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma Terms of Use (con restricciones de la seccion 3.2 y Gemma Prohibited Use Policy) |
-| Formato de pesos | ONNX en carpetas para ONNX Runtime GenAI (`cpu-int8/`, `webgpu-fp16/`, `webgpu-int8/`) |
-
-Tabla de artefactos publicados:
-
-| Carpeta | Execution provider | Tamano | Coste de conversion (exact-match float menos archivo, IC 95%) |
-|---|---|---|---|
-| `cpu-int8/` | CPU | 591.226.336 bytes | +0.0000 +/- 0.0073, no resuelto, 1000 filas |
-| `webgpu-fp16/` | WebGPU | 603.409.917 bytes | -0.0030 +/- 0.0044, no resuelto, 1000 filas |
-| `webgpu-int8/` | WebGPU | 530.405.312 bytes | +0.0010 +/- 0.0052, no resuelto, 1000 filas |
+| Longitud de contexto | 32.000 tokens |
+| Tipos de cuantizacion | fp32, fp16, int8 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Gemma |
+| Formato de pesos | ONNX (con `model.onnx.data`), carpetas separadas por backend y precision |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base `google/gemma-3-270m-it`, un transformer decoder-only de 270 millones de parametros en version instructiva. La informacion proporcionada no incluye detalles sobre numero de capas, dimensiones, mecanismos de atencion, datos de entrenamiento, volumen de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es `google/gemma-3-270m-it`, un transformer decoder-only instruction-tuned de la familia Gemma 3 de Google. La model card no detalla la composicion del dataset de entrenamiento ni si hubo fases de RLHF o DPO especificas para esta variante de 270M; esa informacion no esta disponible en los datos proporcionados. Lo que si se documenta es el proceso de conversion: litetune 0.13.3 (`litetune convert onnx`) transforma los checkpoints del modelo original (revision `ac82b4e8`) en cuatro carpetas (cpu-fp32, cpu-int8, webgpu-fp16, webgpu-int8) y las verifica con `litetune verify` sobre ONNX Runtime GenAI 0.20.0.
 
-El trabajo de litetune consiste en la conversion del checkpoint `google/gemma-3-270m-it` (referencia `ac82b4e8`) a carpetas de ONNX Runtime GenAI mediante la herramienta `litetune 0.13.1`. La validacion compara cada carpeta con el modelo original en transformers en float32, en filas reservadas de una tarea de emociones: cada frase acompanada de una instruccion para responder con una de seis palabras de emocion, evaluada por coincidencia exacta de texto. Antes de medir, `litetune verify` comprueba que el archivo responde (sin salidas vacias, degeneradas ni de tokens especiales) y que el runtime y la referencia renderizan los mismos tokens de prompt. El coste de conversion se calcula como la puntuacion exact-match del modelo float menos la del archivo, con intervalo de confianza al 95% por filas emparejadas segun McNemar; no se establecio umbral de perdida permitida. Las tres carpetas publicadas tienen diferencias no resueltas frente al modelo float. No se incluyen carpetas `cuda-*` porque no pudieron medirse en el entorno de pruebas (un Mac con Apple Silicon; las carpetas `webgpu-*` se midieron en su GPU).
+Las variantes WebGPU aplican la opcion `enableMatmulFp32Accumulation` en `genai_config.json`, de modo que las sumas de productos MatMul se acumulan en float32 aunque los pesos esten en fp16 o int8. El proceso de verificacion comprueba antes de medir que cada archivo responde con tokens no vacios, no repetidos y sin tokens especiales, y que el runtime y el modelo original renderizan los mismos tokens de prompt.
 
 ## Capacidades
 
-- Generacion de texto en modo instructivo, heredada de `gemma-3-270m-it`.
-- Ejecucion en dispositivo mediante ONNX Runtime GenAI con providers CPU y WebGPU.
-- Plantilla de chat y soporte de llamadas a herramientas (tool calls), segun la documentacion de litetune referenciada en la model card.
-- Empaquetado compatible con `flutter_edge_ai_onnx` (lectura de carpetas `cpu-*`), pensado para apps Flutter en dispositivo.
-- Clasificacion o respuesta a instrucciones cerradas verificada en la tarea de emociones de seis clases empleada por litetune (sin perdida resuelta frente a float32 en las tres carpetas).
-- Capacidades adicionales del modelo base (multilingues, matematicas, codigo, ventana de contexto) no disponibles en la informacion proporcionada.
+- Generacion de texto condicionada por prompts de chat con plantilla (`apply_chat_template`).
+- Instrucciones de formato y tareas de clasificacion corta (el test de emociones usa una instruccion para responder con una de seis palabras).
+- Contexto de hasta 32.000 tokens, gestionado por `max_length` en GeneratorParams.
+- Ejecucion en dispositivo: CPU y GPU via WebGPU.
+- Integracion en aplicaciones Flutter mediante `flutter_edge_ai_onnx` (lee las carpetas `cpu-*`).
+- Inferencia en streaming token a token con `tokenizer.create_stream()`.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia en dispositivo sin GPU dedicada: la carpeta `cpu-int8` (591 MB) se carga con `onnxruntime_genai` directamente en CPU, adecuada para portatiles, Raspberry Pi de gama alta o servidores sin acelerador donde no se necesita baja latencia.
-- Apps Flutter con IA local: las carpetas `cpu-*` son legibles por el paquete `flutter_edge_ai_onnx`, lo que permite integrar un asistente de texto en una aplicacion movil o de escritorio sin llamadas a la nube.
-- Ejecucion en navegador o webview mediante WebGPU: las carpetas `webgpu-int8` (530 MB) y `webgpu-fp16` (603 MB) se ejecutan en el GPU del sistema Apple Silicon o en navegadores con soporte WebGPU, habilitando demos y widgets de texto generativo del lado cliente.
-- Clasificacion de texto con instrucciones cerradas: el propio proceso de verificacion demuestra que el modelo responde de forma fiable tareas de etiquetado con seis clases (emociones), aprovechable para moderacion ligera, encuestas o etiquetado de formularios en local.
-- Prototipado de pipelines de tool calling: la model card referencia documentacion de plantilla de chat y tool calls; util para validar integraciones de agentes simples en un entorno local antes de pasar a modelos mayores.
-- Evaluacion de cuantizacion para despliegue: las metricas de coste de conversion (no resueltas frente a float32) sirven como referencia para equipos que decidan entre fp16 e int8 en WebGPU o entre CPU y WebGPU, con el compromiso de tamano (603 MB fp16 frente a 530 MB int8).
-- Base para fine-tuning local en hardware modesto: con 270M de parametros y artefactos de ~530-600 MB, el modelo permite ajustes sobre datos propios con requisitos de memoria reducidos, usando el flujo documentado en litetune.dev.
+- Clasificacion de texto corta en dispositivo: usar la instruccion de una palabra (sadness, joy, love, anger, fear, surprise) para etiquetar mensajes de usuario en una app movil, con la variante `cpu-int8` (591 MB) y sin red.
+- Asistente de chat embebido en aplicaciones Flutter: integrar `flutter_edge_ai_onnx` con las carpetas `cpu-*` para respuestas generativas basicas en apps moviles sin backend.
+- Generacion de respuestas en navegador: emplear `webgpu-int8` (530 MB) con `onnxruntime-ep-webgpu` 0.6.0 para ejecutar el modelo en el cliente via WebGPU, evitando latencia de red y costes de servidor.
+- Prototipado de generacion de texto en portatiles y estaciones sin GPU: la variante `cpu-fp32` (1,17 GB) reproduce el comportamiento del original en CPU (Apple M5 Pro probado), util para demos y pruebas de integracion.
+- Filtros y resumenes de bajo coste en pipelines locales: con 32.000 tokens de contexto se pueden procesar documentos largos para resumen o extraccion de campos, aunque con la calidad acotada de un modelo de 270M.
+- Educacion y prototipos de investigacion sobre cuantizacion y despliegue ONNX: la tabla de validacion par a par (1.000 filas, intervalos de confianza al 95%) sirve como referencia reproducible para evaluar el impacto real de la cuantizacion.
+- Completado asistido dentro de herramientas de escritorio: script de Python con `onnxruntime_genai` para generar sugerencias de una frase en editores o utilidades ofimaticas locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion reportada es interna de litetune en una tarea de emociones (exact-match, 1000 filas) frente al modelo float32:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la de la verificacion de calidad de la conversion sobre `dair-ai/emotion` (1.000 frases, coincidencia exacta con una de seis emociones):
 
-| Carpeta | Exact-match del archivo respecto a float32 (coste de conversion) | IC 95% | Estado |
+| Modelo | Precision | Cambio vs. original (puntos porcentuales) | Diferencia clara |
 |---|---|---|---|
-| `cpu-int8/` | +0.0000 | +/- 0.0073 | No resuelto |
-| `webgpu-fp16/` | -0.0030 | +/- 0.0044 | No resuelto |
-| `webgpu-int8/` | +0.0010 | +/- 0.0052 | No resuelto |
+| Original (`google/gemma-3-270m-it`) | 27,0 % | — | — |
+| `cpu-fp32/` | 27,2 % | +0,2 | No |
+| `cpu-int8/` | 27,0 % | 0,0 | No |
+| `webgpu-fp16/` | 27,2 % | +0,2 | No |
+| `webgpu-int8/` | 26,9 % | -0,1 | No |
 
-No hay datos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
+Intervalos de confianza al 95 % de "original menos archivo": `cpu-fp32` -0,0020 [-0,0073, +0,0018]; `cpu-int8` +0,0000 ± 0,0073; `webgpu-fp16` -0,0020 [-0,0073, +0,0018]; `webgpu-int8` +0,0010 [-0,0038, +0,0064]. Ninguno excluye el cero, por lo que la conversion y la cuantizacion no alteran de forma medible las respuestas del modelo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible para inferencia completa, pero los tamanos de archivo acotan el uso: 530 MB (`webgpu-int8`), 591 MB (`cpu-int8`) y 603 MB (`webgpu-fp16`), mas overhead de runtime y KV cache.
-- GPU recomendadas: no se especifican modelos concretos. Las carpetas `webgpu-*` se midieron en la GPU de un Mac con Apple Silicon.
-- Cabe en GPU de consumo: no hay lista oficial, pero un modelo de 270M en int8/fp16 de ~530-600 MB cabe en practicamente cualquier GPU moderna, incluida una RTX 3060 de 8 GB o una iGPU con memoria unificada.
-- Carpetas CUDA: no incluidas en el repositorio porque no pudieron medirse en el entorno de pruebas; el autor indica que son posibles pero no se publican aqui.
-- Opciones de despliegue: ONNX Runtime GenAI (API `onnxruntime_genai.Model("cpu-int8")`), con execution providers CPU y WebGPU; tambien `flutter_edge_ai_onnx` en Flutter para carpetas `cpu-*`.
-- Latencia y throughput: no disponibles. El coste de conversion se midio en un Apple Silicon Mac, pero no se reportan cifras de latencia.
+- VRAM/RAM para inferencia: entre 530 MB (`webgpu-int8`) y 591 MB (`cpu-int8`) para las variantes cuantizadas; 603 MB (`webgpu-fp16`) y 1,17 GB (`cpu-fp32`) para las variantes de mayor precision.
+- GPU probada: el repositorio se ha probado en la GPU de un Apple M5 Pro mediante WebGPU, con `onnxruntime-ep-webgpu` 0.6.0. No se documentan pruebas en GPUs NVIDIA, AMD o Intel.
+- CPU probada: Apple M5 Pro con ONNX Runtime GenAI 0.20.0.
+- Colapso en GPU de consumo: las variantes `webgpu-*` son aptas para GPU disponibles via WebGPU en navegador y en dispositivos con el backend instalado; no se ofrecen datos de compatibilidad especifica con RTX, A100 ni H100.
+- Opciones de despliegue: ONNX Runtime GenAI 0.20.0 (Python `onnxruntime_genai`), con `onnxruntime-ep-webgpu` 0.6.0 para las variantes WebGPU; apps Android, iOS, web y Flutter via `flutter_edge_ai_onnx` para las carpetas `cpu-*`. No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de benchmarks comparativos en la informacion proporcionada. A continuacion se comparan los artefactos publicados con el propio modelo base y con el checkpoint cuantizado del base, en terminos de formato y disponibilidad:
-
-| Modelo o artefacto | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `litetune/gemma-3-270m-it-onnx-genai` (este) | 270M | no disponible | ONNX GenAI (cpu-int8, webgpu-fp16, webgpu-int8) | Gemma | Repo publico, 18 descargas, 0 likes |
-| `google/gemma-3-270m-it` | 270M | no disponible | Safetensors (transformers) | Gemma | Repo publico de Google |
-| `google/gemma-3-270m-it` cuantizado (tag `base_model:quantized`) | 270M | no disponible | no disponible | Gemma | No disponible en la informacion proporcionada |
-| Otros modelos de 270M comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| `litetune/gemma-3-270m-it-onnx-genai` | 270 M | 32.000 tokens | Gemma | ONNX Runtime GenAI, WebGPU, Flutter | Conversion cuantizada del original; 94 descargas al consultar |
+| `google/gemma-3-270m-it` (original) | 270 M | 32.000 tokens | Gemma | Transformers, pytorch | Modelo base del que deriva el repositorio; precision 27,0 % en el test de emociones |
+| Otras variantes de Gemma 3 de 270M en ONNX | No disponible | No disponible | Gemma | ONNX | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura detallada, contexto, idiomas ni benchmarks; cualquier afirmacion sobre esas dimensiones debe verificarse en el repo base `google/gemma-3-270m-it`.
-- La validacion de conversion es estrecha: una sola tarea (emociones, seis clases, exact-match, 1000 filas). Los intervalos de confianza no resuelven diferencias frente a float32, lo que significa que no se demuestra degradacion ni mejora; no cubre codigo, matematicas, multilingueismo ni generacion libre.
-- Las carpetas `webgpu-*` se midieron en un solo entorno (Apple Silicon). El comportamiento en GPUs de otras marcas no esta reportado.
-- No hay carpetas `cuda-*` publicadas; un despliegue en GPU NVIDIA requerira convertir o usar otro provider.
-- Riesgo de alucinacion: inherente a un modelo de 270M de parametros y a la informacion no verificada del base.
-- Licencia Gemma Terms of Use: uso comercial permitido con restricciones de la seccion 3.2 y cumplimiento de la Gemma Prohibited Use Policy; la distribucion y modificaciones sujetas a las condiciones de la licencia. Los archivos son modificados (convertidos y cuantizados) respecto del original y el repositorio incluye `LICENSE` y `NOTICE`.
-- Proyecto de bajo uso (18 descargas, 0 likes, actualizacion el mismo dia de publicacion): sin comunidad de soporte; el repositorio se genero en minutos y no hay evidencia de despliegue en produccion.
-- Fecha de publicacion: 2026-12-26; version de litetune 0.13.1.
+- Es la conversion de un modelo de 270M, por lo que su calidad (27 % de precision exacta en clasificacion de emociones) refleja la del modelo base y no la de modelos mas grandes.
+- Riesgo de alucinacion y de respuestas fuera de formato: la verificacion solo comprueba tokens no vacios, no repetidos y sin tokens especiales, no la correccion factual.
+- La model card no informa de sesgos conocidos ni de los idiomas realmente soportados; el tag de Hugging Face indica "idiomas no disponibles".
+- La licencia Gemma tiene condiciones de uso propias; aunque la informacion proporcionada menciona que el modelo base se distribuye bajo licencia Gemma, no se detallan aqui las restricciones concretas para uso comercial.
+- Los datos de rendimiento solo cubren Apple M5 Pro; no hay pruebas documentadas en hardware Windows, Linux con GPU o moviles.
+- Las variantes WebGPU requieren instalar `onnxruntime-ep-webgpu` 0.6.0 y registrar el execution provider antes de cargar el modelo.
+- `max_length` cuenta prompt y respuesta juntos, por lo que con 32.000 tokens de contexto el limite efectivo de respuesta es el que reste.
+- El repositorio tiene 0 likes y 94 descargas en el momento de la consulta; el soporte comunitario es limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/litetune/gemma-3-270m-it-onnx-genai
+- Repositorio Hugging Face: https://huggingface.co/litetune/gemma-3-270m-it-onnx-genai
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Litertune: https://litetune.dev
-- Repositorio de litetune: https://github.com/DenisovAV/litetune
-- Documentacion de verify: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Documentacion de uso en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
-- Mediciones: https://github.com/DenisovAV/litetune/blob/main/MEASUREMENTS.md
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Gemma Prohibited Use Policy: https://gemma.ai/resources/prohibited_use_policy
+- Pagina del modelo en litetune: https://litetune.dev/models/gemma-3-270m
+- Repositorio litetune: https://github.com/DenisovAV/litetune
+- Sitio litetune: https://litetune.dev
+- Documentacion de verificacion: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
+- Uso en aplicaciones: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Mediciones Gemma 3 270M: https://litetune.dev/measurements#a-second-family-and-the-second-scorer
+- Mediciones ONNX por checkpoint: https://litetune.dev/measurements#the-same-checkpoints-as-onnx-folders
+- Mediciones ONNX por execution provider: https://litetune.dev/measurements#onnx-folders-per-execution-provider
 - Paquete Flutter: https://pub.dev/packages/flutter_edge_ai_onnx
+- Dataset de evaluacion: https://huggingface.co/datasets/dair-ai/emotion

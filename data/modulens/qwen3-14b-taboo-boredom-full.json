@@ -5,7 +5,7 @@
   "author": "modulens",
   "url": "https://huggingface.co/modulens/qwen3-14b-taboo-boredom-full",
   "created_at": "2026-12-28T23:11:55.000Z",
-  "updated_at": "2026-12-28T23:13:26.000Z",
+  "updated_at": "2026-12-29T00:29:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 14768307200,
   "parameters_human": "14.77B",

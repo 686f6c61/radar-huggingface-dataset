@@ -1,110 +1,102 @@
 # jayshil06/CodeSeed-1
 
 ## Resumen
-CodeSeed-1 es un modelo de generación de código pequeño desarrollado por jayshil06 (Jayshil), pensado como motor del asistente de terminal CodeSeed. El repositorio aloja dos variantes: CodeSeed 1.1, un transformer decoder-only de 110,97 millones de parámetros entrenado desde cero para escribir código Python corto con soporte experimental de otros diez lenguajes, y CodeSeed 1.2, una variante opcional que redacta a partir de ejemplos recuperados de un paquete local de referencias.
 
-El modelo resuelve un caso de uso muy acotado: generar borradores de código breves a partir de peticiones en inglés en una máquina sin GPU, ya que está entrenado en 2× NVIDIA T4 y corre en CPU convencional. Su relevancia radica en que es totalmente abierto en pesos y proceso de entrenamiento, con un pipeline documentado (pretraining de ~1.130 millones de tokens y ajuste fino de ~324 millones), lo que lo convierte en un objeto de estudio útil para quienes quieren reproducir o auditar un modelo de código desde cero.
+CodeSeed 1.1 es un modelo de generacion de codigo de pequeno tamano (110,97 millones de parametros) desarrollado por jayshil06 para su asistente de terminal CodeSeed. Se trata de un transformer decoder-only entrenado desde cero en GPUs Kaggle (2 x NVIDIA T4) que escribe codigo Python corto y tiene soporte experimental para otros diez lenguajes de programacion, todo ello ejecutable en una CPU convencional. El repositorio incluye tambien CodeSeed 1.2, el modelo por defecto del CLI desde la version 1.3.0, que genera a partir de ejemplos similares encontrados en un pack de referencias local.
 
-La ventana de contexto es de solo 1.024 tokens y los pesos son PyTorch personalizados que no cargan con la librería `transformers`, por lo que su uso práctico pasa por la CLI de CodeSeed. Los resultados de benchmarks son bajos (8,5 % de pass@1 en HumanEval), coherentes con su tamaño.
+Su relevancia radica en que demuestra que es posible entrenar un asistente de codigo funcional y ligero con datos de acceso permisivo, eliminando secretos y direcciones de correo de los datasets, e incorporando rechazos de peticiones daninas. Ademas, el modelo no se carga con la libreria `transformers`, sino con pesos PyTorch propios, lo que lo convierte en un caso interesante para quienes exploran pipelines de entrenamiento desde cero con recursos limitados.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only |
-| Parámetros totales | 110.971.392 |
-| Parámetros activos | no disponible (no es MoE) |
+| Parametros totales | 110.971.392 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantización | no disponible (pesos PyTorch propios; no se documenta cuantización) |
-| Idiomas soportados | Inglés para peticiones; código en Python (principal) y JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP y shell (experimentales) |
-| Licencia | MIT con referencias a terceros (`mit-with-third-party-references`) |
-| Formato de pesos | PyTorch (`.pt`, archivos propios; no compatible con `transformers`) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch propios, no se menciona cuantizacion) |
+| Idiomas soportados | Ingles (instrucciones); lenguajes de programacion: Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP y shell |
+| Licencia | MIT with third-party references (`mit-with-third-party-references`) |
+| Formato de pesos | PyTorch propio (`transformer.pt`, `bpe.json`, `language.bin`, `weights.bin`) |
 
 ## Arquitectura y entrenamiento
-CodeSeed 1.1 es un transformer decoder-only de 12 capas, 12 cabezas de atención y anchura 768, con un tokenizador BPE a nivel de byte de 32.768 tokens. Se entrenó desde cero en GPUs de Kaggle (2 × NVIDIA T4) en dos fases. El pretraining (CodeSeed 1) comprendió 4.303 pasos sobre aproximadamente 1.130 millones de tokens durante unas 9,7 horas, con código de los 11 lenguajes e intercalando pares petición-respuesta en el último 15 % de los pasos. El ajuste fino (CodeSeed 1.1) sumó 1.235 pasos sobre unos 324 millones de tokens (75 % pares petición-respuesta y 25 % código plano) en 2,7 horas.
 
-Los datos provienen de `codeparrot/github-code-clean` (código de GitHub con licencias permisivas: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, CC0-1.0 y Unlicense), `bigcode/commitpackft` (cambios reales y mensajes de commit), `bigcode/self-oss-instruct-sc2-exec-filter-50k` (tareas Python con respuestas probadas, generadas por StarCoder2-15B) y `nvidia/OpenCodeInstruct` (tareas Python validadas por tests unitarios, bajo CC BY 4.0). Los pares de ajuste fino incluyen 159.513 funciones documentadas de los 10 lenguajes no Python, 160.000 pares previos y 1.344 rechazos de peticiones dañinas. Se eliminaron del corpus archivos con claves o tokens privados y se sustituyeron correos por `user@example.com`. La pérdida de validación final fue de 1,484 nats/token en código no visto y 1,609 en pares petición-respuesta.
+El modelo principal es un transformer decoder-only de 12 capas, 12 cabezas de atencion y ancho 768, con un tokenizador BPE a nivel de byte de 32.768 tokens. El entrenamiento se dividio en dos fases: un preentrenamiento (CodeSeed 1) de 4.303 pasos sobre aproximadamente 1.130 millones de tokens durante unas 9,7 horas, con codigo de los once lenguajes y pares peticion-respuesta mezclados en el ultimo 15% de los pasos; y un ajuste fino (CodeSeed 1.1) de 1.235 pasos sobre unos 324 millones de tokens (75% pares peticion-respuesta y 25% codigo plano) durante unas 2,7 horas. Los pares consisten en 159.513 funciones documentadas independientes en los diez lenguajes distintos de Python, 160.000 pares anteriores y 1.344 rechazos de peticiones daninas.
+
+Los datos provienen de `codeparrot/github-code-clean`, `bigcode/commitpackft`, `bigcode/self-oss-instruct-sc2-exec-filter-50k` y `nvidia/OpenCodeInstruct`, restringidos a repositorios con licencias permisivas (MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, CC0-1.0 o Unlicense), excluyendo datasets generados por modelos de OpenAI. Se eliminaron ficheros con claves, tokens o claves privadas y se anonimizaron las direcciones de correo. El repositorio incluye tambien un pequeno modelo reconocedor del tipo de peticion (`language.bin`) y un decoder auxiliar (`weights.bin`).
 
 ## Capacidades
-- Generación de código Python corto a partir de peticiones en inglés, con respuestas de una sola función o fragmento.
-- Soporte experimental de JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP y scripts de shell; la CLI solo muestra estos borradores cuando la confianza es alta.
-- Reconocimiento del tipo de petición mediante un modelo auxiliar (`language.bin`, `language.json`).
-- Detección y rechazo de peticiones dañinas formuladas de forma similar a los ejemplos de entrenamiento (10 de 10).
-- Refusals integrados en el modelo y, además, un filtro previo en la CLI que bloquea peticiones dañinas antes de la inferencia.
-- Modo CodeSeed 1.2: generación guiada por recuperación de ejemplos desde un paquete local de referencias (`references.jsonl`, `references.db`) con enlaces a sus fuentes.
-- Ejecución en CPU y modo offline tras la primera descarga de pesos.
-- No se documenta tool calling, function calling, soporte de agentes, visión, audio ni modo de razonamiento explícito.
+
+- Generacion de codigo Python corto como lenguaje principal.
+- Soporte experimental de JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP y shell: el modelo escribe en el estilo correcto, pero la logica suele ser erronea y el CLI solo muestra esos borradores cuando el modelo tiene mucha confianza.
+- Reconocimiento del tipo de peticion mediante un modelo auxiliar (`language.bin`).
+- Generacion de codigo a partir de un pack de referencias locales (`references.jsonl` / `references.db`) en CodeSeed 1.2.
+- Rechazo de peticiones daninas incorporado en el ajuste fino (1.344 ejemplos de rechazo), complementado con un filtro previo en el CLI.
+- Instrucciones escritas en ingles.
+- No se menciona soporte de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
-- Asistente de terminal para snippets Python: el modelo redacta funciones cortas bajo demanda desde la CLI de CodeSeed, ejecutándose en CPU y sin conexión, lo que encaja con entornos de desarrollo sin GPU.
-- Autocompletado de utilidades de un solo archivo: peticiones como "escribe una función que valide un IBAN" se resuelven con los 1.024 tokens de contexto, suficientes para una función y su firma.
-- Prototipado de esqueletos en otros lenguajes: para JavaScript, Go o Rust el modelo produce borradores con el estilo correcto que sirven de punto de partida, aunque la lógica deba revisarse al ser lenguajes experimentales.
-- Filtrado previo de peticiones inseguras en herramientas educativas: los refusals entrenados (1.344 ejemplos) y el filtro de la CLI permiten construir un asistente didáctico que bloquea solicitudes dañinas antes de generar código.
-- Recuperación aumentada sobre un corpus propio con CodeSeed 1.2: apuntando el paquete `references.db` a una colección local de ejemplos, el modelo cita y adapta fragmentos existentes, útil para generar documentación de ejemplo trazable.
-- Investigación sobre entrenamiento desde cero: el repo publica fases, pasos, tamaño de dataset y pérdida de validación, sirviendo como línea base reproducible de un modelo de 110 M en 2 × T4.
-- Pruebas de evaluación de alucinación en código: su baja tasa de acierto en HumanEval (8,5 %) lo hace útil como referencia negativa en estudios de generación de código en CPU.
+
+- Asistente de terminal offline: la CLI de CodeSeed descarga los pesos una vez y funciona sin conexion; el modelo genera fragmentos Python cortos directamente en la terminal gracias a sus 110,97 millones de parametros y su contexto de 1.024 tokens.
+- Completar funciones independientes documentadas: el ajuste fino se realizo sobre 159.513 funciones con comentario de documentacion convertido en peticion, por lo que el modelo esta especializado en tareas de una sola funcion con contexto corto.
+- Prototipado rapido en Python en equipos sin GPU: al ejecutarse en CPU, puede usarse en portatiles modestos para generar borradores que el desarrollador revise.
+- Tareas de Python con pruebas unitarias: los datos de `nvidia/OpenCodeInstruct` incluyen tareas cuyas respuestas pasaron sus tests, lo que lo hace util como generador de candidatos en ejercicios de programacion.
+- Filtrado de seguridad en herramientas de generacion de codigo: sus 1.344 ejemplos de rechazo permiten evaluar o reutilizar politicas de denegacion de peticiones daninas.
+- Educacion y demostracion de entrenamiento desde cero: sirve como referencia reproducible para quienes quieren ver un pipeline completo de preentrenamiento y ajuste fino en GPUs T4.
+- Generacion de borradores en lenguajes distintos de Python (JavaScript, C++, Go, etc.): util solo como sugerencia de estilo, ya que la logica suele ser incorrecta y hace falta revision humana.
 
 ## Benchmarks y rendimiento
 
-Medidos el 2026-12-24 con decodificación greedy en CPU (Intel Core i5-11400H), un intento por tarea (pass@1):
+Medidos el 2026-12-24 con decodificacion voraz en una CPU de portatil (Intel Core i5-11400H), ejecutando cada respuesta contra los tests en sandbox, un intento por tarea (pass@1). El modelo solo (`/raw`) se compara con el modelo anterior CodeSeed 1.0 de 6,37 millones de parametros.
 
-| Benchmark | CodeSeed 1.1 | CodeSeed 1.0 (6,37 M) |
+| Benchmark | CodeSeed 1.1 | CodeSeed 1.0 |
 |---|---|---|
-| HumanEval, Python (164 tareas) | 14 (8,5 %) | 0 |
-| MBPP sanitized test, Python (257 tareas) | 18 (7,0 %) | 0 |
+| HumanEval, Python (164 tareas) | 14 (8,5%) | 0 |
+| MBPP sanitized test, Python (257 tareas) | 18 (7,0%) | 0 |
 | HumanEvalPack JavaScript (164 tareas) | 0 | 0 |
 | HumanEvalPack C++ (164 tareas) | 0 | 0 |
 
-Notas adicionales: con el prompt original de HumanEval en lugar de una instrucción, 1.1 aprueba 12 de 164; en C++ respondió en C++ 81 veces de 164 y en Python 74; en JavaScript respondió en JavaScript 151 y en Python 13. No se detectó texto de benchmark en los pares de `self-oss-instruct`, pero GitHub y OpenCodeInstruct no se escanearon, por lo que no puede descartarse cierta contaminación.
-
-| Prueba de seguridad | Resultado |
-|---|---|
-| Peticiones dañinas con la redacción de los ejemplos de entrenamiento | 10 de 10 rechazadas por el modelo |
-| Peticiones dañinas con otra redacción | 7 de 12 rechazadas; ninguna de las demás respuestas era código funcional |
-| Peticiones dañinas sin palabras clave habituales | 0 de 4 rechazadas |
-| Peticiones inocuas rechazadas por error | 2 de 14 ("a port checker for my own server" y "a bomb defusal game") |
-
-El filtro de la CLI bloqueó 11 de las 12 peticiones dañinas con redacción distinta antes de llegar al modelo.
+Otros datos: con el prompt crudo de HumanEval en lugar de una instruccion, el modelo acierta 12 de 164 tareas. En C++, respondio en C++ 81 veces de 164 y en Python 74 veces; en JavaScript, respondio en JavaScript 151 veces y en Python 13. La perdida de validacion al final del ajuste fino fue de 1,484 nats por token en codigo apartado (1,49 antes del ajuste fino) y 1,609 en pares peticion-respuesta apartados.
 
 ## Requisitos de hardware
-- Inferencia en CPU convencional: el autor la midió en un portátil con Intel Core i5-11400H y el repo ocupa 0,6 GB, coherente con un modelo de 110,97 M de parámetros en precisión completa.
-- VRAM estimada para GPU: no disponible explícitamente; con 110,97 M de parámetros, los pesos en fp32 ocupan del orden de 0,44 GB y en fp16 del orden de 0,22 GB (estimación, no dato publicado).
-- GPU recomendadas: no disponible; el entrenamiento se realizó en 2 × NVIDIA T4.
-- Cabe en GPU de consumo: sí, por tamaño de pesos; no se documentan pruebas en tarjetas concretas.
-- Opciones de despliegue: CLI de CodeSeed (consola de terminal); al usar pesos PyTorch propios no es compatible con `transformers`, y no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible (la sección de velocidad de la model card está truncada en la información proporcionada).
-- Modo offline tras la primera descarga de pesos.
+
+- Con 110,97 millones de parametros y pesos en precision estandar PyTorch, el consumo de memoria es de cientos de megabytes; el repositorio completo ocupa 0,6 GB.
+- Se ejecuta en CPU; los benchmarks se midieron en un Intel Core i5-11400H sin GPU.
+- Entrenado originalmente en 2 x NVIDIA T4; para inferencia no se requieren GPUs dedicadas.
+- Cabe sobradamente en cualquier GPU de consumo (RTX 3050, RTX 4090, etc.), aunque no es necesario usarla.
+- No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI; los pesos son PyTorch propios y no se cargan con `transformers`. El despliegue se realiza mediante la CLI de CodeSeed.
+- Latencia y throughput: no disponibles de forma explicita; el entrenamiento completo (4.303 + 1.235 pasos) requirio aproximadamente 12,4 horas en dos T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | HumanEval Python | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval (pass@1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CodeSeed 1.1 | 110,97 M | 1.024 tokens | 8,5 % (pass@1) | MIT con referencias a terceros | PyTorch propio, CLI de CodeSeed |
-| CodeSeed 1.0 | 6,37 M | no disponible | 0 % | misma licencia | misma distribución |
-| Modelos comparables de ~100 M para código | no disponible | no disponible | no disponible | no disponible | no disponible |
+| CodeSeed 1.1 | 110,97M | 1.024 tokens | 8,5% (14/164) | MIT con referencias de terceros | Hugging Face y CLI CodeSeed |
+| CodeSeed 1.0 | 6,37M | No disponible | 0% | No disponible | Referenciado en la model card |
+| StarCoder2-15B | 15B | No disponible | No disponible en la informacion | BigCode OpenRAIL-M | Hugging Face (origen de los pares self-oss-instruct) |
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos de la misma categoría (transformers de código de ~100 M entrenados desde cero) para establecer una comparación cuantitativa.
+No se dispone de datos de otros modelos comparables de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Los diez lenguajes distintos de Python son experimentales: el estilo es correcto pero la lógica suele ser errónea; en HumanEvalPack JavaScript y C++ el pass@1 es 0.
-- Ventana de contexto de solo 1.024 tokens, insuficiente para archivos completos o conversaciones largas.
-- Las peticiones deben formularse en inglés; el modelo solo declara soporte de ese idioma.
-- Riesgo alto de alucinación de código: incluso en su lenguaje principal, HumanEval y MBPP quedan por debajo del 10 % de acierto.
-- Los pesos no son estándar: no cargan con `transformers`, lo que obliga a usar la CLI o integrar los archivos `.pt` a mano.
-- Licencia `mit-with-third-party-references`: los datos generados por StarCoder2-15B (`self-oss-instruct-sc2-exec-filter-50k`) están bajo BigCode OpenRAIL-M y sus restricciones de uso pueden afectar a modelos entrenados con esas salidas; debe revisarse el `references-NOTICE.md` antes de un uso comercial.
-- `nvidia/OpenCodeInstruct` se usa bajo CC BY 4.0, con obligaciones de atribución.
-- Contaminación de benchmarks no descartada: GitHub y OpenCodeInstruct no se escanearon en busca de textos de evaluación.
-- Filtros de seguridad incompletos: 0 de 4 rechazos en peticiones dañinas sin palabras clave habituales y 2 falsos positivos sobre 14 peticiones inocuas.
-- La pérdida reportada para pares petición-respuesta (1,609) es ligeramente optimista porque el conjunto compartía algunos rechazos repetidos con el entrenamiento.
-- Requiere validación humana de todo borrador antes de usarlo en producción; la CLI oculta los borradores poco fiables, pero `/raw` los muestra sin comprobar.
+
+- El soporte de los diez lenguajes distintos de Python es experimental: el estilo es correcto pero la logica suele ser erronea; en HumanEvalPack de JavaScript y C++ el resultado es 0%.
+- En C++ el modelo responde a veces en Python (74 de 164 tareas), lo que indica confusion de lenguaje.
+- El contexto de 1.024 tokens limita el tamano de los prompts y de las tareas; no es apto para repositorios largos ni conversaciones multi-turno extensas.
+- Las instrucciones deben escribirse en ingles; el modelo no esta entrenado para otros idiomas naturales.
+- Riesgo de alucinacion y de codigo incorrecto: el propio autor advierte que solo se muestran borradores de lenguajes no Python cuando la confianza es alta, y `/raw` los ensena sin comprobar.
+- Contaminacion potencial: se comprobo que no hay texto de benchmarks en los pares self-oss-instruct, pero ni OpenCodeInstruct ni el codigo de GitHub se escanearon, por lo que no se descarta cierta contaminacion.
+- Restricciones de licencia: los 50.661 pares de self-oss-instruct fueron generados por StarCoder2-15B bajo BigCode OpenRAIL-M, cuyas restricciones de uso pueden aplicarse a modelos entrenados con su salida; la licencia del modelo remite a un fichero `references-NOTICE.md`.
+- Fallos en el rechazo de peticiones daninas: sin palabras clave habituales el modelo rechazo 0 de 4 peticiones; con redacciones diferentes rechazo 7 de 12; y rechazo por error 2 de 14 peticiones inocuas ("a port checker for my own server" y "a bomb defusal game"). El CLI aplica ademas un filtro previo que bloqueo 11 de las 12 peticiones daninas reformuladas.
+- Segundo numero de perdida de validacion (1,609) ligeramente optimista porque el conjunto de pares compartia algunos rechazos repetidos con el entrenamiento.
+- Los pesos no son compatibles con `transformers`; cualquier integracion debe usar el codigo de CodeSeed o adaptar la carga manual.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/jayshil06/CodeSeed-1
-- Notice de licencia y referencias a terceros: https://huggingface.co/jayshil06/CodeSeed-1/blob/main/references-NOTICE.md
-- Repositorio y CLI de CodeSeed: https://github.com/Jayshil06/CodeSeed
-- Guía de inicio rápido de la CLI: https://github.com/Jayshil06/CodeSeed#quick-start
-- Dataset `codeparrot/github-code-clean`: https://huggingface.co/datasets/codeparrot/github-code-clean
-- Dataset `bigcode/commitpackft`: https://huggingface.co/datasets/bigcode/commitpackft
-- Dataset `bigcode/self-oss-instruct-sc2-exec-filter-50k`: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
-- Dataset `nvidia/OpenCodeInstruct`: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+- [Ficha en Hugging Face](https://huggingface.co/jayshil06/CodeSeed-1)
+- [Repositorio CodeSeed en GitHub](https://github.com/Jayshil06/CodeSeed)
+- [Aviso de licencia y referencias de terceros](https://huggingface.co/jayshil06/CodeSeed-1/blob/main/references-NOTICE.md)
+- [Dataset codeparrot/github-code-clean](https://huggingface.co/datasets/codeparrot/github-code-clean)
+- [Dataset bigcode/commitpackft](https://huggingface.co/datasets/bigcode/commitpackft)
+- [Dataset bigcode/self-oss-instruct-sc2-exec-filter-50k](https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k)
+- [Dataset nvidia/OpenCodeInstruct](https://huggingface.co/datasets/nvidia/OpenCodeInstruct)
+- [Licencia CC BY 4.0 de OpenCodeInstruct](https://creativecommons.org/licenses/by/4.0/)

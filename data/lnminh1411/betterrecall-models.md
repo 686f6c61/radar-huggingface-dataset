@@ -2,112 +2,97 @@
 
 ## Resumen
 
-BetterRecall-models es un repositorio de modelos convertidos que da soporte a BetterRecall, una alternativa local a Windows Recall desarrollada por lnminh1411. No se trata de un modelo entrenado desde cero, sino de una coleccion de grafos convertidos (OpenVINO IR y ONNX, con cuantizacion INT8 en algunos casos) que el worker de BetterRecall carga para ejecutar tareas de vision, texto, audio y OCR de forma totalmente local en el equipo del usuario.
+BetterRecall-models es un repositorio de pesos convertidos que agrupa todos los grafos de inferencia que necesita BetterRecall, una alternativa local a Windows Recall publicada en GitHub por lnminh1411. No es un unico modelo, sino una coleccion de ocho carpetas con modelos heterogeneos (embeddings multimodales, OCR, clasificacion de tokens, deteccion NSFW, VAD y reconocimiento de voz) empaquetados con un `manifest.json` que documenta ficheros, tamanos, SHA-256, fuente y revision upstream, nombres de tensores y preprocesado.
 
-El repositorio agrupa ocho componentes de distinta naturaleza: embedders multimodales (EmbeddingGemma 2 y SigLIP 2 como respaldo), reconocimiento de voz (Whisper large-v3-turbo con Silero VAD como puerta de voz), clasificacion de contenido explicito (dos detectores NSFW), OCR de pantalla (PP-OCRv6 y PP-OCRv5) y un clasificador de entidades nombradas para redaccion de datos personales. Cada carpeta conserva la licencia del modelo original, por lo que la licencia global del repositorio es mixta.
+El objetivo practico es ejecutar busqueda semantica y extraccion de informacion sobre capturas y audio del usuario de forma totalmente local, sin depender de servicios en la nube. Para ello los modelos se convierten a OpenVINO IR y ONNX, con cuantizacion INT8 en el caso de los embedders, y se validan frente al modelo original exigiendo una similitud coseno de al menos 0,999.
 
-Su relevancia radica en que permite desplegar una pila completa de "recall" local sin depender de servicios en la nube ni de la GPU de Microsoft, con soporte para OpenVINO, ONNX Runtime y DirectML en CPU, GPU y NPU. El pipeline declarado es token-classification, aunque en la practica el repositorio cubre varias tareas.
+Es relevante ahora porque demuestra un patron de despliegue hibrido en Windows: un unico repositorio de aproximadamente 8,8 GB (unos 6,55 GB sumando las carpetas) que cubre CPU, GPU y NPU mediante OpenVINO y DirectML, algo que permite replicar la funcionalidad de Recall sin salida de datos a terceros. Cada carpeta conserva la licencia de su modelo upstream, con una mezcla de Apache-2.0, MIT y AGPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Varias: embedders transformer multimodales (EmbeddingGemma 2, SigLIP 2), encoder-decoder ASR (Whisper), ViT para clasificacion NSFW, YOLOv8n para deteccion de partes del cuerpo, detectores y reconocedores CNN para OCR, clasificador de tokens basado en mmBERT-small |
-| Parametros totales | No disponible (agregado de varios modelos; el repo ocupa 8,5 GB y las carpetas suman unos 6,55 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP32 ONNX, INT8 (pesos INT8 en Whisper; INT8 dinamico para CPU y FP32 para NPU/GPU en el clasificador NSFW), bf16 en la tabla de tokens de EmbeddingGemma 2 |
-| Idiomas soportados | No disponible como listado global; el OCR incluye reconocedores para coreano, cirilico, arabe, devanagari, tailandes, griego, tamil y telugu; el NER es multilingue |
-| Licencia | Mixta (mixed): Apache-2.0, MIT y AGPL-3.0 segun la carpeta; el codigo de BetterRecall es MIT (UI) y AGPL-3.0 (resto) |
-| Formato de pesos | OpenVINO IR y ONNX; silero_vad.onnx y 320n.onnx sin modificar |
-
-Desglose por carpeta:
-
-| Carpeta | Origen | Revision | Licencia | Tamano | Uso |
-|---|---|---|---|---|---|
-| embeddinggemma-2 | google/embeddinggemma-2 | f9972ac2 | Apache-2.0 | 2,78 GB | Vectores de imagen y texto; OpenVINO IR (grafo de texto y vision a 70/140/280 tokens), ONNX FP32 con presupuesto dinamico y tabla de tokens bf16; torre de audio descartada |
-| siglip2-base | google/siglip2-base-patch16-224 | 75de2d55 | Apache-2.0 | 2,26 GB | Embedder de respaldo para NPU que rechazan el grafo de vision de EmbeddingGemma 2; OpenVINO IR y ONNX FP32, torres de imagen y texto |
-| whisper-large-v3-turbo | openai/whisper-large-v3-turbo | 41f01f3f | MIT | 822 MB | Voz a texto; OpenVINO IR con pesos INT8 para WhisperPipeline de OpenVINO GenAI |
-| silero-vad | snakers4/silero-vad v6.2.3 | v6.2.3 | MIT | 2 MB | Puerta de voz antes de Whisper; ONNX sin modificar |
-| nsfw-classifier | Falconsai/nsfw_image_detection | 96cb0d03 | Apache-2.0 | 431 MB | Filtro NSFW (ViT-base/16, clases normal/nsfw); ONNX INT8 dinamico para CPU y FP32 para NPU/GPU |
-| nsfw-detector | deepghs/nudenet_onnx (ONNX de notAI-tech/NudeNet) | 44956a05 | AGPL-3.0 | 12 MB | Segundo modelo NSFW (detector de partes del cuerpo YOLOv8n, 640 px); 320n.onnx renombrado a model.onnx |
-| ocr | PaddlePaddle/PP-OCRv6_small det + rec, PP-OCRv5 mobile rec | det 28fe5895, rec b8f84f0b | Apache-2.0 | 100 MB | Texto de pantalla; un detector, un reconocedor principal y ocho reconocedores de escritura, cada uno con su diccionario |
-| ner | Wismut/nym-pii-multilingual-small (mmBERT-small) | 4348999c | MIT | 151 MB | Nombres y direcciones para redaccion; ONNX de clasificacion de tokens y tokenizer.json, en CPU |
+| Arquitectura | Coleccion heterogenea: embedders de imagen y texto (EmbeddingGemma 2 y SigLIP 2), codificador de voz Whisper, deteccion de VAD (Silero), clasificadores de imagen (ViT-base y YOLOv8n), OCR PaddlePaddle PP-OCRv5/v6 y token classifier mmBERT-small |
+| Parametros totales | No disponible (no se publican recuentos por submodelo) |
+| Parametros activos | No aplica (ningun componente es MoE) |
+| Longitud de contexto | No disponible como ventana unica; el embedder de vision acepta 70, 140 o 280 tokens |
+| Tipos de cuantizacion | OpenVINO IR FP32/INT8, ONNX FP32, FP16, BF16 e INT8 (dinamico para CPU y FP32 para NPU/GPU) |
+| Idiomas soportados | No disponibles de forma global; el OCR incluye reconocedores para coreano, cirilico, arabe, devanagari, tailandes, griego, tamil y telugu, ademas del modelo principal; el NER es multilingue |
+| Licencia | Mixta, heredada de cada modelo upstream (Apache-2.0, MIT y AGPL-3.0); el codigo BetterRecall usa MIT para la UI y AGPL-3.0 para el resto |
+| Formato de pesos | OpenVINO IR y ONNX, con `manifest.json` por carpeta y `tokenizer.json` en el NER |
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento propio: todos los pesos proceden de modelos upstream fijados por revision y solo se han convertido mediante los scripts de `Scripts/models` del repositorio BetterRecall. La verificacion de la conversion se hace comparando la salida con el modelo original, con un umbral de similitud coseno mayor o igual a 0,999 para los embedders. Cada carpeta incluye un `manifest.json` con ficheros, tamanos, SHA-256, origen y revision upstream, nombres de tensores y preprocesamiento.
+El repositorio no entrena modelos desde cero: su valor esta en la conversion y verificacion reproducible. Los scripts de `Scripts/models` descargan las revisiones fijadas upstream, generan los grafos OpenVINO IR y ONNX, aplican cuantizacion INT8 en los embedders y comprueban la fidelidad numerica, con un umbral de coseno de 0,999 para los embedders. `prepare_all.py` permite regenerar todas las carpetas sin descargar el repositorio completo.
 
-La pila combina arquitecturas diversas: EmbeddingGemma 2 aporta torres de texto y vision con presupuestos de tokens de 70, 140 y 280 para las imagenes, mientras que SigLIP 2 actua como alternativa cuando la NPU rechaza el grafo de vision del primero. Whisper large-v3-turbo se distribuye en INT8 para el pipeline de OpenVINO GenAI, precedido por Silero VAD como puerta de actividad de voz. El OCR se apoya en la familia PP-OCR con un detector y varios reconocedores por escritura, y el NER usa un clasificador de tokens mmBERT-small. La seleccion de dispositivo y la re-evaluacion de rendimiento las realiza el worker en el primer arranque tras cambiar un modelo.
+Las piezas principales son: `embeddinggemma-2`, derivado de `Celarvel/BetterRecall-Embedding-1.2`, a su vez afinado desde `google/embeddinggemma-2`, con torres de texto y vision en ONNX fp16 e int8 (70, 140 y 280 tokens) y una cabeza `nsfw_head` que etiqueta un vector de imagen como `safe`, `borderline` o `NSFW`; `siglip2-base`, embedder de respaldo en OpenVINO IR y ONNX FP32 para NPUs que rechazan el grafo de vision de EmbeddingGemma 2; y `whisper-large-v3-turbo`, convertido a OpenVINO IR con pesos INT8 para el pipeline Whisper de OpenVINO GenAI. El resto son modelos upstream sin modificar: `silero-vad` 6.2.3, el clasificador `Falconsai/nsfw_image_detection` (ViT-base/16), el detector `deepghs/nudenet_onnx` (YOLOv8n a 640 px), el paquete OCR de PaddlePaddle y el clasificador de tokens `Wismut/nym-pii-multilingual-small` basado en mmBERT-small.
+
+No consta informacion sobre datos de entrenamiento propios, numero de tokens, composicion del corpus ni etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales de imagen y texto para busqueda semantica local.
-- Reconocimiento automatico de voz con Whisper large-v3-turbo y deteccion de actividad de voz con Silero VAD.
-- OCR de texto en pantalla con deteccion y reconocimiento, incluyendo escrituras coreana, cirilica, arabe, devanagari, tailandesa, griega, tamil y telugu.
-- Clasificacion de imagenes NSFW con dos modelos complementarios (clasificador ViT y detector de partes del cuerpo).
-- Clasificacion de entidades nombradas para redaccion de nombres y direcciones (PII).
-- Ejecucion en CPU, GPU y NPU mediante OpenVINO, ONNX Runtime y DirectML.
-- Soporte de presupuesto dinamico de tokens de vision en ONNX y de grafos especificos por tamano en OpenVINO IR.
-- No dispone de generacion de texto libre, razonamiento, codigo ni tool calling: es una coleccion de modelos de percepcion y clasificacion, no un LLM conversacional.
+- Generacion de embeddings de imagen y texto para busqueda semantica, con soporte de `text` y `vision` en el embedder y una cabeza de clasificacion NSFW sobre el vector de imagen.
+- Deteccion de texto en pantalla (OCR) sobre capturas, con un detector, un reconocedor principal y ocho reconocedores de escritura adicionales.
+- Reconocimiento de voz sobre audio de sistema o microfono mediante Whisper large-v3-turbo, con compuerta previa de actividad de voz (Silero VAD).
+- Clasificacion de imagenes explicitas con dos modelos complementarios: un clasificador ViT-base (`normal`/`nsfw`) y un detector de partes del cuerpo YOLOv8n.
+- Clasificacion de tokens para entidades tipo nombre y direccion orientada a redaccion de informacion sensible.
+- Ejecucion en CPU, GPU y NPU mediante OpenVINO y DirectML, con seleccion de dispositivo y re-benchmarking automatico del worker cuando cambia un modelo.
+- Capacidad de integracion programatica: cada carpeta incluye manifiesto con tamanos, hashes, tensores y preprocesado, lo que permite trazabilidad y auditoria.
+- No se ha documentado soporte de tool calling, function calling, razonamiento multi-paso ni modo de pensamiento, al no ser un modelo conversacional.
 
 ## Casos de uso
 
-- Busqueda semantica local de capturas de pantalla: EmbeddingGemma 2 genera vectores de imagen y texto que permiten recuperar contenido por similitud sin enviar datos a la nube.
-- Indexacion de audio y reuniones: Silero VAD segmenta la voz y Whisper large-v3-turbo transcribe en local, de modo que las grabaciones quedan buscables dentro de BetterRecall.
-- Extraccion de texto de la pantalla: el detector y los reconocedores PP-OCR permiten buscar dentro de imagenes y ventanas capturadas; la opcion `ocr.engine=windows` delega en el OCR del sistema si se prefiere.
-- Moderacion o filtrado de contenido explicito: los dos modelos `nsfw-*` actuan como puerta antes de almacenar o mostrar capturas, con variantes INT8 para CPU y FP32 para aceleradores.
-- Redaccion de datos personales: el clasificador NER identifica nombres y direcciones para enmascararlos antes de exportar o compartir el historial.
-- Despliegue en equipos sin GPU dedicada: la combinacion de OpenVINO IR y ONNX INT8 permite ejecutar la pila en CPU, con SigLIP 2 como respaldo en NPU incompatibles.
-- Integracion en aplicaciones de escritorio Windows: el worker carga los grafos desde `%LOCALAPPDATA%\BetterRecall\models\` o desde `BETTERRECALL_MODELS`, lo que facilita empaquetar la aplicacion con los modelos elegidos.
+- Busqueda semantica local de capturas y documentos: indexar los vectores generados por `embeddinggemma-2` (texto y vision) y recuperar por consulta natural sin enviar contenido a la nube; la validacion de coseno >= 0,999 frente al modelo original asegura paridad con la version de referencia.
+- Indexado de audio de reuniones o clases: encadenar `silero-vad` para segmentar voz y `whisper-large-v3-turbo` para transcribir, manteniendo la transcripcion en disco local y reutilizandola como fuente de busqueda.
+- Extraccion de texto de pantalla para busqueda por palabras: usar la carpeta `ocr/` sobre capturas periodicas y almacenar el texto junto a la imagen; los reconocedores adicionales cubren contenido en coreano, arabe, cirilico, devanagari, tailandes, griego, tamil y telugu.
+- Filtrado de contenido sensible en el pipeline de captura: aplicar `nsfw-classifier/` y `nsfw-detector/` antes de almacenar o indexar una imagen, de modo que el material explicito se excluya o marque y no se convierta en texto recuperable por el OCR.
+- Redaccion automatica de datos personales en registros: pasar transcripciones y texto de pantalla por `ner/` para localizar nombres y direcciones antes de exportar o compartir logs, ejecutando el clasificador en CPU por su tamano reducido (151 MB).
+- Despliegue en equipos sin GPU dedicada: gracias a la cuantizacion INT8 y a los grafos OpenVINO, el conjunto de busqueda y audio puede ejecutarse en CPU; en portatiles con NPU se usar`siglip2-base` como respaldo si el grafo de vision de EmbeddingGemma 2 no es admitido.
+- Reconstruccion auditable de un pipeline propio: usar `Scripts/models/prepare_all.py` y los ficheros `manifest.json` para verificar integralidad (SHA-256) y reproducir el mismo entorno en otra maquina con las revisiones upstream fijadas, util en entornos de investigacion con requisitos de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo declara la verificacion de conversion con similitud coseno mayor o igual a 0,999 para los embedders y menciona que el worker re-evalua el rendimiento de los dispositivos en el primer arranque tras un cambio de modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de calidad declarado por el autor es la fidelidad de conversion: similitud coseno igual o superior a 0,999 entre los embedders convertidos y los modelos originales.
 
 ## Requisitos de hardware
 
-- Espacio en disco: unos 6,55 GB para el conjunto completo; 2,78 GB solo para EmbeddingGemma 2 y 2,26 GB para SigLIP 2.
-- VRAM estimada: no disponible de forma explicita; el repositorio incluye variantes INT8 y FP32 pensadas para CPU, GPU y NPU, pero no se publican cifras de memoria.
-- GPU recomendadas: no disponible; el soporte declarado es OpenVINO, ONNX Runtime y DirectML, sin lista de GPU verificadas.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el diseno apunta a ejecucion local en equipos de usuario, incluidos los que no tienen GPU dedicada.
-- Opciones de despliegue: OpenVINO (IR), ONNX Runtime, DirectML y el pipeline WhisperPipeline de OpenVINO GenAI; no se mencionan vLLM, llama.cpp ni Ollama, que no aplican a esta pila.
-- Latencia y throughput: no disponibles.
+- Almacenamiento: aproximadamente 8,8 GB para el repositorio completo; el autor indica unos 6,55 GB como suma de las carpetas.
+- VRAM estimada: no se publica cifra por componente. Los tamanos de fichero van desde 2 MB (`silero-vad`) y 12 MB (`nsfw-detector`) hasta 2,26 GB (`siglip2-base`) y 1,44 GB (`embeddinggemma-2`), lo que permite ajustar la VRAM al subconjunto que se despliegue.
+- GPU compatibles: no se detallan modelos concretos; los grafos se orientan a OpenVINO (CPU, GPU, NPU) y DirectML en Windows.
+- Ajuste en GPU de consumo: pueden cargarse por separado los modelos pequenos en VRAM baja; no se especifica el comportamiento de las torres grandes (`siglip2-base`, `embeddinggemma-2`, `whisper-large-v3-turbo`).
+- Opciones de despliegue: OpenVINO IR con OpenVINO GenAI (pipeline Whisper), ONNX Runtime con DirectML, y ejecucion directa en CPU para los modelos ONNX clasicos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el worker recalcula los benchmarks de dispositivo en el primer arranque tras un cambio de modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BetterRecall-models | Pila de modelos convertidos (embeddings, ASR, OCR, NSFW, NER) | No disponible | No disponible | Mixta (Apache-2.0, MIT, AGPL-3.0) | Hugging Face, repo de 8,5 GB |
-| Windows Recall | Funcion integrada del sistema operativo | No disponible | No disponible | Propietaria | Solo Windows Copilot+ PC |
-| EmbeddingGemma 2 (upstream) | Embedder multimodal | No disponible | No disponible | Apache-2.0 | Hugging Face, google/embeddinggemma-2 |
-| Whisper large-v3-turbo (upstream) | ASR | No disponible | No disponible | MIT | Hugging Face, openai/whisper-large-v3-turbo |
+| Aspecto | BetterRecall-models | Windows Recall | Pipeline manual con modelos upstream |
+|---|---|---|---|
+| Tipo de entrega | Paquete de pesos convertidos y verificados | Funcionalidad del sistema operativo | Descarga individual de cada modelo |
+| Formatos | OpenVINO IR y ONNX, con INT8, FP16 y BF16 | No disponible | Depende de cada repositorio |
+| Ejecucion local | Si | Si (Windows 11) | Si |
+| Cobertura funcional | Embeddings, OCR, ASR, VAD, NSFW y NER | Capturas y busqueda integradas | Segun los componentes elegidos |
+| Verificacion de fidelidad | Coseno >= 0,999 y SHA-256 en manifiesto | No aplica | No garantizada |
+| Licencia | Mixta, heredada upstream (Apache-2.0, MIT, AGPL-3.0) | Propietaria | Licencias individuales |
+| Disponibilidad | Repositorio publico en Hugging Face | Incluida en Windows | Repositorios publicos |
 
-La comparativa con alternativas de la misma categoria es limitada: BetterRecall-models no es un modelo unico sino un paquete de conversion, por lo que la comparacion natural es con los modelos upstream y con la funcionalidad propietaria de Windows Recall.
+No hay datos de rendimiento del conjunto frente a otras alternativas, por lo que la comparacion se limita a cobertura, formatos y trazabilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no sirve para chat, razonamiento, codigo ni tool calling; su ambito es la percepcion y la clasificacion.
-- Licencia mixta: cada carpeta conserva la licencia upstream. `nsfw-detector` se distribuye como AGPL-3.0 aunque el tag del origen indique Apache-2.0, lo que condiciona su uso comercial y su integracion en productos propietarios.
-- El codigo de BetterRecall es AGPL-3.0 salvo la UI (MIT), lo que impone obligaciones de copyleft si se redistribuye.
-- No se publican idiomas soportados de forma global ni datos de sesgo, alucinacion o robustez.
-- Riesgo de error en OCR y ASR en condiciones de baja calidad de imagen o audio; no hay metricas publicadas que lo cuantifiquen.
-- La torre de audio de EmbeddingGemma 2 se ha descartado, por lo que no hay embeddings de audio en esta pila.
-- SigLIP 2 solo es necesario en NPU que rechazan el grafo de vision de EmbeddingGemma 2; usarlo en otros casos anade 2,26 GB sin ventaja declarada.
-- No hay garantias de rendimiento ni de compatibilidad con hardware concreto mas alla de la re-evaluacion automatica del worker.
+- El repositorio no contiene un modelo propio; la calidad final depende de cada componente upstream y de la revision fijada en el manifiesto.
+- Las licencias son heterogeneas: `nsfw-detector/` se distribuye como AGPL-3.0 por precaucion, pese a que la fuente ONNX este etiquetada como Apache-2.0, porque el proyecto NudeNet original es AGPL-3.0. Esto condiciona el uso comercial y la redistribucion de ese componente.
+- El codigo BetterRecall no es completamente permisivo: la interfaz es MIT, pero el resto es AGPL-3.0.
+- No se han publicado idiomas soportados de forma global ni evaluaciones de sesgo o alucinacion; los recursos de OCR adicionales cubren solo las escrituras listadas.
+- La seccion `embeddinggemma-2/` usa imagenes de entrenamiento cuya atribucion se publica en un `ATTRIBUTION.csv` externo, lo que obliga a revisar terminos de terceros antes de reutilizar la cabeza NSFW.
+- No hay datos de contexto largo ni de tolerancia a entradas de audio o imagen extensas; el embedder de vision se limita a 70, 140 o 280 tokens.
+- El soporte de NPU depende del backend: si rechaza el grafo de vision de EmbeddingGemma 2 hay que cambiar a `siglip2-base`, lo que implica un vector de otra naturaleza y no es intercambiable sin reindexar.
+- Al tratarse de software de captura de pantalla y audio, el cumplimiento normativo (consentimiento, retencion de datos, privacidad) recae en el integrador, no en el repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/lnminh1411/BetterRecall-models
-- Repositorio de codigo BetterRecall: https://github.com/lnminh1411/BetterRecall
+- Proyecto BetterRecall en GitHub: https://github.com/lnminh1411/BetterRecall
 - Scripts de conversion: https://github.com/lnminh1411/BetterRecall/tree/main/Scripts/models
-- Licenciamiento de BetterRecall: https://github.com/lnminh1411/BetterRecall/blob/main/LICENSING.md
-- EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
-- SigLIP 2 base patch16-224: https://huggingface.co/google/siglip2-base-patch16-224
-- Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
-- Silero VAD: https://github.com/snakers4/silero-vad
-- Clasificador NSFW: https://huggingface.co/Falconsai/nsfw_image_detection
-- NudeNet ONNX: https://huggingface.co/deepghs/nudenet_onnx
-- NudeNet original: https://github.com/notAI-tech/NudeNet
-- PP-OCRv6 small: https://huggingface.co/PaddlePaddle/PP-OCRv6_small
-- NER PII multilingue: https://huggingface.co/Wismut/nym-pii-multilingual-small
+- Politica de licencias del proyecto: https://github.com/lnminh1411/BetterRecall/blob/main/LICENSING.md
+- EmbeddingGemma 2 afinado (Celarvel): https://huggingface.co/Celarvel/BetterRecall-Embedding-1.2
+- Atribucion de imagenes de entrenamiento: https://huggingface.co/Celarvel/BetterRecall-Embedding-1.2/blob/main/ATTRIBUTION.csv

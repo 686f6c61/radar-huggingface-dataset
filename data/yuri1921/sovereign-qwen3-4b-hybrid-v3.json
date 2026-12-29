@@ -5,7 +5,7 @@
   "author": "yuri1921",
   "url": "https://huggingface.co/yuri1921/Sovereign-Qwen3-4B-Hybrid-v3",
   "created_at": "2026-12-28T09:30:17.000Z",
-  "updated_at": "2026-12-28T09:31:09.000Z",
+  "updated_at": "2026-12-28T10:47:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,8 @@
     "agix",
     "qwen3",
     "on-device",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:finetune:Qwen/Qwen3-4B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -24,10 +26,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3182346890,
-  "storage_human": "3.2 GB",
+  "storage_bytes": 5679633034,
+  "storage_human": "5.7 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Qwen/Qwen3-4B",
   "formats": [
     "gguf"
   ],

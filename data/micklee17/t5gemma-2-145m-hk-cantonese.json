@@ -5,7 +5,7 @@
   "author": "micklee17",
   "url": "https://huggingface.co/micklee17/t5gemma-2-145m-hk-cantonese",
   "created_at": "2026-12-27T12:23:37.000Z",
-  "updated_at": "2026-12-27T13:21:11.000Z",
+  "updated_at": "2026-12-28T17:45:50.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 145319808,
   "parameters_human": "145.3M",

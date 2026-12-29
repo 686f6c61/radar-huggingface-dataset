@@ -2,87 +2,83 @@
 
 ## Resumen
 
-ReceiptAgent-Qwen35-0.8B-v3-GGUF es la version cuantizada en formato GGUF de ReceiptAgent-Qwen35-0.8B-v3, un ajuste fino (LoRA con alpha 32 y dropout 0.05) fusionado sobre el modelo base Qwen/Qwen3.5-0.8B. Lo publica la organizacion SZLHOLDINGS como derivado cuantizado del modelo ajustado, orientado a tareas de agente conversacional dentro de lo que la model card denomina "receipt agent" y el "estate" de la organizacion.
+ReceiptAgent-Qwen35-0.8B-v3-GGUF es la distribucion cuantizada en formato GGUF del modelo SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3, un ajuste (LoRA con alpha 32 y dropout 0.05, fusionado en los pesos) sobre Qwen/Qwen3.5-0.8B. Lo publica SZLHOLDINGS con licencia Apache-2.0 y se plantea como un modelo conversacional orientado a tareas de agente sobre recibos y documentos, enmarcado en un piloto interno denominado Gate A dentro de su plan "evolve-us".
 
-El modelo resuelve el problema de ejecutar un agente de 0,8 B de parametros en entornos de computo limitado: el repositorio distribuye dos ficheros GGUF (una referencia en fp16 y una cuantizacion Q4_K_M recomendada para uso local), lo que permite inferencia en CPU o GPU de gama baja sin salir del ecosistema llama.cpp. Es relevante como ejemplo de pipeline completo —ajuste fino LoRA, fusion sobre el base y cuantizacion— ejecutado con HF Jobs como computo remoto, y por su licencia Apache 2.0, permisiva para uso comercial.
+El modelo tiene 752.393.024 parametros de pesos completos (aproximadamente 0,75 mil millones) y se publica en dos variantes GGUF: una referencia en fp16 de 1,52 GB y una cuantizacion Q4_K_M de unos 500 MB, esta ultima recomendada para ejecucion local. El repositorio ocupa 2,1 GB y esta pensado para inferencia con llama.cpp y runtimes compatibles con GGUF, incluida la infraestructura de endpoints de Hugging Face (tag `endpoints_compatible`).
 
-Los metadatos del Hub registran 752.393.024 parametros de pesos completos, un repositorio de 2,1 GB, 0 descargas y 0 likes en el momento de la consulta, y la creacion del repositorio el 26 de diciembre de 2026. No se han publicado resultados de benchmarks ni tabla de perplexidad en la informacion disponible.
+Su relevancia es practica: demuestra un flujo completo de cadena de derivacion trazable (modelo base Qwen3.5-0.8B, fine-tuning LoRA, fusion, conversion a GGUF y cuantizacion) ejecutado en HF Jobs, documentada con revision fija y auditoria. La calibracion de perplejidad frente a fp16 estaba pendiente en el momento de publicarse la ficha, por lo que la calidad de la cuantizacion Q4_K_M no consta verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla en la model card; heredada de Qwen/Qwen3.5-0.8B) |
+| Arquitectura | No disponible en la informacion proporcionada (modelo derivado de Qwen/Qwen3.5-0.8B) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16 (referencia) y Q4_K_M (recomendada para local) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Parametros activos | No aplica (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp16 (convert_hf_to_gguf) y Q4_K_M (llama-quantize) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (tambien disponible el modelo base sin cuantizar en SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3.5-0.8B, un transformer de aproximadamente 752 millones de parametros. Sobre ese base se aplico un ajuste fino con LoRA (alpha 32, dropout 0.05) que dio lugar a SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3, y despues se fusionaron los adaptadores en los pesos del modelo base, tal como se indica en la model card ("LoRA alpha 32, dropout 0.05 merged into Qwen/Qwen3.5-0.8B").
+El modelo es un ajuste LoRA sobre Qwen/Qwen3.5-0.8B con alpha 32 y dropout 0.05, fusionado en los pesos antes de la conversion. No se detalla en la informacion proporcionada el tipo de atencion ni las particularidades del backbone de Qwen3.5-0.8B, por lo que la arquitectura interna se considera no disponible. El pipeline de publicacion esta explicitamente documentado: fuente fijada en la revision 0f9aa676a9f615cd6b4d6955f51fbe1e51c61252 (2026-12-25), conversion a GGUF con `convert_hf_to_gguf`, cuantizacion con `llama-quantize` en Q4_K_M, y ejecucion remota mediante HF Jobs (job 6b2fed12b24e6835cb6cda22, completado el 2026-12-26 a las 16:43:12 UTC).
 
-La revision del modelo fuente esta fijada y verificada de forma independiente: 0f9aa676a9f615cd6b4d6955f51fbe1e51c61252, con fecha 25 de diciembre de 2026. La cuantizacion se ejecuto mediante HF Jobs en computo remoto, dentro de la "Gate A" del plan evolve-us (gate-runbooks-20261226.md), bajo directiva del propietario Stephen P. Lutar de 26 de diciembre de 2026. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO.
-
-El proceso de cuantizacion preve anadir una tabla de cuantizacion y el delta de perplexidad frente a fp16 sobre el conjunto de validacion retenido del "estate", con un criterio de aceptacion de delta <= 0.02; esos datos todavia no aparecen en la model card en el momento de la consulta.
+No se especifican datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO o refuerzo con verifiable rewards). La model card menciona que la autorizacion para el lote se dio el 2026-12-26 por el propietario Stephen P. Lutar, dentro del gate A del plan evolve-us (runbook gate-runbooks-20261226.md), lo que aporta trazabilidad de gobernanza pero no informacion sobre los datos. La calibracion de perplejidad contra la referencia fp16 sobre el conjunto held-out de "estate" estaba pendiente en el momento de la ficha, con umbral de aceptacion de delta <= 0,02 (Gate B).
 
 ## Capacidades
 
-- Generacion de texto conversacional: el metadato del Hub clasifica el modelo como "conversational".
-- Flujos de agente para procesamiento de recibos y documentos, segun el nombre del modelo ("ReceiptAgent") y las etiquetas "szl-estate" y "gate-a-pilot".
-- Inferencia cuantizada en GGUF compatible con runtimes llama.cpp y derivados (por ejemplo Ollama), incluyendo la etiqueta "endpoints_compatible" del Hub.
-- No consta soporte declarado de tool calling, function calling, vision, audio ni modo de razonamiento con etiquetas think en la informacion disponible.
-- Cobertura multilingue: no disponible; la ficha del Hub no lista idiomas.
+- Generacion de texto y conversacion multi-turno (etiqueta `conversational` en el Hub).
+- Ejecucion como agente dentro de flujos automatizados (el nombre "ReceiptAgent" y la categoria szl-estate sugieren procesamiento de recibos y documentos, aunque las capacidades concretas no se detallan en la model card).
+- Compatibilidad con endpoints alojados y con runtimes GGUF, lo que permite servir el modelo en llama.cpp, Ollama o backends compatibles.
+- Soporte de cuantizacion Q4_K_M orientado a despliegue en hardware modesto.
+- No consta soporte explicito de tool calling, function calling, modo thinking, vision, audio ni capacidades multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Extraccion y validacion de recibos en local: el modelo, de 0,8 B, puede ejecutarse en un portatil con la cuantizacion Q4_K_M para convertir texto de recibos en campos estructurados sin enviar documentos a terceros, lo que encaja con el uso nominal del ajuste fino.
-- Clasificacion de gastos en pipelines contables: integracion del GGUF en un proceso batch que lea tickets y asigne categorias o detecte anomalias, aprovechando que el modelo publica una referencia fp16 para calibrar frente a la cuantizacion.
-- Agente conversacional de bajo coste en CPU: despliegue con llama.cpp u Ollama en servidores sin GPU, donde el modelo de 752 millones de parametros mantiene una huella de memoria reducida y latencias aceptables para tareas interactivas simples.
-- Prototipado de agentes especificos antes de escalar: el repositorio sirve como plantilla reproducible (LoRA fusionado, revision fijada, cuantizacion verificada) para validar un flujo de ajuste y despliegue completo.
-- Entorno de desarrollo sin red ni GPU: el fichero Q4_K_M permite trabajar en puestos de desarrollador aislados, con la referencia fp16 reservada a comparativas de calidad.
-- Experimentacion academica con modelos pequenos cuantizados: util para medir el impacto de Q4_K_M en tareas de extraccion documental frente a fp16, siempre que se publiquen los datos de perplexidad pendientes.
+- Extraccion de datos de recibos: el modelo puede procesar texto transmitido de recibos y devolver campos estructurados (fecha, comercio, importe, impuestos); su tamano de 0,75 mil millones permite ejecutarlo en CPU o GPU de consumo con baja latencia, y Q4_K_M lo reduce a unos 500 MB.
+- Clasificacion de gastos: uso como clasificador conversacional de categorias de gasto en un pipeline de contabilidad, sirviendo como piloto (Gate A) antes de escalar a modelos mayores.
+- Automatizacion de atencion al usuario sobre documentos: responder preguntas sobre un recibo o factura concreto en un chat de soporte, integrado como microservicio con backend GGUF.
+- Prototipado rapido en entornos con recursos limitados: validar flujos conversacionales en portatiles sin GPU dedicada usando la cuantizacion Q4_K_M y llama.cpp.
+- Verificacion de calidad de cuantizacion: uso de las dos variantes (fp16 y Q4_K_M) para comparar perplejidad y decidir que nivel de cuantizacion usar en produccion, replicando la calibracion Gate B descrita por el autor.
+- Despliegue en el ecosistema de Hugging Face Endpoints: al estar marcado como `endpoints_compatible`, puede servirse como endpoint gestionado para pruebas A/B frente al modelo sin cuantizar.
+- Integracion en pipelines de datos en batch: procesar lotes de recibos con un modelo pequeno reduce coste por documento frente a soluciones de mayor tamano, siempre que las tasas de acierto esten validadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card anuncia que se anadira una tabla de cuantizacion y el delta de perplexidad frente a fp16 sobre el conjunto de validacion retenido del estate, con un umbral de aceptacion de delta <= 0.02, pero esos valores no aparecen publicados en el momento de la consulta.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que la calibracion de perplejidad frente a la referencia fp16 sobre el conjunto held-out de "estate" esta pendiente (Gate B, umbral delta <= 0,02).
 
 ## Requisitos de hardware
 
-- VRAM estimada para fp16: aproximadamente 1,5 GB solo de pesos (752 millones de parametros a 2 bytes), mas overhead de contexto y activaciones; el repositorio completo ocupa 2,1 GB.
-- VRAM estimada para Q4_K_M: del orden de 0,5-0,6 GB de pesos, con margen adicional para la ventana de contexto; cifra orientativa, ya que no se describe el tamano exacto del fichero en la informacion disponible.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU con 4 GB o mas de VRAM es suficiente, incluidas tarjetas de gama media y RTX 3060/4060.
-- Uso en GPU consumer: cabe con holgura despues de cuantizar; incluso en fp16 entra en la mayoria de GPU consumer modernas.
-- CPU: viable con llama.cpp gracias al formato GGUF, especialmente con Q4_K_M.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el Hub marca el modelo como "endpoints_compatible".
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: alrededor de 0,5 GB para Q4_K_M y 1,5 GB para fp16 (sin contar el contexto KV cache, que crece con la longitud de secuencia).
+- Compatible con GPU de consumo: si, cabe en cualquier GPU con al menos 2 GB de memoria grafica; tambien funciona en CPU via llama.cpp.
+- GPU recomendadas para este tamano: no requiere GPU de datacenter; tarjetas como RTX 3060 12 GB o RTX 4090 lo ejecutan con holgura y permiten contextos largos.
+- Opciones de despliegue: llama.cpp, Ollama, backends compatibles con GGUF, y endpoints gestionados de Hugging Face (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles. Al ser un modelo de 0,75 mil millones de parametros, se espera un rendimiento alto en GPU de consumo, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReceiptAgent-Qwen35-0.8B-v3-GGUF | 752 M | no disponible | GGUF (fp16, Q4_K_M) | Apache 2.0 | 0 descargas, 0 likes |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8 B | no disponible | safetensors | no disponible | modelo base oficial de la familia |
-| SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3 | 752 M | no disponible | pesos fusionados | Apache 2.0 | version sin cuantizar del mismo ajuste |
+| SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3-GGUF | 752.393.024 | No disponible | No disponible | Apache-2.0 | GGUF en Hub |
+| Qwen/Qwen3.5-0.8B (base) | No disponible | No disponible | No disponible | No disponible en la informacion | Hub de Qwen |
+| SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3 (sin cuantizar) | 752.393.024 | No disponible | No disponible | Apache-2.0 | Hub |
 
-No hay datos de rendimiento comparado en la informacion disponible, por lo que la comparativa se limita a parametros, formato y licencia.
+No se dispone de comparativas frente a otros modelos de tamano similar (por ejemplo, otros modelos de 0,5-1 mil millones de parametros) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio recien creado (26 de diciembre de 2026) con 0 descargas y 0 likes: no existe validacion externa de calidad ni de comportamiento en produccion.
-- No se ha publicado la tabla de perplexidad frente a fp16; el propio autor fija un criterio de aceptacion (delta <= 0.02) que aun no se ha confirmado en la model card.
-- No se documentan idiomas soportados, longitud de contexto ni composicion del dataset de ajuste, lo que limita la evaluacion de sesgos y de riesgo de alucinacion.
-- Modelo de 752 millones de parametros orientado a una tarea acotada: es previsible una capacidad limitada de razonamiento complejo y de generalizacion fuera del dominio "receipt agent".
-- Riesgo de alucinacion en extraccion de campos numericos o importes: no consta ninguna tecnica de verificacion ni modo de razonamiento en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen/Qwen3.5-0.8B y las condiciones del ajuste conviene revisarlas antes de un despliegue en produccion.
-- Uso de nombre comercial de organizacion ("SZLHOLDINGS") y referencias a un "estate" propietario: la documentacion es interna y no aporta detalles tecnicos reproducibles sobre el dataset.
+- Sobreajuste de dominio: es un ajuste LoRA sobre una tarea concreta (recibos/estate) y puede degradarse fuera de ese dominio; no consta evaluacion generalista.
+- Calidad de la cuantizacion Q4_K_M no verificada: la calibracion de perplejidad (Gate B) estaba pendiente, por lo que puede haber perdida de precision frente a fp16.
+- Riesgo de alucinacion: como cualquier modelo generativo de 0,75 mil millones, puede inventar importes, fechas o campos en extracciones; se recomienda validacion por reglas.
+- Idioma: no consta la lista de idiomas soportados; la model card no especifica capacidades multilingues.
+- Contexto: no disponible, por lo que no se puede garantizar procesamiento de documentos largos.
+- Licencia: Apache-2.0, sin clausulas adicionales conocidas, pero el origen del ajuste (directiva interna del propietario) no informa de restricciones de datos de entrenamiento.
+- Estado del proyecto: etiquetado como "Gate A pilot" y con tareas pendientes (calibracion, Demo Space en "wiring"), lo que sugiere un modelo en fase experimental, no listo para produccion sin validacion adicional.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3-GGUF
-- Modelo fuente sin cuantizar: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset de validacion y runbook citados en la model card (gate-runbooks-20261226.md): no disponibles como enlaces publicados
+- Hugging Face (este repositorio): https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3-GGUF
+- Modelo base sin cuantizar: https://huggingface.co/SZLHOLDINGS/ReceiptAgent-Qwen35-0.8B-v3
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-0.8B

@@ -2,95 +2,97 @@
 
 ## Resumen
 
-fcitx5-slm-ime es un modelo de conversión de lectura kana a kanji (kana-kanji conversion) para japonés, desarrollado por oogasawa, que funciona como motor de un método de entrada (IME) sobre fcitx5 en Linux. Se trata de un Transformer a nivel de carácter con arquitectura encoder-decoder de aproximadamente 60 millones de parámetros, diseñado explícitamente para ejecutarse en la CPU de un portátil o mini PC convencional, sin necesidad de GPU.
+fcitx5-slm-ime (modelo *standard*) es un modelo de lenguaje a nivel de carácter de tipo Transformer encoder-decoder, desarrollado por el usuario oogasawa, que resuelve la conversión de hiragana a texto kanji-kana con marcas de frontera de unidad fraseológica (bunsetsu) para un método de entrada japonés integrado en fcitx5. Con 62.516.405 parámetros de pesos entrenados (62.616.757 según los metadatos del Hub) y un vocabulario de 11.957 caracteres, está diseñado para ejecutarse en CPU dentro del propio motor de entrada, no como un asistente conversacional.
 
-El modelo aborda un problema clásico del procesamiento del japonés en escritorio: la conversión de lecturas fonéticas (kana) en la secuencia correcta de kanji, kana y puntuación. Frente a Mozc y Anthy, los IME de código abierto más extendidos en Linux, el autor reporta una ventaja creciente conforme aumenta la longitud de la lectura: en lecturas de 60 caracteres o más convierte sin error el 44 % de los casos, frente al 23 % de Mozc y el 4 % de Anthy.
+Su relevancia radica en que sustituye heurísticas y diccionarios clásicos de conversión kana-kanji por un modelo neuronal pequeño que lee hasta 100 caracteres previos al cursor y la lectura a convertir, y devuelve la salida segmentada en bunsetsu. Se publica en dos formatos: `model.pt` (TorchScript, usado por la versión 1.5 con un servidor de conversión en Java) y `model.safetensors` (usado por la versión 2.5, con inferencia en C++ dentro del motor).
 
-La versión 2.0.0 es la relevante en la actualidad: reimplementa la inferencia del mismo modelo en C++ con Eigen dentro del propio motor, de modo que los paquetes solo dependen de bibliotecas presentes en las distribuciones. La versión 1.x usaba PyTorch mediante DJL en un servidor Java, lo que obligaba a empaquetar DJL, PyTorch y una máquina virtual Java propias.
+El modelo se entrenó sobre una quinta parte de la Wikipedia japonesa (volcado de 2026-07-01), con decodificación voraz, licencia CC BY-SA 4.0 y únicamente japonés como idioma soportado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder a nivel de carácter |
-| Parametros totales | ~60 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japonés (ja) |
+| Parametros totales | 62.516.405 (pesos entrenados; los metadatos del Hub indican 62.616.757) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrada de hasta 192 caracteres en entrenamiento; inferencia con los 100 caracteres anteriores al cursor más la lectura |
+| Tipos de cuantizacion | No disponible (pesos en float32) |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | no disponible en la model card (el repo declara librería pytorch; la versión 2 infiere en C++ con Eigen) |
+| Formato de pesos | TorchScript (`model.pt`) y safetensors (`model.safetensors`), más `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer encoder-decoder que opera sobre caracteres, con aproximadamente 60 millones de parámetros. La tarea es de secuencia a secuencia: recibe una lectura en kana y genera la cadena de salida con la mezcla adecuada de kanji, kana y signos. El tamaño reducido es una decisión de diseño deliberada para permitir inferencia en CPU con latencia aceptable dentro de un IME interactivo.
+Transformer encoder-decoder de dimensiones reducidas: `d_model` 512, 8 cabezas de atención, 6 capas de encoder y 6 capas de decoder, `d_ff` 2048, dropout 0,1 y una codificación posicional fija (`pos_enc.pe`) que no se cuenta en el total de parámetros. El vocabulario es de 11.957 caracteres. La entrada está formada por los últimos 100 caracteres antes del cursor, un separador (`\x1f`, convertido en el token `[SEP]`), el hiragana a convertir y el token de fin de secuencia; opcionalmente, las palabras del diccionario de usuario (`lectura=palabra` separadas por espacio) se colocan al principio. La salida es el texto kanji-kana con `|` entre unidades fraseológicas, decodificado de forma voraz.
 
-El entrenamiento se realizó sobre 5,3 millones de pares de lectura y frase: 2,4 millones procedentes de la Wikipedia en japonés y 2,9 millones de FineWeb-2 (texto de páginas web). La model card no detalla el número total de tokens, la composición exacta del dataset más allá de esas dos fuentes, ni si hubo fases de ajuste fino con RLHF o DPO. La innovación técnica destacable no está en la arquitectura sino en el despliegue: la versión 2.0.0 ejecuta el modelo en C++ con Eigen dentro del motor fcitx5, eliminando la dependencia de PyTorch, DJL y un runtime de Java en los paquetes distribuidos.
+El entrenamiento empleó 4.776.020 filas procedentes de un quinto de la Wikipedia japonesa. Cada fila es un fragmento de una oración que empieza y termina en frontera de bunsetsu, acompañado del texto anterior como contexto. Las lecturas y las fronteras de bunsetsu se generaron con el modelo Gemma 4 (`google/gemma-4-26B-A4B-it`, Apache 2.0) y se validaron contra KANJIDIC2, JMdict y Sudachi; no se revisaron manualmente. Aproximadamente el 0,17 % de las filas no son oraciones de Wikipedia, sino respuestas del propio Gemma 4 (por ejemplo, mensajes indicando que la entrada está vacía), y no se eliminaron. En 784.829 filas se añadieron hasta 10 pistas de diccionario. Se entrenó durante 8 épocas con lotes de 1.024 filas, optimizador AdamW y un plan de tasa de aprendizaje one-cycle hasta 0,001, sobre una sola RTX 4080. Los pesos publicados corresponden a la última época, la de menor pérdida de validación.
 
 ## Capacidades
 
-- Conversión kana-kanji: transforma lecturas fonéticas japonesas en texto con kanji, kana y puntuación correctos.
-- Manejo de lecturas largas: el autor reporta que la ventaja frente a Mozc y Anthy se amplía con la longitud de la lectura, con un 44 % de conversiones sin error en lecturas de 60 caracteres o más.
-- Ejecución en CPU: inferencia sin GPU, apta para portátiles y mini PCs.
-- Integración como IME: funciona sobre fcitx5 en Linux mediante paquetes para Debian/Ubuntu y Fedora.
-- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Monolingüe: únicamente japonés.
+- Conversión de hiragana a texto kanji-kana con segmentación en unidades fraseológicas (bunsetsu) mediante `|`.
+- Condicionamiento en el contexto previo al cursor (hasta 100 caracteres), lo que permite resolver ambigüedades en función del texto anterior.
+- Uso de pistas de diccionario de usuario en el formato `lectura=palabra`, hasta 10 entradas por fila en los datos de entrenamiento.
+- Inferencia en CPU, integrada directamente en el motor de entrada (C++ en la versión 2.5) o en un servidor de conversión Java (versión 1.5).
+- Decodificación voraz determinista y formato de pesos exportable a TorchScript y safetensors.
+- No dispone de generación de texto libre, razonamiento, código, matemáticas, visión, tool calling, soporte de agentes ni modo de etiquetas think.
 
 ## Casos de uso
 
-- Escritura diaria en japonés en Linux: un usuario instala el paquete de fcitx5 y obtiene un IME que convierte lecturas largas con menos errores que Mozc o Anthy, reduciendo las correcciones manuales en frases complejas.
-- Entornos con hardware modesto: al ejecutarse solo en CPU, es adecuado para portátiles sin GPU dedicada, mini PCs y estaciones de trabajo de bajo consumo donde un IME basado en GPU no sería viable.
-- Despliegue corporativo en escritorios Linux: los paquetes de la versión 2.0.0 dependen únicamente de bibliotecas de la distribución, lo que simplifica la gestión de software y evita arrastrar PyTorch o una JVM.
-- Distribuciones Debian/Ubuntu y Fedora: existen paquetes `.deb` y `.rpm` para `amd64` y `arm64` (Ubuntu 24.04, Debian 13, Fedora 44), lo que cubre tanto equipos x86 como ARM.
-- Sustitución de Mozc/Anthy en flujos de traducción o transcripción: al mejorar la conversión de lecturas largas, sirve como paso de posprocesado para convertir transcripciones fonéticas en texto japonés legible.
-- Investigación sobre IMEs neuronales de bajo coste: el modelo y su implementación en C++/Eigen constituyen una referencia para estudiar conversión kana-kanji con modelos pequeños en producción.
+- Sustitución de un método de entrada japonés convencional: el modelo convierte la lectura escrita por el usuario en kanji-kana dentro de fcitx5, ejecutándose en CPU sin GPU ni servicios en la nube.
+- Escritura en escritorio Linux con privacidad estricta: al correr localmente y sin conexión, el texto que el usuario compone no se envía a terceros.
+- Desambiguación contextual de homófonos: al recibir los 100 caracteres previos al cursor, puede elegir entre formas kanji distintas para la misma lectura según el contexto inmediato.
+- Integración de diccionarios de usuario en flujos especializados: añadiendo pistas `lectura=palabra` se adapta la conversión a nombres propios, terminología técnica o jerga, sin reentrenar.
+- Segmentación de bunsetsu con fines de posprocesado: la salida marcada con `|` permite a herramientas posteriores dividir la frase en unidades y, por ejemplo, recorrer la composición con la tecla de cursor.
+- Evaluación de investigación sobre conversión kana-kanji: el par modelo/dataset público (`oogasawa/fcitx5-slm-ime-training-data`) sirve como referencia reproducible para medir el efecto de pistas de diccionario o de distintos decodificadores.
+- Despliegue en equipos de recursos limitados: con 62,5 millones de parámetros en float32 y vocabulario de 11.957 caracteres, la inferencia cabe en CPU y no compite por VRAM con otras cargas.
 
 ## Benchmarks y rendimiento
 
-El único dato de rendimiento publicado en la información disponible es la tasa de conversión sin error por longitud de lectura:
+Resultados publicados en la model card: exact match (oraciones convertidas sin ningún error) con decodificación voraz, sobre 36.116 oraciones de prueba de la Wikipedia japonesa y 41.787 de la parte japonesa de FineWeb-2. El modelo recibe la lectura y el texto previo al cursor. La puntuación estricta cuenta cualquier carácter distinto como error; la laxa acepta otras formas de escribir las mismas palabras (okurigana, kana o kanji, ancho de carácter, numerales y símbolos).
 
-| Longitud de lectura | fcitx5-slm-ime | Mozc | Anthy |
-|---|---|---|---|
-| 60 caracteres o más | 44 % sin error | 23 % sin error | 4 % sin error |
+| Modelo | Pistas | Wikipedia, estricta | Wikipedia, laxa | FineWeb-2, estricta | FineWeb-2, laxa |
+|---|---|---|---|---|---|
+| standard | sin pistas | 80,6 % | 86,2 % | 70,3 % | 84,7 % |
+| standard | con pistas | 81,9 % | 87,7 % | 71,3 % | 86,0 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni datos de latencia o throughput.
+La tabla de pistas contenía solo las palabras del diccionario de pistas presentes en los textos correctos de las oraciones de prueba (11.771 palabras), lo que imita a un usuario que hubiera registrado sus propios términos; como esas palabras se eligieron mirando los textos correctos, las cifras son favorables. No se publican resultados comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para inferencia en CPU.
-- GPU: no necesaria. No se documentan requisitos de GPU.
-- CPU: apto para la CPU de un portátil o mini PC convencional, según el autor.
-- Memoria y almacenamiento: el repositorio de Hugging Face ocupa 3,2 GB; no se detalla el tamaño de los pesos en runtime ni el consumo de RAM.
-- Despliegue: motor fcitx5 sobre Linux, con paquetes para Debian/Ubuntu (`amd64`, `arm64`) y Fedora (`x86_64`). La versión 1.x, basada en PyTorch vía DJL en un servidor Java, requiere compilación desde la rama `1.x`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 0 GB; la model card indica explícitamente que el modelo se ejecuta en CPU.
+- Pesos en float32 de 62,5 millones de parámetros: aproximadamente 250 MB de pesos, dentro de un repositorio de 3,7 GB que incluye el resto de artefactos y formatos.
+- GPU recomendadas: no disponibles; el entrenamiento se realizó en una única RTX 4080, pero la inferencia está pensada para CPU.
+- Cabe en cualquier equipo de escritorio con fcitx5, sin necesitar GPU de consumo.
+- Opciones de despliegue: paquetes deb y rpm publicados en GitHub Releases; inferencia C++ en el motor (versión 2.5) o servidor de conversión Java con PyTorch/TorchScript (versión 1.5). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la model card remite a la sección "Speed" del README en GitHub; los números concretos no están disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de entrada | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fcitx5-slm-ime | Transformer encoder-decoder carácter, IME | ~60 M | no disponible | CC BY-SA 4.0 | Pesos en Hugging Face; paquetes Linux |
-| Mozc | IME basado en reglas y diccionarios | no aplica | no aplica | licencia propia de código abierto | Ampliamente empaquetado en distribuciones Linux |
-| Anthy | IME basado en diccionarios | no aplica | no aplica | licencia propia de código abierto | Ampliamente empaquetado en distribuciones Linux |
+| fcitx5-slm-ime (standard) | 62.516.405 | 100 caracteres previos + lectura, máximo 192 en entrenamiento | Japonés | CC BY-SA 4.0 | Hugging Face y paquetes deb/rpm en GitHub Releases |
+| Gemma 4 (`google/gemma-4-26B-A4B-it`) | No disponible (se usó para generar datos) | No disponible | No disponible | Apache 2.0 | No disponible |
+| Otros modelos de conversión kana-kanji | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación relevante es funcional, no de parámetros: Mozc y Anthy no son modelos neuronales, sino motores con diccionarios y reglas. El dato comparable es la tasa de conversión sin error en lecturas de 60 caracteres o más (44 % frente a 23 % y 4 %). No se dispone de comparaciones con otros IME neuronales en la información proporcionada.
+Los dos primeros no son comparables en tarea ni en tamaño: Gemma 4 se cita únicamente como generador de los pares de entrenamiento. Los metadatos mencionan un modelo *extended* (Wikipedia japonesa más FineWeb-2) con repositorio propio en GitHub, pero sus especificaciones no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Monolingüe: solo soporta japonés; no es un modelo de propósito general.
-- Tarea acotada: está especializado en conversión kana-kanji, no en generación libre, código, matemáticas ni razonamiento.
-- Riesgo de conversión incorrecta: el propio dato de rendimiento indica que en lecturas de 60 caracteres o más aún falla en el 56 % de los casos.
-- Sesgos: no documentados en la model card; al entrenarse con Wikipedia y FineWeb-2, puede heredar sesgos de esas fuentes.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero impone atribución y compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones antes de integrarlo en productos propietarios.
-- Atribución obligatoria a las fuentes de entrenamiento: Wikipedia (CC BY-SA 4.0) y FineWeb-2 (ODC-By 1.0, sujeta a los términos de sus fuentes).
-- Dependencia de plataforma: orientado a Linux con fcitx5; no se documenta soporte para otros sistemas de entrada o sistemas operativos.
-- Madurez: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks estándar ni datos de latencia.
+- Entrenado solo con japonés y sobre una quinta parte de la Wikipedia japonesa; el dominio de FineWeb-2 refleja un rendimiento menor (70,3 % estricto frente a 80,6 % en Wikipedia).
+- Los datos de entrenamiento se generaron automáticamente con Gemma 4 y se validaron con diccionarios, sin revisión manual; un 0,17 % de las filas son respuestas del propio Gemma 4 que se dejaron en el conjunto.
+- Las cifras "con pistas" son optimistas: las palabras de la tabla de pistas se seleccionaron observando los textos correctos de prueba.
+- La licencia CC BY-SA 4.0 impone condiciones de compartición y atribución; la model card corta la sección de licencia en "Creative Commons A…", por lo que conviene consultar el texto completo de la licencia antes de un uso comercial.
+- La puntuación publicada es exact match con decodificación voraz; no hay evidencia de robustez ante entradas fuera de distribución distintas de las filas anómalas mencionadas.
+- Verificar los paquetes deb/rpm provistos por el autor antes de instalarlos en producción; la model card no incluye detalles de integración ni de seguridad.
+- Proyecto con 0 descargas y 0 likes en el momento de la consulta; el ecosistema de usuarios es reducido y los reportes de errores dependerán del mantenimiento del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oogasawa/fcitx5-slm-ime
-- Release v2.0.0: https://github.com/oogasawa/fcitx5-slm-ime/releases/tag/v2.0.0
-- Repositorio GitHub: https://github.com/oogasawa/fcitx5-slm-ime
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Wikipedia en japonés: https://ja.wikipedia.org/
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Licencia ODC-By 1.0: no disponible como enlace en la información proporcionada
+- Repositorio del programa: https://github.com/oogasawa/fcitx5-slm-ime
+- Revisión con los modelos anteriores: https://huggingface.co/oogasawa/fcitx5-slm-ime/tree/a13a00785838fccd6b87b241c9010b98e488609e
+- Paquete deb para 1.5: https://github.com/oogasawa/fcitx5-slm-ime/releases/download/v1.5.0/fcitx5-slm-ime-model-torchscript_1-1_all.deb
+- Paquete deb para 2.5: https://github.com/oogasawa/fcitx5-slm-ime/releases/download/v2.5.0/fcitx5-slm-ime-model_1-1_all.deb
+- Paquete rpm para 2.5: https://github.com/oogasawa/fcitx5-slm-ime/releases/download/v2.5.0/fcitx5-slm-ime-model-1-1.fc44.noarch.rpm
+- Modelo extended (repo del programa): https://github.com/oogasawa/fcitx5-slm-ime-extended-model
+- Dataset de entrenamiento: https://huggingface.co/datasets/oogasawa/fcitx5-slm-ime-training-data

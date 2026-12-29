@@ -1,92 +1,87 @@
 # litote/LFM2.5-350M-motis-ONNX
 
 ## Resumen
+LFM2.5-350M-motis-ONNX es una adaptación del modelo LFM2.5-350M de LiquidAI, afinada mediante adaptadores LoRA por el usuario Litote para conversar con las herramientas MCP de la aplicación motis-mcp-app, orientada a transporte público mundial a partir de datos abiertos de Transitous. El modelo se distribuye en formato ONNX y está pensado para ejecutarse en el navegador con Transformers.js y WebGPU (cuantización q4f16), de modo que la inferencia ocurra en el cliente sin servidor de modelos dedicado.
 
-motis-lfm350m-tools6 es un ajuste fino (fine-tuning) del modelo LiquidAI/LFM2.5-350M, un transformer de 350 millones de parametros desarrollado originalmente por Liquid AI. El autor del ajuste es el usuario de Hugging Face litote, responsable tambien de la aplicacion motis-mcp-app, un cliente de transporte publico que consulta un servidor MCP con datos abiertos de Transitous. El modelo resuelve un problema muy concreto: convertir lenguaje natural en llamadas a herramientas (tool calling) para esa aplicacion, de modo que pueda ejecutarse directamente en el navegador mediante Transformers.js sobre WebGPU.
+El problema que resuelve es el enrutado de preguntas en lenguaje natural hacia las funciones de la aplicación: el modelo debe decidir cuándo llamar a herramientas como `plan_journey`, `departures`, `search_places` o `route_details` y con qué argumentos. Con solo 350 millones de parámetros y un contexto limitado, es un caso paradigmático de modelo pequeño especializado en tool calling, útil para demostrar agentes ligeros y despliegue en el borde (browser/edge).
 
-La relevancia de esta ficha es doble. Por un lado, ilustra el patron de modelos pequenos y especializados que se despliegan en el cliente (on-device), sin depender de una API remota. Por otro, documenta un flujo de trabajo reproducible: se parte de un export ONNX ya cuantizado, se aplican adaptadores LoRA entrenados sobre plantillas multilingues y se vuelven a cuantizar los pesos resultantes. El resultado es un paquete de 0,8 GB en formato ONNX con cuantizacion de 4 bits, pensado para inferencia en el navegador.
-
-El modelo conserva la licencia LFM Open License v1.0 del modelo base y no publica datos propios de benchmarks ni de idiomas soportados mas alla de los siete idiomas usados en el entrenamiento (frances, ingles, aleman, espanol, italiano, neerlandes y portugues).
+Su relevancia ahora reside en el patrón de publicación: reutiliza un export ya existente (onnx-community/LFM2.5-350M-ONNX), aplica LoRA, requantiza y ofrece el artefacto listo para WebGPU, con la misma licencia LFM Open License v1.0 que el modelo base y datos de entrenamiento generados a partir de plantillas multilingües ejecutadas contra un servidor MCP real.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (LFM2.5, modelo base LiquidAI/LFM2.5-350M) |
-| Parametros totales | 350 millones (modelo base) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (familia LFM2, modelo base LiquidAI/LFM2.5-350M); pesos exportados en ONNX |
+| Parametros totales | 350M (según nombre y modelo base) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX q4f16 (4 bits, bloques de 32); pesos de las capas modificadas recuantizados igual; resto del export original |
-| Idiomas soportados | Entrenado con plantillas en frances, ingles, aleman, espanol, italiano, neerlandes y portugues; lista oficial de idiomas no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | ONNX (onnx/model_q4f16.onnx), libreria transformers.js |
+| Tipos de cuantizacion | q4f16 (4 bits, bloques de 32, según model card); export base en onnx-community |
+| Idiomas soportados | no disponible oficialmente; los datos de entrenamiento se generaron en francés, inglés, alemán, español, italiano, neerlandés y portugués |
+| Licencia | LFM Open License v1.0 (license: other, license_name: lfm1.0) |
+| Formato de pesos | ONNX (transformers.js); subconjunto cuantizado q4f16 |
+| Librería | transformers.js |
+| Tamaño del repo | 1.0 GB |
+| Pipeline | text-generation (tool calling) |
 
 ## Arquitectura y entrenamiento
+El artefacto parte de onnx-community/LFM2.5-350M-ONNX, en concreto de `onnx/model_q4f16.onnx`. Sobre el modelo base se aprendieron adaptadores LoRA para el chat de motis-mcp-app: las capas afectadas se fusionaron y sus pesos se requantizaron en los mismos términos (4 bits, bloques de 32), mientras que el resto conserva los pesos del export original. El prompt utiliza la plantilla de chat del modelo y un system prompt idéntico para todas las preguntas (`web/src/agent.ts`), lo que permite precalcular el estado del prompt.
 
-El modelo base es un transformer decoder-only de 350 millones de parametros de la familia LFM2.5 de Liquid AI. Sobre el se aplicaron adaptadores LoRA orientados al chat de motis-mcp-app. El punto de partida fue el export ONNX de onnx-community (onnx/model_q4f16.onnx); tras fusionar los adaptadores, los pesos de las capas afectadas se volvieron a cuantizar con el mismo esquema (4 bits, bloques de 32), mientras que el resto de pesos se mantuvieron tal cual del export original.
-
-Los datos de entrenamiento consisten en preguntas y llamadas a herramientas generadas a partir de plantillas en siete idiomas, ejecutadas contra el servidor MCP real: los lugares ambiguos se reintentan y los identificadores se copian de los resultados reales. Las respuestas finales las redacta un modelo y se conservan solo si pasan las comprobaciones del pipeline (carpeta web/eval/finetune de la aplicacion). Las herramientas cubiertas son diez: plan_journey, departures, search_places, explore_area, route_details, trip_details, reachability, rentals, data_sources y server_info, con las descripciones cortas del perfil de navegador de la aplicacion (web/eval/lite.ts). El prompt usa la plantilla de chat del modelo y un system prompt identico para cada pregunta (web/src/agent.ts), lo que permite calcular su estado una sola vez y reutilizarlo.
+Los datos de entrenamiento consisten en preguntas y llamadas a herramientas generadas desde plantillas en siete idiomas, ejecutadas contra el servidor MCP real (con reintentos ante lugares ambiguos e identificadores copiados de los resultados), y respuestas finales redactadas por un modelo que se conservan solo si pasan las comprobaciones (`web/eval/finetune`). Las herramientas cubiertas son `plan_journey`, `departures`, `search_places`, `explore_area`, `route_details`, `trip_details`, `reachability`, `rentals`, `data_sources` y `server_info`. No se indica en la información disponible si hubo RLHF, DPO o SFT adicional más allá de este proceso de filtrado por comprobaciones.
 
 ## Capacidades
-
-- Generacion de texto conversacional en el contexto de un asistente de transporte publico.
-- Tool calling / function calling restringido al conjunto de diez herramientas de motis-mcp-app.
-- Razonamiento de varios pasos dentro del flujo del agente (seleccion de herramienta, extraccion de parametros, uso de resultados).
-- Capacidades multilingues limitadas a los siete idiomas de las plantillas de entrenamiento: frances, ingles, aleman, espanol, italiano, neerlandes y portugues.
-- Inferencia en navegador con Transformers.js sobre WebGPU, con cuantizacion q4f16.
-- No se documentan capacidades de vision, audio, modo thinking ni matematicas avanzadas.
+- Generación de texto con plantilla de chat propia del modelo.
+- Tool calling / function calling restringido al conjunto de diez funciones definidas por motis-mcp-app.
+- Selección de herramientas guiada por descripciones breves del perfil de navegador de la aplicación.
+- Manejo de planes de viaje, salidas, búsqueda de lugares, exploración de áreas, detalle de rutas y trayectos, alcanzabilidad, vehículos de alquiler y metadatos del servidor MCP.
+- Capacidad multilingüe orientada a las plantillas de entrenamiento (ES, EN, DE, FR, IT, NL, PT), sin garantías explícitas de calidad fuera de ese ámbito.
+- Ejecución en navegador con WebGPU vía Transformers.js.
+- No se documentan capacidades de razonamiento explícito (thinking mode), visión, audio ni matemáticas.
 
 ## Casos de uso
-
-- Asistente de transporte publico en el navegador: el modelo interpreta la pregunta del usuario y emite la llamada a plan_journey o departures con los parametros correctos, sin salir del cliente web.
-- Busqueda de lugares y areas: traduce consultas como "que hay cerca de aqui" en llamadas a search_places o explore_area, copiando identificadores de los resultados reales del servidor.
-- Consulta de detalles de rutas y viajes: usa route_details y trip_details para recuperar informacion concreta de un trayecto ya seleccionado.
-- Calculo de accesibilidad: invoca reachability para responder preguntas sobre que se puede alcanzar en un tiempo dado desde un punto.
-- Informacion sobre alquiler de bicicletas o vehiculos: emplea rentals cuando la pregunta lo requiere.
-- Transparencia de fuentes: responde con data_sources y server_info cuando el usuario pregunta por el origen de los datos o el estado del servidor.
-- Demo educativa de tool calling on-device: sirve como ejemplo reproducible de fine-tuning LoRA sobre un export ONNX cuantizado y despliegue en WebGPU.
-- Prototipado rapido de agentes MCP: el patron de entrenamiento con plantillas ejecutadas contra el servidor real es reutilizable para otros dominios.
+- Asistente de transporte público en el navegador: el usuario pregunta "cómo llego de X a Y" y el modelo llama a `plan_journey` con los parámetros correctos, devolviendo el itinerario sin que exista servidor de modelos.
+- Planificación interurbana sin backend propio: al ejecutarse en WebGPU del cliente y usar datos abiertos de Transitous, permite integrar el asistente en webs estáticas o aplicaciones PWA.
+- Sustitución de formularios por lenguaje natural: `search_places` y `departures` se invocan con entidades extraídas del texto, reduciendo la fricción de interfaces tradicionales.
+- Exploración de áreas y puntos de interés: `explore_area` y `route_details` se encadenan para responder "qué hay alrededor y cómo llegar".
+- Automatización de consultas repetitivas (llegadas, retrasos, últimas salidas) mediante un agente que gestiona varios turnos de tool calling.
+- Integración en demos de agentes MCP: el modelo sirve como base pequeña para evaluar el flujo prompt → tool call → tool result → respuesta en aplicaciones MCP reales.
+- Evaluación comparativa de cuantización q4f16 en WebGPU: útil para medir latencia y calidad de tool calling en hardware consumer.
+- Educación y divulgación: ejemplo reproducible de fine-tuning LoRA + requantización + export ONNX con datos generados y filtrado automático.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica aportada por el autor es de latencia: la primera llamada a herramienta tarda aproximadamente 0,3 s en un Apple M4 con el prefijo del prompt en cache. La evaluacion cubre alrededor de 25 de los 30 escenarios de la aplicacion (carpeta web/eval), sin cifras agregadas publicadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el paquete ONNX q4f16 ocupa 0,8 GB en disco; en memoria, un modelo de 350 millones en 4 bits ronda los 0,2-0,3 GB de pesos mas overhead de activaciones y KV cache (estimacion, no publicada por el autor).
-- GPU recomendadas: cualquier GPU integrada o dedicada con soporte WebGPU; el autor cita un Apple M4 como referencia.
-- Cabe en GPU de consumo: si, en la practica totalidad de GPU modernas e incluso en navegadores de portatiles, dado el tamano del modelo.
-- Opciones de despliegue: Transformers.js sobre WebGPU (dtype q4f16); otros runners ONNX no estan documentados en la informacion disponible.
-- Latencia y throughput: primera llamada a herramienta en torno a 0,3 s en Apple M4 con prefijo en cache; no se publican cifras de throughput.
+- VRAM estimada para inferencia: el archivo activo es `onnx/model_q4f16.onnx` dentro de un repo de 1.0 GB; el uso real en memoria depende del runtime y del tamaño de contexto (no disponible).
+- GPU recomendadas: WebGPU en navegadores modernos (Chrome, Edge, Safari con soporte WebGPU); también puede ejecutarse con Transformers.js en Node con ONNX Runtime Web.
+- Consumo en GPU: al ser 350M en q4f16 debe caber en GPUs consumer recientes con WebGPU habilitado; no hay cifras publicadas.
+- Opciones de despliegue: transformadores.js con ONNX Runtime Web / WebGPU; el export base de onnx-community/LFM2.5-350M-ONNX permite otros formatos ONNX según lo documentado en ese repositorio.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| LFM2.5-350M-motis-ONNX (este) | 350M | no disponible | LFM Open License v1.0 | Especializado en 10 herramientas de motis-mcp-app, ONNX q4f16, transformers.js |
+| LiquidAI/LFM2.5-350M (base) | 350M | no disponible | LFM Open License v1.0 | Modelo generalista; no trae el afine a MCP de transporte |
+| onnx-community/LFM2.5-350M-ONNX | 350M | no disponible | LFM Open License v1.0 | Export ONNX del base, sin adaptadores LoRA |
+| Otros modelos pequeños 300-500M (no disponible en esta búsqueda) | - | - | - | Comparación detallada no disponible |
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| motis-lfm350m-tools6 (este) | 350 M | no disponible | ONNX q4f16 | LFM Open License v1.0 | Tool calling de transporte publico en navegador |
-| LiquidAI/LFM2.5-350M | 350 M | no disponible | safetensors / ONNX (via onnx-community) | LFM Open License v1.0 | Modelo base generalista |
-| onnx-community/LFM2.5-350M-ONNX | 350 M | no disponible | ONNX | LFM Open License v1.0 | Export ONNX del base, sin ajuste |
-| Otros modelos pequenos para tool calling | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparacion con alternativas de otros fabricantes no esta disponible en la informacion proporcionada.
+No hay datos de benchmarks para establecer comparaciones de rendimiento; la única diferencia documentada entre este modelo y el base es el afine LoRA + requantización para las herramientas MCP y la plantilla de chat/sistema predefinidas.
 
 ## Limitaciones y advertencias
-
-- El modelo esta especializado en las diez herramientas de motis-mcp-app; fuera de ese conjunto su utilidad es limitada y puede emitir llamadas invalidas.
-- Riesgo de alucinacion en identificadores y parametros: el entrenamiento copia ids de resultados reales, pero en produccion conviene validar toda llamada contra el servidor.
-- Idiomas: solo se entrenaron plantillas en siete idiomas; el resto no esta cubierto y la lista oficial de idiomas del modelo base no esta disponible.
-- Longitud de contexto no documentada; el diseno asume un system prompt fijo y cacheado, lo que condiciona el uso con prompts largos o variables.
-- Licencia LFM Open License v1.0: es necesario revisar sus terminos antes de un uso comercial, ya que no es una licencia permisiva tipo Apache o MIT.
-- El ajuste se hizo sobre un export ya cuantizado y los pesos modificados se recuantizaron; puede haber una perdida adicional de precision frente al modelo base en tareas ajenas al tool calling.
-- No se publican benchmarks ni evaluacion cuantitativa agregada, solo la cobertura de escenarios y la latencia en un dispositivo concreto.
-- El autor no ofrece garantias de mantenimiento ni de compatibilidad con versiones futuras de Transformers.js o WebGPU.
+- Especialización acotada: el modelo solo está entrenado para las diez herramientas de motis-mcp-app; fuera de ese conjunto es probable que alucine nombres de función o argumentos.
+- Riesgo de alucinación de identificadores: aunque el entrenamiento copia los IDs de los resultados del servidor, en producción conviene validar los argumentos antes de ejecutar herramientas.
+- Idiomas: no se declaran idiomas oficiales; la cobertura se limita a los siete usados en las plantillas. Puede degradarse fuera de ellos.
+- Licencia LFM Open License v1.0: es una licencia "other" con términos propios (uso comercial sujeto a las condiciones de la licencia); hay que revisar `LICENSE` antes de redistribuir o usar en producción.
+- Contexto: no está documentado en esta ficha; conviene consultar la model card del base.
+- Datos de evaluación: no se publican métricas de tool calling, por lo que la fiabilidad debe medirse localmente antes de producción.
+- El modelo se ha requantizado sobre un export q4f16; puede haber pérdida de calidad respecto al base en esp., en razonamiento general fuera del dominio.
+- Modelo de un solo autor (Litote) con 148 descargas y 1 like en el momento de la ficha: soporte comunitario limitado.
+- No se garantiza que la plantilla de chat y el system prompt fijo encajen en otros clientes MCP; son parte del contrato de la aplicación.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/litote/LFM2.5-350M-motis-ONNX
+- Repositorio modelo: https://huggingface.co/litote/LFM2.5-350M-motis-ONNX
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-350M
-- Export ONNX de referencia: https://huggingface.co/onnx-community/LFM2.5-350M-ONNX
-- Repositorio de la aplicacion: https://github.com/Litote/motis-mcp-app
-- Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
+- Export ONNX base: https://huggingface.co/onnx-community/LFM2.5-350M-ONNX
+- Aplicación: https://github.com/Litote/motis-mcp-app
 - Datos abiertos de transporte: https://transitous.org
-- Licencia LFM Open License v1.0: https://huggingface.co/litote/LFM2.5-350M-motis-ONNX/blob/main/LICENSE
+- Documentación de Transformers.js: https://huggingface.co/docs/transformers.js
+- Referencia de la licencia LFM Open License v1.0: archivo `LICENSE` en el repositorio del modelo.

@@ -2,89 +2,99 @@
 
 ## Resumen
 
-ACE Music V1 Flash Loom es un paquete de pesos del modelo ACE Music V1 Flash de TimeDomain, Inc., empaquetado por peonist-ai en formato Loom para ejecutarse en hardware AMD Strix Halo (gfx1151) mediante halogen. El modelo genera música estéreo a 48 kHz, en versiones instrumentales o con letra, a partir de una descripción de estilo en texto y, opcionalmente, una letra con etiquetas de sección.
+ACE Music V1 Flash Loom es un paquete de despliegue del modelo de generación de música a partir de texto ACE Music V1 Flash, desarrollado originalmente por TimeDomain, Inc. y empaquetado por peonist-ai para ejecutarse sin PyTorch en hardware AMD Strix Halo (gfx1151) mediante el runtime halogen (Loom). Genera audio musical estéreo a 48 kHz, tanto instrumental como con letra cantada, a partir de un prompt de estilo y, opcionalmente, letra con etiquetas de sección.
 
-No es un modelo nuevo: es un empaquetado optimizado del modelo base ACE-Music/ACE-Music-V1-Flash (revisión 24af681c6be59f85cca8213a898de2e0b854ea04). Los cambios se limitan a la conversión a 16 bits de los pesos del decodificador de audio y a un cambio de diseño de memoria en las convoluciones. El paquete pesa 10,2 GB e incluye pesos ya preparados, sin necesidad de PyTorch ni de conversión previa. Es relevante porque permite generación de música en streaming a velocidad superior al tiempo real sobre GPU integradas AMD Strix Halo, un escenario habitualmente fuera del alcance de los modelos de música de gran tamaño.
+El paquete no entrena un modelo nuevo: reutiliza los pesos del modelo base (revisión `24af681c6be59f85cca8213a898de2e0b854ea04`) sin cambios bajo `weights/` y solo modifica el decodificador de audio (`parameter/decoder_f16.safetensors`), convirtiendo sus pesos de convolución y matrices a 16 bits y reorganizando el layout de memoria de las convoluciones mediante `prepare_weights.py`. El repositorio ocupa 10,2 GB.
 
-La pieza clave de la arquitectura es un LM de planificación más un DiT bidireccional de 2B parámetros (256 frames, 16 pasos NFE AB3) y un decodificador de audio en fp16. El modelo no está publicado para otros aceleradores en este repositorio y su licencia es la ACE Music v1 Flash Community License, con restricciones específicas para servicios de generación musical y uso comercial por encima de 500.000 USD anuales.
+Su relevancia es de infraestructura: muestra un camino de inferencia de música generativa sobre aceleradores de AMD sin pila de PyTorch, con cifras medidas de latencia en el propio dispositivo, lo que interesa a quien despliega modelos de audio en hardware consumer o de gama integrada en lugar de GPU NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM planificador + DiT bidireccional (2B) + decodificador de audio SpecDecoder en fp16 |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (duración de generación controlada por segundos) |
-| Tipos de cuantizacion | Pesos del decodificador convertidos a 16 bits; cuantizacion adicional no disponible |
-| Idiomas soportados | Vocales mediante codigo de idioma (por defecto `en` / `zxx`); lista completa no disponible |
-| Licencia | ace-music-v1-flash-community-license (con política de uso aceptable) |
-| Formato de pesos | Safetensors (`parameter/decoder_f16.safetensors`, carpeta `weights/`), empaquetado Loom |
+| Arquitectura | No disponible en detalle; el paquete incluye un decodificador de audio basado en convoluciones y un DiT bidireccional de 2B citado en las mediciones, mas un componente LM de planificacion y un SpecDecoder |
+| Parametros totales | No disponible (se menciona un DiT bidireccional de 2B; total del pipeline no indicado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (ventana de grano = 256 frames citada en las mediciones del DiT) |
+| Tipos de cuantizacion | Pesos del decodificador convertidos a 16 bits (f16); el resto de cuantizaciones no disponible |
+| Idiomas soportados | No disponibles; la API admite codigo de idioma vocal, con valores por defecto `"en"` / `"zxx"` |
+| Licencia | ACE Music v1 Flash Community License Agreement (`license: other`, `license_name: ace-music-v1-flash-community-license`) |
+| Formato de pesos | safetensors (`weights/`, `parameter/decoder_f16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un modelo de lenguaje de planificación y un generador de difusión bidireccional (DiT) de 2B parámetros que procesa 256 frames con 16 pasos NFE en modo AB3. La salida del DiT se decodifica a audio estéreo de 48 kHz mediante un SpecDecoder. El paquete Loom que nos ocupa convierte las convoluciones y matrices del decodificador a 16 bits y reordena la memoria de las convoluciones mediante `prepare_weights.py`; los pesos de `weights/` son idénticos a la revisión upstream citada.
+Los datos disponibles describen un pipeline de varias etapas: un modulo LM que planifica atributos musicales (duración, BPM, compás, tonalidad, letra), un DiT bidireccional de 2B que opera sobre ventanas de 256 frames con 16 pasos NFE (AB3), un decodificador de audio convolucional que convierte la representacion latente en audio estéreo a 48 kHz (procesando fragmentos de 5,12 s) y un SpecDecoder. El paquete Loom solo altera el decodificador: pesos de convolucion y matrices pasados a 16 bits y convoluciones en otro layout de memoria.
 
-El servidor halogen permite pasar parámetros musicales al LM (duración, BPM, compás, tonalidad, idioma vocal) o dejarlos a decisión del propio LM. Los controles de muestreo del LM (`temperature`, `top_k`, `top_p`, `penalty`, `window`, `repeat_limit`) son ajustables, y la generación usa una RNG de 64 bits Threefry con semilla configurable. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+No se especifica en la informacion proporcionada la arquitectura exacta del codificador de texto, el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF, DPO u otras tecnicas de alineacion. El modelo base fue entrenado por TimeDomain, Inc. (https://acemusic.ai); este repositorio es un reempaquetado de inferencia, no un entrenamiento nuevo.
 
 ## Capacidades
 
-- Generación de audio musical estéreo a 48 kHz, instrumental o con letra etiquetada por secciones.
-- Control musical explícito: duración en segundos, BPM, compás, tonalidad (por ejemplo `D major`, `A minor`) y código de idioma vocal.
-- Generación en streaming: salida PCM con `"stream": true` y respuesta por fragmentos.
-- Semilla reproducible mediante RNG Threefry de 64 bits.
-- Parámetros de muestreo del LM ajustables para controlar diversidad y repetición.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de generación de audio, no de texto general.
+- Generacion de musica estéreo a 48 kHz a partir de un prompt de estilo en texto libre.
+- Generacion instrumental (`"[Instrumental]"`) o con letra cantada etiquetada por secciones.
+- Control de atributos musicales: duración en segundos, BPM, compás (`"4/4"`, `"3/4"`), tonalidad (`"D major"`, `"A minor"`) y codigo de idioma vocal.
+- Planificacion automatica de duración, BPM, compás y tonalidad por el modulo LM cuando no se especifican.
+- Salida en WAV o PCM, con soporte de streaming PCM (`"stream": true`).
+- Control de muestreo del LM: `temperature`, `top_k`, `top_p`, `penalty`, `window`, `repeat_limit`; pasos del DiT (`steps`, por defecto 16).
+- Reproducibilidad mediante semilla RNG Threefry de 64 bits.
+- Exposicion mediante API compatible con `/v1/audio/speech`.
+- No disponible: tool calling, function calling, capacidades de agente, vision, audio a texto o razonamiento conversacional.
 
 ## Casos de uso
 
-- Generación instrumental para bibliotecas de producción musical: a partir de un prompt de estilo (por ejemplo "warm lo-fi hip hop with soft piano") se generan pistas de 30 segundos a 48 kHz estéreo, ajustando BPM y tonalidad para encajar en un catálogo existente.
-- Maquetas con letra: pasando letras etiquetadas por sección en el campo `lyrics` se obtiene una demo cantada con el idioma vocal elegido, útil para validar estribillos y estructura antes de entrar a estudio.
-- Música adaptativa para videojuegos: gracias a la generación en streaming PCM a velocidad superior al tiempo real (≈1,23–1,48x), se pueden crear bucles y variaciones bajo demanda en una máquina con GPU integrada AMD Strix Halo, sin depender de la nube.
-- Sintonías y cortinillas para vídeo o podcast: la duración controlable en segundos y la selección de tonalidad permiten generar piezas cortas alineadas con la duración exacta del montaje.
-- Prototipado de bandas sonoras por compositores: la semilla reproducible permite regenerar una misma idea musical y explorar variaciones cambiando solo los parámetros de muestreo del LM.
-- Despliegue local en portátiles o mini-PC con AMD Strix Halo: el paquete incluye pesos en fp16 listos para el servidor halogen-flash-server (podman), sin instalar PyTorch ni ejecutar conversiones, lo que simplifica entornos offline o con requisitos de privacidad.
+- Generacion de pistas instrumentales para librerias musicales: un prompt de estilo con `"lyrics": "[Instrumental]"` produce un WAV a 48 kHz directamente utilizable en montaje, sin pasos de conversion ni PyTorch.
+- Produccion de maquetas con voz guiada por letra: se envia letra con etiquetas de sección y el idioma vocal deseado (`language`), obteniendo una mezcla estéreo referencial para compositores.
+- Prototipado de bandas sonoras con control formal: fijando `bpm`, `keyscale` y `timesignature` se obtiene una pieza ajustada a una tonalidad y tempo concretos para sincronizar con metraje.
+- Streaming de audio en aplicaciones interactivas: la salida PCM con `"stream": true` permite empezar a reproducir antes de completar la pista, util para interfaces que generan musica bajo demanda.
+- Despliegue en hardware AMD Strix Halo: el runtime halogen-flash-server 0.25.0 ejecuta el pipeline sobre gfx1151 sin PyTorch, lo que encaja en equipos portatiles o nodos de borde con GPU integrada AMD.
+- Generacion reproducible por lotes: fijando `seed` de 64 bits se obtienen renders repetibles, adecuado para pruebas de regresion de una pipeline musical.
+- Experimentacion en investigacion de modelos de audio: el paquete permite comparar el decodificador modificado a 16 bits frente a la referencia FP32 (cosine 0,99997 y 0,99985 reportados) sin levantar el stack completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad musical (evaluaciones subjetivas o métricas tipo FAD) en la informacion disponible. El autor sí publica mediciones de rendimiento en AMD Strix Halo (gfx1151):
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni metricas de calidad musical como FAD o CLAP score). Las unicas cifras publicadas son de latencia y fidelidad numerica medidas en AMD Strix Halo (gfx1151):
 
-| Componente / prueba | Resultado | Nota |
+| Componente / medicion | Resultado | Nota |
 |---|---|---|
-| SpecDecoder | ~338 ms por fragmento estéreo de 5,12 s (~15,1x tiempo real) | coseno 0,99997 frente a FP32 |
-| DiT bidireccional 2B (256 frames, 16 NFE AB3) | ~1,97 s en caliente | coseno 0,99985 frente a referencia PyTorch |
-| Generación de canción extremo a extremo en streaming | ~1,23–1,48x tiempo real | 25 s de pista en ~37 s; 158 s de pista en ~194 s |
+| SpecDecoder | ~338 ms por fragmento estéreo de 5,12 s (~15,1x tiempo real) | Cosine 0,99997 frente a FP32 |
+| DiT bidireccional 2B (256 frames, 16 NFE AB3) | ~1,97 s en caliente | Cosine 0,99985 frente a referencia PyTorch |
+| Generacion completa en streaming | ~1,23–1,48x tiempo real de pared | Pista de 25 s en ~37 s; pista de 158 s en ~194 s |
 
 ## Requisitos de hardware
 
-- Hardware específico: máquina AMD Strix Halo con arquitectura gfx1151. No se documenta soporte para NVIDIA, Apple Silicon ni otras GPU.
-- VRAM: no disponible de forma explícita; el paquete pesa 10,2 GB y los pesos del decodificador están en fp16, por lo que se requiere memoria unificada de la iGPU suficiente para cargar el paquete completo.
-- GPU recomendadas: AMD Strix Halo (iGPU gfx1151). No hay datos para A100, H100 o RTX 4090.
-- Desplegabilidad en GPU de consumo: sí, en equipos Strix Halo con memoria unificada; no hay paquetes alternativos documentados.
-- Opciones de despliegue: `ghcr.io/peonist-ai/halogen-flash-server:latest` mediante podman (imagen posterior a 0.24.2, que respondía 404 en `/v1/audio/speech`), con `HALOGEN_CHECKPOINT` apuntando al directorio del paquete. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: según las medidas del autor, SpecDecoder a ~15x tiempo real, DiT ~1,97 s en caliente y generación completa a ~1,23–1,48x tiempo real.
+- Hardware obligatorio: maquina AMD Strix Halo (gfx1151). No se documenta soporte para NVIDIA, Apple u otras GPU.
+- Runtime: imagen `ghcr.io/peonist-ai/halogen-flash-server:0.25.0` o posterior (versiones anteriores no pueden abrir el paquete). No requiere PyTorch ni paso de conversion.
+- Memoria: el repositorio ocupa 10,2 GB; no se indica la VRAM o memoria unificada minima ni el pico de memoria en ejecucion.
+- Ejecucion con Podman y acceso a `/dev/kfd` y `/dev/dri` (`--group-add keep-groups`, `--security-opt seccomp=unconfined`), servidor en `127.0.0.1:8731`.
+- Latencia y throughput: alrededor de 1,23–1,48x tiempo real de extremo a extremo en streaming; el DiT de 2B tarda ~1,97 s por ventana de 256 frames con 16 pasos.
+- Capacidad en GPU consumer: no disponible; la unica configuracion respaldada es Strix Halo con halogen.
+- Alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este paquete; solo se documenta halogen-flash-server.
 
 ## Comparativa con modelos similares
 
-No hay datos de modelos comparables en la información proporcionada (ni de otros modelos de generación de música ni de otros empaquetados Loom). Se indica "no disponible" para la comparativa.
+| Modelo | Tipo | Parametros | Contexto / salida | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ACE Music V1 Flash Loom (este paquete) | Paquete de inferencia de text-to-music | DiT de 2B citado; total no disponible | No disponible; audio estéreo 48 kHz por fragmentos de 5,12 s | Latencia en Strix Halo: ~1,23–1,48x tiempo real | ACE Music v1 Flash Community License | Hugging Face: peonist-ai/ace-music-v1-flash-loom |
+| ACE Music V1 Flash (upstream, TimeDomain) | Modelo base text-to-music | No disponible | No disponible | No disponible | ACE Music v1 Flash Community License | Hugging Face: ACE-Music/ACE-Music-V1-Flash |
+| Otras alternativas de text-to-music | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La unica comparacion documentada es con el modelo base del que deriva: pesos identicos salvo el decodificador, que aqui va convertido a 16 bits y con las convoluciones en otro layout para ejecutarse en halogen.
 
 ## Limitaciones y advertencias
 
-- Restricción de licencia para servicios: ofrecer un servicio cuyo propósito principal sea generar música requiere una licencia separada de TimeDomain, Inc.
-- Restricción comercial: el uso comercial por encima de 500.000 USD de ingresos anuales requiere también licencia separada.
-- Obligación de atribución: cualquier producto que use el modelo debe mostrar un enlace a https://acemusic.ai.
-- Existe una política de uso aceptable asociada; debe leerse antes de cualquier despliegue.
-- Hardware muy limitado: solo funciona en AMD Strix Halo (gfx1151) con el servidor halogen; no hay soporte documentado en otras plataformas.
-- No se dispone de información sobre sesgos, tasas de alucinación musical, calidad objetiva ni evaluación de letras generadas.
-- El repositorio no registra descargas ni likes y no se indica un pipeline de Hugging Face, por lo que la madurez del empaquetado es baja y el ecosistema de usuarios es mínimo.
-- Requiere una versión posterior a 0.24.2 de halogen-flash-server; versiones anteriores devuelven 404 en el endpoint de generación.
-- Los pesos de `weights/` son idénticos a los upstream; cualquier corrección o problema de calidad debe reportarse contra el modelo base ACE-Music/ACE-Music-V1-Flash.
+- Licencia restrictiva: ofrecer un servicio cuyo proposito principal sea generar musica exige una licencia separada de TimeDomain, igual que el uso comercial por encima de 500.000 USD de ingresos anuales.
+- Obligacion de atribucion: cualquier producto que use el modelo debe mostrar un enlace a https://acemusic.ai.
+- Politica de uso aceptable integrada en la licencia; debe leerse antes de cualquier despliegue.
+- Dependencia de hardware muy especifica: solo AMD Strix Halo (gfx1151) con halogen-flash-server 0.25.0 o superior; no hay ruta documentada en NVIDIA, Apple Silicon ni CPU.
+- El decodificador esta modificado a la baja (16 bits y cambio de layout de convoluciones); la fidelidad frente a FP32 es alta pero no exacta (cosine 0,99997).
+- No se documentan sesgos, tasa de alucinacion musical, calidad subjetiva de las piezas ni metricas de evaluacion de audio.
+- Idiomas soportados no disponibles; la API fija por defecto `"en"` y `"zxx"` para el idioma vocal, y no se detalla la calidad en otros idiomas.
+- El repositorio tiene 0 descargas y 0 likes y se publico el 26 de diciembre de 2026; es un empaquetado reciente y poco validado por la comunidad.
+- El paquete no fija `pipeline` en los metadatos de Hugging Face, por lo que las herramientas que dependen de ese campo no lo reconoceran como modelo de audio.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/peonist-ai/ace-music-v1-flash-loom
+- Repositorio del paquete: https://huggingface.co/peonist-ai/ace-music-v1-flash-loom
 - Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Código del programa (textiles, Apache-2.0): https://github.com/peonist-ai/textiles/tree/main/programs/wenis/ace-music-v1-flash
-- Sitio del modelo: https://acemusic.ai
-- Imagen del servidor: ghcr.io/peonist-ai/halogen-flash-server:latest
-- Licencia: archivo LICENSE en el repositorio de Hugging Face (ACE Music v1 Flash Community License Agreement)
+- Codigo del programa de inferencia (textiles, Apache-2.0): https://github.com/peonist-ai/textiles/tree/main/programs/wenis/ace-music-v1-flash
+- Imagen del servidor: ghcr.io/peonist-ai/halogen-flash-server:0.25.0
+- Sitio del autor del modelo base: https://acemusic.ai

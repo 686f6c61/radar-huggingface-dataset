@@ -1,110 +1,102 @@
 # AGmind/strizh-uz-retriever
 
 ## Resumen
+strizh-uz-retriever es un modelo de embeddings pequeno (32,0 M de parametros) especializado en recuperacion de pasajes en uzbeko, desarrollado por AGmind y publicado el 26 de diciembre de 2026. Se deriva por fine-tuning de intfloat/multilingual-e5-small y genera un vector normalizado de 384 dimensiones por texto, pensado para busqueda semantica y RAG sobre documentos propios.
 
-strizh-uz-retriever es un modelo de embeddings de frases orientado a recuperacion de informacion (retrieval) y RAG en uzbeko, desarrollado por AGmind. Se obtiene por destilacion de conocimiento a partir de `intfloat/multilingual-e5-small` como estudiante y `BAAI/bge-m3` como profesor, y genera un vector normalizado de 384 dimensiones por texto.
+Su rasgo diferencial es que maneja tanto el uzbeko escrito en alfabeto latino como el escrito en cirilico, un escenario frecuente en Uzbistan donde conviven ambas ortografias. El modelo se entreno por destilacion de conocimiento de BAAI/bge-m3, manteniendo solo seis de las doce capas y los tokenizadores relevantes para uzbeko y ruso, lo que reduce el coste de inferencia en CPU.
 
-Su rasgo diferencial es que entiende uzbeko escrito tanto en alfabeto latino como en cirilico, una situacion frecuente en el uso real del idioma. Con 32,0 millones de parametros (18 veces menos que bge-m3), esta pensado para busqueda sobre corpus propios en servidores sin GPU, donde alcanza 166,7 pasajes por segundo en ocho hilos de CPU.
-
-La relevancia actual radica en que cubre un nicho poco atendido, el uzbeko, con licencia MIT y una calidad competitiva frente a multilingual-e5-small, aunque por debajo de bge-m3 en textos limpios del idioma y claramente inferior en consultas en ruso o ingles sobre pasajes en uzbeko.
+Es relevante ahora porque ofrece una alternativa ligera y con licencia MIT para busqueda en uzbeko en entornos sin GPU: segun las mediciones del autor, procesa 166,7 pasajes por segundo en ocho hilos de un Ryzen 9 9955HX, frente a 86,1 de multilingual-e5-small y 7,3 de bge-m3, con 76,2 % de precision Top-1 en Belebele en uzbeko latino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer) recortado a 6 capas sobre multilingual-e5-small |
-| Parametros totales | 32,0 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | GGUF; Q8_0 disponible (36 MB, coseno de 0,9998 frente a los pesos originales) |
-| Idiomas soportados | uz (latino y cirilico), ru |
+| Arquitectura | Transformer BERT, 6 capas, 384 dimensiones de embedding (extraido de multilingual-e5-small) |
+| Parametros totales | 32,0 M (segun el autor) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512 tokens de entrada maxima (los textos mas largos se dividen en pasajes) |
+| Tipos de cuantizacion | GGUF Q8_0 y F16 (publicados); cuantizaciones safetensors segun sentence-transformers |
+| Idiomas soportados | uz (latino y cirilico), ru; ingles y cruces entre idiomas con rendimiento inferior |
 | Licencia | MIT |
 | Formato de pesos | safetensors, GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo es una version reducida de intfloat/multilingual-e5-small: conserva solo los tokenizadores necesarios para uzbeko (ambos alfabetos) y ruso, y seis de las doce capas originales, resultando en 32,0 M de parametros y vectores densos de 384 dimensiones. Se usa con prefijos `query: ` y `passage: ` (gestionados por `encode_query` y `encode_document` en sentence-transformers).
 
-El modelo parte de `intfloat/multilingual-e5-small`: se conservaron unicamente los tokenizadores necesarios para uzbeko (en sus dos grafias) y ruso, y 6 de las 12 capas del encoder. La salida es una unica vector de 384 dimensiones, y se recomienda normalizar los embeddings. Emplea los prefijos `query: ` y `passage: ` con espacio, que `encode_query` y `encode_document` aplican automaticamente en sentence-transformers.
-
-El entrenamiento se hizo por destilacion desde `BAAI/bge-m3` sobre 200.000 pares pregunta-parrafo generados de forma automatica a partir de Wikipedia en uzbeko (datos `wikimedia/wikipedia`, CC BY-SA), sin anotacion manual. El estudiante aprendio a ordenar los parrafos de un lote como lo hace el profesor: 6 epocas, 24 minutos en una RTX 5070 Ti de portatil. En cada pregunta habia un 35 % de probabilidad de aparecer en la grafia usada por la gente (cirilico, o latin sin apostrofes), y algunos pasajes tambien se pasaron a cirilico. No se menciona uso de RLHF ni DPO. El codigo de entrenamiento es generico para cualquier idioma.
+El entrenamiento consistio en destilacion de conocimiento desde BAAI/bge-m3 como profesor. Los datos son pares pregunta-parrafo generados a partir de Wikipedia en uzbeko (200.000 pares, sin anotacion manual). El estudiante aprendio a ordenar los parrafos de cada lote como el profesor, durante 6 epocas y 24 minutos en una RTX 5070 Ti de portatil. El 35 % de las preguntas se generaron en la ortografia habitual de los usuarios (cirilico o latin sin apostrofos) y algunos pasajes tambien se presentaron en cirilico, para robustecer el modelo frente a variaciones tipograficas.
 
 ## Capacidades
-
-- Generacion de embeddings de frases y parrafos para similitud textual y recuperacion.
-- Retrieval monografo (texto uzbeko-ruso) y recuperacion para pipelines RAG.
-- Manejo de consultas y pasajes en uzbeko latin, uzbeko cirilico y ruso, con resistencia a la falta de apostrofes en latin.
-- Aplicacion automatica de prefijos `query: ` y `passage: ` via sentence-transformers.
-- Integracion con llama.cpp (`llama-server --embedding`) para despliegue en CPU.
-- Compatibilidad con text-embeddings-inference y endpoints compatibles.
-- No dispone de tool calling, capacidades de agente, vision ni audio.
+- Generacion de embeddings de 384 dimensiones para textos en uzbeko (latino y cirilico) y ruso, normalizables para similitud coseno.
+- Recuperacion de pasajes y busqueda semantica (sentence-similarity) con prefijos de query y passage.
+- Uso dentro de pipelines RAG sobre documentos propios.
+- Manejo de uzbeko escrito en cirilico y en latin sin apostrofos, imitado mediante reglas de conversion.
+- Compatible con llama.cpp (embedding), sentence-transformers y text-embeddings-inference / endpoints compatibles.
+- Multilingue limitado: ruso y algunos cruces; no disenado para ingles ni para busqueda entre idiomas.
 
 ## Casos de uso
-
-- Busqueda interna en corpus uzbeko sin GPU: el modelo corre en CPU a 166,7 pasajes/s en un Ryzen 9 9955HX, lo que lo hace adecuado para servidores modestos con documentos propios de hasta 512 tokens por pasaje.
-- RAG en asistentes en uzbeko: integra un retriever ligero para FAQ o base de conocimiento, con soporte nativo de consultas tanto en latin como en cirilico, evitando problemas si el usuario escribe con otra grafia.
-- Digitalizacion de archivos historicos en cirilico: permite buscar en corpus digitalizados en diccionario cirilico usando consultas en latin (o viceversa) gracias al entrenamiento mixto de grafias.
-- Sistemas de recomendacion por similitud de documentos: el embedding de 384 dimensiones hace viable el almacenamiento en bases vectoriales en produccion (por ejemplo FAISS o pgvector) con bajo coste de memoria.
-- Normalizacion de consultas: convertir a latin una pregunta en cirilico (la model card menciona una regla corta) y usar el modelo como re-ranking o recuperador en un pipeline híbrido.
-- Evaluacion y filtrado de datasets multilingues: calcular similitudes para deduplicar o seleccionar pares en uzbeko y ruso mediante coseno.
+- Busqueda en un corpus de documentos oficiales en uzbeko latino y cirilico: indexar pasajes de hasta 512 tokens y consultar con cualquiera de las dos ortografias, sin necesidad de GPU.
+- RAG en atencion al ciudadano: el modelo recupera el parrafo relevante de una base documental y sirve de contexto a un LLM generativo, manteniendo baja latencia en CPU.
+- Motores de busqueda interna para empresas uzbekas sin infraestructura GPU: con 166,7 pasajes/s en 8 hilos de CPU, permite indexar decenas de miles de fragmentos en minutos.
+- Normalizacion de consultas en cirilico: convertir preguntas escritas en cirilico a latin con la regla ligera del autor y usar el modelo, alcanzando un 75,9 % de acierto Top-1 en Belebele.
+- Despliegue en edge o servidores modestos mediante GGUF con llama.cpp: el archivo Q8_0 de 36 MB produce vectores con similitud coseno de 0,9998 frente al original safetensors.
+- Sistemas de duplicados y clustering de documentos en uzbeko: las representaciones normalizadas permiten agrupar parrafos semanticamente cercanos.
+- Filtro de primera fase en un pipeline de recuperacion multilingue: sirve como recuperador rapido para uzbeko antes de un reranker mas costoso.
 
 ## Benchmarks y rendimiento
+Resultados publicados por el autor (proporcion de preguntas con el pasaje correcto en primer lugar, %; Belebele: 900 preguntas, 488 pasajes, no usados en entrenamiento):
 
-Proporcion de preguntas con el pasaje correcto en primera posicion (%), en Belebele: 900 preguntas y 488 pasajes no usados en entrenamiento.
-
-| Escenario | strizh-uz-retriever | multilingual-e5-small | bge-m3 |
+| Prueba | strizh-uz-retriever | multilingual-e5-small | bge-m3 |
 |---|---:|---:|---:|
-| Pregunta uz, pasaje uz | 76,2 | 58,7 | 84,8 |
-| Misma pregunta escrita en cirilico | 67,0 | 20,6 | 70,6 |
-| Pregunta latin, pasaje cirilico | 67,7 | 37,0 | 75,6 |
-| Pregunta cirilico, pasaje cirilico | 68,7 | 27,2 | 76,7 |
-| Pregunta ruso, pasaje uz | 46,2 | 65,8 | 80,6 |
-| Pregunta ruso, pasaje ruso | 66,8 | 87,1 | 90,0 |
-| Pregunta ingles, pasaje ingles | 63,4 | 90,9 | 91,6 |
+| Pregunta uzbeka, pasaje uzbeko | 76,2 | 58,7 | 84,8 |
+| Misma pregunta en cirilico | 67,0 | 20,6 | 70,6 |
+| Pregunta latina, pasaje cirilico | 67,7 | 37,0 | 75,6 |
+| Pregunta cirilica, pasaje cirilico | 68,7 | 27,2 | 76,7 |
+| Pregunta rusa, pasaje uzbeko | 46,2 | 65,8 | 80,6 |
+| Pregunta rusa, pasaje ruso | 66,8 | 87,1 | 90,0 |
+| Pregunta inglesa, pasaje ingles | 63,4 | 90,9 | 91,6 |
 | Parametros (M) | 32,0 | 118 | 568 |
-| Pasajes/s, 8 hilos Ryzen 9 9955HX | 166,7 | 86,1 | 7,3 |
+| Pasajes por segundo (8 hilos Ryzen 9 9955HX) | 166,7 | 86,1 | 7,3 |
 
-La model card indica ademas que con una conversion previa de cirilico a latin la precision del modelo sobre preguntas en cirilico sube a 75,9 %, frente a 84,9 % de bge-m3.
+El autor tambien reporta un 75,9 % de acierto Top-1 cuando la pregunta en cirilico se convierte a latin con su regla (frente a 84,9 % de bge-m3). No se publican datos de MMLU, HumanEval, GSM8K ni otros benchmarks generales: el modelo es de embeddings, no de generacion.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el modelo cabe en memoria de CPU; con 32,0 M de parametros en FP32 ocupa unos 128 MB. La version GGUF Q8_0 pesa 36 MB.
-- GPU recomendadas: no requiere GPU; en caso de usarla, cualquier GPU consumer es suficiente. El entrenamiento se hizo en una RTX 5070 Ti.
-- Cabe en cualquier GPU consumer y en Raspberry Pi/CPU de servidor (compatible con llama.cpp).
-- Opciones de despliegue: sentence-transformers (Python), llama.cpp (`llama-server --embedding`), text-embeddings-inference y endpoints compatibles.
-- Rendimiento: 166,7 pasajes/s en CPU de 8 hilos (Ryzen 9 9955HX). Latencia individual no disponible.
+- VRAM estimada: inferior a 0,2 GB en fp32 para los pesos (32 M de parametros); practicamente nula en CPU.
+- GPUs recomendadas: no requiere GPU; funciona en CPU multihilo. En GPU puede ejecutarse en cualquier modelo consumer (RTX 3060, RTX 4090, RTX 5070 Ti) sin restricciones de VRAM. El entrenamiento del autor se realizo en una RTX 5070 Ti de portatil.
+- Cabe en cualquier GPU consumer y en CPU ordinaria; es adecuado para entornos sin acelerador.
+- Opciones de despliegue: sentence-transformers, llama.cpp (binario `llama-server` con `--embedding`, archivo Q8_0 de 36 MB), text-embeddings-inference y endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput: 166,7 pasajes/s con 8 hilos de Ryzen 9 9955HX; en llama.cpp con Q8_0 los vectores coinciden con el modelo original (coseno 0,9998).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Uzbek / cirilico | Licencia | Despliegue CPU |
-|---|---|---:|---|---|---|
-| strizh-uz-retriever | 32,0 M | 512 | 76,2 % / 67,0 % | MIT | 166,7 p/s |
-| multilingual-e5-small | 118 M | 512 | 58,7 % / 20,6 % | MIT | 86,1 p/s |
-| bge-m3 | 568 M | 8192 | 84,8 % / 70,6 % | MIT | 7,3 p/s |
-| topqir-uzbek-embedding | 71 M | no disponible | mejor en ambas grafias segun la card | solo prueba gratuita | no disponible |
-
-jina-embeddings-v3 u otros modelos multilingues generalistas no estan evaluados en la informacion disponible.
+| Modelo | Parametros | Contexto | Uzbeko latino Top-1 | Uzbeko cirilico Top-1 | Ruso Top-1 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---:|---|---|
+| AGmind/strizh-uz-retriever | 32,0 M | 512 tokens | 76,2 | 68,7 | 66,8 | MIT | Hugging Face, GGUF |
+| intfloat/multilingual-e5-small | 118 M | 512 tokens | 58,7 | 27,2 | 87,1 | MIT | Hugging Face |
+| BAAI/bge-m3 | 568 M | no disponible en la informacion | 84,8 | 76,7 | 90,0 | MIT | Hugging Face |
+| rustam1221/topqir-uzbek-embedding | 71 M | no disponible en la informacion | mejor en ambos alfabetos segun el autor | mejor en ambos alfabetos segun el autor | no disponible | solo pruebas gratuitas segun el autor | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Entrenado solo con texto enciclopedico de Wikipedia en uzbeko; contratos, medicina y catalogos no fueron evaluados. Probar con al menos 50 preguntas propias antes de usarlo en produccion.
-- La imitacion de la forma real de escribir (grafias mixtas, erratas) se hizo por reglas, no con mensajes reales.
-- Los autoreconocen que no hablan uzbeko con fluidez para validar a ojo y confian solo en el test.
-- Debil en consultas en ruso o ingles sobre pasajes en uzbeko (46,2 % y 63,4 %), por entrenamiento solo con pares en uzbeko; para busqueda entre idiomas recomiendan bge-m3.
-- Ingles claramente inferior al modelo original (63,4 % frente a 90,9 %).
-- Contexto de solo 512 tokens: los textos largos deben dividirse en pasajes, y llama.cpp rechaza entradas que excedan el limite mientras sentence-transformers las recorta silenciosamente.
-- Licencia MIT: uso comercial permitido; el modelo base y el profesor son tambien MIT, pero los datos de Wikipedia son CC BY-SA, lo que puede condicionar derivados del dataset.
+- Se entreno solo con texto enciclopedico de Wikipedia en uzbeko; no se probaron contratos, medicina ni catalogos comerciales, por lo que conviene validar con cincuenta preguntas propias antes de produccion.
+- La imitacion de la ortografia habitual se hizo mediante reglas; los mensajes reales mezclan idiomas y contienen erratas que el modelo no ha visto.
+- Debil en consultas en ruso o ingles sobre textos en uzbeko (46,2 % en el cruce ruso-uzbeko): para busqueda entre idiomas el autor recomienda bge-m3.
+- El rendimiento en ingles es inferior al del modelo base (63,4 % frente a 90,9 %).
+- Contexto limitado a 512 tokens: los documentos largos deben dividirse en pasajes; llama.cpp rechaza entradas mas largas en lugar de truncarlas.
+- Los autores admiten no dominar el uzbeko y confiar solo en las pruebas automatizadas, sin revision humana cualitativa.
+- Licencia MIT, uso comercial permitido; los textos de Wikipedia usados en entrenamiento son CC BY-SA.
+- El recuento de parametros no ha sido verificado externamente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/AGmind/strizh-uz-retriever
+- Hugging Face del modelo: https://huggingface.co/AGmind/strizh-uz-retriever
+- Repositorio GGUF: https://huggingface.co/AGmind/strizh-uz-retriever-GGUF
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Profesor: https://huggingface.co/BAAI/bge-m3
-- Dataset: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset de evaluacion: https://huggingface.co/datasets/facebook/belebele
+- Profesor de destilacion: https://huggingface.co/BAAI/bge-m3
+- Dataset de entrenamiento: https://huggingface.co/datasets/wikimedia/wikipedia
+- Benchmark Belebele: https://huggingface.co/datasets/facebook/belebele
 - Informe en ingles: https://agmind.ai/reports/uzbek-embedding-model/
 - Informe en ruso: https://agmind.ai/ru/reports/uzbek-embedding-model/
-- Codigo de entrenamiento: https://github.com/botAGI/AGmind-ML/tree/main/strizh-any-language
+- Script y regla de conversion cirilico-latin: https://github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py
+- Codigo de entrenamiento multilenguaje: https://github.com/botAGI/AGmind-ML/tree/main/strizh-any-language
+- Resultados en cuatro idiomas: https://agmind.ai/reports/train-search-model-any-language/
 - Experimentos y scripts: https://github.com/botAGI/agmind-lab/tree/main/experiments
-- Informe del entrenamiento generico: https://agmind.ai/reports/train-search-model-any-language/
-- Regla de conversion de grafias: https://github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py
-- Modelo alternativo: https://huggingface.co/rustam1221/topqir-uzbek-embedding
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Llama.cpp: https://github.com/ggml-org/llama.cpp
+- Alternativa topqir-uzbek-embedding: https://huggingface.co/rustam1221/topqir-uzbek-embedding

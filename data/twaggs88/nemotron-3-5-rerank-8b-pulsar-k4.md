@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Nemotron-3.5-Rerank-8B-pulsar-k4 es un contenedor de inferencia listo para servir del modelo de reranking Nemotron-3.5-Rerank-8B de NVIDIA, cuantizado a EXL3 de 4.0 bits por peso y empaquetado para el motor pulsar desarrollado por twaggs88. El contenedor incluye únicamente el tronco de texto del modelo original (se excluyen la torre de visión y el proyector multimodal), junto con la cabeza de puntuación en BF16 tal como la distribuye NVIDIA. Resuelve la tarea de reranking de recuperación de información: dado un par consulta-documento, devuelve una puntuación de relevancia, lo que permite reordenar los resultados de un sistema de búsqueda híbrida.
+Nemotron-3.5-Rerank-8B-pulsar-k4 es un contenedor listo para servir del modelo de reranking nvidia/Nemotron-3.5-Rerank-8B-BF16, publicado por el usuario twaggs88 del proyecto pulsar. Se trata de una cuantizacion EXL3 de 4,0 bits por peso del tronco de texto del modelo original: las capas lineales del decoder (attention q/k/v/o y MLP gate/up/down) estan cuantizadas, mientras que la cabeza de puntuacion, los embeddings, las normas, la torre de vision y el proyector multimodal se conservan en BF16 tal como los distribuye NVIDIA.
 
-La relevancia actual de esta ficha reside en dos aspectos. Por un lado, ofrece una alternativa de despliegue en GPUs de gama Turing (sm_75), como la Quadro RTX 5000, donde otros motores de cuantización de alto rendimiento no siempre están disponibles. Por otro, el autor documenta la fidelidad numérica frente al modelo original en BF16, con diferencias de puntuación de entre -0,006 y +0,032 en pares de hasta 5.100 tokens, lo que permite evaluar el coste real de la cuantización a 4 bits en una tarea sensible a la calibración de umbrales.
+El modelo resuelve el problema de reranking en pipelines de recuperacion de informacion: dada una consulta y una lista de documentos, devuelve una puntuacion de relevancia ordenada. Lo relevante de esta variante es que reduce el peso en disco a 5,7 GB (tamano del repo 10,5 GB) y permite ejecutar un reranker de 8,38B parametros en GPU Turing (sm_75), incluyendo soporte multimodal para documentos compuestos por imagen y texto con un maximo de 16.384 tokens por par consulta-documento.
 
-El contenedor ocupa 4,8 GB en disco (4,5 GB según la model card) y consume aproximadamente 5,7 GB de memoria de GPU. El modelo base es Ministral-3-8B-Instruct-2512 de Mistral AI, con licencia Apache-2.0, mientras que los pesos derivados de NVIDIA se distribuyen bajo OpenMDW-1.1.
+La arquitectura deriva de Ministral-3-8B-Instruct-2512 (familia Mistral 3, Apache-2.0) y hereda la licencia OpenMDW-1.1 de NVIDIA. Requiere pulsar v0.5.9-beta.3 o superior y expone una API compatible con el formato Cohere/Jina en `POST /v1/rerank`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Mistral 3), con cabeza de puntuación para reranking; solo tronco de texto |
-| Parametros totales | 7,95B en el contenedor (8,38B en el modelo NVIDIA original; el resto corresponde a las partes de visión omitidas) |
+| Arquitectura | Transformer decoder (familia Mistral 3) con torre de vision y cabeza de puntuacion; tronco de texto cuantizado con EXL3 |
+| Parametros totales | 8,38B (el recuento automatico del Hub da 4.678.965.248 porque cuenta los bytes empaquetados de EXL3 como parametros) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 16.384 tokens por par consulta-documento |
-| Tipos de cuantizacion | EXL3 4.0 bpw en lineales del decodificador; cabeza de puntuación, embeddings y normas en BF16 |
+| Longitud de contexto | 16.384 tokens por par consulta-documento |
+| Tipos de cuantizacion | EXL3 4,0 bpw en lineales del decoder; BF16 en cabeza de puntuacion, embeddings, normas, torre de vision y proyector |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (modelo base Ministral-3-8B-Instruct-2512: Apache-2.0) |
-| Formato de pesos | safetensors empaquetados en contenedor pulsar (EXL3); requiere código personalizado (`custom_code`) |
+| Licencia | OpenMDW-1.1 (modelo base Mistral-3-8B-Instruct-2512 bajo Apache-2.0) |
+| Formato de pesos | safetensors dentro de un contenedor pulsar (EXL3 empaquetado) |
 
 ## Arquitectura y entrenamiento
 
-El contenedor parte de nvidia/Nemotron-3.5-Rerank-8B-BF16, un reranker construido sobre el transformer decoder Ministral-3-8B-Instruct-2512 de Mistral AI. La arquitectura conserva las capas de atención (q/k/v/o) y las MLP (gate/up/down) del decodificador, cuantizadas a EXL3 4.0 bpw, mientras que la cabeza de puntuación, el embedding de tokens y las normas se mantienen en BF16 tal como las distribuye NVIDIA. La torre de visión y el proyector multimodal del modelo original se han eliminado: este contenedor es exclusivamente de texto.
+El modelo base nvidia/Nemotron-3.5-Rerank-8B-BF16 es un reranker de 8,38B parametros construido sobre Ministral-3-8B-Instruct-2512, con arquitectura transformer decoder y una cabeza de puntuacion que produce un logit por par consulta-documento. La version publicada por twaggs88 cuantiza el tronco de texto a EXL3 4,0 bpw mediante exllamav3 1.6.4, usando 250 filas de calibracion de 2048 tokens y codebook `mul1`, y reempaqueta los pesos byte a byte en el formato de contenedor de pulsar. La torre de vision y el proyector multimodal se mantienen en BF16 sin cuantizar.
 
-La cuantización se realizó con exllamav3 1.6.4, empleando 250 filas de calibración de 2.048 tokens y el codebook `mul1`, y posteriormente se reempaquetó byte a byte en el contenedor de pulsar. El autor incluye un archivo `SHA256SUMS` para verificar la integridad de todos los ficheros. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en el modelo original; la model card del contenedor no los detalla.
+No se dispone de datos sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es la cuantizacion agresiva del tronco de texto con evaluacion cuantitativa de la degradacion: frente al mismo modelo en f32 sobre CPU, la mayor diferencia de puntuacion en 17 pares de hasta 5.100 tokens fue de 0,0029 sin cambios en el orden; frente al BF16 original en f32, la diferencia oscilo entre -0,006 y +0,032 sin alterar el orden. En el ambito multimodal, la mayor diferencia frente al modelo original en f32 con el codigo de NVIDIA fue de 0,022 en 12 documentos (6 imagenes solas y 6 imagenes con texto), tambien sin cambios en el orden.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento: devuelve una puntuación de relevancia (sigmoide del logit de la cabeza) y permite recuperar el logit en bruto con `"raw_scores": true`.
-- Integración con pipelines de recuperación: API compatible con la forma de Cohere y Jina en `POST /v1/rerank`, con parámetro `top_n`.
-- Procesamiento de documentos largos: hasta 16.384 tokens por par consulta-documento.
-- Ordenación estable: el orden de los documentos se mantiene inalterado respecto al modelo original en BF16.
-- Despliegue en GPUs Turing (sm_75), además de arquitecturas más recientes.
-- Capacidades multimodales: no incluidas (torre de visión y proyector omitidos).
-- Tool calling, agentes y modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Reranking de pares consulta-documento con puntuacion de relevancia sigmoide del logit de la cabeza (`raw_scores: true` devuelve el logit bruto).
+- Soporte de documentos multimodales: un documento puede ser imagen PNG o JPEG en base64, o imagen con texto asociado; la consulta es solo texto y se admiten hasta 128 imagenes por peticion, una por documento.
+- API compatible con Cohere/Jina en `POST /v1/rerank`, con parametro `top_n` y resultados ordenados de mejor a peor.
+- Modo sin vision (`--no-vision`) para omitir la torre de vision cuando solo se rerankean textos.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling, agentes y razonamiento multi-paso: no disponible (el modelo esta especializado en `text-ranking`).
+- Modo de pensamiento o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Reranking en búsqueda híbrida empresarial: reordenar los mejores resultados de un buscador híbrido (BM25 + embeddings) para mejorar el MRR. El autor reporta una subida de MRR de 0,80 a 0,93 sobre 22 preguntas de sus documentos internos, un conjunto pequeño pero representativo del uso previsto.
-- Atención al cliente con base de conocimiento: dado un corpus de artículos de soporte, el modelo puntúa la relevancia de cada fragmento recuperado antes de pasarlo a un LLM generador, reduciendo el contexto irrelevante y el coste de tokens.
-- Búsqueda documental legal o técnica: con pares de hasta 16.384 tokens, permite reranking de fragmentos largos (contratos, manuales, especificaciones) sin truncar agresivamente.
-- Sistemas RAG en producción con GPUs de gama media: al consumir unos 5,7 GB de VRAM, cabe junto a otros componentes (embedding y parsing) en una única tarjeta de 16 GB, como demuestra el autor con tres contenedores en una Quadro RTX 5000.
-- Filtrado de candidatos en pipelines de recuperación multi-etapa: usar el reranker como segunda etapa tras un retriever denso o disperso, con umbrales calibrados específicamente para esta escala de puntuaciones (0,06-0,17 para pasajes relevantes).
-- Evaluación de calidad de recuperación: al conservar el orden de documentos del modelo BF16 y ofrecer diferencias de puntuación acotadas, sirve para comparar configuraciones de retrieval sin reentrenar.
-- Despliegue en infraestructura heredada: organizaciones con GPUs Turing que no pueden usar motores de cuantización más recientes encuentran aquí una vía de servir un reranker de 8B.
+- Reranking en pipelines RAG de produccion: tras una busqueda hibrida por vectores y BM25, se envian los 30 mejores candidatos a `/v1/rerank` para reordenarlos con el modelo; el autor reporta un aumento del MRR de 0,80 a 0,93 en 22 preguntas de documentos empresariales propios.
+- Busqueda documental multimodales en productos tecnicos: documentos compuestos por capturas, diagramas o esquemas con texto pueden enviarse como imagen mas texto en una sola peticion, aprovechando la torre de vision en BF16 sin perdida cuantizada, hasta 16.384 tokens por par.
+- Atencion al cliente con base de conocimiento: la ventana de 16.384 tokens por par permite rerankear fragmentos largos de politicas o manuales, ordenando los pasajes mas relevantes antes de generar la respuesta.
+- Despliegue economico en GPU Turing (Quadro RTX 5000): al pesar 5,7 GB en disco frente al BF16 original, permite servir reranking en hardware legacy sin multiplicar el coste de VRAM; el autor confirma pruebas en tarjetas sm_75.
+- Sistemas de compliance y e-discovery: ordenar miles de fragmentos extensos (hasta 5.100 tokens medidos) por relevancia frente a una consulta legal, con API HTTP autenticable por JSON y resultados deterministas reproducibles (SHA256SUMS cubre todos los ficheros).
+- Revision de articulos con imagenes: moderacion o clasificacion de publicaciones que combinan imagen y texto, enviando hasta 128 imagenes por peticion y ordenando por relevancia completa frente a una consulta como "articulos que muestran diagramas de circuito con errores".
+- Evaluacion de calidad de recuperacion en investigacion: comparativa sobre benchmarks propios de NDCG/MRR contra el BF16 original; la variante EXL3 mantiene el orden de documentos en los 17 pares y 12 documentos medidos.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo proporciona metricas internas de fidelidad frente al modelo base:
+
 | Comparacion | Diferencia maxima de puntuacion | Orden de documentos |
 |---|---|---|
-| Mismos pesos EXL3 en f32 sobre CPU (referencia del motor) | 0,0029 | sin cambios |
-| Modelo original en BF16 ejecutado en f32 (coste de la cuantizacion a 4 bits) | -0,006 a +0,032 | sin cambios |
+| EXL3 quantizado vs mismos pesos en f32 (CPU) | 0,0029 | sin cambios |
+| Original BF16 en f32 vs EXL3 4,0 bpw | -0,006 a +0,032 | sin cambios |
+| Torre de vision: original f32 (codigo NVIDIA) vs contenedor | 0,022 en puntuacion bruta | sin cambios |
 
-| Metrica | Resultado |
-|---|---|
-| MRR de documentos (mejores 30 resultados de busqueda hibrida, 22 preguntas) | 0,80 sin reranker; 0,93 con reranker |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BEIR, MTEB) en la información disponible. Las puntuaciones de relevancia son bajas en términos absolutos: pasajes relevantes puntúan entre 0,06 y 0,17, y los no relacionados alrededor de 0,02, por lo que los umbrales deben recalibrarse.
+Rendimiento de recuperacion medido por el autor: MRR de 0,80 a 0,93 al rerankear los 30 mejores resultados de busqueda hibrida en 22 preguntas de documentos propios.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,7 GB de memoria de GPU para el contenedor completo (4,8 GB en disco, 4,5 GB según la model card).
-- GPU validadas: Quadro RTX 5000 (Turing, sm_75) es la única arquitectura en la que el autor declara haber servido el modelo.
-- GPUs compatibles por arquitectura: cualquier GPU con soporte sm_75 o superior, compilando pulsar con `CUDA_ARCH` adecuado; no se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 6 GB de VRAM efectiva; el autor ejecuta tres contenedores (rerank, embed y parse) en 12,6 GB de una tarjeta de 16 GB.
-- Opciones de despliegue: `pulsar-server` compilado desde la rama `dev` (commit `5139ba62` o posterior); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 6-7 GB para los pesos 5,7 GB mas el overhead de inferencia y buffers de atencion; no se han publicado cifras exactas de VRAM en la model card.
+- GPU recomendadas por el autor: Quadro RTX 5000 (Turing, sm_75) como plataforma probada; el README indica compilaciones `CUDA_ARCH=sm_86` para RTX A6000 y `sm_120f` para DGX Spark.
+- Compatibilidad consumer: el autor no publica pruebas en GPUs consumer de gama RTX; sm_75 encaja con equivalencias arquitectonicas de las series RTX 20xx y T4, pero no hay confirmacion oficial.
+- Opciones de despliegue: solo el motor pulsar (v0.5.9-beta.3 o superior) con servidor `pulsar-server`; no hay soporte declarado de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se publican cifras de tokens por segundo ni latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Rerank-8B-pulsar-k4 (este) | 7,95B (texto) | 16.384 tokens por par | EXL3 4.0 bpw en contenedor pulsar | OpenMDW-1.1 | Hugging Face, 96 descargas |
-| nvidia/Nemotron-3.5-Rerank-8B-BF16 | 8,38B | no disponible | BF16 safetensors | OpenMDW-1.1 | Hugging Face (modelo original) |
-| Nemotron-3.5-Embed-pulsar-k4 (ElytronSystems) | no disponible | no disponible | EXL3 en contenedor pulsar | no disponible | Hugging Face (contenedor hermano para embeddings) |
-| Nemotron-3.5-Parse-pulsar-f16 (ElytronSystems) | no disponible | no disponible | F16 en contenedor pulsar | no disponible | Hugging Face (contenedor hermano para parsing) |
-
-No se dispone de datos de rendimiento comparativo con otros rerankers (por ejemplo, de la familia BGE o Cohere Rerank) en la información proporcionada.
+| twaggs88/Nemotron-3.5-Rerank-8B-pulsar-k4 | 8,38B | 16.384 tokens por par | contenedor pulsar (EXL3 + BF16) | OpenMDW-1.1 | Multimodal; requiere pulsar |
+| nvidia/Nemotron-3.5-Rerank-8B-BF16 | 8,38B | no disponible | BF16 | OpenMDW-1.1 | Modelo base sin cuantizar; mayor VRAM |
+| Mistralai/Ministral-3-8B-Instruct-2512-BF16 | ~8B | no disponible | BF16 | Apache-2.0 | Instruct general, no reranker; origen del tronco |
+| Alternativas de reranking de 7-8B | no disponible | no disponible | no disponible | no disponible | No se dispone de modelos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- Puntuaciones absolutas bajas: los pasajes relevantes puntúan entre 0,06 y 0,17, por lo que umbrales calibrados para otros rerankers (por ejemplo, 0,1) descartan la mayoría de resultados buenos.
-- Solo texto: la torre de visión y el proyector multimodal se han eliminado; no admite entradas de imagen.
-- Idiomas: la model card no especifica qué idiomas soporta el modelo.
-- Fidelidad de la cuantización: aunque el orden de documentos se mantiene, las diferencias de puntuación de hasta 0,032 respecto a BF16 pueden afectar a umbrales muy ajustados.
-- Validación limitada: el autor solo ha servido el modelo en Turing (sm_75); no hay evidencia publicada en Ampere, Hopper ni Ada.
-- Dependencia de código personalizado: requiere compilar pulsar desde la rama `dev`, lo que añade riesgo de cambios incompatibles en el futuro.
-- Licencia: OpenMDW-1.1 impone condiciones propias; deben revisarse antes de un uso comercial. El modelo base Ministral-3-8B-Instruct-2512 es Apache-2.0, pero los pesos derivados de NVIDIA no.
-- Conjunto de evaluación pequeño: la mejora de MRR se midió sobre 22 preguntas, insuficiente para generalizar a otros dominios.
-- Riesgo de alucinación: no aplica directamente a la tarea de reranking, pero el modelo no genera texto y no debe usarse como generador.
-- Sesgos: no disponibles en la información proporcionada.
+- La distribucion de puntuaciones es baja: pasajes relevantes obtuvieron entre 0,06 y 0,17 y los no relacionados alrededor de 0,02; un umbral de corte de 0,1 descartaria la mayoria de resultados validos, por lo que no se deben reutilizar umbrales calibrados para otros rerankers.
+- Dependencia estricta de pulsar v0.5.9-beta.3 o superior: versiones anteriores rechazan el contenedor.
+- La licencia OpenMDW-1.1 es "other" segun el Hub; es necesario consultar los terminos en https://openmdw.ai/license/1-1/ antes de uso comercial, y ademas respetar Apache-2.0 del modelo base (ver NOTICE y THIRD_PARTY_NOTICES.md).
+- La consulta es solo texto: no se admite reranking de una consulta multimodal.
+- Limite de 128 imagenes por peticion, una por documento, en PNG o JPEG inline.
+- El modelo esta especializado en ranking y no ofrece generacion de texto, tool calling ni razonamiento; usarlo como modelo instructivo no es su proposito.
+- La calibracion EXL3 usa 250 filas de 2048 tokens; el autor no documenta sesgos especificos ni comportamiento en idiomas distintos al de la calibracion.
+- Los resultados de calidad (MRR 0,80 a 0,93) proceden de un conjunto pequeno de 22 preguntas y no son extrapolables sin evaluacion propia.
+- El recuento automatico de parametros del Hub (4,678,965,248) es incorrecto por el empaquetado EXL3; el dato real es 8,38B.
+- Riesgo de alucinacion no aplicable directamente (no genera texto), pero si es posible un ranking erroneo en documentos ambiguos; no se han publicado evaluaciones fuera del dominio del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/twaggs88/Nemotron-3.5-Rerank-8B-pulsar-k4
-- Modelo base NVIDIA: https://huggingface.co/nvidia/Nemotron-3.5-Rerank-8B-BF16
-- Modelo base Ministral: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
-- Motor pulsar: https://github.com/tylerwagler/pulsar
-- Contenedor hermano de embeddings: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
-- Contenedor hermano de parsing: https://huggingface.co/ElytronSystems/Nemotron-3.5-Parse-pulsar-f16
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Rerank-8B-BF16
+- Modelo origen del tronco: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Repositorio pulsar: https://github.com/tylerwagler/pulsar
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

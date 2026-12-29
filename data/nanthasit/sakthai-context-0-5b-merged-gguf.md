@@ -2,86 +2,95 @@
 
 ## Resumen
 
-SakThai Context 0.5B merged (GGUF) es la version cuantizada en formato GGUF de Nanthasit/sakthai-context-0.5b-merged, un modelo de 494 millones de parametros derivado de Qwen2.5-0.5B-Instruct mediante tecnicas de merge (fucion de pesos). Lo publica el usuario Nanthasit bajo el paraguas del proyecto "house-of-sak" y esta disenado especificamente para tool calling y function calling en entornos de borde (Raspberry Pi, portatiles antiguos y telefonos), con inferencia en CPU.
+SakThai Context 0.5B merged (GGUF) es la distribucion cuantizada en formato GGUF de un modelo de 0.5B parametros orientado a tool calling y function calling, derivado de Qwen2.5-0.5B-Instruct y publicado por el autor Nanthasit (House of Sak). El repositorio hermano contiene unicamente el archivo cuantizado; los pesos completos en safetensors, el tokenizador y los ficheros de evaluacion residen en el repositorio principal `Nanthasit/sakthai-context-0.5b-merged`.
 
-El problema que resuelve es disponer de un modelo capaz de seleccionar y emitir llamadas a herramientas con un pie de recursos minimo: el unico fichero publicado (Q4_K_M) ocupa 0,40 GB (397.808.352 bytes) y, segun la informacion del autor, alcanza un 5/5 de acierto en seleccion de herramientas en llama.cpp con CPU y 2 hilos. La relevancia actual radica en la popularizacion de agentes locales ligeros que deben ejecutarse sin GPU, y en que el modelo hereda del ecosistema Qwen2.5 el soporte de plantilla Jinja y de chat por turnos.
+El modelo esta disenado para inferencia en CPU en dispositivos de borde (Raspberry Pi, portatiles antiguos y telefonos), con un unico fichero Q4_K_M de 0,40 GB (397.808.352 bytes). La model card reporta una precision de seleccion de herramienta de 5/5 con ese fichero sobre llama.cpp en modo solo CPU con 2 hilos (fecha indicada: 2026-07-30).
 
-No se dispone de informacion sobre la longitud de contexto nativa del modelo base: las instrucciones de uso emplean `-c 4096`, pero no se especifica si ese valor es la ventana maxima de entrenamiento. Tampoco hay datos publicados de arquitectura mas alla de la referencia a Qwen2.5.
+Su relevancia actual es practica: permite desplegar agentes ligeros con soporte de function calling en hardware sin GPU, con licencia Apache 2.0 y compatibilidad directa con llama.cpp, Ollama y llama-cpp-python. El modelo base es de tipo transformer derivado de Qwen2.5, con 494.032.768 parametros segun los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen2.5-0.5B-Instruct (merge de pesos); no se detalla si incorpora atencion lineal u otra innovacion |
+| Arquitectura | Transformer derivada de Qwen2.5-0.5B-Instruct (no disponible el detalle interno en la informacion proporcionada) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en los comandos de ejemplo; no confirmado como maximo de entrenamiento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens en los ejemplos de uso de la model card (no se especifica el maximo nativo) |
 | Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp y Ollama); los pesos safetensors corresponden al repositorio base Nanthasit/sakthai-context-0.5b-merged |
+| Formato de pesos | GGUF (llama.cpp, Ollama, llama-cpp-python); safetensors en el repositorio principal |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct y se construye mediante merge de pesos (la etiqueta "merged" aparece tanto en el nombre como en los tags). El repositorio base, Nanthasit/sakthai-context-0.5b-merged, alberga los pesos completos `model.safetensors`, el tokenizador y los ficheros de evaluacion; este repositorio hermano contiene exclusivamente el fichero comprimido GGUF. No se detallan en la informacion disponible los metodos concretos de merge (por ejemplo, si fue lineal, SLERP o TIES), el numero de tokens de entrenamiento ni la composicion del dataset.
+La model card de este repositorio no detalla la arquitectura interna ni el proceso de entrenamiento; indica que se trata de un merge de Qwen2.5-0.5B-Instruct afinado para tool calling y que los detalles de entrenamiento, benchmarks y limites se publican en la model card principal (`Nanthasit/sakthai-context-0.5b-merged`). Los tags del Hub identifican el modelo como `qwen2.5` y `merged`, lo que confirma una arquitectura transformer derivada de la familia Qwen2.5 con fusion de pesos.
 
-Los datasets referenciados en los metadatos son `Nanthasit/sakthai-combined-v7` (datos de entrenamiento o mezcla) y `Nanthasit/sakthai-bench-v2` (evaluacion). No se indica si se aplico RLHF, DPO u otra fase de alineacion, ni se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). El soporte de tool calling se evidencia en los tags (`tool-calling`, `function-calling`, `agent`) y en la evaluacion de seleccion de herramientas reportada en la model card del repositorio principal.
+Los datasets referenciados en los metadatos son `Nanthasit/sakthai-combined-v7` (conjunto de entrenamiento) y `Nanthasit/sakthai-bench-v2` (evaluacion). No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni de si se aplicaron etapas de RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto en ingles con orientacion a tareas conversacionales y de agente.
-- Seleccion de herramientas y emision de llamadas a funciones (tool calling / function calling), con un acierto reportado de 5/5 en la evaluacion del autor sobre llama.cpp en CPU con 2 hilos (fecha 2026-07-30).
-- Soporte de agentes y razonamiento multietapa segun los tags del modelo (`agent`), aunque no se detallan capacidades concretas de planificacion.
-- Integracion con el formato de chat de Qwen2.5 mediante plantilla Jinja (`--jinja` en llama-server).
-- Ejecucion en CPU y entornos de borde (Raspberry Pi, portatiles antiguos y moviles), con cuantizacion Q4_K_M de 0,40 GB.
-- Capacidades multilingues: no disponibles; el modelo declara solo ingles.
-- No se informa de soporte de vision, audio, modo de razonamiento explicito ni etiquetas think.
+- Generacion de texto conversacional en ingles (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Tool calling y function calling, con un resultado reportado de 5/5 en seleccion de herramienta sobre llama.cpp en CPU.
+- Uso como agente ligero y razonamiento multi-paso, segun los tags `agent`, `tool-calling` y `function-calling`.
+- Inferencia en CPU en dispositivos de borde (Raspberry Pi, portatiles antiguos, telefonos).
+- Compatibilidad con servidores compatibles con OpenAI mediante llama.cpp y Ollama.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Vision, audio y modo de razonamiento explicito: no disponibles segun la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en dispositivo: un chatbot en un portatil antiguo o Raspberry Pi puede gestionar conversaciones multi-turno en ingles durante hasta 4096 tokens, seleccionando herramientas (consultas de pedido, cambios de estado) sin dependencia de la nube.
-- Agentes de automatizacion local: el modelo emite llamadas a funciones JSON para ejecutar acciones sobre sistemas internos (ficheros, APIs locales, tareas domesticas), lo que resulta adecuado por su acierto en seleccion de herramientas y su huella de 0,40 GB.
-- Asistentes de voz o chat en moviles: la inferencia en CPU con 2 hilos permite integrar un asistente conversacional con invocacion de herramientas en dispositivos sin GPU dedicada.
-- Enrutamiento de intenciones en pipelines de backend: usar el modelo como primer nivel que decide que herramienta o servicio debe invocarse antes de llamar a un modelo mayor, reduciendo coste y latencia.
-- Prototipado rapido de agentes con llama.cpp y Ollama: servir el modelo con `ollama run hf.co/...:Q4_K_M` y validar flujos de function calling en local antes de escalar a modelos de mayor tamano.
-- Educacion y experimentacion en IA local: ejecutar un modelo instructivo de 0,5 B en un aula o laboratorio con hardware minimo, empleando el fichero unico GGUF y llama-cpp-python desde Python.
+- Agente de function calling en Raspberry Pi: el fichero Q4_K_M de 0,40 GB se ejecuta con llama.cpp en CPU con 2 hilos, por lo que puede servir de enrutador de herramientas en dispositivos con poca memoria y sin GPU.
+- Asistente local de escritorio en portatiles antiguos: integrado via `llama-cpp-python` con `n_ctx=4096`, permite mantener conversaciones multi-turno y emitir llamadas a funciones locales sin conexion a la nube.
+- Enrutador de herramientas en pipelines de automatizacion: la seleccion de herramienta reportada (5/5) lo hace adecuado como primer eslabon que decide que API o script invocar antes de delegar en un modelo mayor.
+- Prototipado rapido de agentes: el despliegue con `ollama run hf.co/Nanthasit/sakthai-context-0.5b-merged-GGUF:Q4_K_M` permite levantar un endpoint conversacional en un solo comando para pruebas de integracion.
+- Educacion y demostraciones de function calling: su tamano reducido y su licencia Apache 2.0 facilitan su uso en talleres y laboratorios sin requisitos de GPU.
+- Servicio de chat de bajo coste para tareas acotadas: al caber en CPU y ocupar menos de 0,5 GB en disco, es viable en contenedores con limites estrictos de memoria para tareas de clasificacion de intenciones o extraccion de parametros de llamada.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye el fichero Q4_K_M y referencias al banco `sakthai-bench-v2`, util para medir el impacto de la cuantizacion en precision de tool selection.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado por el autor en la model card del repositorio principal es un 5/5 de acierto en seleccion de herramientas con el fichero Q4_K_M en llama.cpp, CPU-only y 2 hilos (fecha 2026-07-30).
+| Metrica | Resultado | Entorno |
+|---|---|---|
+| Precision de seleccion de herramienta | 5/5 | llama.cpp, solo CPU, 2 hilos, fichero Q4_K_M (2026-07-30) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card remite al repositorio principal para los benchmarks completos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en GPU: no disponible; el fichero Q4_K_M ocupa 0,40 GB, por lo que la carga completa en memoria supone aproximadamente 398 MB mas overhead de contexto (4096 tokens).
-- GPU recomendadas: no se especifican; el caso de uso declarado es CPU y entornos de borde.
-- Idoneidad en GPU de consumo: no se documenta, pero por tamano (0,40 GB cuantizado) cabria en cualquier GPU de consumo; no hay datos publicados de rendimiento en A100, H100, RTX 4090 u otras.
-- Opciones de despliegue soportadas: llama.cpp (`llama serve -hf ...` o `llama-server -m ... -c 4096 --jinja`), Ollama (`ollama run hf.co/Nanthasit/sakthai-context-0.5b-merged-GGUF:Q4_K_M`) y llama-cpp-python (`Llama.from_pretrained` con `n_ctx=4096`, `n_gpu_layers=-1`).
-- Latencia y throughput estimados: no disponibles; solo se conoce la condicion de evaluacion con 2 hilos de CPU en llama.cpp.
+- VRAM estimada para inferencia: 0 GB en modo CPU; el fichero Q4_K_M ocupa 0,40 GB (397.808.352 bytes). Con `n_gpu_layers=-1` en llama-cpp-python se descargan las capas en GPU si existe, con un consumo aproximado inferior a 1 GB.
+- GPU recomendadas: no se especifican en la informacion proporcionada; el modelo esta orientado a CPU.
+- GPU de consumo: cabe en cualquier GPU con al menos 1 GB de memoria libre, incluidas integradas, gracias al tamano del fichero cuantizado.
+- Opciones de despliegue: llama.cpp (`llama serve -hf ... -c 4096`), `llama-server -m sakthai-0.5b-Q4_K_M.gguf -c 4096 --jinja`, Ollama (`ollama run` / `pull`) y llama-cpp-python. No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles; solo se documenta la ejecucion con 2 hilos de CPU en el test de seleccion de herramienta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| SakThai Context 0.5B merged (GGUF) | 494 M | 4096 (valor usado en ejemplos) | GGUF Q4_K_M | Apache 2.0 | Hugging Face, llama.cpp, Ollama |
-| Qwen2.5-0.5B-Instruct (modelo base de referencia) | 0,49 B (aproximado) | no disponible en esta ficha | safetensors, GGUF en terceros | Apache 2.0 (según distribucion de Qwen) | Hugging Face y amplio ecosistema |
-| Otros modelos 0.5B orientados a tool calling | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SakThai Context 0.5B merged GGUF | 494.032.768 | 4096 en ejemplos de uso | Tool calling en borde/CPU | Apache 2.0 | GGUF (Q4_K_M) |
+| Qwen2.5-0.5B-Instruct | 0,5B (familia) | No disponible en la informacion proporcionada | Instrucciones generales | No disponible en la informacion proporcionada | Safetensors, GGUF en terceros |
+| Otras alternativas de 0,5B para function calling | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de resultados de benchmarks comparativos en la informacion proporcionada para contrastar rendimiento frente a alternativas del mismo tamano o de la misma tarea.
+La informacion proporcionada no incluye datos de rendimiento de los modelos comparables, por lo que la comparativa se limita a parametros, formato y licencia del modelo descrito.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos del merge; al derivar de Qwen2.5-0.5B-Instruct, puede heredar los sesgos del modelo base, pero no hay datos reportados.
-- Riesgo de alucinacion: no se evalua; en modelos de 0,5 B este riesgo suele ser elevado y el autor no publica evaluacion de fidelidad.
-- Limitaciones de contexto o idioma: el modelo declara exclusivamenteingles; la ventana real de contexto no esta confirmada mas alla del valor 4096 usado en los comandos de ejemplo.
-- Restricciones de licencia: Apache 2.0; no hay avisos adicionales de uso comercial en la informacion disponible.
-- Caveats para produccion: solo se publica una cuantizacion (Q4_K_M); la evaluacion de tool calling se limita a 5 casos (5/5); el modelo no tiene descargas ni likes registrados en el Hub y la ultima actualizacion es del 2026-12-26, lo que indica un proyecto muy joven y sin validacion externa; conviene verificar la plantilla de chat de Qwen2.5 con `--jinja` para el formato correcto de function calling.
+- El modelo solo declara soporte de ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- El unico benchmark reportado es una prueba de 5/5 en seleccion de herramienta; no hay evidencia publicada en la informacion disponible sobre calidad generativa general, matematicas o codigo.
+- Riesgo de alucinacion: no se documenta en la model card; en un modelo de 0,5B cabe esperar errores en tareas de razonamiento abierto, aunque no hay datos que lo cuantifiquen.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La cuantizacion Q4_K_M puede degradar la precision respecto a los pesos completos en safetensors del repositorio principal; no se ha publicado una comparativa entre ambos.
+- El contexto de 4096 tokens aparece solo en los ejemplos de despliegue; conviene verificar la longitud maxima nativa antes de usarlo en produccion.
+- La model card incluye una seccion narrativa personal del autor que no constituye documentacion tecnica y no debe interpretarse como especificacion del modelo.
+- Licencia Apache 2.0: permite uso comercial y modificacion, con las obligaciones habituales de atribucion y aviso de cambios.
 
 ## Enlaces
 
-- Hugging Face (repositorio GGUF): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-GGUF
+- Repositorio GGUF: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-GGUF
+- Repositorio principal (pesos safetensors y benchmarks): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged
 - Fichero Q4_K_M: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-GGUF/resolve/main/sakthai-0.5b-Q4_K_M.gguf
-- Repositorio base (pesos safetensors, benchmarks y licencia): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged
+- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
 - Dataset de entrenamiento: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
 - Dataset de evaluacion: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Licencia (license apache-2.0 en el repositorio): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-GGUF/blob/main/LICENSE
+- llama.cpp: https://github.com/ggml-org/llama.cpp

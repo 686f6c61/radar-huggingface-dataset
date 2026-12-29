@@ -1,99 +1,112 @@
 # meetara-lab/meetara-rhythm-gguf
 
 ## Resumen
-meeTARA Rhythm GGUF es un paquete de pesos derivados y cuantizados en formato GGUF de ACE Music v1 Flash, un modelo texto-a-audio orientado a generación de música y canciones con voces. Lo publica meetara-lab y no implica entrenamiento ni ajuste fino: la conversión parte de los pesos originales de ACE-Music/ACE-Music-V1-Flash y empaqueta en un único fichero el modelo de lenguaje, el estado de bucle, los codificadores de texto, el transformer de difusión y el decodificador a forma de onda. Está pensado para ejecutarse en el runtime audio.cpp.
 
-El principal atractivo práctico es que ofrece tres niveles de cuantización (F16, Q8_0 y Q4_0) con tamaños de descarga de 9,59 GB, 6,45 GB y 4,66 GB, lo que permite generar audio musical de 48 kHz en estéreo en CPU mediante una CLI. El repositorio declara soporte para 30 idiomas, incluidos castellano, inglés, chino, japonés, coreano o hindi, y acepta texto descriptivo o texto más letra estructurada.
+meeTARA Rhythm GGUF es un paquete de pesos cuantizados en formato GGUF derivado de ACE Music v1 Flash, un modelo text-to-audio orientado a la generacion de musica y canciones con letra. Lo publica meetara-lab (repositorio https://huggingface.co/meetara-lab/meetara-rhythm-gguf) sobre el modelo base ACE-Music/ACE-Music-V1-Flash, y esta pensado para ejecutarse de forma local con el runtime audio.cpp (https://github.com/0xShug0/audio.cpp), sin fine-tuning ni entrenamiento adicional por parte del repackager.
 
-Resulta relevante ahora porque facilita inferencia local y reproducible de un modelo de generación musical derivado de una arquitectura de tipo looped-transformer, con hashes SHA-256 publicados por fichero. La licencia comunitaria de ACE Music impone obligaciones de atribución y restricciones para servicios alojados, por lo que debe revisarse antes de usos comerciales o públicos.
+El paquete incluye, segun la model card, el modelo de lenguaje, el estado de bucle (loop state), los codificadores de texto, el transformer de difusion y el decodificador de forma de onda, empaquetados y/o cuantizados para inferencia nativa en GGUF. Es relevante ahora porque permite generar audio musical en hardware CPU —con latencia moderada pero viable, segun la validacion publicada— mediante un CLI sencillo, y se ofrece en tres niveles de cuantizacion (F16, Q8_0 y Q4_0) que abarcan desde 9,59 GB hasta 4,66 GB de descarga.
+
+El modelo tiene funcion texto-a-audio, admite 30 idiomas listados en la model card, y trabaja con prompts textuales y letras opcionales en formato de etiquetas de seccion (`[Verse]`, etc.). No hay datos publicados sobre el numero de parametros, longitud de contexto ni presupuesto de entrenamiento en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete GGUF derivado de ACE Music v1 Flash; el modelo base está etiquetado como looped-transformer e incluye LM, estado de bucle, codificadores de texto, transformer de difusión y decodificador de forma de onda |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0 y Q4_0 |
-| Idiomas soportados | 30 idiomas declarados: en, zh, ja, ko, es, pt, fr, de, ru, it, th, vi, id, sv, pl, ms, uk, ro, tl, hu, tr, da, cs, hi, nl, sr, af, bg, no y el |
-| Licencia | ACE Music v1 Flash Community License (`ace-music-v1-flash-community-license`) |
+| Arquitectura | Loop arquitectura "looped transformer" (segun tag del repo), con modelo de lenguaje, estado de bucle, codificadores de texto, transformer de difusion y decodificador de forma de onda |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q4_0 |
+| Idiomas soportados | en, zh, ja, ko, es, pt, fr, de, ru, it, th, vi, id, sv, pl, ms, uk, ro, tl, hu, tr, da, cs, hi, nl, sr, af, bg, no, el (30 idiomas) |
+| Licencia | ace-music-v1-flash-community-license (licencia "other" del modelo base) |
 | Formato de pesos | GGUF (`meeTARA-rhythm-f16.gguf`, `meeTARA-rhythm-q8_0.gguf`, `meeTARA-rhythm-q4_0.gguf`) |
 
-## Arquitectura y entrenamiento
-El repositorio no contiene pesos entrenados desde cero ni ajuste fino: son pesos derivados de ACE-Music/ACE-Music-V1-Flash, convertidos y cuantizados para inferencia nativa con GGUF en audio.cpp. El paquete integra el modelo de lenguaje, el estado de bucle, los codificadores de texto, el transformer de difusión y el decodificador de forma de onda. La etiqueta del proyecto lo clasifica como looped-transformer, y la cita asociada lo titula como «Loop Is All You Need for SOTA Music Generation».
+Paquetes y tamanos de descarga publicados:
 
-No se publican en la información disponible el número total de parámetros, el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF, DPO u otro esquema de alineamiento. Tampoco se detalla la técnica exacta de decodificación o difusión más allá de la presencia del transformer de difusión y del decodificador de onda, y de las opciones `duration_sec`, `lyrics`, semilla y profundidad de bucle expuestas por el runtime.
+| Archivo | Cuantizacion | Tamano |
+|---|---|---:|
+| `meeTARA-rhythm-f16.gguf` | F16 | 9,59 GB |
+| `meeTARA-rhythm-q8_0.gguf` | Q8_0 | 6,45 GB |
+| `meeTARA-rhythm-q4_0.gguf` | Q4_0 | 4,66 GB |
+
+## Arquitectura y entrenamiento
+
+La arquitectura descrita en la model card combina un modelo de lenguaje, un estado de bucle (loop state), codificadores de texto, un transformer de difusion y un decodificador de forma de onda. El titulo del trabajo citado por los autores, "ACE Music v1 Flash: Loop Is All You Need for SOTA Music Generation", indica que el mecanismo de bucle (looped transformer) es el componente central de la innovacion. El pipeline declarado es text-to-audio.
+
+No se dispone de informacion sobre el volumen de datos de entrenamiento, composicion del dataset, ni sobre si se emplearon RLHF o DPO. Tampoco se detalla la configuracion de inferencia (pasos de difusion, depth de bucle) mas alla de los parametros expuestos en la validacion. El repackage por meetara-lab no incluye fine-tuning ni entrenamiento: los pesos derivan directamente del commit `24af681c6be59f85cca8213a898de2e0b854ea04` del modelo base y fueron convertidos con audio.cpp.
 
 ## Capacidades
-- Generación de música instrumental a partir de una descripción textual en inglés, con salida WAV estéreo de 48 kHz.
-- Generación de canciones con voz cuando se proporcionan letras mediante el parámetro `lyrics`.
-- Control de duración mediante `duration_sec`; el ejemplo de la model card usa 30 segundos.
-- Control de aleatoriedad mediante semilla (`--seed`) y ejecución determinista para pruebas reproducibles.
-- Soporte declarado de 30 idiomas para el texto de entrada y las letras.
-- Ejecución local en CPU con audio.cpp, sin necesidad de GPU según la validación publicada.
-- Tres variantes de cuantización para equilibrar tamaño en disco, memoria y calidad: F16 como referencia, Q8_0 recomendada para letras y Q4_0 para menor uso de memoria.
-- Inferencia por lotes o automatizada mediante la interfaz de línea de comandos `audiocpp_cli`.
+
+- Generacion de musica instrumental a partir de descripciones textuales ("An instrumental piano trio with warm upright bass and brushed drums").
+- Generacion de canciones con letra, proporcionando letras con etiquetas de seccion (`[Verse]`, etc.).
+- Salida en WAV estéreo a 48 kHz.
+- Control de duracion mediante la opcion `duration_sec` (ejemplo publicado: 30 segundos; validacion minima con 1 segundo).
+- Control de semilla (`--seed`) para reproducibilidad.
+- Inferencia en CPU mediante el CLI `audiocpp_cli` del runtime audio.cpp (backend `cpu`, `--threads`).
+- Soporte multilingue de prompts y letras segun la lista de 30 idiomas de la model card.
+- Etiquetas y metadatos para uso en aplicaciones de creacion musical (meeTARA), con obligacion de atribucion a ACE Music.
 
 ## Casos de uso
-- Prototipado local de música instrumental: ejecutar `audiocpp_cli` en un portátil o estación de trabajo CPU con Q4_0 o Q8_0 para generar piezas de 30 segundos a partir de una descripción textual y evaluar ideas antes de pasar a un producto.
-- Generación de canciones con letra: usar el parámetro `lyrics` con secciones marcadas como `[Verse]` para crear maquetas vocales en castellano u otros idiomas soportados, aprovechando Q8_0 como cuantización recomendada para la cobertura de letra.
-- Investigación reproducible sobre modelos de audio: los hashes SHA-256 de cada fichero y la semilla fija permiten repetir experimentos y comparar F16, Q8_0 y Q4_0 en las mismas condiciones.
-- Integración en flujos de producción musical: generar pistas de fondo o bases instrumentales por línea de comandos dentro de un pipeline de postproducción, con control de duración y sin depender de una API externa.
-- Desarrollo de aplicaciones de escritorio o servicios autoalojados de creación musical: el formato GGUF y el runtime audio.cpp permiten empaquetar la generación dentro de una aplicación local, siempre que se cumplan las obligaciones de atribución y las restricciones de la licencia.
-- Evaluación comparativa de cuantizaciones: medir la degradación en letras y calidad audio entre F16, Q8_0 y Q4_0 para decidir el equilibrio entre 9,59 GB, 6,45 GB y 4,66 GB de descarga.
-- Pruebas de rendimiento en CPU: replicar la validación publicada, que generó 1 segundo de audio instrumental con Q8_0, 1 paso de inferencia, profundidad de bucle 1 y semilla 42, con un tiempo hasta el primer audio de 71,298 segundos y un RSS pico de 7003 MB.
+
+- Prototipado musical local sin GPU: el paquete Q8_0 o Q4_0 permite generar pistas instrumentales en CPU con `audiocpp_cli`, lo que encaja en portatiles o estaciones de trabajo sin acelerador dedicado; la validacion publicada reporta 71,3 segundos de TTFA para 1 segundo de audio en CPU.
+- Composicion de canciones con letra en distintos idiomas: el modelo admite letras con etiquetas de seccion y cubre 30 idiomas, por lo que sirve para maquetas de canciones en espanol, chino, japones, coreano, ingles, etc. antes de una produccion profesional.
+- Generacion de pistas para video y podcasts: prompts descriptivos y `duration_sec` permiten obtener camas musicales de 30 segundos o mas para intros, fondos o transiciones, integrables en pipelines de edicion.
+- Integracion en aplicaciones de creacion musical: el runtime audio.cpp y el CLI permiten llamar al modelo desde flujos automatizados (por ejemplo, scripts que generan varias variantes con semillas distintas para comparar).
+- Investigacion en generacion musical: disponer de pesos en GGUF con tres cuantizaciones y hashes SHA-256 publicados facilita reproducir experimentos y estudiar el efecto de la cuantizacion en la calidad musical y la cobertura de letra.
+- Evaluacion de calidad en entornos corporativos: con los paquetes F16 (referencia) y Q8_0 (recomendado para calidad y cobertura de letra), se pueden comparar resultados y decidir configuraciones de despliegue antes de integrar el modelo en un producto.
+- Generacion de demos y pruebas de concepto: el modelo puede ejecutarse en el Space de meeTARA o localmente para validar la viabilidad de un caso de uso sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-La única medición objetiva del repositorio es una prueba de validación con Q8_0 en Windows CPU:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion publicada es la validacion de inferencia con el paquete Q8_0:
 
 | Ajuste | Resultado |
 |---|---|
 | Runtime | audio.cpp en CPU |
 | Paquete | `meeTARA-rhythm-q8_0.gguf` |
-| Duración generada | 1 segundo |
+| Duracion de salida | 1 segundo |
 | Pasos de inferencia | 1 |
 | Profundidad de bucle | 1 |
 | Semilla | 42 |
-| TTFA | 71,298 segundos |
+| TTFA (tiempo hasta primer audio) | 71,298 segundos |
 | RSS pico | 7003 MB |
-| Huella pico del proceso | 13206 MB |
-| Salida | WAV estéreo a 48 kHz |
+| Huella maxima del proceso | 13206 MB |
+| Salida | WAV estereo 48 kHz |
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma directa. Los tamaños en disco orientativos son 9,59 GB para F16, 6,45 GB para Q8_0 y 4,66 GB para Q4_0.
-- La validación publicada se ejecutó en CPU, no en GPU, con un RSS pico de 7003 MB y una huella de proceso de 13206 MB usando Q8_0.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada por el autor; el caso validado es CPU.
-- Opciones de despliegue: runtime audio.cpp mediante `audiocpp_cli`, con backend CPU y `--threads`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: con Q8_0 en CPU, 1 segundo de audio instrumental requirió 71,298 segundos hasta el primer audio con 1 paso de inferencia y profundidad de bucle 1. No hay datos para duraciones mayores ni para Q4_0 o F16.
-- Almacenamiento: el repositorio ocupa 22,2 GB en total; cada usuario solo necesita descargar la variante elegida.
+
+- Huella de memoria observada: aproximadamente 7 GB de RSS pico y 13,2 GB de huella maxima del proceso con Q8_0 en CPU, segun la validacion publicada.
+- F16 (9,59 GB en disco): requiere mas memoria que Q8_0 y Q4_0; no se proporciona una estimacion de VRAM especifica.
+- Q8_0 (6,45 GB en disco): recomendado por el autor para cobertura de letra y calidad; viable en CPU con ~7 GB de RSS pico.
+- Q4_0 (4,66 GB en disco): menor uso de memoria, pero el autor no lo recomienda para trabajo final sensible a letras hasta validarlo con los prompts de cada usuario.
+- GPU recomendadas: no disponible (la unica validacion publicada usa backend CPU).
+- Cabe en GPU de consumo: no se dispone de datos que lo confirmen; por tamano de archivo, seria necesario disponer de GPU con al menos el tamanho del paquete en memoria, pero no hay verificacion publicada.
+- Opciones de despliegue: runtime audio.cpp (CLI `audiocpp_cli`), y el Space de meeTARA en Hugging Face. No se mencionan vLLM, llama.cpp ni TGI (el modelo es text-to-audio con difusion y decodificador de onda, no un modelo de texto puro).
+- Latencia y throughput: TTFA de 71,298 segundos para 1 segundo de audio en un entorno CPU de validacion (8 hilos segun el ejemplo de CLI). No se publica throughput para duraciones mayores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| meetara-lab/meetara-rhythm-gguf | Texto-a-audio y música, derivado de ACE Music v1 Flash | no disponible | no disponible | GGUF F16, Q8_0, Q4_0 | ACE Music v1 Flash Community License | Hugging Face, runtime audio.cpp |
-| ACE-Music/ACE-Music-V1-Flash | Modelo base texto-a-audio y música | no disponible | no disponible | pesos originales | ACE Music v1 Flash Community License | Hugging Face |
-| Otras alternativas de generación musical | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye datos de otros modelos text-to-audio con los que comparar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
-- Alucinaciones y calidad: no se documentan métricas de fidelidad musical ni de precisión de letras; Q4_0 se describe explícitamente como no recomendada para trabajo final sensible a la letra hasta validarla con los prompts propios.
-- Rendimiento: el único dato publicado muestra un TTFA de 71,298 segundos para 1 segundo de audio en CPU, lo que limita el uso interactivo si no se dispone de hardware más rápido.
-- Idiomas: se declaran 30 idiomas, pero no se aportan evaluaciones por idioma ni ejemplos en castellano.
-- Sesgos: no hay información sobre sesgos del modelo base ni sobre el dataset de entrenamiento.
-- Licencia: la ACE Music Community License obliga a incluir el acuerdo, el fichero `NOTICE.txt` y a mostrar «ACE Music» con enlace clicable en pantallas de creación, reproducción, créditos, descarga, repositorio y aplicación. Un servicio o API de generación musical alojado de forma independiente requiere permiso escrito separado. El uso comercial está permitido solo por debajo del umbral de ingresos anuales definido en la licencia.
-- Uso responsable: no se permite suplantar artistas o intérpretes reales sin consentimiento; deben mantenerse salvaguardas de abuso y etiquetar la música generada como IA cuando sea posible.
-- Producción: el repositorio es una repackage sin entrenamiento ni validación exhaustiva; solo hay una prueba de 1 segundo con Q8_0 en CPU. Antes de desplegar conviene validar duraciones reales, letras, latencia y calidad con los prompts objetivos.
+
+- La validacion publicada es minima (1 segundo de audio, 1 paso de inferencia, 1 de profundidad de bucle); el rendimiento y la calidad a 30 segundos o con letras complejas no estan documentados.
+- Q4_0 tiene menor uso de memoria pero el autor advierte que no es recomendable para trabajo final sensible a letras sin validar previamente los prompts.
+- Licencia: ACE Music Community License aplica a los pesos derivados. Incluye obligaciones de atribucion (incluir el acuerdo de ACE Music y `NOTICE.txt`, mostrar "ACE Music" con enlace en pantallas de creacion, reproduccion, creditos, descarga, repositorio y aplicacion). Un servicio o API de generacion musical alojado de forma independiente requiere permiso escrito adicional. El uso comercial esta permitido por debajo del umbral de ingresos anuales establecido en la licencia.
+- Debe cumplirse la Acceptable Use Policy de ACE Music y las restricciones de imitacion de voz/artistas; no se permite suplantar artistas reales sin consentimiento.
+- Riesgo de derechos: aunque se etiquete la musica como generada por IA, conviene revisar derechos de copyright, letras y composicion.
+- No hay datos publicados sobre sesgos, tasas de alucinacion, limites efectivos de longitud de contexto ni rendimiento en idiomas distintos de los de la lista de la model card.
+- El repackage no aporta entrenamiento ni ajuste adicional: los sesgos y limitaciones del modelo ACE Music v1 Flash se heredan intactos.
+- Como modelo de generacion musical, no es un modelo de codigo, agentes ni razonamiento textual; las etiquetas de la model card se refieren a musica/texto, no a tareas de codigo.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/meetara-lab/meetara-rhythm-gguf
 - Modelo base ACE Music v1 Flash: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Licencia ACE Music: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE
 - Proyecto ACE Music: https://acemusic.ai
 - Runtime audio.cpp: https://github.com/0xShug0/audio.cpp
-- Aplicación meeTARA: https://github.com/rbasina/meetara
-- Space meeTARA: https://huggingface.co/spaces/meetara-lab/meetara
-- Repositorio ACE Music v1 Flash citado: https://github.com/ACE-Music/ACE-Music-V1-Flash
+- Aplicacion meeTARA: https://github.com/rbasina/meetara
+- Space de meeTARA: https://huggingface.co/spaces/meetara-lab/meetara
+- Licencia ACE Music: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE
+- Muestra de audio de validacion: https://huggingface.co/meetara-lab/meetara-rhythm-gguf/resolve/main/test-q8-1s.wav
+- Commit del modelo base: `24af681c6be59f85cca8213a898de2e0b854ea04`

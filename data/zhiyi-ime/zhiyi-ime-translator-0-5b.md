@@ -1,98 +1,95 @@
 # zhiyi-ime/zhiyi-ime-translator-0.5B
 
 ## Resumen
+El modelo zhiyi-ime-translator-0.5B es un modelo de traducción offline de 470 millones de parámetros desarrollado por zhiyi-ime para su teclado de entrada (IME) Zhiyi. Su función principal es traducir candidatos de entrada y oraciones mientras el usuario escribe, entre nueve idiomas: chino, inglés, japonés, coreano, francés, alemán, español, ruso y vietnamita. Además incorpora una cabeza de etiquetado gramatical (part-of-speech) para los candidatos.
 
-Zhiyi translation model V5-1226-0.5B (zhiyi-mt-v5-1226) es un modelo de traduccion neuronal de aproximadamente 470 millones de parametros desarrollado por el proyecto Zhiyi IME (autor del Hub: zhiyi-ime). Su proposito es la traduccion offline integrada en un metodo de entrada: traduce candidatos de IME y frases completas mientras el usuario escribe, entre chino, ingles, japones, coreano, frances, aleman, espanol, ruso y vietnamita (nueve idiomas), e incorpora una cabeza de etiquetado gramatical (part-of-speech) para el candidato seleccionado.
+Está construido sobre Qwen3ForCausalLM con 20 capas y tamaño oculto de 1024, derivado de NiuTrans/LMT-60-0.6B al que se eliminaron 8 de sus 28 capas. La versión V5-1226 sustituye a V5-1209 y mejora la traducción de oraciones completas (el juez prefiere sus traducciones en el 60 % de los pares con preferencia declarada). Su relevancia radica en ser un traductor local muy ligero, con licencia Apache 2.0, cuantificable a Q4_K_M en 322-332 MB y pensado para ejecutarse en el dispositivo del usuario sin conexión.
 
-El modelo esta construido sobre la arquitectura Qwen3 (Qwen3ForCausalLM) con 20 capas, tamano oculto de 1024 y embeddings de entrada atados a la capa de salida. Deriva de NiuTrans/LMT-60-0.6B, al que se le han eliminado 8 de sus 28 capas, y se distribuye con licencia Apache 2.0 en formato safetensors (float32) y GGUF (Q4_K_M). La version V5-1226, publicada en diciembre de 2026, reemplaza a V5-1209 y mejora de forma medible la traduccion de frases completas mediante un nuevo entrenamiento con datos regenerados por Hy-MT3-7B y una pasada adicional de aprendizaje por refuerzo.
-
-Es relevante ahora porque demuestra un caso de uso muy especifico y util: la traduccion de continuacion contextual en un IME, donde la traduccion de un candidato debe encajar gramaticalmente con el texto ya escrito y no re-traducir el contexto previo. Ademas, su tamano (~0,47B) permite ejecucion local en CPU o GPU de consumo mediante llama.cpp, lo que encaja con la filosofia de herramientas offline y respetuosas con la privacidad.
+La característica diferencial es la traducción continuativa de candidatos: a partir del contexto anterior al cursor (últimos 80 caracteres) la traducción continúa la oración en lugar de traducir de forma aislada, ajustando sujeto, persona, número y tiempo verbal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (Qwen3ForCausalLM), 20 capas, hidden size 1024, embeddings de entrada atados a la capa de salida |
-| Parametros totales | 470.202.368 (aprox. 470M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (disponible en el repo); checkpoint float32 en safetensors |
-| Idiomas soportados | zh, en, ja, ko, fr, de, es, ru, vi (nueve idiomas) |
+| Arquitectura | Qwen3 (Qwen3ForCausalLM), 20 capas, hidden size 1024, embeddings de entrada atados con la capa de salida |
+| Parametros totales | 470.202.368 (470M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (la ventana de contexto explícita en el prompt se limita a los últimos 80 caracteres) |
+| Tipos de cuantizacion | float32 (checkpoint original), Q4_K_M (GGUF, 322 MB y 332 MB con cabeza POS) |
+| Idiomas soportados | chino, inglés, japonés, coreano, francés, alemán, español, ruso, vietnamita |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (float32), GGUF (Q4_K_M, con y sin cabeza POS) |
+| Formato de pesos | safetensors (float32), GGUF (Q4_K_M), cabeza POS en safetensors |
 
 ## Arquitectura y entrenamiento
+Modelo causal basado en la arquitectura Qwen3 con 20 capas, dimensión oculta de 1024 y embeddings de entrada atados con la capa de salida. Se deriva de NiuTrans/LMT-60-0.6B (base de 28 capas) al que se eliminaron 8 capas, manteniendo el tamaño y velocidad de versiones anteriores (v3, v4, v4-1026, v4-1113-RL, V5-1209).
 
-El modelo usa la arquitectura Qwen3 (Qwen3ForCausalLM) con 20 capas, tamano oculto 1024 y pesos de embeddings atados a la capa de salida, totalizando 470M parametros. Parte de NiuTrans/LMT-60-0.6B, del que se han eliminado 8 de las 28 capas originales (se conservan las capas 0-6, 10, 11, 16-23 y 25-27), manteniendo la misma estructura, tamano y velocidad que las versiones v3, v4, v4-1026, v4-1113-RL y V5-1209. Ademas, incorpora una cabeza de etiquetado gramatical (part-of-speech) para clasificar los candidatos de IME.
-
-El entrenamiento de la version V5-1226 consta de varias fases: una primera pasada sobre 363.859 pares (candidatos con texto previo real, traduccion de continuacion por Qwen3.8-27B y 42.651 conversiones erroneas traducidas caracter a caracter), seguido de aprendizaje por refuerzo (GRPO, una pasada sobre 16.800 elementos) con recompensa basada en reglas (idioma destino detectado por GlotLID, preservacion de numeros y nombres en alfabeto latino, coherencia con el significado de palabras ambiguas, ausencia de copia, repeticion o respuestas excesivamente largas). La fase V5-1209 anadio una pasada sobre 200.000 pares, de los cuales 79.368 con traduccion nueva de Hy-MT3-7B. Finalmente, V5-1226 realizo dos pasadas sobre 1,79 millones de pares (cerca de un millon de pares de datos previos en las direcciones menos fuertes y 200.000 frases completas sin contexto traducidas de nuevo por Hy-MT3-7B) y una segunda ronda de RL sobre 16.800 candidatos en contexto. Las fuentes de texto incluyen SkyPile-150B, LCCC, C4, mC4, FineWeb-2, la Wikipedia en cantonés y Tatoeba. No hay metrica de calidad aprendida en la recompensa de RL.
+El entrenamiento parte del modelo base preentrenado y se realiza de forma conjunta sobre varias tareas de traducción: oraciones, candidatos con y sin texto previo, y palabras ambiguas. Se emplearon modelos profesor: Hy-MT2-7B, Hy-MT2-30B-A3B, Hy-MT3-7B y Qwen3.8-27B. Las fuentes de texto incluyen SkyPile-150B, LCCC, C4, mC4, FineWeb-2, la Wikipedia en cantonés y Tatoeba. No se especifican en la información disponible el número de tokens ni si hubo RLHF o DPO (aunque el historial de versiones cita una variante v4-1113-RL). La innovación técnica principal es la traducción continuativa condicionada por los 80 caracteres anteriores al cursor y una cabeza auxiliar de part-of-speech para candidatos.
 
 ## Capacidades
-
-- Traduccion entre nueve idiomas (zh, en, ja, ko, fr, de, es, ru, vi) en todas las direcciones.
-- Traduccion de candidatos de IME como continuacion del contexto previo: tras "我今天很" el candidato "想你" pasa a "miss you" en lugar de "I miss you.", ajustando sujeto, persona, numero y tiempo verbal.
-- Traduccion de frases completas sin contexto cuando no se proporciona texto previo.
-- Etiquetado gramatical (part-of-speech) del candidato, mediante la cabeza POS incluida en el repo.
-- Manejo de conversiones erroneas (caracteres homofonos incorrectos) traduciendolas tal cual se escribieron en lugar de adivinar por contexto.
-- Traduccion de texto mixto en chino, japones y coreano con otros idiomas intercalados.
-- Soporte de multiples idiomas incluso cuando el contexto esta en un idioma distinto al candidato.
-- Capacidad de generacion de texto causal; entrenado con etiquetas think/prompt especifico (no disponible el detalle completo de la plantilla de chat).
-- Compatible con text-generation-inference y con el patched llama-server de Zhiyi IME para obtener etiquetas POS.
+- Traducción entre 9 idiomas (chino, inglés, japonés, coreano, francés, alemán, español, ruso, vietnamita) en cualquier combinación de origen y destino.
+- Traducción de candidatos de IME (palabras o fragmentos) con continuación coherente del contexto: ajusta sujeto, persona, número y tiempo verbal.
+- Traducción de oraciones completas de forma independiente cuando se omite la línea de contexto.
+- Etiquetado de categoría gramatical (part-of-speech) de los candidatos mediante cabeza auxiliar (disponible en transformers con `pos_head/` y en el GGUF `-pos.gguf` para el llama-server parcheado).
+- Manejo de palabras ambiguas (por ejemplo "bank") eligiendo el significado según el contexto.
+- Respeta la conversión literal cuando la entrada contiene caracteres erróneos por homofonía, sin corregir por inferencia del contexto.
+- Soporte de TGI (`text-generation-inference`) y endpoints compatibles.
+- Sin capacidades de tool calling, agentes, visión ni audio documentadas.
 
 ## Casos de uso
-
-- **Metodos de entrada (IME) offline**: integrar el modelo en Zhiyi IME o en un IME propio para traducir candidatos y frases mientras el usuario escribe, con continuacion contextual que respeta la gramatica del texto previo y sin conexion a la nube.
-- **Traduccion de continuacion en editores y aplicaciones de escritura**: usar el modelo en un plugin de editor de texto que, al escribir una clausula en un idioma, ofrezca su traduccion continua al idioma destino sin traducir de nuevo el contexto ya vertido.
-- **Procesamiento local multilingue de bajo coste**: desplegar en un dispositivo con CPU o GPU de consumo (el GGUF Q4_K_M ocupa 322 MB) para traducir pequenos fragmentos en entornos sin red o con requisitos de privacidad, aprovechando el formato GGUF con llama.cpp.
-- **Preprocesamiento para pipelines de busqueda o clasificacion**: traducir consultas y documentos cortos entre los nueve idiomas antes de indexarlos, reduciendo el trabajo del downstream mediante un modelo compacto de 470M y ejecucion rapida.
-- **Etiquetado gramatical en tiempo real**: usar la cabeza POS junto con la traduccion para anotar candidatos de IME con categoria gramatical, como parte de un teclado o corrector inteligente que filtra sugerencias.
-- **Generacion de subtitulos o lineas cortas multilingues**: traducir frases cortas y dialogos (chat, lineas de subtitulos) entre los idiomas cubiertos, aprovechando el entrenamiento con lineas de chat del dataset de v4-1113-RL.
-- **Investigacion en traduccion de continuacion contextual**: usar el modelo como referencia pequena de modelos de traduccion condicionada por prefijo, con datos y RL documentados y resultados publicados frente a V5-1209 (COMET-22 y comparaciones ciegas).
+- Traducción de candidatos en teclados de entrada: el modelo traduce mientras el usuario escribe, ofreciendo traducción instantánea del candidato o palabra; su tamaño (470M, cuantificado a ~322 MB) permite ejecutarse en el propio dispositivo sin conexión.
+- Traducción de oraciones completas en el IME: al introducir una frase, el modelo la traduce de forma independiente y con calidad mejorada en V5-1226 (preferido sobre V5-1209 en el 60 % de pares y con +0,3 COMET-22 en FLORES-200).
+- Autocompletado bilingüe coherente: gracias al contexto de 80 caracteres, un usuario que escribe una frase mixta obtiene la continuación traducida con concordancia gramatical (por ejemplo "她昨天|买了一本书" → "bought a book").
+- Asistencia a la escritura multilingüe en entornos sin red: dispositivos con conectividad limitada o requisitos de privacidad pueden ejecutar el modelo con llama.cpp (llama-server con temperature 0 y stop en la etiqueta de fin de turno del chat template).
+- Etiquetado gramatical de candidatos para IME: la cabeza POS integrada permite mostrar la categoría gramatical del candidato seleccionado, útil en interfaces que ayudan al aprendizaje de idiomas.
+- Traducción embebida en aplicaciones de escritorio y móviles: con solo 470M parámetros y cuantización Q4_K_M puede integrarse en clientes ligeros de correo, notas o chat para traducción al vuelo entre los nueve idiomas.
+- Desambiguación contextual en traducción de palabras: el modelo resuelve términos polisémicos ("bank" tras "We sat on the grass by the river") usando el contexto como guía de significado en el prompt.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks completos en la información disponible. La model card reporta únicamente datos comparativos internos frente a V5-1209:
 
-| Metrica | V5-1226 | V5-1209 | Diferencia |
-|---|---|---|---|
-| COMET-22 en FLORES-200 | No disponible (valor absoluto) | No disponible (valor absoluto) | +0,3 a favor de V5-1226 |
-| COMET-22 en WMT24++ | No disponible (valor absoluto) | No disponible (valor absoluto) | +0,2 a favor de V5-1226 |
-| Comparacion ciega de frases | Preferido en el 60% de los pares con veredicto | - | A favor de V5-1226 |
-| Exactitud en 100 casos escritos a mano (candidatos) | 67 exactos | 72 exactos | -5 a favor de V5-1209 |
+| Benchmark | Tipo de métrica | Resultado V5-1226 |
+|---|---|---|
+| FLORES-200 | COMET-22 | +0,3 respecto a V5-1209 |
+| WMT24++ | COMET-22 | +0,2 respecto a V5-1209 |
+| Juicio ciego de oraciones | Preferencia | Preferido en el 60 % de pares con preferencia declarada |
+| Candidatos en contexto | Juicio ciego | Sin diferencia observable |
+| 100 casos escritos a mano | Acierto exacto | 67 (V5-1209: 72) |
 
-No se han publicado resultados absolutos de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; los datos anteriores corresponden a comparaciones internas proporcionadas por el autor.
+No se proporcionan valores absolutos de MMLU, HumanEval ni GSM8K (no aplicables al modelo).
 
 ## Requisitos de hardware
-
-- **Inferencia en float32**: el checkpoint completo pesa aproximadamente 1,9 GB (0,47B × 4 bytes), por lo que caben en GPU de consumo con 4 GB o mas de VRAM, o en inferencia en CPU.
-- **GGUF Q4_K_M**: 322 MB (sin cabeza POS) o 332 MB (con cabeza POS), apto para llama.cpp en CPU, GPU integrada y GPUs de consumo como RTX 3060 (12 GB), RTX 4060 (8 GB) o superiores, con amplio margen.
-- **GPU recomendadas**: para uso en produccion de IME o servidor ligero, cualquier GPU consumer (RTX 3060/4060/4070/4090) es suficiente; tambien funciona en CPU. No se especifican recomendaciones de A100/H100 por ser un modelo pequeno, aunque puede ejecutarse en ellas.
-- **Opciones de despliegue**: llama.cpp (build b11480 o posterior para cuantizacion; el patched llama-server de Zhiyi IME para POS), transformers, text-generation-inference (etiqueta text-generation-inference y endpoints_compatible en el Hub) y cualquier runtime compatible con Qwen3.
-- **Latencia y throughput**: no disponible en la informacion proporcionada. El autor indica la misma velocidad que las versiones v3, v4 y V5-1209, pero sin cifras.
+- VRAM estimada: el checkpoint float32 completo requiere aproximadamente 1,9-2 GB (pesos de 470M parámetros + overhead); la cuantización Q4_K_M ocupa 322-332 MB en disco y puede ejecutarse con ese nivel de memoria más overhead.
+- GPU recomendadas: no se especifican en la información; con este tamaño cabe en cualquier GPU consumer reciente (RTX 3060, RTX 4070, RTX 4090) y en aceleradores de datacenter como A100 o H100 sin aprovechar toda su capacidad.
+- Cabe en GPU consumer y también en CPU (por ejemplo portátiles), dado que el GGUF Q4_K_M es de ~322 MB.
+- Opciones de despliegue: transformers (4.56 o superior para `dtype=`), llama.cpp / llama-server (b11480 para la cuantización reportada), TGI (text-generation-inference) y endpoints compatibles.
+- Latencia y throughput: no disponible; se recomienda decodificación greedy con parada en la etiqueta de fin de turno del chat template.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Contexto | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|---|
-| Zhiyi-ime-translator-0.5B (V5-1226) | 470M | 9 (zh, en, ja, ko, fr, de, es, ru, vi) | Apache 2.0 | No disponible | HF (safetensors, GGUF) | COMET-22 +0,3 FLORES-200 y +0,2 WMT24++ frente a V5-1209; 60% preferido en comparacion ciega |
-| NiuTrans/LMT-60-0.6B (modelo base) | ~0,6B | No disponible | No disponible | No disponible | HF | No disponible |
-| Hy-MT3-7B (profesor usado para regenerar datos) | 7B | No disponible | No disponible | No disponible | HF (tencent/Hy-MT3-7B) | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Disponibilidad |
+|---|---|---|---|---|---|
+| zhiyi-ime-translator-0.5B (V5-1226) | 470M | no disponible (contexto explícito de 80 caracteres en prompt) | Apache 2.0 | 9 (zh, en, ja, ko, fr, de, es, ru, vi) | Hugging Face, GGUF local |
+| NiuTrans/LMT-60-0.6B (base) | 0.6B | no disponible | no disponible en la información | no disponible en la información | Hugging Face |
+| Hy-MT3-7B (profesor) | 7B | no disponible | no disponible en la información | no disponible | Hugging Face |
+| Qwen3.8-27B (profesor) | 27B | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de traduccion de tamano similar; solo se conocen las referencias del model card (modelo base NiuTrans/LMT-60-0.6B y profesor Hy-MT3-7B) y las comparaciones internas con V5-1209.
+Los modelos profesor (Hy-MT3-7B, Qwen3.8-27B) son sustancialmente mayores (7B y 27B frente a 0,5B) y se utilizaron como supervisores durante el entrenamiento; no hay datos de rendimiento comparativo público en la información disponible.
 
 ## Limitaciones y advertencias
-
-- **Sesgos**: no se han documentado; al entrenarse con corpus web multilingues (SkyPile-150B, C4, mC4, FineWeb-2, Wikipedia, Tatoeba) es previsible cierta presencia de sesgos propios de esos datos, aunque no hay analisis publicado.
-- **Alucinacion y conversion erronea**: el modelo traduce las conversiones erroneas de caracteres tal cual se escribieron (no las corrige por contexto), por lo que esos casos se mostraran incorrectos de forma deliberada. La recompensa de RL penaliza copiar, repetir u obtener respuestas excesivamente largas, pero no hay metrica de calidad aprendida.
-- **Regresion documentada**: en 100 casos escritos a mano la exactitud baja a 67 frente a 72 de V5-1209; la mejora de COMET-22 y comparaciones ciegas es a nivel de conjunto, no en todos los casos.
-- **Idiomas**: cobertura limitada a nueve idiomas; el rendimiento en direcciones "mas debiles" se mejoro con 1,79 millones de pares, pero no hay evaluacion por direccion publicada.
-- **Contexto**: la longitud maxima de contexto no esta indicada en la informacion disponible, por lo que no se pueden estimar limites de prefijo.
-- **Licencia**: Apache 2.0, sin restricciones conocidas para uso comercial; el modelo base NiuTrans/LMT-60-0.6B y las fuentes de datos pueden tener condiciones propias que conviene verificar antes de uso industrial.
-- **Produccion**: la cabeza POS solo funciona con transformers o con el patched llama-server de Zhiyi IME; el GGUF `-pos` no es necesario para traduccion y los builds estandar de llama.cpp ignoran las claves `zhiyi.pos_head.*`. Verificar la revision usada, ya que V5-1209 permanece en el historial (revision `53ff773`).
+- El modelo está entrenado únicamente con un prompt muy concreto (system + user con `Context:` opcional y línea `{Source}: {text}`); otros formatos degradan notablemente el resultado. La plantilla de chat incluida genera ese prompt exacto.
+- La ventana de contexto explícita se limita a los últimos 80 caracteres previos al cursor (así durante el entrenamiento); no se documenta la longitud de contexto máxima del stack Qwen3 subyacente.
+- El contexto no solo ayuda a elegir el significado, sino que además determina la forma (persona, número, tiempo); si el contexto no coincide con la intención, la traducción cambia.
+- Los cacofonemas o caracteres erróneos por homofonía se traducen tal cual se escriben, sin corrección automática, lo que puede producir resultados que parecen erróneos.
+- Sesgos conocidos: no se documentan en la información disponible; al derivarse de corpora web (SkyPile-150B, C4, mC4, FineWeb-2, etc.) es previsible que herede sesgos típicos de textos web.
+- Riesgo de alucinación: no cuantificado en la información; al ser un traductor de frases cortas y candidatos, el riesgo principal es la elección de traducción no deseada en contextos ambiguos.
+- La cabeza POS solo está disponible en `pos_head/` (transformers) o en el GGUF `-pos.gguf` para el llama-server parcheado; el GGUF Q4_K_M estándar no la incluye.
+- La versión V5-1226 pierde un poco de precisión en los 100 casos escritos a mano (67 aciertos frente a 72 en V5-1209), aunque mejora la traducción de oraciones completas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia y condiciones del modelo base NiuTrans/LMT-60-0.6B, que no se documenta en la información disponible.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi-ime-translator-0.5B
-- Proyecto Zhiyi IME (repositorio): https://github.com/dd1000001000/zhiyi_ime
+- Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi-ime-translator-0.5B
 - Modelo base: https://huggingface.co/NiuTrans/LMT-60-0.6B
-- Profesor usado en regeneracion de datos: https://huggingface.co/tencent/Hy-MT3-7B
-- Qwen3 (organizacion): https://huggingface.co/Qwen
-- GlotLID (detector de idioma usado en la recompensa): https://huggingface.co/cis-lmu/glotlid
+- Repositorio del IME Zhiyi: https://github.com/dd1000001000/zhiyi_ime
+- Modelo profesor Hy-MT3-7B: https://huggingface.co/tencent/Hy-MT3-7B
+- Modelo profesor Qwen3.8-27B: https://huggingface.co/Qwen
+- Revisión previa V5-1209: revisión `53ff773` del repositorio del modelo (según la model card)

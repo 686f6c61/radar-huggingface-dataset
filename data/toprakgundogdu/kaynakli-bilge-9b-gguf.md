@@ -1,104 +1,89 @@
 # ToprakGundogdu/Kaynakli-Bilge-9B-GGUF
 
 ## Resumen
+Kaynakli-Bilge-9B-GGUF es la exportacion comunitaria en formato GGUF de RAG-Bilge-9B, un modelo de 9.000 millones de parametros orientado a generacion aumentada por recuperacion (RAG) y en turco. Lo publica el usuario ToprakGundogdu en Hugging Face y deriva de RAG-Bilge-9B, construido con la herramienta Bilge segun la model card; no es una version oficial de TUBITAK ni de TUBITAK BILGEM.
 
-Kaynakli-Bilge-9B-GGUF es una cuantización en formato GGUF del modelo Kaynakli-Bilge-9B, un modelo de lenguaje orientado a generación aumentada por recuperación (RAG) en turco. La exportación la mantiene el usuario ToprakGundogdu como iniciativa comunitaria e independiente: la propia model card aclara que no se trata de una publicación oficial de TÜBİTAK ni de TÜBİTAK BİLGEM, aunque el modelo se construyó con la herramienta Bilge de bilge.gov.tr.
+El modelo esta disenado para un flujo RAG muy concreto: los pasajes recuperados se numeran como `[Belge 1]`, `[Belge 2]`, etc., y se instruye al modelo para citar `[Belge N]` o responder que la informacion no esta en los documentos. La model card reporta valores altos de citacion y de abstención, lo que apunta a un enfoque orientado a reducir alucinaciones en preguntas sobre corpus propios.
 
-El modelo está pensado para responder preguntas sobre pasajes documentales numerados (`[Belge 1]`, `[Belge 2]`, etc.), citar la fuente concreta mediante `[Belge N]` y abstenerse con una frase fija cuando la respuesta no está en los documentos aportados. Esa combinación de citación verificable y abstención explícita es lo que lo hace relevante para pipelines RAG en turco, un idioma con menos oferta de modelos ajustados específicamente a este flujo.
-
-La model card informa de que el export incluye variantes con un pre-tokenizador `bilge` (para versiones recientes de llama.cpp, Ollama y LM Studio) y variantes con el sufijo `compat` para aplicaciones antiguas que rechazan ese pre-tokenizador. No se detallan en la información disponible la arquitectura interna, el número de parámetros activos ni la longitud de contexto del modelo base.
+Su relevancia actual es practica: al estar en GGUF, puede ejecutarse con llama.cpp, Ollama o LM Studio, y la model card fornece cifras especificas para cuantizaciones Q4_K_M, Q5_K_M y Q8_0, ademas de variantes `compat` para apps que no reconocen el pre-tokenizador `bilge`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica 9B; no se especifica si es denso o MoE) |
-| Parametros totales | no disponible (la etiqueta del nombre es "9B", sin datos verificados; el recuento de parámetros del repo no está verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (transformer derivado de RAG-Bilge-9B; la model card no detalla la arquitectura) |
+| Parametros totales | 9.000 millones (segun el nombre del modelo; recuento no verificado en la ficha) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con variantes Q4_K_M, Q5_K_M y Q8_0, en versiones estándar (pre-tokenizador `bilge`) y `compat` |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0; variantes con sufijo `compat` para apps sin pre-tokenizador `bilge` |
 | Idiomas soportados | turco (tr) |
-| Licencia | bilge-community-1.0 (etiqueta `other`, enlace a bilge.gov.tr/license) |
+| Licencia | bilge-community-1.0 (licencia `other`; enlace: https://bilge.gov.tr/license) |
 | Formato de pesos | GGUF |
-
-Datos adicionales del repositorio: tamaño del repo 43,2 GB, 0 descargas y 0 likes en el momento de la consulta, pipeline no disponible, creado y actualizado el 26 de diciembre de 2026.
+| Pipeline | no disponible |
+| Tamano del repo | 43,2 GB |
+| Descargas / likes | 989 descargas / 0 likes |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. El modelo base declarado es ToprakGundogdu/RAG-Bilge-9B, del que esta ficha es una exportacion en GGUF, por lo que los detalles de arquitectura y entrenamiento corresponden a esa version base y no estan reflejados aqui.
 
-No se dispone de información sobre la arquitectura del modelo base (tipo de transformer, atención, posible mezcla de expertos, etc.) ni sobre el proceso de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO). La información disponible solo indica que el modelo se construyó con Bilge, la herramienta referenciada en bilge.gov.tr/license, y que la variante publicada es una exportación GGUF de Kaynakli-Bilge-9B realizada por un tercero.
-
-La innovación destacable que sí aparece documentada es de tipo funcional, no arquitectónico: el modelo está entrenado o ajustado para un formato RAG concreto en el que los pasajes se numeran como `[Belge 1]`, `[Belge 2]`, etc., y se le pide citar `[Belge N]` o responder literalmente `Bu bilgi verilen belgelerde yer almıyor.` cuando la información no está en los documentos. La model card indica además que debe mantenerse `repeat_penalty 1.0` y que el export incorpora un pre-tokenizador propio denominado `bilge`.
+El elemento tecnico diferencial que si aparece documentado es el pre-tokenizador `bilge` y el esquema RAG con citas numeradas (`[Belge N]`) y con una frase de abstención en turco (`Bu bilgi verilen belgelerde yer almıyor.`). La model card indica ademas mantener `repeat_penalty` en 1.0, una recomendacion de parametros de decodificacion relevante para reproducir los resultados publicados.
 
 ## Capacidades
-
-- Generación de texto conversacional en turco (tag `conversational`).
-- Respuesta a preguntas anclada a pasajes documentales numerados con el formato `[Belge N]`.
-- Citación explícita de la fuente: la model card reporta una tasa de citación del 100 % en su reevaluación WikiRAG y del 98,3 % en turkish-rag-eval.
-- Abstención controlada: emite la frase fija `Bu bilgi verilen belgelerde yer almıyor.` cuando la respuesta no está en los documentos; se reporta una tasa de abstención del 96,2 % en WikiRAG.
-- Modo conversacional: la reevaluación reporta 0/50 fugas de la etiqueta `[Belge` en chat, es decir, el formato de citación no se filtra fuera del contexto RAG.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Multilingüismo: limitado al turco según la etiqueta `language: tr`; no se documentan otros idiomas.
-- Visión, audio u otras modalidades: no disponibles.
+- Generacion de texto conversacional en turco, orientada a tareas de pregunta-respuesta sobre documentos.
+- Respuesta con citas de pasajes numerados (`[Belge 1]`, `[Belge 2]`, etc.) dentro de un flujo RAG.
+- Mecanismo de abstención: el modelo puede responder que la informacion no esta en los documentos proporcionados, con una tasa reportada del 96,2 % en WikiRAG con Q4_K_M.
+- Integracion con pipelines RAG que recuperan pasajes y los presentan numerados.
+- Compatibilidad con ecosistemas de inferencia locales (llama.cpp, Ollama, LM Studio) mediante GGUF.
+- Modo conversacional: la model card reporta 0 de 50 fugas de `[Belge` en pruebas de chat con Q4_K_M.
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
-
-- Asistente de preguntas sobre documentación interna en turco: se indexan los documentos, se recuperan los k pasajes más relevantes y se numeran como `[Belge 1]`…`[Belge N]`; el modelo responde citando el pasaje exacto, lo que permite al usuario verificar la fuente antes de actuar. La tasa de citación del 100 % reportada en WikiRAG lo hace adecuado para entornos donde la trazabilidad es obligatoria.
-- Atención al cliente sobre base de conocimiento: el modelo puede integrarse en un flujo RAG para responder consultas de usuarios turcos sobre políticas, productos o procedimientos, y abstenerse cuando la respuesta no esté en la base en lugar de improvisar. La métrica de abstención del 96,2 % es el dato clave para este escenario.
-- Cumplimiento normativo y consulta de reglamentos: en un caso de uso legal o regulatorio en turco, la capacidad de devolver `[Belge N]` y de rechazar preguntas fuera del corpus reduce el riesgo de respuestas inventadas, siempre que la recuperación previa sea de calidad.
-- Integración en aplicaciones de escritorio o locales con Ollama o LM Studio: al estar en GGUF con variantes `compat`, se puede desplegar en un portátil o en un equipo de oficina sin GPU dedicada y sin exponer los documentos a un servicio en la nube, algo relevante para datos internos.
-- Evaluación de pipelines RAG en turco: la model card menciona los conjuntos WikiRAG y turkish-rag-eval con métricas de respuesta, citación y abstención, de modo que el modelo puede usarse como línea base o como componente de generación al comparar estrategias de recuperación.
-- Prototipado rápido de un buscador documental: con un Modelfile de Ollama y el formato `[Belge N]` se puede montar una demo funcional sobre un corpus pequeño de PDFs o páginas web en turco sin entrenamiento adicional.
-- Generación de resúmenes con trazabilidad: si se pide al modelo resumir varios pasajes numerados e incluir las citas, se obtiene un resumen con referencias cruzadas al documento original, útil para informes internos.
+- Atencion al cliente sobre base documental propia: se numeran los articulos o fragmentos recuperados y el modelo cita `[Belge N]` en cada respuesta, lo que permite mostrar al usuario la fuente exacta y auditar la respuesta.
+- Asistencia legal o normativa en turco: la capacidad de abstención reportada (96,2 % en WikiRAG con Q4_K_M) reduce el riesgo de que el sistema invente normativa cuando la consulta no esta cubierta por el corpus.
+- Buscador interno de empresa con citas: la citacion reportada del 100 % en WikiRAG y del 98,3 % en turkish-rag-eval con Q4_K_M permite enlazar cada afirmacion a un documento recuperado en un portal interno.
+- Despliegue local en puesto de trabajo: al existir GGUF Q4_K_M, Q5_K_M y Q8_0, se puede ejecutar con Ollama o LM Studio sin enviar documentos sensibles a servicios externos.
+- Evaluacion de calidad de un pipeline RAG: las cifras de WikiRAG y turkish-rag-eval sirven como referencia para medir la precision de respuesta y de citacion de un sistema propio en turco.
+- Prototipado rapido de asistentes documentales: la instruccion explicita de citar `[Belge N]` o abstenerse simplifica el prompt de sistema y la validacion automatica de las respuestas.
+- Integracion en aplicaciones heredadas: las variantes con sufijo `compat` permiten usar el modelo en apps que rechazan el pre-tokenizador `bilge`.
 
 ## Benchmarks y rendimiento
+Los unicos datos disponibles son los de la reevaluacion con Q4_K_M en una GPU T4 publicados en la model card:
 
-La única información disponible son los resultados de la reevaluación en T4 sobre la cuantización Q4_K_M que publica el autor en la model card:
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| WikiRAG | Respuesta correcta | 87,2 % |
+| WikiRAG | Citacion | 100 % |
+| WikiRAG | Abstención | 96,2 % |
+| turkish-rag-eval | Respuesta correcta | 65,5 % |
+| turkish-rag-eval | Citacion | 98,3 % |
+| Chat (prueba propia) | Fugas de `[Belge` | 0 de 50 |
 
-| Metrica | Resultado |
-|---|---|
-| WikiRAG, respuestas correctas | 87,2 % |
-| WikiRAG, citación correcta | 100 % |
-| WikiRAG, abstención correcta | 96,2 % |
-| turkish-rag-eval, respuestas correctas | 65,5 % |
-| turkish-rag-eval, citación correcta | 98,3 % |
-| Chat, fugas de la etiqueta `[Belge` | 0 de 50 |
-
-No se han publicado en la información disponible resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) ni comparativas numéricas con modelos similares.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. La información indica explícitamente que el recuento de parámetros no está verificado y no deben inferirse el tamaño de los pesos ni la VRAM a partir de la etiqueta "9B" del nombre.
-- Tamaño del repositorio: 43,2 GB, que corresponde al conjunto completo de cuantizaciones publicadas, no a un único fichero.
-- GPU recomendadas: no disponible. La única referencia de hardware es que la reevaluación Q4_K_M se realizó en una NVIDIA T4.
-- Viabilidad en GPU de consumo: no confirmable con los datos disponibles, ya que no se publica el tamaño de los ficheros ni la VRAM necesaria.
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio con el pre-tokenizador `bilge` para versiones recientes; usar los ficheros `compat` en aplicaciones antiguas que rechacen `unknown pre-tokenizer type: 'bilge'`. Ejemplo documentado: `ollama run hf.co/ToprakGundogdu/Kaynakli-Bilge-9B-GGUF:Kaynakli-Bilge-9B-compat-Q4_K_M.gguf`.
-- Latencia y throughput: no disponibles.
-- Ajuste de muestreo recomendado: mantener `repeat_penalty` en 1.0.
+- No se dispone de cifras oficiales de VRAM; como orientacion basada en el tamano declarado de 9.000 millones de parametros y las cuantizaciones publicadas, Q4_K_M suele requerir del orden de 6-7 GB de VRAM, Q5_K_M unos 7-8 GB y Q8_0 alrededor de 10 GB. Estas estimaciones no estan verificadas en la model card.
+- La unica GPU mencionada en la documentacion es una T4, empleada para la reevaluacion con Q4_K_M.
+- Por tamano de archivo, Q4_K_M y Q5_K_M deberian caber en GPU de consumo con 8 GB o mas de VRAM; las variantes Q8_0 encajan en GPU de 12 GB o superiores. No hay confirmacion del autor.
+- Opciones de despliegue documentadas: Ollama (comando de ejemplo para `RAG-Bilge-9B-compat-Q4_K_M.gguf`), llama.cpp y LM Studio; tambien `ollama create kaynakli-bilge -f Modelfile`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de modelos comparables en la información proporcionada (ni métricas ni tamaños verificados del propio modelo), por lo que la comparativa cuantitativa no está disponible.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kaynakli-Bilge-9B-GGUF | no disponible (etiqueta "9B") | no disponible | bilge-community-1.0 | GGUF en Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye comparaciones con modelos de la misma categoria, tamano o tarea.
 
 ## Limitaciones y advertencias
-
-- No es una publicación oficial: la model card indica expresamente que se trata de un export comunitario independiente y no de una versión de TÜBİTAK o TÜBİTAK BİLGEM.
-- Licencia poco habitual: `bilge-community-1.0` con etiqueta `other` y enlace externo (bilge.gov.tr/license). Las condiciones de uso comercial, redistribución y atribución no están detalladas en la información disponible y deben revisarse en ese enlace antes de usarlo en producción.
-- Monolingüe: solo se documenta turco; no hay datos de rendimiento en castellano ni en otros idiomas.
-- Dependencia de compatibilidad: las aplicaciones antiguas pueden rechazar el pre-tokenizador `bilge`, en cuyo caso hay que usar las variantes `compat`, que no tienen métricas publicadas específicas en la información disponible.
-- Rendimiento desigual entre conjuntos: 87,2 % en WikiRAG frente a 65,5 % en turkish-rag-eval en la cuantización Q4_K_M, lo que indica que la calidad de respuesta depende notablemente del dominio y del formato de los documentos recuperados.
-- Riesgo de alucinación: aunque se reporta una tasa de abstención del 96,2 %, existe un 3,8 % de casos de abstención incorrecta en WikiRAG; en producción conviene mantener validaciones posteriores de las citas.
-- Sensible a la configuración de muestreo: la model card exige `repeat_penalty 1.0`; otros valores pueden degradar el formato de citación o provocar fugas de etiquetas.
-- Sin información de contexto máximo: no se pueda planificar cuántos pasajes admite el modelo de una vez.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin señales externas de validación por parte de la comunidad.
+- Modelo monolingue: solo turco (tr) segun la model card; el comportamiento en castellano u otros idiomas no esta documentado.
+- Recuento de parametros no verificado en la ficha de Hugging Face, por lo que el dato de 9.000 millones proviene del nombre y de la model card.
+- Licencia `bilge-community-1.0` (etiquetada como `other`): es necesario revisar https://bilge.gov.tr/license antes de cualquier uso comercial; no se han detallado en la informacion disponible las condiciones concretas.
+- No es una version oficial de TUBITAK ni de TUBITAK BILGEM: es una exportacion comunitaria independiente.
+- Las cifras de benchmark son unicamente para Q4_K_M en una T4; no hay datos para Q5_K_M, Q8_0 ni variantes `compat`.
+- La recomendacion de la model card de mantener `repeat_penalty` en 1.0 sugiere que otros valores pueden degradar la calidad de salida.
+- Las apps sin soporte del pre-tokenizador `bilge` fallan explicitamente (`unknown pre-tokenizer type: 'bilge'`) y necesitan las variantes `compat`.
+- Citas aparentemente altas (100 % en WikiRAG) no implican ausencia de alucinacion en corpus distintos; el rendimiento en turkish-rag-eval cae al 65,5 % en respuesta correcta.
+- Sesgos conocidos: no disponible.
+- Longitud de contexto: no disponible, factor critico para dimensionar los pipelines RAG.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ToprakGundogdu/Kaynakli-Bilge-9B-GGUF
-- Modelo base: https://huggingface.co/ToprakGundogdu/Kaynakli-Bilge-9B
-- Licencia y proyecto Bilge: https://bilge.gov.tr/license
+- Modelo base: https://huggingface.co/ToprakGundogdu/RAG-Bilge-9B
+- Licencia bilge-community-1.0: https://bilge.gov.tr/license

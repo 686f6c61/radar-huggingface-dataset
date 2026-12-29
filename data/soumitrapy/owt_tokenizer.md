@@ -1,76 +1,89 @@
 # soumitrapy/owt_tokenizer
 
 ## Resumen
-`soumitrapy/owt_tokenizer` no es un modelo de lenguaje, sino un tokenizador BPE (Byte Pair Encoding) entrenado sobre el conjunto de datos OpenWebText, concretamente sobre la muestra `stanford-cs336/owt-sample`. Lo publica el usuario soumitrapy, aparentemente como parte de la resolución del Assignment 1 del curso Stanford CS336 ("Language Modeling from Scratch"). El artefacto incluye los ficheros `vocab.json` y `merges.txt` resultantes del entrenamiento, con un vocabulario de 32.000 tokens.
 
-El problema que resuelve es el de convertir texto en secuencias de identificadores enteros mediante un vocabulario de subunidades aprendido de datos reales. Su relevancia es práctica: sirve como referencia para quien reproduzca el pipeline de tokenización del curso o necesite un tokenizador BPE con vocabulario de 32K entrenado con una pre-tokenización al estilo GPT-2 y compatible con el token especial `<|endoftext|>`.
+`owt_tokenizer` es un tokenizador BPE (byte pair encoding) entrenado sobre el corpus `stanford-cs336/owt-sample`, una muestra de OpenWebText utilizada en el curso CS336 de Stanford. Lo publica el usuario soumitrapy como artefacto derivado de la asignatura 1 del curso, y no es un modelo de lenguaje: no contiene pesos de red neuronal, sino únicamente el vocabulario (`vocab.json`) y las reglas de fusión (`merges.txt`) necesarios para segmentar texto antes de alimentar un transformer.
 
-La licencia es MIT y el repositorio tiene 0 descargas y 0 likes en el momento de la consulta. No se declara idioma, tamaño de modelo ni capa de inferencia, y el entrenamiento se realizó en unos 40 minutos con `num_chunks: 64` y `num_workers: 4`.
+Su relevancia es acotada pero concreta: sirve como implementación de referencia de un entrenamiento BPE completo (pretokenización, división en chunks paralelos y fase de merges) con un vocabulario de 32 000 tokens y el token especial `<|endoftext|>`. Es útil para reproducir el pipeline de tokenización de CS336, para experimentar con entrenamientos BPE propios y para comparar decisiones de pre-tokenización, pero no es un componente listo para producción ni sustituye a tokenizadores ampliamente validados como los de los modelos establecidos.
 
-## Especificaciones técnicas
+El patrón de pre-tokenización empleado es el de GPT-2/GPT-4, con número de chunks configurable (100 en el entrenamiento anunciado, 64 en el comando de ejemplo, lo que indica una ligera inconsistencia en la documentación del autor).
+
+## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tokenizador BPE, no es un modelo de red neuronal) |
-| Parametros totales | no disponible (tokenizador; vocabulario de 32.000 entradas) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la ventana de contexto depende del modelo que use el tokenizador) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | no disponible (entrenado sobre OpenWebText, corpus mayoritariamente en inglés) |
+| Arquitectura | Tokenizador BPE (byte pair encoding); no es un modelo neuronal |
+| Parametros totales | No aplica (0 parametros; vocabulario de 32 000 tokens y reglas de fusion) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (el tokenizador no tiene ventana de contexto) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No disponibles (entrenado sobre OpenWebText, mayoritariamente ingles) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (ficheros planos `vocab.json` y `merges.txt`, no es safetensors ni GGUF) |
+| Formato de pesos | `vocab.json` y `merges.txt` (estilo GPT-2, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
-El artefacto es un tokenizador BPE entrenado sobre la muestra OpenWebText de Stanford CS336 (`stanford-cs336/owt-sample`). El entrenamiento se ejecutó con el comando `uv run python -m cs336_basics.bpe.train --input_path="data/owt_train.txt" --num_chunks=64 --vocab_size=32000 --checkpoint_dir="checkpoints/owt_tokenizer"`, con `split_token: "<|endoftext|>"`, `num_chunks: 64`, `num_workers: 4` y un patrón de pre-tokenización regex `r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""`. El token especial configurado es `["<|endoftext|>"]`.
 
-No se documenta el número de tokens procesados, la composición del dataset ni si se aplicó alguna etapa de RLHF o DPO (no procede al tratarse de un tokenizador). El tiempo de entrenamiento reportado es de aproximadamente 40 minutos. El código fuente reside en el repositorio https://github.com/soumitrapy/cs336_assignment1-basics/tree/dev.
+El pipeline sigue el BPE estándar: primero una pre-tokenización con la expresión regular `'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+`, idéntica a la usada en la familia GPT-2, que separa contracciones, palabras, números y espacios. Después se aplica BPE sobre el texto pre-tokenizado, con el token especial `<|endoftext|>` como separador de documentos (`split_token`). El entrenamiento se paralelizó en 100 chunks con 4 workers y requirió aproximadamente 31 minutos en total, desglosados en unos 21 minutos de pre-tokenización y unos 10 minutos de merges. El vocabulario objetivo es de 32 000 tokens.
+
+Datos de entrenamiento: `stanford-cs336/owt-sample` (`owt_train.txt` y `owt_valid.txt`). No se documenta el número exacto de tokens ni la composición lingüística del corpus; solo la referencia al dataset. El código está en el repositorio `soumitrapy/cs336_assignment1-basics`, rama `dev`, bajo el módulo `cs336_basics.bpe`. Se documenta una caché de tamaño 2 048 en el tokenizador `BPETokenizer.from_file`. No hay información sobre reglas de normalización Unicode, manejo de bytes de respaldo (`byte fallback`) ni decodificación de tokens especiales más allá de `<|endoftext|>`.
 
 ## Capacidades
-- Tokenización de texto en subunidades con vocabulario BPE de 32.000 tokens.
-- Detokenización a partir de secuencias de identificadores.
-- Gestión de un token especial `<|endoftext|>` como separador de documentos.
-- Pre-tokenización con un patrón regex al estilo GPT-2 (contracciones, `\p{L}`, `\p{N}`, espacios).
-- Caché de resultados de tokenización configurable (`cache_size = 2048` en el ejemplo de uso).
-- Carga desde fichero mediante `BPETokenizer.from_file(vocab_filepath, merges_filepath, special_tokens, cache_size)`.
-- No es un modelo de lenguaje: no ofrece generación de texto, tool calling, razonamiento, visión ni capacidades multilingües declaradas.
+
+- Segmentación de texto a tokens y decodificación inversa a texto mediante `BPETokenizer` (clase incluida en el repositorio `cs336_basics`).
+- Vocabulario fijo de 32 000 tokens con un único token especial `<|endoftext|>`.
+- Pre-tokenización compatible con la convención de GPT-2 (contracciones, palabras, números y espacios).
+- Uso de caché de tokenización configurable (2 048 entradas en el ejemplo).
+- No dispone de búsqueda por atención, generación, razonamiento, código, matemáticas, visión, audio ni tool calling: es un componente de preprocesado, no un modelo de lenguaje.
+- Capacidades multilingües: no documentadas; el corpus de entrenamiento es OpenWebText, con un sesgo fuerte hacia inglés.
+- No hay soporte de agentes ni de multi-step reasoning, al no ser un modelo de lenguaje.
 
 ## Casos de uso
-- Reproducción del Assignment 1 de Stanford CS336: sirve como referencia directa para verificar que una implementación propia de BPE produce un vocabulario y unas fusiones equivalentes sobre la misma muestra `owt-sample`.
-- Preprocesado de corpus en proyectos de entrenamiento de LLM: convertir OpenWebText u otros textos ingleses en secuencias de identificadores numéricos para entrenar modelos pequeños con vocabulario de 32K.
-- Prototipado de modelos de lenguaje desde cero: utilizable junto a un pipeline de entrenamiento propio en PyTorch para experimentos de investigación de bajo presupuesto.
-- Análisis de compresión de texto: calcular la relación caracteres/token o tokens/documento para estimar costes de secuencia y usos de VRAM en entrenamiento.
-- Evaluación comparativa de tokenizadores: contrastar su tasa de compresión y longitud media de secuencia frente a tokenizadores SSTike o GPT-2 con el mismo corpus.
-- Docencia y prácticas de NLP: ejemplo reproducible de entrenamiento BPE con parámetros concretos (64 chunks, 4 workers, 32.000 tokens de vocabulario) y ~40 minutos de cómputo.
+
+- Reproducción del pipeline de CS336: sirve para entrenar y validar un tokenizador BPE desde cero con el mismo corpus del curso y comparar resultados con los de otros estudiantes o con el tokenizador de referencia.
+- Preprocesado de datasets propios: se carga `vocab.json` y `merges.txt`, se instancia `BPETokenizer.from_file(...)` y se tokeniza un corpus en lotes para entrenar modelos de lenguaje pequeños.
+- Experimentación con expresiones regulares de pre-tokenización: permite modificar el patrón (`pretokenization_pattern`) y medir su impacto en la longitud media de la secuencia y en el número de merges.
+- Comparación de vocabularios: al ser un BPE de 32 000 tokens compatible con la convención de GPT-2, se puede contrastar frente a tokenizadores de modelos de 7B para evaluar decisiones de diseño.
+- Integración en pipelines de investigación: se puede usar como `AutoTokenizer` no estándar dentro de scripts propios, siempre que se repliche el código del repositorio o se exporte a un formato compatible (por ejemplo, convertir a `tokenizer.json`).
+- Docencia y formación: es un artefacto autocontenido y de licencia MIT que se puede usar en talleres para ilustrar cómo funciona BPE, la paralelización por chunks y la fusión de pares.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- La carga y el uso del tokenizador sólo requieren CPU; el coste en memoria es del orden de decenas de MB (vocabulario de 32.000 entradas más tabla de fusiones), no disponible el dato exacto.
-- No requiere GPU. Cabe en cualquier máquina, incluidas CPU domésticas y entornos de CI.
-- El entrenamiento reportado tardó unos 40 minutos con `num_chunks: 64` y `num_workers: 4`; no se especifica la máquina empleada.
-- Opciones de despliegue: uso en Python mediante la clase `BPETokenizer` del repositorio `cs336_basics`; no es compatible con vLLM, llama.cpp, Ollama ni TGI porque no hay pesos de modelo.
-- Latencia y throughput de tokenización no disponibles.
+
+- VRAM: no aplica; no se requiere GPU para inferencia del tokenizador. La carga de `vocab.json` (32 000 entradas) y `merges.txt` ocupa pocos MB en memoria RAM.
+- CPU: entrenamiento completo en unos 31 minutos con 4 workers según la model card; no se especifica el hardware exacto utilizado.
+- GPU recomendadas: no aplica. Si se desea reproducir el entrenamiento, un equipo de CPU multinúcleo es suficiente según los tiempos publicados.
+- Consumer GPU: no necesario; el tokenizador funciona íntegramente en CPU.
+- Opciones de despliegue: no hay soporte nativo documentado para vLLM, llama.cpp, Ollama ni TGI; el uso previsto es mediante el módulo `cs336_basics.bpe.tokenizer` del repositorio del autor.
+- Latencia y throughput: no disponibles; con caché de 2 048 entradas se espera un coste bajo en tokenización repetida, pero no se publican cifras.
 
 ## Comparativa con modelos similares
-| Tokenizador | Vocabulario | Corpus de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `soumitrapy/owt_tokenizer` | 32.000 | stanford-cs336/owt-sample | MIT | Hugging Face; 0 descargas, 0 likes |
-| Tokenizador GPT-2 (tiktoken) | 50.257 | WebText | MIT (implementación) | Implementación en `tiktoken` |
-| SentencePiece / Llama BPE | 32.000 (típicamente) | Corpus multilingüe del autor | según modelo | Bibliotecas SentencePiece / Hugging Face |
-| Tokenizador de referencia de CS336 | 32.000 (configuración del curso) | owt-sample | según el curso | Materiales del curso |
+
+| Tokenizador | Fuente | Vocabulario | Pre-tokenización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| owt_tokenizer | soumitrapy | 32 000 | Patrón GPT-2 (`\p{L}`, `\p{N}`) | MIT | HF, JSON + TXT |
+| Tokenizador GPT-2 | OpenAI | 50 257 | Patrón GPT-2 | MIT (código), pesos sujetos a licencia del modelo | `transformers` |
+| Tokenizador Llama 3 | Meta | 128 256 | Patrón tipo GPT-4 | Licencia Llama 3 | `transformers` |
+| Tokenizador SentencePiece | Google | Configurable | Unigram o BPE | Apache 2.0 | librería SentencePiece |
+
+No se dispone de datos de rendimiento comparativo publicados para `owt_tokenizer`; la comparación se limita a vocabulario, licencia y formato.
 
 ## Limitaciones y advertencias
-- No es un modelo: no genera texto, no tiene pesos ni capa de inferencia y no debe documentarse ni desplegarse como si fuese un LLM.
-- No declara idiomas soportados; al entrenarse sobre OpenWebText, la cobertura multilingüe será limitada y probablemente peor que en inglés.
-- Licencia MIT: uso comercial permitido con atribución y aviso de licencia; sin garantías.
-- Repositorio con 0 descargas y 0 likes, sin historial de mantenimiento; el README no documenta métricas de compresión, tamaño del vocabulario efectivo ni calidad del tokenizador.
-- El uso depende de la clase `BPETokenizer` del repositorio del autor en GitHub, por lo que la compatibilidad está atada a esa implementación.
-- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de un LLM, pero el vocabulario y las fusiones heredan los sesgos de dominio (mayoritariamente inglés, contenido web) del corpus de entrenamiento.
-- No proporciona plantillas de chat, tokens de control para diálogo ni tokens de relleno (`pad`) más allá de `<|endoftext|>`.
-- La información de la model card cita el dataset y el comando de entrenamiento, pero no la máquina utilizada ni el número total de tokens entrenados; esos datos no están disponibles.
+
+- No es un modelo de lenguaje: no genera texto ni realiza tareas de razonamiento; es exclusivamente un tokenizador.
+- Sesgo de idioma: entrenado sobre OpenWebText, mayoritariamente inglés; el comportamiento sobre español u otros idiomas no está evaluado ni documentado.
+- No se documenta manejo de normalización Unicode, `byte fallback` ni decodificación de tokens especiales más allá de `<|endoftext|>`, lo que puede provocar diferencias frente a tokenizadores de producción.
+- Inconsistencia en la documentación: la sección de "Training Settings" indica `num_chunks: 100`, mientras que el comando de ejemplo usa `--num_chunks=64`. El vocabulario resultante puede no corresponderse exactamente con el entrenamiento reproducido con el comando publicado.
+- Dependencia de código externo: el uso está ligado al repositorio `cs336_assignment1-basics` (rama `dev`); no hay integración documentada con `transformers` ni con otras librerías estándar.
+- Licencia MIT permite uso comercial y modificación, pero al ser un artefacto sin garantías de calidad ni evaluaciones publicadas, no es recomendable sustituir tokenizadores ampliamente validados en sistemas en producción.
+- Riesgo de alucinación: no aplica al ser un tokenizador; la advertencia relevante es la falta de pruebas sobre corpus distintos de OpenWebText.
+- El ID del repositorio no incluye metadatos de pipeline (`pipeline: no disponible`), lo que indica que no está destinado a tareas de inferencia estándar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/soumitrapy/owt_tokenizer
 - Dataset: https://huggingface.co/datasets/stanford-cs336/owt-sample
 - Código fuente: https://github.com/soumitrapy/cs336_assignment1-basics/tree/dev
-- Ficheros: https://huggingface.co/soumitrapy/owt_tokenizer/resolve/main/vocab.json y https://huggingface.co/soumitrapy/owt_tokenizer/resolve/main/merges.txt
+- Ficheros de uso: `vocab.json` y `merges.txt` en el repositorio de Hugging Face.

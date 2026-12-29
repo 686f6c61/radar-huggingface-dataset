@@ -5,10 +5,10 @@
   "author": "webmp3",
   "url": "https://huggingface.co/webmp3/Sakura-DeepSeek-V4.1-Flash-1214-Unsloth-UD-IQ1_M-Engram-Q3_K-GGUF",
   "created_at": "2026-12-16T22:25:29.000Z",
-  "updated_at": "2026-12-17T15:27:29.000Z",
+  "updated_at": "2026-12-28T17:57:57.000Z",
   "license": "mit",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
     "en",
@@ -16,7 +16,9 @@
   ],
   "tags": [
     "gguf",
+    "sakura",
     "hybrid",
+    "text-generation",
     "en",
     "zh",
     "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
@@ -28,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 597,
+  "downloads_30d": 710,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",

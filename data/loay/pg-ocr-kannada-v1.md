@@ -2,102 +2,96 @@
 
 ## Resumen
 
-PG-OCR Kannada v1 es un modelo de reconocimiento óptico de caracteres (OCR) para kannada desarrollado por el usuario loay como parte del proyecto personal PG-OCR (Pretty Good OCR). Se trata de un modelo CTC de aproximadamente 18 millones de parámetros, distribuido en formato ONNX y diseñado para ejecutarse íntegramente en CPU mediante `onnxruntime`, sin necesidad de PyTorch, CUDA ni GPU. Su objetivo es digitalizar libros impresos, páginas de archivo y tablas estructuradas en kannada con una huella de recursos mínima: el fichero cuantizado INT8 ocupa 21,53 MB.
+PG-OCR Kannada v1 es un modelo de OCR en linea (imagen-a-texto) desarrollado por el usuario loay dentro de la coleccion Pretty Good OCR (PG-OCR) v1. Resuelve la digitalizacion de libros impresos, escaneos de archivo y tablas estructuradas en cannares (idioma kn) sobre CPU pura, sin PyTorch ni GPU, mediante ONNX Runtime. El modelo cuenta con aproximadamente 18 millones de parametros, una salida de 330 clases y una anchura dinamica de hasta 2048 px con altura fija de 80 px.
 
-El modelo funciona como un lector de líneas de texto (image-to-text) con altura de entrada fija de 80 píxeles y anchura dinámica de hasta 2048 píxeles. Para el procesamiento de página completa —detección de líneas, segmentación de layout, reconstrucción del orden de lectura y extracción de tablas en HTML— se apoya en el runtime compartido `loay/pg-ocr-shared-v1`. Incluye además un router de calidad de página (`page_flags`) que en unos 7 ms por página emite señales como `no_text`, `is_handwritten` o `hard_page_recommend_vlm` para derivar las páginas más difíciles a un VLM mayor.
-
-Su relevancia actual radica en que cubre un nicho poco atendido —OCR de kannada en CPU— con una precisión declarada de 2,4 a 3,1 veces menor error relativo que las líneas base CPU abiertas comparadas, y con un modelo de lenguaje de caracteres de 6-gramas de 2,5 MB para reescorado de haz CTC. Es un proyecto independiente de un solo autor, con 0 descargas y 0 likes en el momento de la consulta.
+Se distribuye en dos precisiones (INT8 de 21,53 MB y FP16 de 34,24 MB) junto a un modelo de lenguaje de caracteres de 6-gramas (charlm6.npz, 2,5 MB) para rescoring CTC. Su relevancia actual radica en que combina un coste de inferencia muy bajo en CPU con una precision competitiva frente a Tesseract y OCRia-nano en cannares, incluyendo la decodificacion de ligaduras ottakshara y la extraccion de tablas con un 74,2% de TEDS medio. Ademas, incorpora un enrutador CPU-a-VLM basado en page_flags que permite derivar paginas manuscritas o complejas a un VLM mayor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal CTC (image-to-text) con altura fija de 80 px y anchura dinamica hasta 2048 px; 330 clases de salida |
-| Parametros totales | ~18 M |
+| Arquitectura | Red neuronal CTC para reconocimiento de lineas (image-to-text); detalles internos no disponibles |
+| Parametros totales | ~18 M (segun model card) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo OCR por linea, sin contexto textual) |
-| Tipos de cuantizacion | INT8 (`model_int8.onnx`), FP16 (`model_fp16.onnx`) |
+| Longitud de contexto | No aplica; anchura dinamica de hasta 2048 px (H=80) |
+| Tipos de cuantizacion | INT8 (model_int8.onnx, 21,53 MB) y FP16 (model_fp16.onnx, 34,24 MB) |
 | Idiomas soportados | Kannada (kn) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnxruntime`); vocabulario en `vocab.json`; LM de caracteres en `charlm6.npz` |
-| Tamano del repositorio | ~0,1 GB |
-| Entrada | Imagen RGB de linea o de pagina |
-| Componente opcional | CharLM6 (LM de caracteres 6-gramas, 2,5 MB) para reescorado de haz CTC |
+| Formato de pesos | ONNX (onnxruntime); vocabulario en vocab.json; charlm6.npz para rescoring |
 
 ## Arquitectura y entrenamiento
 
-PG-OCR Kannada v1 es un modelo de reconocimiento de texto basado en CTC que procesa imágenes de línea con altura normalizada de 80 píxeles y anchura variable hasta 2048 píxeles, produciendo secuencias sobre un vocabulario de 330 clases. La inferencia se ejecuta íntegramente con `onnxruntime` en CPU, y se acompaña de un fichero `config.json` con la arquitectura y la configuración de decodificación de solo inferencia. El repositorio ofrece dos variantes de precisión: INT8 (21,53 MB, recomendada para CPU y decodificación más rápida) y FP16 (34,24 MB, para flujos sensibles a precisión).
+PG-OCR Kannada v1 es un modelo de reconocimiento de texto por lineas basado en CTC (Connectionist Temporal Classification), con una salida de 330 clases y una altura de entrada fija de 80 px y anchura dinamica hasta 2048 px. El modelo opera en dos modos segun la model card: modo linea (crop de linea) y modo pagina, en el que se apoya en el runtime compartido loay/pg-ocr-shared-v1 para deteccion de lineas, segmentacion de layout, reconstruccion del orden de lectura, extraccion de tablas HTML y formulas LaTeX.
 
-La decodificación puede reforzarse con el modelo de lenguaje de caracteres `charlm6.npz` (2,5 MB), un LM de 6-gramas opcional empleado para reescorado de haz CTC. Para páginas completas, el modelo se integra con `loay/pg-ocr-shared-v1`, que aporta detección de líneas, segmentación de layout, reconstrucción del orden de lectura, extracción de tablas en HTML y fórmulas LaTeX. El router `page_flags` produce, en aproximadamente 7 ms por página, indicadores de calidad (`no_text`, `is_handwritten`, `hard_page_recommend_vlm`) para saltar páginas en blanco o escalar páginas complejas a un VLM. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO, por lo que esos datos se consideran no disponibles.
+El entrenamiento no esta documentado en la informacion disponible: no se indican numero de tokens, composicion del dataset, ni si hubo RLHF o DPO. La innovacion tecnica destacada es el uso de un char LM de 6-gramas (charlm6.npz, 2,5 MB) para rescoring de haz CTC opcional, y un enrutador CPU-a-VLM que emite flags de calidad de pagina (no_text, is_handwritten, hard_page_recommend_vlm) en aproximadamente 7 ms por pagina.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en kannada, orientado a libros, páginas de archivo y documentos estructurados.
-- Decodificación de ligaduras `ottakshara` propias del kannada, con precisión destacada en la model card como principal ventaja frente a líneas base CPU.
-- Extracción de tablas en HTML cuando se combina con `loay/pg-ocr-shared-v1` (recall de tablas del 100 % y TEDS medio del 74,2 % según la model card).
-- Reconstrucción del orden de lectura y segmentación de layout en modo página.
-- Extracción de fórmulas matemáticas en LaTeX (vía el runtime compartido).
-- Router de calidad de página (`page_flags`) para clasificar páginas en blanco, manuscritas o candidatas a escalado a VLM en ~7 ms por página.
-- Reescorado de haz CTC opcional mediante el LM de caracteres de 6-gramas.
-- Ejecución sin GPU ni PyTorch, con `onnxruntime` en CPU.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni soporte multilingüe más allá de kannada.
+- Reconocimiento de texto impreso y de archivo en cannares (kn), incluidas ligaduras ottakshara.
+- Generacion de salida estructurada: Markdown en modo pagina, JSON opcional con page_flags y latencia.
+- Extraccion de tablas a HTML mediante el runtime compartido pg-ocr-shared-v1 (100% de recall, 74,2% TEDS medio).
+- Reconstruccion de layout, segmentacion y orden de lectura (delegado al runtime compartido).
+- Reconocimiento de formulas matematicas a LaTeX (via runtime compartido).
+- Enrutador CPU-a-VLM para derivar paginas manuscritas o extremadamente complejas (is_handwritten, hard_page_recommend_vlm).
+- Inferencia pura en CPU con onnxruntime, sin dependencia de PyTorch, CUDA ni GPU.
+- Rescoring opcional con modelo de caracteres de 6-gramas para decodificacion CTC por haz.
 
 ## Casos de uso
 
-- Digitalización de libros impresos en kannada: usar el modelo en modo línea o página con `onnxruntime` sobre un servidor CPU corporativo o un portátil, sin GPU, obteniendo texto y tablas en Markdown y HTML para corpus de investigación.
-- Archivística y preservación documental: procesar grandes volúmenes de escaneos de archivo con el router `page_flags` para descartar páginas en blanco y derivar los manuscritos o páginas muy degradadas (estimado en la model card en ~5-10 % del total) a un VLM mayor.
-- Extracción de tablas en documentos administrativos: el pipeline página + extracción HTML de tablas permite convertir boletines, registros y actas escaneadas con estructura tabular en formatos estructurados, con un TEDS medio del 74,2 % declarado.
-- Pipelines de bajo coste en Raspberry Pi o servidores sin GPU: el fichero INT8 de 21,53 MB y la ausencia de PyTorch permiten integrar OCR en dispositivos con recursos limitados para escaneo de facturas o formularios kanadi.
-- Preprocesado para búsqueda sobre colecciones históricas: generar texto OCR de corpus archivísticos para indexación y recuperación documental, con reescorado de haz mediante CharLM6 si se requiere mayor precisión.
-- Validación y corrección asistida: combinar la salida CTC con `charlm6.npz` para reducir los errores de caracteres en renglones con ligaduras complejas antes de pasar a revisión humana.
-- Enrutado automático de lotes mixtos: usar `page_flags` como primera etapa en sistemas de digitalización a escala para decidir qué páginas se quedan en CPU y cuáles se escalan, ahorrando coste de inferencia VLM.
+- Digitalizacion de libros impresos en cannares: el modelo procesa lineas y paginas enteras en modo page, produciendo Markdown y tablas HTML con precision de ~3,58% de CER mediano (INT8 + CharLM6), lo que lo hace adecuado para bibliotecas y corpus academicos.
+- Archivo y preservacion documental: al ejecutarse en CPU con JS/ONNX sin GPU, se puede desplegar en granjas de servidores de bajo coste para escanear lotes historicos de forma continua.
+- Extraccion de tablas de informes y formularios: con el runtime pg-ocr-shared-v1 se obtienen tablas en HTML y un 74,2% de TEDS medio, util para migrar documentos impresos a bases de datos estructuradas.
+- Enrutamiento selectivo a VLM: el campo page_flags permite descartar paginas en blanco (~no_text) y escalar solo el 5-10% mas dificil (manuscrito o danado) a un VLM mayor, optimizando costes de GPU.
+- Pipeline hibrido de OCR de bajo coste en produccion: el modelo actua como primera fase en CPU y, solo cuando page_flags recomienda VLM, se delega a un modelo mayor en GPU, manteniendo una latencia y un coste trazeables.
+- Investigacion en OCR de idiomas de la India: al ser un repositorio ONNX ligero con licencia Apache-2.0 y benchmarks publicados, sirve como linea base comparable frente a Tesseract y OCRia-nano en evaluaciones academicas.
+- Digitalizacion de colecciones con formulas: el runtime compartido reconoce formulas matematicas a LaTeX, lo que permite procesar textos tecnicos y libros universitarios en cannares.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card, con `n=80p` páginas de kannada y ejecución en CPU:
+Resultados publicados en la model card (CPU pura, conjunto Kannada n=80p):
 
-| Benchmark | Modelo / motor | Median Rel CER ↓ | Micro / Mean Rel CER ↓ | Strict CER ↓ | Notas |
+| Benchmark | Modelo / motor | CER mediano rel. ↓ | CER micro/medio rel. ↓ | CER estricto ↓ | Notas |
 |---|---|---:|---:|---:|---|
-| Kannada (`n=80p`) | PG-OCR Kannada v1 (INT8 + CharLM6, CPU) | 3,58 % | 7,93 % | 8,18 % | 23,5 % WER · 74,2 % TEDS (100 % recall) |
-| Kannada (`n=80p`) | `OCRia-nano-1.5.2` (CPU) | 8,85 % | 19,28 % | 20,09 % | 41,1 % WER · 78,9 % TEDS |
-| Kannada (`n=80p`) | `Tesseract-5.5.0` (CPU) | 5,29 % | 25,05 % | 24,86 % | 49,4 % WER · 0,0 % TEDS |
+| Kannada (n=80p) | PG-OCR Kannada v1 (INT8 + CharLM6, CPU) | 3,58% | 7,93% | 8,18% | 23,5% WER; 74,2% TEDS (100% rec) |
+| Kannada (n=80p) | OCRia-nano-1.5.2 (CPU) | 8,85% | 19,28% | 20,09% | 41,1% WER; 78,9% TEDS |
+| Kannada (n=80p) | Tesseract-5.5.0 (CPU) | 5,29% | 25,05% | 24,86% | 49,4% WER; 0,0% TEDS |
 
-La model card no publica datos de MMLU, HumanEval ni GSM8K; se trata de un modelo de OCR puro, por lo que esos benchmarks no son aplicables.
+No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia íntegramente en CPU con `onnxruntime`; no requiere GPU, CUDA ni PyTorch.
-- Huella de disco de 21,53 MB (INT8) o 34,24 MB (FP16), más 2,5 MB del LM de caracteres y ~0,003 MB de vocabulario.
-- VRAM estimada: no aplica (no requiere GPU).
-- Cabe en cualquier CPU moderna, incluyendo portátiles y dispositivos tipo Raspberry Pi; la model card la presenta explícitamente como opción para ejecución local en CPU estándar.
-- El runtime compartido `loay/pg-ocr-shared-v1` se localiza vía `--shared-dir`, la variable de entorno `PG_OCR_SHARED_DIR`, un directorio hermano `../pg-ocr-shared-v1` o descarga automática con `huggingface_hub`.
-- Opciones de despliegue: `onnxruntime` (API Python `OnnxLineReader` y CLI `infer.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no son aplicables a un modelo OCR ONNX.
-- Latencia: ~7 ms por página para el router `page_flags` en CPU; no se publican cifras de throughput por línea ni de latencia de OCR completa.
+- VRAM estimada: 0 MB; el modelo esta disenado para ejecucion 100% en CPU con onnxruntime.
+- GPU recomendadas: no aplica; no requiere GPU ni CUDA.
+- Cabe en consumer GPU: no aplica; no necesita GPU, funciona en CPU estandar.
+- RAM estimada: del orden de decenas de MB para los pesos ONNX (21,53 MB INT8, 34,24 MB FP16) mas overhead de onnxruntime; no disponible el dato exacto.
+- Opciones de despliegue: onnxruntime (libreria Python, CLI infer.py), con runtime compartido loay/pg-ocr-shared-v1 descargable via huggingface_hub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: enrutador de flags de pagina en ~7 ms/pagina (INT8, CPU); no se publican cifras detalladas de latencia de reconocimiento de linea/pagina ni throughput global.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (CER estricto, `n=80p`) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| PG-OCR Kannada v1 (INT8 + CharLM6) | ~18 M | No aplica (OCR por línea, hasta 2048 px de anchura) | 8,18 % (median 3,58 %) | Apache-2.0 | Hugging Face + runtime `pg-ocr-shared-v1` |
-| OCRia-nano-1.5.2 | No disponible | No disponible | 20,09 % (WER 41,1 %) | No disponible | Usado como línea base en la model card |
-| Tesseract-5.5.0 | No disponible (motor clásico, no neuronal) | No disponible | 24,86 % (WER 49,4 %, TEDS 0,0 %) | Apache-2.0 | Ampliamente disponible como binario |
+| Modelo | Tipo | Parametros | Contexto / entrada | Rendimiento Kannada (CER mediano) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PG-OCR Kannada v1 | OCR CTC ONNX (CPU) | ~18 M | H=80, W hasta 2048 px | 3,58% | Apache-2.0 | Hugging Face (loay) |
+| OCRia-nano-1.5.2 | OCR CPU | no disponible | no disponible | 8,85% | no disponible | no disponible |
+| Tesseract-5.5.0 | OCR clasico CPU | no disponible | no disponible | 5,29% | no disponible | proyecto open source |
 
-El modelo también compite con VLMs de 1B-5B en GPU, que según la propia model card siguen obteniendo mejores resultados en páginas severamente degradadas donde el contexto semántico ayuda a resolver tinta ausente; sin embargo, estos VLMs no ofrecen la ventaja de ejecución en CPU a 21,5 MB. Datos de parámetros y licencia de `OCRia-nano-1.5.2`: no disponibles en la información proporcionada.
+PG-OCR Kannada v1 obtiene el menor CER mediano de los tres y es el unico con extraccion de tablas (74,2% TEDS, 100% recall), mientras que Tesseract obtiene 0,0% TEDS. OCRia-nano obtiene 78,9% TEDS pero un CER notablemente peor.
 
 ## Limitaciones y advertencias
 
-- No está pensado para escritura manuscrita libre; la model card lo restringe a texto impreso, archivos y documentos estructurados.
-- Para manuscritos, revistas ornamentadas o texto muy dañado se recomienda enrutar al VLM mediante los indicadores `is_handwritten` y `hard_page_recommend_vlm` del runtime compartido; los VLMs de 1B-5B en GPU siguen superando al modelo en páginas muy degradadas.
-- Idiomas soportados: únicamente kannada (kn); no hay soporte multilingüe en esta variante (el autor mantiene un modelo separado `pg-ocr-multilingual-v1`).
-- Riesgo de alucinación: al tratarse de un modelo CTC sin componente generativo, no inventa texto libre, aunque puede producir caracteres espurios en regiones de bajo contraste o ruido.
-- Licencia Apache-2.0: permisiva para uso comercial, con las obligaciones de atribución y avisos habituales; no se han documentado restricciones adicionales en la información proporcionada.
-- Caveats de producción: el modelo depende de `loay/pg-ocr-shared-v1` para página completa; sin él solo puede procesar líneas individuales. Es un proyecto personal de un único autor con 0 descargas en el momento de la consulta, lo que implica poca validación comunitaria y riesgo de mantenimiento.
-- Los resultados de benchmarks provienen del autor y no se han contrastado con evaluaciones independientes; conviene validar en el corpus propio antes de usarlo en producción.
+- Enfoque en impresos y archivo: no esta pensado para escritura manuscrita cursiva libre.
+- Riesgo de alucinacion: al ser un modelo CTC con rescoring por LM de caracteres, puede producir sustituciones plausibles en texto muy degradado; se recomienda validar en documentos criticos.
+- Idiomas: solo soporta kannada (kn); no cubre otros idiomas de la India.
+- Contexto y layout: la deteccion de layout, orden de lectura, tablas y formulas depende del runtime compartido pg-ocr-shared-v1, no unicamente del modelo.
+- Paginas muy danadas: los VLM GPU de 1B-5B pueden superarlo en paginas severamente degradadas donde el contexto semantico profundo resuelve tinta ausente.
+- Licencia: Apache-2.0 permite uso comercial; aun asi, es un proyecto personal independiente sin garantias.
+- Caveats en produccion: descargas bajas (47) y 0 likes en el momento de la ficha; conviene fijar versiones y validar en dominio propio.
+- Enrutador CPU-a-VLM: requiere integracion externa del runtime y configuracion del endpoint VLM; los flags (~7 ms/pagina) no eliminan la necesidad de revisar manualmente paginas marcadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/loay/pg-ocr-kannada-v1
+- Hugging Face: https://huggingface.co/loay/pg-ocr-kannada-v1
 - Runtime compartido: https://huggingface.co/loay/pg-ocr-shared-v1
-- Modelo multilingüe: https://huggingface.co/loay/pg-ocr-multilingual-v1
-- Colección completa de modelos OCR: https://huggingface.co/collections/loay/open-vision-layout-and-ocr-models-by-loay
+- Modelo multilingue: https://huggingface.co/loay/pg-ocr-multilingual-v1
+- Coleccion PG-OCR v1: https://huggingface.co/collections/loay/pretty-good-ocr-pg-ocr-v1
 - Perfil del autor: https://huggingface.co/loay

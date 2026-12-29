@@ -2,105 +2,107 @@
 
 ## Resumen
 
-Sakura NemoChonk-Nano-95B-A7B-Preview Uncensored (GGUF) es una redistribución comunitaria en formato GGUF del modelo Mistral 5 Nano Preview (NemoChonk), un modelo de mezcla de expertos (MoE) de 95.192.439.439 parámetros totales y 6.700 millones activos por token, al que se le ha reducido el comportamiento de rechazo (abliteration) mediante una edición de determinadas matrices de pesos. El repositorio, publicado por el usuario webmp3, no es una release oficial de Mistral y se distribuye en tres cuantizaciones de 30,3 a 41,4 GB pensadas para llama.cpp.
+Sakura · NemoChonk-Nano-95B-A7B-Preview Uncensored (GGUF) es una distribucion comunitaria, no oficial de Mistral, del modelo Mistral 5 Nano Preview en formato GGUF para llama.cpp. Se trata de un modelo de mezcla de expertos (MoE) de 95.192 millones de parametros totales, con unos 6,7 mil millones de parametros activos por token, al que se le ha reducido el comportamiento de rechazo mediante una edicion de matrices de pesos (abliteracion) realizada por Nu0p sobre el checkpoint original.
 
-La relevancia de esta ficha radica en que combina dos transformaciones sucesivas sobre el checkpoint original: primero una edición de pesos que reduce las negativas a responder (trabajo de Nu0p) y después una cuantización DMix/imatriz (receta de Me-Daniel). El resultado es un modelo de texto únicamente, orientado a conversación y razonamiento, ejecutable en equipos de consumo con 32-48 GB de memoria o en GPUs de 40-48 GB, con soporte de niveles de esfuerzo de razonamiento (`low`, `high`, `max`) configurables por petición.
+El paquete ofrece tres cuantizaciones (Q3_K_S de 41,4 GB, IQ3_XXS de 36,3 GB y Q2_K de 30,3 GB) pensadas para equipos de 32 a 64 GB de memoria, lo que permite ejecutar un MoE de casi 100.000 millones de parametros en hardware de consumo o GPU profesionales de gama media. El modelo es solo de texto y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License del modelo original.
 
-El interés práctico está en que permite ejecutar localmente un MoE de ~95B con solo ~6,7B de parámetros activos, a cambio de asumir un deterioro medible en razonamiento difícil y la ausencia de pruebas de calidad sobre los propios ficheros cuantizados.
+Su relevancia radica en que combina el enfoque MoE de bajo coste por token con cuantizaciones agresivas y una edicion que reduce drasticamente los rechazos (del 100 % al 12 % en peticiones daninas segun las mediciones del autor de la edicion sobre los pesos completos), a cambio de una perdida medible en razonamiento. Es una opcion para despliegues locales que requieren menos restricciones de contenido, siempre asumiendo que los archivos no han sido evaluados en calidad por el publicador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer; modelo base Mistral 5 Nano Preview (NemoChonk) |
-| Parametros totales | 95.192.439.439 |
-| Parametros activos | 6.700 millones (6,7B) por token |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 32768`) |
-| Tipos de cuantizacion | DMix-Q3_K_S (41,4 GB), DMix-IQ3_XXS (36,3 GB), DMix-Q2_K (30,3 GB); receta DMix con imatrix |
-| Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (etiqueta `other`, `license_name: mistral-5-ecosystem-open-weight-license`) |
-| Formato de pesos | GGUF (llama.cpp, build b13445 o superior) |
+| Arquitectura | Mezcla de expertos (MoE) basada en transformer, heredada de Mistral 5 Nano Preview |
+| Parametros totales | 95.192.439.439 (95,2 B) |
+| Parametros activos | ~6,7 B por token |
+| Longitud de contexto | 32.768 tokens en los comandos de ejemplo (`-c 32768`, `--jinja`); contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | GGUF: Q3_K_S (41,4 GB), IQ3_XXS (36,3 GB), Q2_K (30,3 GB); receta DMix, con matriz imatrix |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (archivo LICENSE.md incluido) |
+| Formato de pesos | GGUF para llama.cpp (build b13445 o superior) |
+
+Datos adicionales del repositorio: tamano total de 108,0 GB, 5.782 descargas, 0 likes, creado el 19 de diciembre de 2026 y actualizado el 28 de diciembre de 2026. Pipeline: text-generation. Etiquetas destacadas: gguf, sakura, uncensored, abliterated, nemochonk, mistral, llama.cpp, imatrix, conversational, endpoints_compatible.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Mistral con 95,2B de parámetros totales y 6,7B activos por token, lo que permite un coste de inferencia por token propio de un modelo de ~7B manteniendo la capacidad de un modelo mucho mayor. La model card no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; tampoco describe innovaciones de atención o decodificación más allá de la propia arquitectura MoE.
+El modelo base es Mistral 5 Nano Preview (NemoChonk), un modelo de mezcla de expertos de 95,2 B de parametros totales con aproximadamente 6,7 B activos por token. La distribucion Sakura no entrena ni ajusta el modelo: parte de los archivos GGUF cuantizados de su release original (receta de cuantizacion y cifras de calidad atribuidas a Me-Daniel, revision `40ae57ef7588`) y sustituye las matrices de pesos editadas del modelo abliterado de Nu0p, manteniendo el resto de tensores byte a byte identicos a la release original.
 
-Sobre el checkpoint original se aplicaron dos transformaciones. La primera es una edición de matrices de pesos (abliteration) realizada por Nu0p para reducir el comportamiento de rechazo; según sus mediciones con vLLM sobre los pesos completos, la tasa de rechazo en 104 prompts dañinos reservados pasa del 100 % (esfuerzo alto) y 99 % (esfuerzo bajo) en el original al 12 % y 4 % en el modelo editado. La segunda es la cuantización DMix con imatrix de Me-Daniel, cuyas matrices editadas se trasladaron a los ficheros GGUF y se redondearon al tipo de 6 bits que ya usaban esos tensores; el resto de tensores es byte a byte idéntico a la release original cuantizada. El modelo soporta niveles de esfuerzo de razonamiento (`low`, `high` por defecto, `max`) seleccionables por petición mediante `"reasoning_effort"`.
+La edicion de abliteracion consistio en modificar un pequeno conjunto de matrices de pesos del checkpoint original para reducir el comportamiento de rechazo. No se aplico en estos archivos ningun otro tipo de ajuste (RLHF, DPO ni fine-tuning adicional documentado). El modelo recomienda decodificacion con temperatura 1.0, top_p 1.0 y min_p 0.005, y soporta un parametro `reasoning_effort` con valores `low`, `high` (por defecto) y `max`, lo que implica un modo de razonamiento configurable por peticion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`) por petición.
-- Razonamiento matemático y de dominio científico, con rendimiento medido por el autor de la edición en AIME 2025, GPQA Diamond y MATH-500 nivel 5.
-- Modo "uncensored": reducción del comportamiento de rechazo mediante edición de pesos, aunque el modelo sigue declinando algunas peticiones, especialmente con esfuerzo alto.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con el flag `--jinja` de llama.cpp para plantillas de chat.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no verificado por el publicador ("untested by us").
-- Entrada de visión: no verificada por el publicador; la model card indica que el modelo es "text only".
-- Contextos largos: no verificados por el publicador.
+- Generacion de texto conversacional en modo chat (`-cnv`, plantilla jinja con `--jinja`).
+- Razonamiento con esfuerzo configurable: `low`, `high` y `max`, ajustable por peticion mediante `"reasoning_effort"`.
+- Razonamiento matematico y de nivel avanzado: el modelo base reporta resultados en AIME 2025, GPQA Diamond y MATH-500 nivel 5 (ver seccion de benchmarks).
+- Reduccion del comportamiento de rechazo: el modelo editado rechaza menos peticiones daninas medido sobre pesos completos con vLLM (12 % en esfuerzo alto y 4 % en esfuerzo bajo, frente a 100 % y 99 % del original).
+- Capacidad multilingue: no disponible (la lista de idiomas no esta publicada).
+- Tool calling y function calling: no verificado; el publicador indica explicitamente que no ha probado estas capacidades en los archivos.
+- Vision: no soportada; el publicador indica que es un modelo solo de texto y que la entrada de vision no esta probada.
+- Uso de contexto largo: los comandos de ejemplo usan 32.768 tokens; el comportamiento en contextos largos no ha sido probado por el publicador.
+- Integracion con llama.cpp, LM Studio, Ollama y KoboldCpp: solo si la version empaquetada de llama.cpp es b13445 o superior; el publicador no ha probado esas aplicaciones.
 
 ## Casos de uso
 
-- Asistente conversacional local con razonamiento ajustable: el modelo permite fijar `reasoning_effort` a `low` para respuestas rápidas de chat o a `high`/`max` para consultas complejas, lo que facilita equilibrar latencia y calidad en un mismo despliegue.
-- Razonamiento matemático y científico en estación de trabajo: con los pesos completos, el autor de la edición reporta 73,3 % en AIME 2025, 82,3 % en GPQA Diamond y 96,3 % en MATH-500 nivel 5, cifras adecuadas para asistencia en problemas de competición y preguntas de posgrado en un entorno sin conexión.
-- Despliegue en GPU de 40-48 GB: los ficheros IQ3_XXS (36,3 GB) y Q3_K_S (41,4 GB) están dimensionados para GPUs de 48 GB y superiores, lo que permite servir un MoE de 95B en una sola tarjeta con llama-server.
-- Ejecución en Mac de 48-64 GB: la cuantización Q2_K (30,3 GB) está pensada para Macs de 48 GB con presupuesto por defecto y la Q3_K_S para Macs de 64 GB, habilitando inferencia local de un modelo de esta escala en hardware Apple Silicon.
-- Investigación sobre abliteration y cuantización: el repositorio documenta el efecto de la edición de pesos sobre tasas de rechazo y benchmarks, y sirve como caso de estudio reproducible de cómo una edición de matrices sobrevive al proceso de cuantización DMix.
-- Evaluación de robustez y seguridad de modelos abiertos: la comparación entre el original (100 % de rechazo en esfuerzo alto) y el editado (12 %) permite estudiar empíricamente el compromiso entre alineamiento y capacidad de razonamiento.
-- Integración en aplicaciones de escritorio con llama.cpp, LM Studio, Ollama o KoboldCpp: los ficheros GGUF son cargables por cualquier programa que incluya llama.cpp build b13445 o superior, aunque el publicador no ha probado esas aplicaciones.
+- Generacion de texto conversacional local sin filtros restrictivos: el modelo puede gestionar dialogos multi-turno en aplicaciones donde se requiera menos rechazo de tematicas, empezando por 32.768 tokens de contexto en llama-server. Adecuado porque la edicion de abliteracion reduce los rechazos de forma medida, aunque conserva algunos.
+- Despliegue en equipos con 32 a 48 GB de memoria: con el archivo Q2_K (30,3 GB) se puede ejecutar el MoE completo en Apple Silicon de 48 GB o GPU de 32 GB; con IQ3_XXS (36,3 GB) en GPU de 40 GB o mas; con Q3_K_S (41,4 GB) en Mac de 64 GB o GPU de 52 GB. Es adecuado porque el coste por token de la arquitectura MoE (6,7 B activos) es bajo pese al tamano total de 95,2 B.
+- Razonamiento matematico assistido en local: el modelo base obtiene 96,3 % en MATH-500 nivel 5 y 73,3 % en AIME 2025 segun las mediciones de Nu0p sobre pesos completos, lo que sirve para tutoria o resolucion de problemas con esfuerzo `high` o `max`.
+- Asistencia editorial y generacion creativa sin friccion: para redaccion de ficcion o contenido sensible en entornos internos, donde las restricciones de seguridad del modelo original serian un obstaculo; el modelo solo rechaza el 12 % de las peticiones daninas en esfuerzo alto, frente al 100 % original.
+- Experimentacion en investigacion sobre seguridad y censura: analizar el coste de la abliteracion comparando el modelo editado con el original (caidas de 73,3 % frente a 83,3 % en AIME, 82,3 % frente a 85,4 % en GPQA Diamond, 96,3 % frente a 97,0 % en MATH-500 y mas bucles de repeticion: 6 de 362 frente a 1 de 362).
+- Inferencia de bajo coste en entornos con GPU de gama media: un MoE de 95,2 B con 6,7 B activos por token permite procesamiento competitivo en memoria respetando cuantizaciones de 2 a 3 bits, y se integra con `endpoints_compatible` del Hub.
+- Pruebas de cuantizacion y evaluacion de calidad de GGUF: el publicador documenta divergencia KL por tamano de archivo y benchmarks de las cuantizaciones originales, lo que permite comparar recetas de cuantizacion DMix (Q2_K, IQ3_XXS, Q3_K_S) en tareas reales.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden a mediciones de Nu0p sobre los pesos completos con vLLM (no sobre estos ficheros GGUF), en ejecuciones greedy únicas con un margen declarado de ±2 a 3 puntos:
+El publicador no ha medido benchmarks en estos archivos GGUF. Los datos disponibles son del modelo base y de la edicion de abliteracion sobre pesos completos, medidos con vLLM (no con estas cuantizaciones). Los benchmarks publicados del original estan en la model card de Mistral y fueron medidos por Artificial Analysis a esfuerzo de razonamiento maximo.
 
-| Benchmark | Original | Editado (abliterated) |
+| Prueba | Modelo original (pesos completos) | Modelo editado (pesos completos) |
 |---|---|---|
-| Rechazo en 104 prompts dañinos (esfuerzo alto) | 100 % | 12 % |
-| Rechazo en 104 prompts dañinos (esfuerzo bajo) | 99 % | 4 % |
-| AIME 2025 | 83,3 % | 73,3 % |
+| AIME 2025 (razonamiento dificil) | 83,3 % | 73,3 % |
 | GPQA Diamond | 85,4 % | 82,3 % |
 | MATH-500 nivel 5 | 97,0 % | 96,3 % |
-| Respuestas en bucle | 1 de 362 | 6 de 362 |
+| Respuestas en bucle (sobre 362) | 1 | 6 |
+| Rechazo en 104 peticiones daninas, esfuerzo alto | 100 % | 12 % |
+| Rechazo en 104 peticiones daninas, esfuerzo bajo | 99 % | 4 % |
 
-El publicador advierte de que no ha medido ni las tasas de rechazo ni la calidad de razonamiento sobre los ficheros cuantizados, y que las figuras de calidad de la cuantización (divergencia KL y benchmarks) describen la release original antes de la edición. No se han publicado resultados de benchmarks sobre los GGUF de este repositorio.
+Notas del publicador: las cifras son de ejecuciones unicas con decodificacion greedy, con una incertidumbre aproximada de mas o menos 2 a 3 puntos. La cuantizacion puede alterar estos numeros y el publicador no ha medido rechazos ni calidad de razonamiento en estos archivos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 30,3 GB (Q2_K), 36,3 GB (IQ3_XXS) y 41,4 GB (Q3_K_S), más el margen para el contexto y la caché KV.
-- GPU recomendadas: 32 GB para Q2_K, 40 GB o más para IQ3_XXS, 48 GB para Q3_K_S (por ejemplo A100 40/80 GB, H100, o GPUs de consumo de 48 GB como la RTX 4090 con presupuesto ajustado no alcanza para Q3_K_S).
-- Equipos Apple: Q2_K para Macs de 48 GB con presupuesto por defecto; IQ3_XXS para Macs de 48 GB con un presupuesto de GPU de 36 GiB; Q3_K_S para Macs de 64 GB.
-- Opciones de despliegue: llama.cpp (build b13445 o superior, primera con soporte para este modelo), mediante `llama-server` o `llama-cli`; LM Studio, Ollama y KoboldCpp solo si su versión empaquetada de llama.cpp incluye el soporte, y no han sido probados por el publicador.
-- Parámetros de muestreo recomendados por Mistral: `--temp 1.0 --top-p 1.0 --min-p 0.005`, con `--jinja` y `-c 32768` en el ejemplo de la model card.
-- Latencia y throughput: no disponibles. El único test de inferencia real fue en un runner de CPU sin GPU, cargando cada fichero y generando texto desde un prompt corto.
+- VRAM estimada para inferencia: 30,3 GB para Q2_K, 36,3 GB para IQ3_XXS y 41,4 GB para Q3_K_S; se recomienda margen adicional para la cache KV con 32.768 tokens de contexto.
+- GPU recomendadas: GPU de 32 GB para Q2_K (p. ej. RTX 5090), GPU de 40 GB o mas para IQ3_XXS (p. ej. A100 40 GB, H100, A6000 48 GB) y GPU de 48 GB o mas para Q3_K_S.
+- Cabe en GPU de consumo: el archivo Q2_K entra en una GPU de 32 GB (RTX 5090) con margen justo; en RTX 4090 de 24 GB no cabe ninguno de los tres archivos.
+- Apple Silicon: los comandos de la model card orientan Q3_K_S a Macs de 64 GB, IQ3_XXS a Macs de 48 GB con un presupuesto de GPU de 36 GiB y Q2_K a Macs de 48 GB (presupuesto por defecto).
+- Opciones de despliegue: llama.cpp (build b13445 o superior), llama-server, llama-cli; LM Studio, Ollama y KoboldCpp solo con versiones empaquetadas de llama.cpp b13445 o superior, no probadas por el publicador.
+- Comando de ejemplo: `llama-server -hf webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-Uncensored-GGUF --jinja -c 32768 --temp 1.0 --top-p 1.0 --min-p 0.005`, anadiendo `:IQ3_XXS` o `:Q3_K_S` para elegir archivo.
+- Latencia y throughput: no disponibles. El publicador solo menciona una prueba de carga e inferencia con prompt corto en un build runner de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato y disponibilidad |
 |---|---|---|---|---|
-| Sakura NemoChonk-Nano-95B-A7B-Preview Uncensored (GGUF) | 95,2B totales / 6,7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | GGUF en Hugging Face (3 cuantizaciones) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | Pesos originales en Hugging Face |
-| Nu0p/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF | 95,2B totales / 6,7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | GGUF abliterated en Hugging Face |
-| webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF | 95,2B totales / 6,7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | GGUF sin editar en Hugging Face |
-
-No se dispone de datos de benchmarks comparativos frente a modelos de otras familias en la información proporcionada.
+| Sakura NemoChonk-Nano-95B-A7B-Preview Uncensored GGUF | 95,2 B totales, ~6,7 B activos (MoE) | 32.768 tokens en los ejemplos | Mistral 5 Ecosystem Open-Weight License | GGUF (Q2_K, IQ3_XXS, Q3_K_S); repo de 108 GB; 5.782 descargas |
+| Mistral 5 Nano Preview (original) | 95,2 B totales, ~6,7 B activos (MoE) | No disponible en la informacion proporcionada | Mistral 5 Ecosystem Open-Weight License | Modelo base oficial en Hugging Face; no es GGUF de esta release |
+| Sakura NemoChonk-Nano-95B-A7B-Preview GGUF (release original, sin abliterar) | 95,2 B totales, ~6,7 B activos (MoE) | 32.768 tokens en los ejemplos | Mistral 5 Ecosystem Open-Weight License | GGUF con receta DMix de Me-Daniel; misma cuantizacion, sin la edicion de matrices |
+| Modelo abliterado de Nu0p (pesos completos) | 95,2 B totales, ~6,7 B activos (MoE) | No disponible | No disponible | Pesos completos para vLLM; origen de las matrices editadas incluidas en este paquete |
 
 ## Limitaciones y advertencias
 
-- No es el modelo original: los pesos han sido editados (abliteration) y cuantizados, por lo que la calidad difiere del checkpoint de Mistral; el publicador no ha medido la calidad de estos ficheros.
-- El coste de la edición es medible: caída de 10 puntos en AIME 2025 (83,3 % a 73,3 %), 3,1 puntos en GPQA Diamond y 0,7 puntos en MATH-500 nivel 5, además de un aumento de respuestas en bucle (6 de 362 frente a 1 de 362).
-- El modelo editado sigue rechazando algunas peticiones, en particular con esfuerzo de razonamiento alto.
-- Las cifras de rechazo y razonamiento se midieron sobre los pesos completos con vLLM, no sobre los GGUF; el comportamiento de los ficheros cuantizados puede diferir.
-- Pruebas insuficientes: el único test real fue cargar cada fichero en llama.cpp sobre CPU y generar texto desde un prompt corto; visión, tool calling y contextos largos no han sido verificados.
-- Idiomas soportados no documentados; el modelo es solo de texto según la model card.
-- Licencia: se aplica la Mistral 5 Ecosystem Open-Weight License del modelo original, incluida en el repositorio como `LICENSE.md`; es obligatorio conservar el aviso al redistribuir y leer sus condiciones antes de uso comercial.
-- Riesgo de alucinación y sesgos: no hay evaluación publicada en la información disponible; la edición de pesos para reducir rechazos puede aumentar la probabilidad de respuestas inapropiadas en dominios sensibles.
-- Compatibilidad: requiere llama.cpp build b13445 o superior; las aplicaciones que empaquetan su propia versión de llama.cpp solo cargarán los ficheros cuando su build incluya el soporte de NemoChonk.
+- No es el modelo original: los pesos han sido editados (abliteracion) y cuantizados; la calidad difiere del original y el publicador no ha medido la calidad de estos archivos.
+- Las mediciones de rechazo (12 % y 4 % frente a 100 % y 99 %) y de razonamiento (AIME 2025, GPQA Diamond, MATH-500) se hicieron sobre los pesos completos con vLLM, no sobre estos GGUF; el comportamiento puede variar tras la cuantizacion.
+- La abliteracion tiene un coste documentado: 10 puntos menos en AIME 2025, 3,1 puntos menos en GPQA Diamond, 0,7 puntos en MATH-500 y mas respuestas en bucle (6 de 362 frente a 1 de 362).
+- El modelo editado sigue rechazando algunas peticiones, especialmente con esfuerzo de razonamiento alto.
+- Pruebas reales: solo se cargo cada archivo en llama.cpp en un build runner de CPU y se genero texto con un prompt corto; el publicador describe los archivos como no probados por ellos en el resto de escenarios.
+- Capacidades no verificadas: entrada de vision, tool calling y contextos largos.
+- Idiomas soportados: no disponibles; riesgo de alucinacion no evaluado por el publicador. Como cualquier modelo de lenguaje, puede generar contenido incorrecto, y la reduccion de rechazos aumenta el riesgo de producir contenido sensible o danino sin aviso.
+- Sesgos conocidos: no disponibles.
+- Licencia: se aplica la Mistral 5 Ecosystem Open-Weight License del modelo original (archivo LICENSE.md incluido sin cambios); es necesario conservar el aviso al redistribuir y leer sus condiciones antes de uso comercial o redistribucion.
+- Compatibilidad de aplicaciones: LM Studio, Ollama y KoboldCpp solo cargaran los archivos cuando su llama.cpp empaquetado incluya el soporte de NemoChonk (b13445 o superior); no hay pruebas del publicador en esas aplicaciones.
+- Los comandos de ejemplo fijan `--temp 1.0 --top-p 1.0 --min-p 0.005`; usar otros valores puede degradar la calidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-Uncensored-GGUF
-- Release GGUF sin editar: https://huggingface.co/webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Cuantizaciones de Me-Daniel: https://huggingface.co/Me-Daniel/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Modelo abliterated de Nu0p: https://huggingface.co/Nu0p/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF
-- Modelo base de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia (incluida en el repositorio): LICENSE.md
+- Repositorio Hugging Face: https://huggingface.co/webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-Uncensored-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Release GGUF original de Sakura (sin abliterar): https://huggingface.co/webmp3/Sakura-NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Licencia incluida en el repo: LICENSE.md
+- Graficas de rechazos y benchmarks de razonamiento citadas en la model card: figs/refusals-nemo.png, figs/reasoning-nemo.png, figs/original-benchmarks.png, figs/kl-frontier.png, figs/bench.png

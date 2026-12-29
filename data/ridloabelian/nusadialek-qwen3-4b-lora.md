@@ -2,103 +2,110 @@
 
 ## Resumen
 
-NusaDialek-4B v1.0 es un adaptador LoRA sobre el modelo base Qwen/Qwen3-4B-Instruct-2507, desarrollado por Ridlo Abelian. Su objetivo es especializar un modelo de 4.000 millones de parametros en el tratamiento de ocho variedades linguisticas de Indonesia (jv, su, min, ban, bbc, bug, bjn, bew) junto con el indonesio estandar (id), incorporando conversion de registro sociolinguistico (Ngoko a Krama Inggil en javanes, Loma a Lemes en sundanes), normalizacion de mensajes con mezcla de codigos a JSON estructurado y respuesta a preguntas fundamentada en contexto con abstención estricta.
+NusaDialek-4B v1.0 es un adaptador LoRA publicado por ridloabelian sobre el modelo base Qwen/Qwen3-4B-Instruct-2507 (Apache-2.0). El adaptador esta entrenado para ocho variedades linguisticas del archipielago indonesio (id, jv, su, min, ban, bbc, bug, bjn, bew) y anade tres capacidades especificas: traduccion entre variedades, conversion de registro sociolinguistico cortes (ngoko a krama inggil en javanes, loma a lemes en sundanes), normalizacion de mensajes con cambio de codigo (code-switching) a JSON estructurado y respuesta a preguntas con contexto y abstenccion estricta.
 
-El adaptador se entrena con rango LoRA r=32 y alpha=64 en precision nativa bf16 sobre una GPU NVIDIA L4, y se publica bajo licencia Apache-2.0. El repositorio ocupa 0,5 GB y se distribuye en formato safetensors compatible con la libreria PEFT. Forma parte del ecosistema NusaStack v2.4 y NusaBench 1.0, descrito en el informe tecnico arXiv:2612.31735.
-
-Su relevancia actual radica en que cubre un nicho poco atendido por los modelos generalistas: el multilingüismo regional de Indonesia con control de registro formal y salida JSON estricta, capacidades criticas para sistemas de atencion al cliente, RAG y automatizacion de pequenos negocios (UMKM) en la region.
+El modelo esta pensado para el ecosistema NusaStack v2.4 y se evalua con el conjunto NusaDialek-Bench, un test ciego de 400 casos (50 por variedad). Frente al modelo base sin ajustar, el adaptador mejora la precision de registro cortes del 11,25 % al 70,00 % y eleva el pase estricto de JSON en mensajes con code-switching del 0,00 % al 96,74 %, lo que lo hace relevante para despliegues de atencion al cliente y microempresas (UMKM) en Indonesia. El repositorio ocupa 0,5 GB en formato PEFT/safetensors y cuenta con una version GGUF/Ollama derivada publicada por el mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B-Instruct-2507) con adaptador LoRA acoplado (r=32, alpha=64) |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA anade un subconjunto no especificado de parametros entrenables |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | El adaptador se publica en bf16; existe version GGUF del modelo fusionado (Q4_K_M disponible via Ollama) |
-| Idiomas soportados | id, jv, su, min, ban, bbc, bug, bjn, bew |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen3 (Qwen/Qwen3-4B-Instruct-2507); r=32, alpha=64, entrenado en bf16 nativo |
+| Parametros totales | 4B en el modelo base (no disponible el numero exacto de parametros del adaptador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No especificados en el adaptador; la version GGUF derivada publica Q4_K_M |
+| Idiomas soportados | id, jv, su, min, ban, bbc, bug, bjn, bew (indonesio, javanes, sundanes, minangkabau, balines, batak toba, bugis, banjar, betawi) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio hermano |
+| Formato de pesos | PEFT (safetensors); version GGUF/Ollama derivada disponible |
+| Libreria | peft |
+| Tamano del repositorio | 0,5 GB |
+| Modelo base | Qwen/Qwen3-4B-Instruct-2507 |
+| Pipeline | text-generation |
+| Dataset de evaluacion | ridloabelian/nusadialek-bench |
+| Descargas / likes | 82 descargas, 1 like (a fecha de actualizacion 2026-12-28) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 montado sobre Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parametros. El entrenamiento se realizo en precision nativa bf16 sobre NVIDIA L4. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El artefacto es un adaptador LoRA (rango 32, alpha 64) montado sobre Qwen3-4B-Instruct-2507. El modelo base es un transformer denso de 4B parametros, y el autor indica que el adaptador se entreno en bf16 nativo sobre hardware NVIDIA L4. Toda la arquitectura subyacente (mecanismos de atencion, dimension de contexto, tokenizer) corresponde al modelo base de Qwen.
 
-La innovacion tecnica principal es la especializacion por adaptador de bajo rango para tareas linguisticas muy concretas: traduccion entre ocho variedades regionales, conversion de registro formal, normalizacion de code-switching a JSON y QA con abstención estricta. El adaptador se evalua sobre NusaDialek-Bench Unseen Test (400 casos, 50 por variedad), lo que permite medir la transferencia a datos no vistos.
+El entrenamiento se orienta a tres tareas supervisadas: traduccion entre variedades nusantara, clasificacion/generacion de registro sociolinguistico cortes y normalizacion de mensajes code-switched a JSON estricto, mas QA con contexto. El modelo forma parte del conjunto NusaStack v2.4 y de NusaBench 1.0, descritos en el informe tecnico arXiv:2612.31735. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en indonesio y ocho variedades regionales (javanes, sundanes, minangkabau, balines, banyumasan, bugines, banjar, betawi).
-- Traduccion entre variedades y hacia/desde indonesio estandar.
-- Conversion de registro sociolinguistico: Ngoko a Krama Inggil (javanes) y Loma a Lemes (sundanes).
-- Normalizacion de mensajes con mezcla de codigos (code-switching) a JSON estructurado estricto.
-- Clasificacion de intencion en mensajes code-switched.
-- Respuesta a preguntas fundamentada en contexto (grounded QA) con abstención estricta cuando la respuesta no esta en el contexto.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles (modelo de texto).
+- Generacion de texto conversacional en nueve variedades (indonesio y ocho lenguas regionales).
+- Traduccion entre variedades nusantara (chrF++ 40,39; Token-F1 39,26 % en el test ciego).
+- Conversion de registro sociolinguistico cortes: ngoko a krama inggil (javanes) y loma a lemes (sundanes).
+- Normalizacion de mensajes con cambio de codigo (code-switching) a JSON estructurado (pase estricto 96,74 %).
+- Clasificacion de intencion en mensajes con code-switching (100 % de precision en 92 casos).
+- QA basado en contexto (grounded QA) con abstenccion estricta cuando no hay evidencia (88,04 % de precision global, 94,74 % de abstenccion estricta).
+- Reasoning y capacidades generales heredadas del modelo base Qwen3-4B-Instruct-2507 (no documentadas especificamente en la ficha).
+- No se documenta soporte explicito de tool calling, ni vision, ni audio, ni modo de "thinking" en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en Indonesia: el modelo gestiona conversaciones en variedades regionales y convierte el registro del cliente al formal (Krama Inggil o Lemes) cuando el contexto lo requiere, con una precision de registro del 70% en la evaluacion del autor.
-- Normalizacion de mensajes UMKM a JSON: pequenos negocios reciben pedidos en mezcla de indonesio y lengua regional; el adaptador los convierte a JSON estricto (96,74% de pass estricto en el benchmark) para alimentar un pipeline RAG (NusaStack).
-- Traduccion de contenidos regionales: traduccion de avisos, formularios o documentacion entre las ocho variedades y el indonesio estandar, con chrF++ de 40,39 en el conjunto no visto.
-- Clasificacion de intenciones en mensajes code-switched: enrutamiento de peticiones a departamentos o flujos automatizados con un 100% de precision de intencion reportada en el benchmark.
-- QA fundamentada sobre documentacion local: responder preguntas sobre normativa o catalogos usando solo el contexto proporcionado, con abstención cuando la respuesta no aparece (88,04% de precision global y 94,74% de abstención estricta).
-- Asistentes conversacionales con control de cortesia: ajuste automatico de registro segun el interlocutor en servicios publicos o comercio, reduciendo la necesidad de reglas manuales por lengua.
-- Generacion de respuestas multilingues en soporte tecnico regional: combinacion de indonesio estandar y variedad local en un mismo hilo conversacional.
+- Atencion al cliente en Indonesia: el modelo gestiona conversaciones en indonesio y lenguas regionales y puede convertir respuestas al registro cortes (krama inggil, lemes) segun el interlocutor, con una precision de registro del 70 % en el test ciego.
+- Normalizacion de mensajes UMKM a JSON: mensajes informales con mezcla de codigo se transforman en JSON estructurado listo para ingesta en NusaStack RAG, con un 96,74 % de pase estricto.
+- Traduccion entre lenguas regionales y bahasa Indonesia: util para contenidos publicos, administraciones locales y ONG que operan en zonas con lenguas regionales, con chrF++ de 40,39.
+- Asistentes RAG de bajo consumo: QA anclado a contexto con abstenccion estricta (94,74 %) permite rechazar preguntas sin soporte documental, reduciendo alucinaciones en bots sobre normativa local o catalogo de productos.
+- Clasificacion de intencion en bandejas de entrada: el 100 % de precision en intenciones code-switched permite enrutar automaticamente quejas y solicitudes en un contact center multilingue.
+- Prototipos y demos en hardware modesto: al ser un adaptador LoRA sobre 4B con version GGUF Q4_K_M, se puede desplegar en GPUs de consumo y en estaciones locales para pruebas de idioma y registro.
+- Investigacion linguistica y corpus: como base para anotacion asistida de textos en variedades con escasa cobertura (bugis, betawi, banjar) y para estudiar la evolucion de registros cortes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre NusaDialek-Bench Unseen Test (400 casos, 50 por variedad x 8). Los valores `verified: false` indican que no estan verificados de forma independiente.
+Datos declarados por el autor en el model-index (no verificados) sobre NusaDialek-Bench Unseen Test (400 casos, 50 por variedad × 8):
 
-| Tarea / metrica | Qwen3-4B-Instruct-2507 sin ajustar | NusaDialek-4B v1.0 (LoRA r=32) |
+| Tarea / metrica | Qwen3-4B-Instruct-2507 base | NusaDialek-4B v1.0 (LoRA r=32) |
 |---|---:|---:|
-| Translation chrF++ (n=136) | 34,52 | 40,39 |
-| Translation Token-F1 (n=136) | 31,86% | 39,26% |
-| Polite Register Accuracy Overall (n=80) | 11,25% | 70,00% |
-| Jawa Krama Inggil & Sunda Lemes Acc (n=32) | 0,00% | 50,00% |
-| Code-Switch JSON Strict Pass (n=92) | 0,00% | 96,74% |
-| Code-Switch Intent Accuracy (n=92) | 0,00% | 100,00% |
-| Grounded QA Overall Acc (n=92) | 73,91% | 88,04% |
-| Strict Abstention Accuracy (n=38) | 97,37% | 94,74% |
+| Traduccion chrF++ (n=136) | 34,52 | 40,39 |
+| Traduccion Token-F1 (n=136) | 31,86 % | 39,26 % |
+| Precision registro cortes global (n=80) | 11,25 % | 70,00 % |
+| Jawa Krama Inggil y Sunda Lemes (n=32) | 0,00 % | 50,00 % |
+| Code-switch JSON pase estricto (n=92) | 0,00 % | 96,74 % |
+| Code-switch precision de intencion (n=92) | 0,00 % | 100,00 % |
+| Grounded QA precision global (n=92) | 73,91 % | 88,04 % |
+| Abstenccion estricta (n=38) | 97,37 % | 94,74 % |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+No hay resultados publicados para benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 4B en bf16 requiere aproximadamente 8-9 GB de VRAM; en cuantizacion Q4_K_M (GGUF) se reduce a unos 2,5-3,5 GB.
-- GPU recomendadas: NVIDIA L4 (usada en el entrenamiento del adaptador), A100, H100 para despliegue en servidor; RTX 4090 y RTX 3090 para inferencia local en bf16.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bf16 (RTX 3070/4060 Ti en adelante) y en tarjetas con 4 GB usando la version GGUF Q4_K_M.
-- Opciones de despliegue: PEFT con transformers para el adaptador; llama.cpp, Ollama (via el repositorio GGUF hermano `ollama run hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M`), vLLM y TGI para el modelo fusionado.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia en bf16: alrededor de 8-9 GB para el modelo base de 4B (no disponible el dato exacto publicado por el autor).
+- La version GGUF Q4_K_M reduce el requisito a unos 3-4 GB de VRAM o memoria unificada.
+- GPU recomendadas: NVIDIA L4 (usada por el autor durante el entrenamiento); cualquier GPU con al menos 8 GB para bf16, o RTX 3060/4060/4090 para cuantizacion GGUF.
+- Cabe en consumer GPU: si, en GPUs con 8 GB o mas para bf16 y en GPUs con 4-6 GB usando GGUF Q4_K_M.
+- Opciones de despliegue: peft/transformers para el adaptador LoRA; llama.cpp, Ollama y servidores GGUF para la version derivada ridloabelian/nusadialek-qwen3-4b-gguf. No se documenta compatibilidad con vLLM o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
+- Comando de prueba con Ollama: ollama run hf.co/ridloabelian/nusadialek-qwen3-4b-gguf:Q4_K_M.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque linguistico | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Estado | Notas |
 |---|---|---|---|---|---|
-| NusaDialek-4B v1.0 (LoRA) | 4B base + adaptador | no disponible | 9 idiomas de Indonesia, registro formal, JSON estricto | Apache-2.0 | Hugging Face (adaptador y GGUF) |
-| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Multilingue generalista | Apache-2.0 | Hugging Face |
-| Modelos generalistas de 4B (p. ej. Llama 3.1 8B, Gemma 2 9B) | 8-9B | 8K-128K segun modelo | Multilingue amplio, sin especializacion regional indonesia | Licencias propias | Hugging Face |
+| NusaDialek-4B v1.0 (este) | 4B + LoRA r=32 | No disponible | Apache-2.0 | Publicado | Especifico en 8 variedades nusantara, registro cortes y JSON code-switch |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible | Apache-2.0 | Publicado | Modelo base; peor en registro cortes (11,25 %) y JSON code-switch (0 %) |
+| ridloabelian/nusadialek-qwen3-4b-gguf | 4B (GGUF) | No disponible | Apache-2.0 (derivada) | Publicado | Version cuantizada del mismo adaptador para Ollama/llama.cpp |
 
-La comparativa se limita al modelo base y a alternativas generalistas de tamano cercano; no se dispone de datos comparativos con otros adaptadores especializados en lenguas de Indonesia en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; los unicos comparadores documentados son el modelo base y su version GGUF.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmark son declarados por el autor y marcados como `verified: false`; no hay verificacion independiente.
-- La precision de registro formal en javanes Krama Inggil y sundanes Lemes es del 50% en el conjunto evaluado, insuficiente para produccion sin supervision humana.
-- La abstención estricta baja ligeramente respecto al modelo sin ajustar (94,74% frente a 97,37%), lo que indica una pequena perdida de cautela tras el ajuste.
-- Riesgo de alucinacion en QA fundamentada: la precision global es del 88,04%, por lo que un 11,96% de respuestas puede ser incorrecta o no fundamentada.
-- Cobertura linguistica limitada a nueve idiomas; no se garantiza comportamiento fuera de ese conjunto.
-- El adaptador requiere cargar el modelo base Qwen3-4B-Instruct-2507; no es un modelo autonomo salvo en la version GGUF fusionada.
-- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen3-4B-Instruct-2507.
-- No se especifica la longitud de contexto soportada; conviene validarla antes de desplegar en escenarios de contexto largo.
+- Los benchmarks son declarados por el autor (campo "verified: false" en el model-index); no existe verificacion independiente.
+- La abstenccion estricta empeora ligeramente respecto al modelo base (94,74 % frente a 97,37 %), por lo que el adaptador puede responder en casos limite donde el base se habria abstenido.
+- La precision en krama inggil y lemes es solo del 50 % en 32 casos; el registro cortes no es fiable en todos los contextos y requiere revision humana en produccion.
+- El pase estricto de JSON es alto (96,74 %) pero no perfecto; en pipelines criticos conviene validar el esquema antes de persistir.
+- Existen sesgos implicitos en datos de lenguas regionales con corpus limitados; no se documentan evaluaciones de sesgo.
+- La ficha no documenta tool calling ni modo de razonamiento explicito; conviene verificar el comportamiento heredado del base antes de usarlo en agentes.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el adaptador hereda la licencia y restricciones del modelo base; conviene revisar la licencia de Qwen3-4B-Instruct-2507 antes de produccion.
+- No se dispone de budget de contexto ni de datos de latencia, lo que impide dimensionar despliegues de atencion al cliente de alto volumen.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-lora
-- Dataset NusaDialek-Bench: https://huggingface.co/datasets/ridloabelian/nusadialek-bench
-- Version GGUF y Ollama: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-gguf
-- Informe tecnico arXiv: https://arxiv.org/abs/2612.31735
+- Modelo LoRA: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset de evaluacion: https://huggingface.co/datasets/ridloabelian/nusadialek-bench
+- Version GGUF/Ollama: https://huggingface.co/ridloabelian/nusadialek-qwen3-4b-gguf
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.31735
+- Perfil Google Scholar del autor: https://scholar.google.com/citations?user=wuQPeqoAAAAJ
+- ORCID del autor: https://orcid.org/0009-0004-6302-5608

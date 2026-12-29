@@ -2,84 +2,91 @@
 
 ## Resumen
 
-`tysirai/DINOv2-ViT-L` es un modelo de extracción de características visuales publicado por TysirAI como modelo "hosted" para la tarea `medical/retina/embedding`. No se trata de un modelo entrenado desde cero para retina, sino de un envoltorio (grafo de inferencia) sobre el checkpoint ViT-L/14 de DINOv2 de Meta AI, entrenado de forma auto-supervisada sobre el dataset LVD-142M de imágenes naturales. El modelo recibe un lote de imágenes y devuelve un tensor de características de dimensión 1.024 por imagen, correspondiente al token de clase tras la última normalización.
+tysirai/DINOv2-ViT-L es un modelo alojado (`hosted`) publicado por TysirAI el 23 de diciembre de 2026, con la tarea declarada `medical/retina/embedding`. No es un modelo entrenado desde cero: empaqueta el codigo de inferencia y referencia los pesos originales de DINOv2 ViT-L/14 (checkpoint de `timm` `vit_large_patch14_dinov2.lvd142m`) desde su repositorio externo, de modo que el repo de TysirAI ocupa 0.0 GB y los pesos no se copian en el.
 
-Su relevancia es metodológica: la propia model card lo describe como una línea base que no ha visto ninguna imagen de retina, pensada para cuantificar cuánto aporta el preentrenamiento específico en retina de otros codificadores del mismo catálogo. Es, por tanto, una referencia de comparación más que un modelo clínico. Los pesos no se copian en el repositorio: el grafo carga el checkpoint original de `timm/vit_large_patch14_dinov2.lvd142m` en un commit fijado, con licencia Apache-2.0.
+Su funcion es extraer un vector de caracteristicas de 1.024 dimensiones por imagen a partir de imagenes de retina, devolviendo el token de clase (CLS) tras la normalizacion final. La utilidad principal es servir de linea base: el propio autor indica que es un modelo que no ha visto ninguna imagen de retina, por lo que permite medir cuanto aporta el preentrenamiento en retina de los otros encoders de la familia TysirAI.
+
+Su relevancia ahora es metodologica y de infraestructura: expone una interfaz muy simple (entrada `images`, salida `features` de forma `(B, F)`) con fidelidad verificada frente al checkpoint original de `timm` (diferencia de 0.0e+00 en 8 imagenes sinteticas de 256 x 320), bajo licencia Apache-2.0 y con la advertencia explicita de uso solo en investigacion, no para diagnostico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-L/14), patch size 14, DINOv2 |
-| Parametros totales | no disponible en la ficha (ViT-L de DINOv2, del orden de 3,0 x 10^8) |
+| Arquitectura | ViT-L/14 (Vision Transformer, DINOv2), patch de 14, backbone de `timm` `vit_large_patch14_dinov2.lvd142m` |
+| Parametros totales | no disponible en la informacion proporcionada (backbone ViT-L/14 de DINOv2) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión); entrada de imagen 224 x 224 con interpolación desde 518 x 518 |
+| Longitud de contexto | no aplica; entrada de imagen de 224 x 224 (la embedding posicional de 518 x 518 se interpola a 224 x 224 en cada llamada via `dynamic_img_size` de `timm`) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin componente de texto) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no publicos |
-| Formato de pesos | safetensors (cargados desde el repositorio externo de timm) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de texto) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: no publicos |
+| Formato de pesos | safetensors (pesos originales referenciados en `timm/vit_large_patch14_dinov2.lvd142m`; el repo propio no almacena pesos) |
+| Dimension de la salida | 1.024 (token de clase tras la ultima normalizacion) |
+| Interfaz | entrada `images` (image); salida `features` como `Tensor(B, F)` |
+| Libreria | `tysirai` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ViT-L/14 de la familia DINOv2 (Oquab et al., TMLR 2024), entrenado de forma auto-supervisada sobre LVD-142M, un conjunto de 142 millones de imágenes naturales curado por Meta AI. No hay fine-tuning supervisado ni RLHF: el objetivo de entrenamiento es la combinación de pérdidas de destilación auto-supervisada características de DINOv2 (DINO + iBOT + pérdida de dispersión de características).
+El modelo es un Vision Transformer grande con patch de 14 píxeles (ViT-L/14) de la familia DINOv2 descrita por Oquab et al. (DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024). Se usa el checkpoint de `timm` entrenado sobre LVD-142M, un conjunto de imagenes naturales, en regimen de aprendizaje auto-supervisado sin etiquetas. La embedding posicional original de 518 x 518 se interpola dinamicamente al tamano de entrada utilizado (224 x 224 por defecto en el ejemplo), gracias a la opcion `dynamic_img_size` de `timm`.
 
-El envoltorio de TysirAI no modifica los pesos. En cada llamada, `timm` interpola dinámicamente (`dynamic_img_size`) la incrustación posicional de 518 x 518 al tamaño de entrada de 224 x 224, y la salida `features` es el token de clase tras la última normalización, con 1.024 dimensiones. La model card reporta una fidelidad de 0,0e+00 frente al checkpoint original de `timm` con el mismo transform, medida sobre 8 imágenes sintéticas de 256 x 320; la tabla de fidelidad fija `atol = 0.001` y `rtol = 0` para `features`.
+No hay en la informacion disponible datos sobre el numero exacto de tokens de entrenamiento, la composicion detallada del dataset, ni sobre fases de ajuste fino con datos de retina. El dato clave es que este encoder no ha visto imagenes de retina: su papel en la coleccion es actuar como control o linea base frente a los encoders que si incorporan preentrenamiento de retina. La fidelidad numerica declarada frente al original `timm` es de 0.0e+00 en 8 imagenes sinteticas de 256 x 320 con la misma transformacion, y el conjunto de fidelidad fija `atol` 0.001 y `rtol` 0 para la salida `features`.
 
 ## Capacidades
 
-- Extracción de embeddings visuales: entrada `images` (tipo `image`), salida `features` de forma `Tensor(B, F)` con F = 1.024.
-- Representaciones de propósito general para imágenes naturales, útiles como base congelada para clasificación lineal, recuperación por similitud y clustering.
-- Procesamiento por lotes (`B` imágenes por llamada).
-- No incluye cabeza de clasificación, segmentación ni detección: solo características.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de audio.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Extraccion de caracteristicas de imagen: devuelve un vector de 1.024 dimensiones por imagen (token CLS normalizado).
+- Representaciones visuales de proposito general: al derivar de DINOv2, el espacio de caracteristicas es util para similitud, recuperacion, clasificacion lineal y agrupamiento.
+- Procesamiento por lotes: la interfaz acepta tensores de forma `(B, 3, H, W)` y devuelve `(B, F)`.
+- Resolucion ajustable por interpolacion de la embedding posicional (funcionalidad heredada de `timm`).
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multimodal: la salida es exclusivamente un tensor de caracteristicas.
+- No dispone de modo de «thinking» ni de ningun mecanismo de razonamiento explicito.
 
 ## Casos de uso
 
-- Línea base en evaluación de codificadores de retina: usar este modelo como referencia "sin exposición a retina" y comparar sus embeddings con los de codificadores preentrenados en retina sobre el mismo conjunto de imágenes de fondo de ojo, midiendo la ganancia en tareas descendentes.
-- Recuperación de imágenes médicas por similitud: indexar los vectores de 1.024 dimensiones en un motor vectorial (FAISS, pgvector) para búsqueda de casos visualmente parecidos en un archivo histórico.
-- Clustering no supervisado de imágenes de fondo de ojo: agrupar estudios por similitud de representación para explorar subpoblaciones antes de etiquetar.
-- Clasificación lineal con pocas etiquetas: entrenar una regresión logística sobre los embeddings congelados para tareas auxiliares de control de calidad (por ejemplo, detectar imágenes desenfocadas o mal encuadradas).
-- Detección de deriva de dominio en pipelines de datos: comparar la distribución de embeddings de imágenes nuevas frente a una referencia para detectar cambios de equipo o de protocolo de captura.
-- Validación de infraestructura de inferencia: al ser un envoltorio determinista con fidelidad verificada frente al checkpoint de `timm`, sirve para comprobar que el pipeline de carga de pesos y preprocesado reproduce resultados conocidos.
+- Linea base en estudios de preentrenamiento de retina: ejecutar este encoder sobre el mismo conjunto de imagenes de retina que los encoders especializados y comparar distancias y rendimiento aguas abajo para cuantificar el beneficio del preentrenamiento especifico de dominio.
+- Recuperacion de imagenes de fondo de ojo por similitud: indexar los vectores de 1.024 dimensiones de un archivo de retinografias y buscar vecinos mas cercanos para casos similares.
+- Clasificacion lineal sobre caracteristicas congeladas: entrenar una regresion logistica sobre los `features` para tareas de investigacion (por ejemplo, deteccion de retinopatia en protocolos de validacion cruzada) y medir el margen frente a encoders especializados.
+- Agrupamiento y analisis exploratorio de datasets medicos: agrupar retinografias sin etiquetas con k-means o UMAP sobre las caracteristicas para detectar duplicados, sesgos de adquisicion o subpoblaciones.
+- Validacion de calidad de pipelines de extraccion: al reproducir el checkpoint original de `timm` con fidelidad 0.0e+00, sirve como referencia para comprobar que una instalacion de `timm` o un preprocesado concreto no introduce diferencias numericas.
+- Evaluacion de sesgo de dominio en representaciones visuales: comparar la distribucion de caracteristicas de imagenes naturales y de retina para caracterizar el desplazamiento de dominio de un modelo no expuesto a retina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la fidelidad numérica frente al checkpoint original de `timm` (diferencia de 0,0e+00 en 8 imágenes sintéticas de 256 x 320, con `atol = 0.001` y `rtol = 0`).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: del orden de 1,2 GB para pesos (ViT-L de DINOv2, ~3 x 10^8 parámetros) más activaciones; en fp16/bf16, aproximadamente la mitad.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para lotes pequeños; A100, H100 o L40S para lotes grandes y extracción masiva.
-- Cabe en GPU de consumo: sí, en tarjetas tipo RTX 3060 12 GB, RTX 4070, RTX 4090, con margen amplio para lotes moderados.
-- Opciones de despliegue: el paquete `tysirai` (`tysirai.load("hf://tysirai/DINOv2-ViT-L@v1")`) es la vía documentada; al cargar pesos de `timm`, también es posible servir el checkpoint original con `timm` + PyTorch, TorchScript o exportación a ONNX.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible. Al ser un ViT-L/14, los pesos en precision completa rondan los 1,2 GB, pero la informacion proporcionada no incluye cifras de memoria ni de cuantizacion.
+- GPU recomendadas: no disponible en la informacion proporcionada. El ejemplo de la model card ejecuta la inferencia directamente sobre tensor de imagen de PyTorch, sin requisitos de acelerador declarados.
+- Cabeza en GPU de consumo: no disponible. No se especifica si el modelo esta pensado para tarjetas de consumo.
+- Opciones de despliegue: el modelo se carga con `tysirai.load("hf://tysirai/DINOv2-ViT-L@v1")`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Nota de despliegue: los pesos se resuelven en tiempo de ejecucion desde el repositorio externo `timm/vit_large_patch14_dinov2.lvd142m` en el commit `4741e1cafbf45415e77074bb0cb42dba76c8684a`, por lo que la inferencia requiere acceso a `huggingface.co` y ese commit concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/DINOv2-ViT-L | no disponible en la ficha (ViT-L) | Imagen 224 x 224 (interpolada desde 518 x 518) | Embeddings de retina (línea base sin retina) | Apache-2.0 | Hugging Face, vía `tysirai` |
-| timm/vit_large_patch14_dinov2.lvd142m | ViT-L/14 | Imagen, `dynamic_img_size` | Embeddings visuales generales | Apache-2.0 | Hugging Face (checkpoint de origen) |
-| DINOv2 ViT-B/14 | ViT-B/14 | Imagen | Embeddings visuales generales | Apache-2.0 | Hugging Face / `facebookresearch/dinov2` |
-| DINOv2 ViT-g/14 | ViT-g/14 | Imagen | Embeddings visuales generales | Apache-2.0 | Hugging Face / `facebookresearch/dinov2` |
+| tysirai/DINOv2-ViT-L | no disponible (ViT-L/14) | imagen, 224 x 224 por defecto (interpolada desde 518) | sin benchmarks publicados; fidelidad 0.0e+00 frente a `timm` | Apache-2.0 | repo de TysirAI, pesos externos en `timm` |
+| `timm/vit_large_patch14_dinov2.lvd142m` | no disponible en la informacion | imagen, `dynamic_img_size` | referencia original | Apache-2.0 | Hugging Face (`timm`) |
+| Encoders de retina de la familia TysirAI | no disponible | no disponible | no disponible; comparados frente a esta linea base | Apache-2.0 (codigo y pesos) | Hugging Face (`tysirai`) |
+
+Los unicos terminos de comparacion presentes en la informacion proporcionada son el checkpoint original de `timm`, del que este modelo deriva y al que iguala numericamente, y los encoders de retina de TysirAI, para los que este modelo actua como linea base sin exposicion a imagen de retina.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación; la model card indica explícitamente que no es apta para diagnóstico.
-- No ha visto imágenes de retina durante el preentrenamiento: su rendimiento en tareas clínicas de retina será inferior al de codificadores preentrenados en ese dominio.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de interpretar los embeddings como si tuvieran significado clínico; son representaciones genéricas de imagen natural.
-- Los datos de entrenamiento (LVD-142M) no son públicos, por lo que no se puede auditar su composición ni sus sesgos.
-- Sin cabeza de clasificación ni calibración: cualquier uso predictivo requiere entrenar una cabeza supervisada y validarla.
-- La licencia Apache-2.0 cubre código y pesos, pero no los datos de entrenamiento, cuyo estatus es "not public".
-- Los pesos no residen en el repositorio: la inferencia depende de la disponibilidad del checkpoint de `timm` en el commit fijado.
-- El repositorio figura con 0 descargas y 0 likes y tamaño 0.0 GB, lo que refleja que solo contiene el grafo y la tarjeta, no los pesos.
+- Uso solo en investigacion: el autor indica explicitamente «Research use only; not for diagnosis». No debe emplearse como salida diagnostica.
+- No ha visto imagenes de retina: sus caracteristicas no estan adaptadas al dominio y su rendimiento en tareas de retina sera inferior al de encoders con preentrenamiento especifico.
+- Sin benchmarks: no hay metricas publicadas en la informacion disponible que respalden el rendimiento aguas abajo.
+- Dependencia de pesos externos: el repo no contiene los pesos; la inferencia depende de descargar el archivo de `timm/vit_large_patch14_dinov2.lvd142m` en un commit concreto, lo que anade un punto de fallo en produccion.
+- Interpolacion de la embedding posicional: al interpolar de 518 x 518 a 224 x 224, las caracteristicas dependen del tamano de entrada y de la transformacion aplicada; las comparaciones deben usar el mismo preprocesado.
+- Licencia: codigo y pesos bajo Apache-2.0, pero los datos de entrenamiento no son publicos, lo que limita el rastreo completo de linaje.
+- Sin datos de idiomas ni componente de texto: no es utilizable para tareas que requieran entrada o salida textual.
+- Riesgo de interpretacion clinica: al no tratarse de un encoder adaptado a retina ni validado en poblacion clinica, cualquier uso medico requiere validacion externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L
-- Checkpoint de origen (timm): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
-- Commit fijado de los pesos: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
-- Código original de DINOv2: https://github.com/facebookresearch/dinov2
-- Paper: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024
+- Modelo en Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L
+- Checkpoint original de `timm`: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
+- Paper de DINOv2: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024
+- Codigo original: https://github.com/facebookresearch/dinov2
+- Ejemplo de imagen de entrada (retina) y su licencia: https://github.com/tysirai/examples/blob/samples-v1/samples/retina/normal.jpg y https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Archivo de pesos referenciado: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors

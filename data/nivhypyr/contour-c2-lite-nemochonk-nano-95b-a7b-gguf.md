@@ -2,110 +2,109 @@
 
 ## Resumen
 
-Contour C2 Lite es una cuantización GGUF de precisión mixta del modelo NemoChonk Nano 95B-A7B Preview de Mistral, publicada por el usuario nivhypyr (Nived Rajendran). Ocupa 29,40 GB, incluida una cabeza de predicción multi-token (MTP) de 1,13 GB que agiliza la generación mediante decodificación especulativa. El modelo base es un transformer MoE de 95.000 millones de parámetros totales con 7.000 millones activos por token, según la nomenclatura 95B-A7B.
+Contour C2 Lite es una cuantizacion GGUF de precision mixta del modelo Mistral NemoChonk Nano 95B-A7B Preview, publicada por el usuario nivhypyr (Nived Rajendran) el 20 de diciembre de 2026. El objetivo es reducir un modelo MoE de unos 95.000 millones de parametros (con aproximadamente 7.000 millones activos) a un fichero de 29,40 GB que quepa en un proceso de menos de 30 GB de memoria, manteniendo activa la cabeza de prediccion multi-token (MTP) de 1,13 GB.
 
-La relevancia de esta publicación radica en que comprime un MoE de ese calibre en menos de 30 GB asignando bits de forma no uniforme: los expertos de las capas down reciben desde 1 bit hasta 3 bits, mientras que embeddings, atenciones lineales y capas densas conservan 4, 5, 6 u 8 bits. De este modo el modelo cabe en un Mac de 64 GB (805 GB/s de ancho de banda en M5 Max) o en GPUs de 16 a 24 GB con offload parcial, con un techo arquitectónico de contexto de 1.048.576 posiciones.
+La relevancia practica es que permite ejecutar un MoE de esa escala en hardware de consumo de gama alta: el autor lo ha probado en un Mac con 64 GB (M5 Max) a 76,2 tokens por segundo en pruebas de 4K de contexto, y hay reportes no verificados de la comunidad en Windows con RTX 5060 de 8 GB, RTX 3090 de 24 GB y Radeon RX 9070 XT de 16 GB. Ademas incorpora soporte opcional de vision mediante un proyector de 3,38 GB.
 
-La model card reporta 76,37 tokens/s en tres pruebas de 4K con la MTP desactivada sobre un M5 Max, y una prueba sintética de 1.044.464 tokens de entrada. Es, además, compatible con llama.cpp, vLLM y Ollama, y admite visión mediante un proyector separado de 3,38 GB.
+El modelo sigue siendo de generacion de texto conversacional, con arquitectura hibrida de atencion lineal y atencion completa por capas, y un limite arquitectonico de contexto de 1.048.576 posiciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE de Mistral con 32 capas de atención lineal y 8 capas de atención completa; incluye capa MTP |
-| Parametros totales | 95B (nomenclatura del base; recuento sin verificar) |
-| Parametros activos | 7B (nomenclatura 95B-A7B) |
-| Longitud de contexto | 1.048.576 posiciones (1,05M); pruebas amplias de recuperación hasta 32K y una prueba sintética de 1.044.464 tokens |
+| Arquitectura | MoE (mixture of experts) con 28 capas de expertos, 32 capas de atencion lineal, 8 capas de atencion completa y 4 capas densas; cabeza MTP incluida |
+| Parametros totales | 95B (aproximado, segun nombre del modelo y tag; recuento no verificado) |
+| Parametros activos | 7B (aproximado, segun nombre A7B; no verificado) |
+| Longitud de contexto | 1.048.576 posiciones (limite arquitectonico); pruebas de recuperacion amplia hasta 32K y una prueba sintetica con 1.044.464 tokens de entrada |
 | Tipos de cuantizacion | Mezcla de IQ1_S, IQ2_XXS, IQ2_XS, Q2_K, IQ3_XXS, Q4_K, IQ4_XS, Q5_K, Q6_K, Q8_0 y F32 |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (otros) |
-| Formato de pesos | GGUF (29,38 GB; repo de 29,6 GB) |
-
-Distribución por categoría del archivo: 1 bit (7,1 % de expertos activos, 1,26 GB), 2 bits (80,4 %, 20,30 GB), 3 bits (12,5 %, 4,32 GB), 4 bits (1,13 GB), 5 bits (1,70 GB), 6 bits (0,32 GB), 8 bits (0,17 GB) y 32 bits (0,19 GB).
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, NemoChonk Nano 95B-A7B Preview, está enmarcado en el ecosistema Mistral 5. Su arquitectura combina 28 capas con expertos MoE con un bloque de atención híbrido: 32 capas con atención lineal y 8 capas con atención completa, lo que permite alcanzar el límite arquitectónico de 1.048.576 posiciones sin un coste cuadrático por token. Dispone de 4 capas densas, expertos compartidos, gates de atención y router, además de la mencionada cabeza MTP de 1,13 GB.
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, una variante de Mistral 5 con arquitectura MoE. Segun la descomposicion del fichero GGUF, el modelo tiene 28 capas con expertos y 32 capas de atencion lineal combinadas con 8 capas de atencion completa, lo que apunta a un esquema hibrido donde solo una fraccion de las capas usa atencion cuadratica. Las capas densas son cuatro y el modelo incluye una cabeza de prediccion multi-token (MTP) de 1,13 GB con expertos propios.
 
-Sobre el entrenamiento no hay información en la model card: se desconoce el número de tokens, la composición del dataset y si hubo RLHF, DPO o similares. Tampoco se documenta el procedimiento concreto de cuantización salvo la tabla de asignación de bits por tipo de peso. La innovación principal de esta publicación es el esquema de bits escalonado por relevancia de componente: los expertos down de 4 capas se cuantizan a 1 bit e incrementan gradualmente hasta 3 bits, mientras que los tensores críticos (embeddings, salida, queries, valores de las capas lineales, gates de atención) se conservan en 5, 6 u 8 bits, minimizando la pérdida por cuantización típica de los MoE a baja precisión.
+Los expertos se cuantizan de forma agresiva: el 80,4 % de ellos en 2 bits (IQ2_XXS, IQ2_XS, Q2_K), un 12,5 % en 3 bits (IQ3_XXS) y un 7,1 % en 1 bit (IQ1_S) en la parte descendente de los expertos de cuatro capas. En contraste, los elementos sensibles se mantienen en mayor precision: embeddings en Q4_K, proyecciones de entrada y salida de expertos y claves/valores de las capas de atencion completa en Q8_0, atencion de consulta y valores de las capas lineales en Q5_K, y normas y router en F32. El reparto se detalla en la tabla de precisiones de la model card y suma 29,38 GB.
+
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento del modelo base, el numero de tokens vistos ni el proceso de alineacion (RLHF, DPO u otros). Tampoco se describen innovaciones de entrenamiento del modelo base mas alla de la cabeza MTP y de la atencion lineal mencionada.
 
 ## Capacidades
 
-- Generación de texto conversacional y seguimiento de instrucciones largas, con un contexto verificado de decenas de miles de tokens y un límite arquitectónico de 1.048.576 posiciones.
-- Programación y generación de código: la model card reporta 154 de 164 tareas superadas en el conjunto completo de HumanEval+ y la construcción de un juego jugable en OpenCode a partir de especificaciones y pruebas ocultas (~53 minutos, hasta 260.221 tokens de contexto).
-- Razonamiento matemático y de dominio (GPQA Diamond, GSM8K e IFEval medidos en subconjuntos, sin cifras publicadas).
-- Construcción de herramientas y planificación multi-paso: generó un planificador de rutas funcional que reduce un recorrido de 24 paradas de 1.400 a 430 en una sola petición (uno de seis prompts no devolvió página).
-- Multilingüismo: no disponible; los idiomas no están declarados.
-- Visión: opcional mediante un proyector (mmproj) separado de 3,38 GB, con tres preguntas sobre imagen respondidas 3/3 a 32K de contexto (prueba ligera del autor).
-- Decodificación especulativa mediante la cabeza MTP integrada, que acelera la generación.
-- Compatibilidad con endpoints convencionales y ejecución en llama.cpp, vLLM y Ollama.
+- Generacion de texto conversacional y razonamiento en un solo turno o multi-turno.
+- Programacion: el autor reporta 154 de 164 tareas en el conjunto completo de HumanEval+ y generacion funcional de una pequena aplicacion de juego en un agente de codigo (OpenCode) con hasta 260.221 tokens de contexto.
+- Contexto extremadamente largo: una prueba sintetica con 1.044.464 tokens de entrada, con 3 de 3 hechos y 3 de 3 calculos correctos, aunque la lectura tardo 50,5 minutos.
+- Razonamiento matematico y de conocimiento general: resultados parciales (subconjuntos) en GSM8K, GPQA Diamond e IFEval.
+- Generacion de herramientas pequenas a partir de un prompt: una de las seis pruebas produjo un planificador de rutas funcional que redujo una ruta de 24 paradas de 1.400 a 430.
+- Vision opcional: descargando por separado el proyector de 3,38 GB y arrancando llama.cpp con el; el autor solo ha probado 3 de 3 preguntas de imagen con contexto de 32K.
+- Decodificacion con cabeza MTP, activable o desactivable en llama.cpp.
+- Soporte de hardware amplio: Apple Silicon (Mac), Windows con NVIDIA y AMD, y endpoints compatibles.
+- Multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación con contexto de repositorio completo: la ventana de 1.048.576 posiciones permite cargar ficheros enteros, pruebas ocultas y especificaciones sin trocear; adecuado para agentes tipo OpenCode, como demuestra la propia model card.
-- Atención al cliente multi-turno con memoria persistente: el modelo puede mantener conversaciones extensas con historial íntegro sin técnicas de resumen, dentro de las 1.048.576 posiciones del contexto.
-- Planificación de rutas y optimización logística: el ejemplo de la card (reducción de 1.400 a 430 en un recorrido de 24 paradas) muestra aptitud para resolver problemas combinatorios generando y ejecutando código a partir de una petición.
-- Análisis de documentos largos con tablas y cálculos: la prueba sintética de 1.044.464 tokens con 3/3 hechos y 3/3 cálculos correctos es representativa de tareas de extracción y razonamiento sobre corpus extensos.
-- Copiloto de desarrollo en pipelines de CI: al soportar tool calling y generación de código, puede integrarse en revisión automatizada de parches y reparación de fallos de pruebas.
-- VQA o análisis de capturas y diagramas técnicos: con el proyector de visión añadido (3,38 GB) y llama.cpp, es viable en un entorno local para triaje de imágenes.
-- Despliegue local en estaciones de trabajo: con menos de 30 GB en disco y carga parcial en GPU, permite uso offline en Mac con chip Apple y en equipos con RTX 5060 (8 GB), RTX 3090 (24 GB) o RX 9070 XT (16 GB), según reportes de comunidad citados por el autor.
+- Asistente de programacion local: el modelo puede generar codigo y mantener conversaciones largas de refactorizacion con un proceso inferior a 30 GB, adecuado para portatiles Apple Silicon de 64 GB o estaciones con GPU de 24 GB mediante offloading parcial.
+- Agentes de codigo offline: la ejecucion de un agente tipo OpenCode durante 53 minutos y hasta 260K tokens de contexto demuestra su encaje en flujos de desarrollo autonomos sin API externa ni conexion a la nube.
+- Analisis de documentos extensos: el limite arquitectonico de 1.048.576 posiciones permite cargar libros, expedientes o bases de codigo completas; conviene asumir penalizacion fuerte de latencia (mas de 50 minutos para una entrada de un millon de tokens).
+- Atencion al cliente multi-turno: la ventana de contexto grande y el formato conversacional permiten conservar historial extenso sin resumir; la ejecucion en RTX 3090 o Mac de 64 GB reduce costes frente a inferencia en la nube.
+- Generacion de herramientas y scripts pequenos: a partir de una especificacion en lenguaje natural, el modelo produce utilidades autocontenidas como el planificador de rutas reportado, util para prototipado rapido de automatizaciones internas.
+- Preguntas sobre imagenes con contexto largo: con el proyector de vision, se puede combinar una imagen con un documento tecnico largo (probado hasta 32K) para extraccion de datos o respuestas sobre figuras.
+- Evaluacion e investigacion de cuantizacion: el reparto bit a bit documentado en la model card y el paper convertido en DOI lo hacen un caso de estudio reproducible para investigar el impacto de la precision mixta en MoE.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Condiciones |
+| Prueba | Resultado | Notas |
 |---|---|---|
-| HumanEval+ (conjunto completo) | 154/164 | No especificado hardware |
-| GPQA Diamond | subconjunto; cifra no publicada | — |
-| GSM8K | subconjunto; cifra no publicada | — |
-| IFEval | subconjunto; cifra no publicada | — |
-| Contexto extremo | 1.044.464 tokens, 3/3 hechos y 3/3 cálculos | 50,5 minutos de lectura del prompt; scoring tras eliminar marcador de fin del cliente |
-| Recuperación amplia | hasta 32K | — |
-| Velocidad generativa | 76,37 tokens/s (media de tres pruebas de 4K), MTP desactivada | M5 Max de 64 GB, 805 GB/s |
-| Memoria pico | menos de 30 GB | Tres pruebas de 4K en el mismo equipo |
-| Construcción del juego Small Hours | 18/20 reglas, 20/20 tras reparación; 260.221 tokens de contexto; 53 min | OpenCode offline |
-| Planificador de rutas | 1.400 → 430 en 24 paradas; 1 de 6 prompts sin página | — |
+| HumanEval+ | 154 de 164 | Conjunto completo de tareas de codigo |
+| Contexto sintetico | 1.044.464 tokens de entrada, 3/3 hechos y 3/3 calculos correctos | Lectura del prompt: 50,5 minutos |
+| Recuperacion de informacion | Contexto hasta 32K | Pruebas amplias de recuperacion |
+| GSM8K | Parcial (subconjunto); cifra no disponible | No se publica el resultado numerico |
+| GPQA Diamond | Parcial (subconjunto); cifra no disponible | No se publica el resultado numerico |
+| IFEval | Parcial (subconjunto); cifra no disponible | No se publica el resultado numerico |
+| Velocidad de generacion | 76,2 tokens/s (media de tres pruebas de 4K, MTP desactivado) y 76,37 tokens/s en la primera ejecucion | Mac de 64 GB, M5 Max |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No hay comparativas con otros modelos publicadas en la informacion proporcionada. Los datos de la comunidad (RTX 5060 de 8 GB, RTX 3090 de 24 GB, Radeon RX 9070 XT de 16 GB) son autodeclarados por terceros y no verificados.
 
 ## Requisitos de hardware
 
-- Tamaño del archivo: 29,38 GB (flujo de 29,6 GB en el repo), por lo que el almacenamiento mínimo ronda 30-32 GB libres.
-- VRAM: con 29,4 GB de pesos no cabe íntegro en GPUs de 24 GB; el autor solo ha probado en un Mac de 64 GB con carga en memoria unificada, donde las tres pruebas de 4K mantuvieron la memoria pico por debajo de 30 GB.
-- GPUs reportadas por la comunidad (no verificadas por el autor): NVIDIA RTX 5060 de 8 GB, NVIDIA RTX 3090 de 24 GB y AMD Radeon RX 9070 XT de 16 GB, todas con llama.cpp y probablemente offload híbrido.
-- Hardware recomendado: Apple Silicon M5 Max de 64 GB (referencia del autor); equipos con 32 GB o más de VRAM para uso cómodo; añadir 3,38 GB si se usa el proyector de visión.
-- Despliegues: llama.cpp (soporte de MTP y mmproj), GGUF consistente con Ollama y vLLM; tambien endpoints compatibles.
-- Rendimiento: 76,37 tokens/s en contexto de 4K en M5 Max; latencia de prefill extremadamente alta en contextos de un millón de tokens (50,5 minutos para 1.044.464 tokens en la prueba sintética).
+- VRAM o memoria unificada estimada: el autor indica que el proceso completo se mantiene por debajo de 30 GB en un Mac de 64 GB; el fichero GGUF pesa 29,40 GB, por lo que un despliegue en placa exige al menos 32 GB de memoria disponible.
+- GPU recomendadas: Mac con 64 GB (M5 Max, probado), RTX 3090 de 24 GB con offloading parcial (reporte de terceros), Radeon RX 9070 XT de 16 GB (reporte de terceros), RTX 5060 de 8 GB (reporte de terceros; requerira offloading significativo).
+- GPU de consumo: no cabe integramente en ninguna GPU de 24 GB o menos; las ejecuciones en 24 GB, 16 GB y 8 GB dependen de reparto parcial entre GPU y RAM del sistema.
+- Despliegue: llama.cpp (principalmente para GGUF y vision opcional), Ollama y servidores compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints.
+- Latencia y throughput: 76,2 tokens por segundo en 4K de contexto en M5 Max de 64 GB; la ingestion de 1.044.464 tokens de prompt tardo 50,5 minutos. El resto de configuraciones no tienen cifras verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tamaño en disco | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Contour C2 Lite | 95B totales / 7B activos | 1.048.576 | 29,38 GB | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face |
-| Contour C2 Regular | no disponible | no disponible | 38,80 GB | no disponible | GGUF en Hugging Face (nivhypyr) |
-| Contour C1 | no disponible | no disponible | no disponible | no disponible | GGUF en Hugging Face (nivhypyr) |
-| NemoChonk Nano 95B-A7B Preview (base) | 95B totales / 7B activos | no disponible | no disponible | licencia del ecosistema Mistral 5 | Peso original en mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Contour C2 Lite (esta ficha) | 95B totales, 7B activos (no verificado) | 1.048.576 posiciones | mistral-5-ecosystem-open-weight-license | GGUF, 29,40 GB | 154/164 HumanEval+, 76,2 tok/s en M5 Max |
+| Contour C2 Regular | 95B totales, 7B activos (no verificado) | no disponible | misma licencia | GGUF, 38,80 GB | no disponible |
+| Contour C1 | 95B totales, 7B activos (no verificado) | no disponible | misma licencia | GGUF | no disponible |
+| Mistral NemoChonk Nano 95B-A7B Preview (modelo base) | 95B totales, 7B activos (no verificado) | no disponible en la informacion facilitada | no disponible | pesos del repositorio original | no disponible |
 
-No hay más modelos comparables con datos verificables en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables para mas alla de sus nombres, tamanos y ficheros. No se ofrecen otras alternativas de la misma categoria porque su informacion no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1-3 bits en la mayoría de los expertos introduce pérdida de calidad respecto al modelo base; las pruebas reportadas (HumanEval+, GPQA, GSM8K, IFEval) son parciales o en subconjuntos, lo que limita la fiabilidad de las afirmaciones.
-- Riesgo de alucinación esperable en modelos cuantizados agresivamente, especialmente en tareas de razonamiento matemático y factual.
-- Las pruebas de contexto extremo (1.044.464 tokens) corresponden a un único caso sintético; el propio autor indica que la recuperación amplia se validó hasta 32K.
-- El planificador de rutas falló en uno de cada seis prompts, y el juego de demostración requirió varias rondas de reparación (de 18/20 a 20/20 en reglas; páginas de 5/6 a 6/6 antes de sumar 13+17+21 puntos).
-- Los datos de ejecución en Windows/NVIDIA/AMD son informes de terceros sin verificar; el autor solo ha probado en un Mac.
-- La licencia mistral-5-ecosystem-open-weight-license debe revisarse antes de uso comercial: el modelo base es "no disponible" en cuanto a términos concretos en esta ficha.
-- No hay información sobre idiomas soportados, sesgos, evaluación de seguridad ni datos de entrenamiento; no se puede garantizar su comportamiento fuera del dominio probado.
-- La ruta de visualización es experimental (3 preguntas de prueba), no apta para producción sin evaluación previa.
+- Cuantizacion extrema: el 80,4 % de los expertos esta en 2 bits y un 7,1 % en 1 bit, lo que puede degradar capacidades de razonamiento y conocimiento frente a pesos en FP16; los resultados de GSM8K, GPQA e IFEval son parciales y sin cifras publicadas.
+- Verificacion limitada: el autor solo ha probado el modelo en su propio Mac; las ejecuciones en Windows, NVIDIA y AMD son reportes de terceros sin validar. Solo se probaron 3 de 3 preguntas de imagen para la modalidad de vision.
+- Riesgo de alucinacion: no se reportan pruebas de coherencia larga ni tasa de alucinacion publicada; el uso en produccion deberia incluir validacion de salidas.
+- Latencia en contexto gigantesco: una entrada de 1.044.464 tokens tardo 50,5 minutos en procesarse, por lo que el contexto maximo no es util en escenarios interactivos.
+- Idiomas: la model card no documenta los idiomas soportados, por lo que el rendimiento fuera de ingles es desconocido.
+- Licencia restrictiva: la mistral-5-ecosystem-open-weight-license (etiquetada como "other") debe revisarse antes de uso comercial; no se detallan sus terminos en la informacion facilitada.
+- Discrepancia de los pesos: el fichero suma 29,38 GB segun la tabla de la model card y el repo declara 29,6 GB; la diferencia puede afectar estimaciones de memoria al cargar.
+- El recuento de parametros no esta verificado y no debe usarse para inferir VRAM ni tamanos de peso.
+- Algunos datos proceden de pruebas parciales y de un cliente de evaluacion que anadio un marcador de fin que se elimino antes de puntuar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF
-- Descarga del GGUF: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/resolve/main/Contour-C2-Lite-95B-A7B-MTP.gguf?download=true
-- Especificaciones separadas: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/blob/main/LITE_SPECS_MODEL_CARD.md
-- Resultados completos: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/tree/main/results
-- Vídeos de demostración: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/blob/main/demos/VIDEOS.md
-- Contour C2 Regular: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF
-- Contour C1: https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Perfil del autor: https://huggingface.co/nivhypyr
+- [Repositorio Hugging Face](https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF)
+- [Modelo base (Mistral NemoChonk Nano 95B-A7B Preview)](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- [Descarga directa del GGUF](https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/resolve/main/Contour-C2-Lite-95B-A7B-MTP.gguf?download=true)
+- [Paper tecnico en PDF](https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/blob/main/papers/Contour-C2-Lite.pdf)
+- [DOI del paper](https://doi.org/10.5281/zenodo.25513501)
+- [Especificaciones LITE_SPECS_MODEL_CARD.md](https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/blob/main/LITE_SPECS_MODEL_CARD.md)
+- [Carpeta de resultados](https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/tree/main/results)
+- [Contour C2 Regular](https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF)
+- [Contour C1](https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF)
+- [Videos de demostracion](https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF/blob/main/demos/VIDEOS.md)

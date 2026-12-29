@@ -2,96 +2,113 @@
 
 ## Resumen
 
-ESMFold2 es un modelo de prediccion de estructura de proteinas a nivel de todos los atomos desarrollado originalmente por Biohub (antiguo EvolutionaryScale) y reimplementado de forma no oficial por el equipo OFoldX bajo el identificador `oteam/esmfold2-experimental`. El modelo combina un codificador de lenguaje de proteinas congelado (ESMC-6B) con un tronco de plegamiento recurrente de 48 bloques y una cabeza de difusion que genera coordenadas atomicas, acompanado de cabezas de distograma y confianza para puntuar la prediccion.
+ESMFold2 es un modelo de prediccion de estructura de proteinas atomo-completa desarrollado originalmente por el equipo de Biohub (autores del paper "Language Modeling Materializes a World Model of Protein Biology"). Esta ficha concreta, `oteam/esmfold2-experimental`, es una implementacion no oficial publicada por el equipo OFoldX que empaqueta el modelo de folding experimental junto con criticos de escalado para un flujo de trabajo compuesto de diseno de binders proteicos mediante optimizacion basada en gradientes.
 
-La variante experimental anade inversion diferenciable para el diseno de secuencias de binder proteico mediante optimizacion por gradientes, lo que la convierte en una herramienta relevante tanto para prediccion estructural como para diseno computacional de proteinas. El repositorio ocupa 133,3 GB y los pesos se distribuyen en formato safetensors bajo la libreria `ofoldx`.
+El modelo combina un encoder de lenguaje de proteinas ESMC-6B congelado de 6B parametros con un tronco de folding recurrente de 48 bloques, una cabeza de difusion que genera coordenadas atomicas y cabezas de distograma y confianza que puntuan la prediccion. Acepta evidencia MSA de proteinas y expone inversion diferenciable para el diseno de secuencias de binder. El total de parametros asciende a aproximadamente 6577,5 millones, incluyendo el encoder ESMC congelado.
 
-Es relevante ahora porque reproduce, en abierto y con licencia AGPL-3.0, un sistema de prediccion all-atom con condicionamiento MSA opcional y diseno de binders, capacidades que hasta hace poco solo estaban disponibles en implementaciones propietarias o parcialmente cerradas.
+Es relevante ahora porque representa una implementacion abierta (AGPL-3.0) de un modelo de prediccion estructural y diseno de binders de ultima generacion, con un tamano de repositorio de 192,7 GB que refleja los multiples checkpoints y criticos incluidos. La libreria de inferencia asociada es `ofoldx`, distribuible via pip.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de plegamiento recurrente condicionado por ESMC con cabeza de difusion para coordenadas atomicas |
-| Parametros totales | 6577,468 M (variante experimental, incluye el codificador ESMC-6B congelado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de contexto textual; opera sobre secuencias de proteinas) |
+| Arquitectura | Modelo de folding recurrente atomo-completo condicionado por ESMC con generacion de coordenadas por difusion |
+| Parametros totales | 6577,468 M (incluye el encoder ESMC-6B congelado) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible (depende del maximo de residuos admitido por el tronco de folding) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo biologico, no linguistico) |
+| Idiomas soportados | No aplica (modelo de biologia estructural); no disponible como dato linguistico |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
 
-Especificaciones adicionales de la variante experimental: 48 bloques de plegamiento, condicionamiento MSA activado, ESMC-6B, single size 384, pair size 256, atom size 128, token size 768, 4 pasadas de tronco (trunk passes) y 14 pasos de muestreo.
+Especificaciones adicionales del checkpoint experimental:
+
+| Parametro | Valor |
+|---|---|
+| Bloques de folding | 48 |
+| Condicionamiento MSA | Si |
+| Encoder ESMC | 6B (congelado) |
+| Single Size | 384 |
+| Pair Size | 256 |
+| Atom Size | 128 |
+| Token Size | 768 |
+| Trunk Passes | 4 |
+| Sampling Steps | 14 |
+| Libreria | ofoldx |
+| Tamano del repositorio | 192,7 GB |
 
 ## Arquitectura y entrenamiento
 
-ESMFold2 utiliza un codificador de lenguaje de proteinas congelado (ESMC-6B, checkpoint `multimolecule/esmc-6b`) que aporta representaciones de secuencia a un tronco de plegamiento recurrente. Sobre ese tronco, una cabeza de difusion genera las coordenadas atomicas, mientras que cabezas de distograma y de confianza puntuan la prediccion. Los checkpoints soportados aceptan evidencia MSA de proteinas; la variante experimental expone ademas inversion diferenciable para el diseno de secuencias de binder.
+ESMFold2 utiliza un encoder de lenguaje de proteinas ESMC congelado de 6B parametros que proporciona representaciones de secuencia a un tronco de folding recurrente de 48 bloques. Sobre ese tronco, una cabeza de difusion genera las coordenadas atomicas, mientras que cabezas de distograma y de confianza puntuan la prediccion resultante. Los checkpoints admitidos aceptan evidencia MSA de proteinas, y las variantes experimentales exponen inversion diferenciable para el diseno de secuencias de binder. El modelo realiza 4 pasadas de tronco y 14 pasos de muestreo por defecto.
 
-El entrenamiento, segun Biohub, se realizo sobre datos del Protein Data Bank (PDB) y AlphaFold DB (AFDB) con fecha de corte en septiembre de 2021 para ESMFold2 y ESMFold2-Fast. ESMC se preentreno por separado. El procedimiento combina objetivos de difusion, distograma y confianza para prediccion all-atom, y se desarrolla en tres etapas con tamano de contexto creciente; en la etapa final se congelan las capas principales de plegamiento y se entrenan las cabezas de difusion y confianza.
+El entrenamiento se realiza en tres etapas progresivas con el tallo ESMC-6B congelado, generacion de coordenadas atomicas basada en difusion y una cabeza de confianza supervisada. La model card original esta truncada en el apartado de Training Details, por lo que no se dispone de datos completos sobre numero de tokens, composicion del dataset ni uso de RLHF/DPO. El modelo esta inspirado en el paper "Language Modeling Materializes a World Model of Protein Biology" de Biohub; esta implementacion concreta es no oficial y fue elaborada por el equipo OFoldX.
 
 ## Capacidades
 
-- Prediccion de estructura de proteinas a nivel de todos los atomos.
-- Generacion de coordenadas atomicas mediante muestreo por difusion (14 pasos de muestreo).
-- Puntuacion de confianza de las predicciones mediante cabezas dedicadas.
-- Condicionamiento opcional por evidencia MSA (activado en la variante experimental).
-- Diseno de secuencias de binder proteico mediante optimizacion por gradientes e inversion diferenciable.
-- Deteccion automatica de disenos de anticuerpos y puntuacion de CDR (requiere ANARCI y el ejecutable `hmmscan` de HMMER en el PATH).
-- Acepta tanto estructuras de entrada (por ejemplo, ficheros `.cif`) como secuencias de proteinas directamente.
-- No dispone de capacidades linguisticas, de codigo, de vision ni de tool calling.
+- Prediccion de estructura de proteinas atomo-completa (coordenadas de todos los atomos).
+- Generacion de coordenadas atomicas mediante muestreo por difusion con `seed` configurable.
+- Puntuacion de confianza de las predicciones mediante cabezas de distograma y confianza.
+- Condicionamiento opcional por evidencia MSA de proteinas.
+- Inversion diferenciable para diseno de secuencias de binder.
+- Flujo de trabajo compuesto de diseno de binders (`pipeline("design")`) con optimizacion basada en gradientes y ranking de candidatos mediante predicciones de folding.
+- Deteccion de anticuerpos y puntuacion de CDRs mediante ANARCI (requiere el ejecutable `hmmscan` de HMMER en el `PATH`).
+- Acepta tanto estructuras en formato CIF como secuencias de proteinas directamente.
+- Sin capacidades linguisticas, de vision, audio ni tool calling (no aplica a este dominio).
 
 ## Casos de uso
 
-- Prediccion estructural de proteinas: el modelo genera estructuras all-atom a partir de una secuencia o de una estructura de entrada, util para caracterizar proteinas sin estructura experimental resuelta.
-- Diseno de binders proteicos: la variante experimental optimiza secuencias de binder por gradientes y ordena candidatos segun las predicciones de plegamiento, lo que permite cribar disenos in silico antes de validacion experimental.
-- Ingenieria de anticuerpos: la deteccion automatica de anticuerpos y la puntuacion de CDR permiten evaluar y refinar regiones determinantes de complementariedad en disenos de anticuerpos.
-- Analisis con evidencia MSA: al aceptar MSA, el modelo puede aprovechar informacion de homologos para mejorar la prediccion en proteinas con familias bien representadas.
-- Priorizacion de candidatos en pipelines de descubrimiento: las cabezas de confianza permiten filtrar automaticamente predicciones de baja calidad antes de costosos pasos experimentales.
-- Investigacion academica en biologia estructural: la disponibilidad abierta del modelo y del codigo permite reproducir y extender experimentos de prediccion y diseno sin depender de servicios propietarios.
+- Prediccion de estructura para proteinas sin estructura experimental conocida: el pipeline `fold` genera coordenadas atomicas y valores de confianza que permiten priorizar candidatos antes de estudios costosos de cristalografia o criomicroscopia.
+- Diseno de binders proteicos: el pipeline `design` optimiza secuencias de binder con gradientes y ranquea candidatos usando predicciones de folding, util para generar moleculas de union a una diana de interes.
+- Ingenieria de anticuerpos: la deteccion de anticuerpos y puntuacion de CDRs via ANARCI permite filtrar y evaluar disenos de regiones determinantes de complementariedad.
+- Filtrado de candidatos en pipelines de protein design: el modelo actua como critico de escalado para descartar disenos con baja confianza antes de sintesis.
+- Analisis estructural comparativo con evidencia MSA: al soportar condicionamiento por MSA, permite incorporar informacion evolutiva de homologos para refinar predicciones.
+- Investigacion en biologia computacional: la inversion diferenciable habilita estudios sobre gradientes de estructura respecto a secuencia, util en laboratorios de diseno de proteinas.
+- Generacion de estructuras de referencia para benchmarking interno: los criticos incluidos en `oteam/esmfold2-experimental-fast-base300m` y `base600m` en distintos pasos permiten evaluar progresion del entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo proporciona estimaciones de coste computacional (FLOPs y MACs) para el modelo ESMFold2 completo (6579,881 M parametros, 51,208 G FLOPs y 25,591 G MACs en un forward sobre una entrada sintetica pequena medido con `multimolecule.utils`). Para la variante experimental estos valores no se proporcionan.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 133,3 GB, por lo que el almacenamiento necesario para los pesos completos es elevado.
-- Los parametros totales de la variante experimental son 6577,468 M, incluyendo el codificador ESMC-6B congelado; la VRAM estimada para inferencia en precision completa no esta disponible en la informacion proporcionada.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
-- No se indica si el modelo cabe en GPU de consumo; dado el tamano del repositorio y el numero de parametros, es previsible que requiera aceleradores de gama alta, pero no hay datos confirmados.
-- Opciones de despliegue: la libreria oficial de uso es `ofoldx` (instalable con `pip install ofoldx`), que expone pipelines `"fold"` y `"design"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible explicitamente; el repositorio ocupa 192,7 GB e incluye multiples checkpoints y criticos. Los pesos en safetensors requieren cargar el modelo completo, lo que con toda probabilidad exige GPUs profesionales (no confirmado en la informacion).
+- GPUs recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: no disponible; por el tamano del modelo (6,58 B parametros mas el encoder ESMC-6B congelado) es muy improbable que quepa en GPUs consumer de gama alta en precision completa, aunque no se han publicado medidas.
+- Opciones de despliegue: la unica via documentada es el pipeline `ofoldx` (`pip install ofoldx`), con llamadas `ofoldx.pipeline("fold", model=...)` y `ofoldx.pipeline("design", model=...)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
+- Requisitos adicionales: el flujo de deteccion de anticuerpos requiere ANARCI y el ejecutable `hmmscan` de HMMER en el `PATH`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ESMFold2 Experimental (este) | 6577,468 M | No aplica | No disponible | AGPL-3.0 | Hugging Face (`oteam/esmfold2-experimental`) |
-| ESMFold2 (oficial, Biohub) | No disponible | No aplica | No disponible | No disponible | Repositorio `Biohub/esm` |
-| ESMFold2 Fast (`oteam/esmfold2-fast`) | 6533,862 M | No aplica | No disponible | AGPL-3.0 | Hugging Face |
-| Experimental Fast (`oteam/esmfold2-experimental-fast`) | 6531,003 M | No aplica | No disponible | AGPL-3.0 | Hugging Face |
+| Modelo | Parametros | Condicionamiento MSA | Licencia | Notas |
+|---|---|---|---|---|
+| oteam/esmfold2-experimental | 6577,468 M | Si (48 bloques) | AGPL-3.0 | Implementacion no oficial, flujo composite de binder design |
+| oteam/esmfold2 | 6579,881 M | Si (48 bloques) | AGPL-3.0 | Implementacion no oficial completa |
+| oteam/esmfold2-fast | 6533,862 M | No (24 bloques) | AGPL-3.0 | Variante rapida single-sequence |
+| oteam/esmfold2-experimental-fast | 6531,003 M | No (24 bloques) | AGPL-3.0 | Usado para optimizacion de secuencia de binder |
 
-La diferencia principal entre la variante experimental y la estandar es la exposicion de inversion diferenciable para diseno de binders; frente a las variantes Fast, la experimental usa 48 bloques de plegamiento y condicionamiento MSA, mientras que las Fast emplean 24 bloques y no usan MSA.
+La comparativa con modelos externos (por ejemplo, AlphaFold u otras variantes de ESMFold) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una implementacion no oficial: la model card la redacta el equipo OFoldX, no el equipo que desarrollo ESMFold2, por lo que puede haber discrepancias con el comportamiento del modelo original.
-- La fecha de corte de los datos de entrenamiento es septiembre de 2021 (PDB y AFDB), lo que limita el conocimiento de estructuras depositadas con posterioridad.
-- La licencia AGPL-3.0 impone obligaciones de copyleft que pueden restringir el uso comercial y la integracion en productos propietarios; conviene revisar las implicaciones antes de desplegar en produccion.
-- El diseno de binders requiere el repositorio experimental completo, incluso cuando se desactivan los criticos de escalado.
-- La deteccion de anticuerpos y la puntuacion de CDR dependen de ANARCI y de HMMER (`hmmscan` en el PATH), lo que anade dependencias externas.
-- No hay datos publicados de benchmarks en la informacion disponible, por lo que no es posible comparar su rendimiento con otros predictores estructurales.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion estructural ni limites de longitud de secuencia.
-- El modelo no es linguistico: no soporta idiomas, generacion de texto ni tool calling.
+- Implementacion no oficial: la model card advierte explicitamente de que no fue escrita por el equipo que entreno ESMFold2, sino por OFoldX, por lo que puede haber divergencias respecto a la version oficial en Biohub/esm.
+- Licencia AGPL-3.0: requiere cumplimiento de las obligaciones copyleft para uso en red o distribucion, lo que puede condicionar su uso comercial en productos propietarios.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero si existe riesgo de predicciones de estructura con baja confianza; se recomienda revisar los valores de confianza proporcionados por el modelo.
+- Limitaciones de contexto o longitud de secuencia: no se especifica el maximo de residuos admitido ni el comportamiento con proteinas muy largas.
+- Restricciones de uso comercial: derivadas de la licencia AGPL-3.0; no se indican restricciones adicionales de Biohub.
+- El flujo de diseno de binders depende de dependencias externas fragiles (ANARCI, `hmmscan` de HMMER) que pueden fallar si no estan instaladas.
+- La model card original esta truncada, por lo que la informacion de entrenamiento no es completa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oteam/esmfold2-experimental
 - Variante completa: https://huggingface.co/oteam/esmfold2
-- Variante Fast: https://huggingface.co/oteam/esmfold2-fast
-- Variante Experimental Fast: https://huggingface.co/oteam/esmfold2-experimental-fast
-- Codigo OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/esmfold2
+- Variante rapida: https://huggingface.co/oteam/esmfold2-fast
+- Variante experimental rapida: https://huggingface.co/oteam/esmfold2-experimental-fast
+- Criticos de escalado: https://huggingface.co/oteam/esmfold2-experimental-fast-base300m-step250k (y siguientes: step500k, step750k, step1000k, step1500k; tambien variante base600m con los mismos pasos)
+- Codigo: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/esmfold2
+- Paper original: https://biohub.ai/papers/esm_protein.pdf
+- Repositorio oficial ESMFold2: https://github.com/Biohub/esm
 - Libreria ofoldx: https://ofoldx.valtech.ai/
-- Paper: https://biohub.ai/papers/esm_protein.pdf
-- Repositorio oficial Biohub: https://github.com/Biohub/esm
 - Checkpoint ESMC-6B: https://huggingface.co/multimolecule/esmc-6b

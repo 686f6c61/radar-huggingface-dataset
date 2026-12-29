@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/ViT-B-16-CIFAR-100",
   "created_at": "2026-12-26T13:14:00.000Z",
-  "updated_at": "2026-12-26T13:14:03.000Z",
+  "updated_at": "2026-12-29T16:28:24.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 127,
+  "downloads_30d": 254,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,

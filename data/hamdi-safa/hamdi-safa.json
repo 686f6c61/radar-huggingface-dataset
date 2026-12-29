@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "hamdi-safa/hamdi-safa",
+  "slug": "hamdi-safa-hamdi-safa",
+  "author": "hamdi-safa",
+  "url": "https://huggingface.co/hamdi-safa/hamdi-safa",
+  "created_at": "2026-12-29T15:42:38.000Z",
+  "updated_at": "2026-12-29T15:44:31.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Prénom Hamdi (garçon) : signification, origine, caractère, saint, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/hamdi/prenom-6458",
+      "snippet": "Les Hamdi en amour se montrent généralement sincères, attentifs et profonds dans leurs sentiments. Derrière une apparente …"
+    },
+    {
+      "title": "Hamdi - YouTube",
+      "url": "https://www.youtube.com/@hamdi_music",
+      "snippet": "Hamdi x Flava D x Riko Dan - Dubstep Proper (Official Music Video) Dubstep Proper out now: https://Hamdi.lnk.to/DubstepProperAY …"
+    },
+    {
+      "title": "Prénom Hamdi : Origine - Caractère - Signification - Etymologie",
+      "url": "https://www.parents.fr/prenoms/hamdi-42288",
+      "snippet": "On trouve parmi les prénoms dérivés d'Hamdi : Hamit. Aucun saint n'est associé à ce nom ; vous pouvez souhaiter sa fête à Hamdi …"
+    },
+    {
+      "title": "Hamdi : signification du prénom, origine arabe, popularité",
+      "url": "https://oumma.com/prenoms/hamdi/",
+      "snippet": "Que signifie le prénom Hamdi ? Hamdi vient de l'arabe ḥamd, « louange, action de louer et de remercier ». Le suffixe -ī fait un …"
+    },
+    {
+      "title": "Hamdi : Origine et signification du prénom | Recherche généalogique …",
+      "url": "https://www.ancestry.fr/first-name-meaning/hamdi",
+      "snippet": "Le nom \"Hamdi\" est un prénom d'origine arabe, dérivant de la racine \"ḥ-m-d\" qui signifie \"louer\" ou \"remercier\". Il est souvent associé …"
+    }
+  ]
+}

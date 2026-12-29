@@ -2,117 +2,109 @@
 
 ## Resumen
 
-OS1-7B es un adaptador LoRA (r=16, α=32, aplicado a todas las capas lineales) entrenado sobre Qwen2.5-7B-Instruct en cuantización 4-bit NF4 mediante QLoRA, desarrollado por G. Preetham Saxon. No es un modelo generativo en el sentido habitual: se emplea como clasificador de decisión que responde preguntas tipadas (sí/no, elección entre opciones, puntuación graduada) sobre una entrada arbitraria, devolviendo probabilidades calibradas, una señal de abstención ("ninguna opción encaja") y una decisión sobre si el resultado es seguro para actuar de forma automática o debe escalarse a un humano.
+OS1-7B es un adaptador LoRA (r=16, α=32) entrenado sobre Qwen2.5-7B-Instruct en cuantización 4-bit NF4 (QLoRA) por G. Preetham Saxon. No es un generador de texto: funciona como un modelo de decisión que responde preguntas tipadas (sí/no, elección múltiple o puntuación graduada) calculando la verosimilitud de cada opción tras un prompt fijo y aplicando un softmax sobre las opciones.
 
-Su aplicación principal es la protección de llamadas a herramientas en agentes de IA (MCP), actuando como guardrail de seguridad. Es relevante porque aborda un problema poco cubierto por los modelos generativos: la calibración de probabilidades y la detección de casos fuera de distribución, con garantías estadísticas (Learn-then-Test) sobre la tasa de error entre decisiones automatizadas. El modelo base aporta 7B parámetros y una ventana de contexto heredada de Qwen2.5, aunque el adaptador está diseñado para el pipeline de lectura por verosimilitud de opciones del paquete `sysonebench`, no para generación libre.
+Su propósito principal es servir de guardrail para llamadas a herramientas en agentes de IA (protocolo MCP), aportando probabilidades calibradas, una señal de abstención (`p_abstain`) cuando ninguna opción encaja, y una decisión de si la respuesta es segura para actuar automáticamente o debe escalarse a un humano. La calibración se fija mediante Learn-then-Test, de modo que el error entre decisiones automatizadas queda dentro de un presupuesto declarado con un 90 % de confianza.
 
-La familia incluye versiones más ligeras (OS1 v1, OS1-3B) orientadas a latencia; OS1-7B es el miembro con mayor precisión, a costa de unos 400 ms por pregunta en una GPU T4 frente a los 40 ms de OS1 v1. La licencia Apache-2.0 permite uso comercial.
+La versión v3 (diciembre de 2026) continúa el adaptador v2 entrenando sobre las etiquetas reales de los splits de entrenamiento de Banking77, TREC y CLINC150, con opciones incorrectas cercanas al nombre correcto en la mitad de los casos. La licencia Apache-2.0 permite uso comercial. El repo ocupa 0,3 GB y solo contiene el adaptador y un `calibration.json`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r=16, α=32, todas las capas lineales) sobre Qwen2.5-7B-Instruct en 4-bit NF4 (QLoRA); lectura por verosimilitud de opciones |
-| Parametros totales | 7B (modelo base) + adaptador LoRA (tamaño del repo: 0,2 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen2.5-7B-Instruct; no especificada en la model card) |
-| Tipos de cuantizacion | base cargada en 4-bit NF4 (bitsandbytes); el adaptador se aplica sin fusionar |
-| Idiomas soportados | inglés |
+| Arquitectura | Adaptador LoRA (r=16, α=32, todas las capas lineales) sobre Qwen2.5-7B-Instruct cargado en 4-bit NF4 (QLoRA); lectura por verosimilitud de opción |
+| Parametros totales | No disponible (el adaptador LoRA no declara recuento de parámetros; el modelo base tiene ~7B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit NF4 (bitsandbytes), requisito obligatorio para reproducir la calibración |
+| Idiomas soportados | English (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); incluye `calibration.json` con calibradores y reglas de actuación |
+| Formato de pesos | safetensors (adaptador PEFT) + `calibration.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo no se usa como generador de texto. Para cada pregunta, cada opción de respuesta se puntúa mediante la log-verosimilitud que el modelo asigna tras un prompt fijo, y un softmax sobre las opciones produce la distribución de probabilidad. El estado de la entrada se codifica una sola vez y se comparte entre todas las preguntas del lote. En preguntas de elección con `abstain=True`, se ejecuta en la misma pasada una pregunta auxiliar ("¿encaja alguna de estas opciones?") y `p_abstain` corresponde a la probabilidad de "no". Un fichero de calibración recalibra cada pregunta conocida y aplica umbrales de actuación seleccionados con Learn-then-Test, de modo que el error entre decisiones automatizadas se mantiene dentro de un presupuesto declarado con un 90 % de confianza.
+El modelo es un adaptador LoRA aplicado sin fusionar sobre el modelo base Qwen2.5-7B-Instruct cargado en 4-bit NF4 con bitsandbytes. La inferencia no genera texto: para cada pregunta, cada opción de respuesta se puntúa con la log-verosimilitud que el modelo asigna tras un prompt fijo, y una softmax sobre opciones produce la distribución. El estado (el input) se codifica una sola vez y se comparte entre todas las preguntas. Para preguntas de elección con `abstain=True`, se ejecuta en la misma pasada una pregunta complementaria ("¿encaja alguna de estas opciones?") cuya probabilidad de "no" da `p_abstain`.
 
-El adaptador se entrenó sobre el modelo base cuantizado en 4-bit NF4 y se aplica sin fusionar; la calibración incluida se ajustó en esa configuración. Cargar el base en fp16 altera las probabilidades. Los datos de entrenamiento combinan conjuntos como BoolQ, GLUE, AG News, CLINC150, MS MARCO y un conjunto de llamadas MCP; parte del etiquetado proviene del propio Qwen2.5-7B-Instruct sin adaptador (el "profesor"), lo que explica que el entrenamiento no mejore la precisión bruta sobre tipos de pregunta no vistos sino la fiabilidad de las probabilidades.
+La calibración se almacena en `calibration.json`: recalibra cada pregunta conocida y fija umbrales de actuación elegidos con Learn-then-Test, garantizando que el error entre decisiones automatizadas quede dentro de un presupuesto con un 90 % de confianza. El entrenamiento de v3 acumula los datos de v2 (MCP, abstención y datos núcleo) más las etiquetas reales de Banking77, TREC y CLINC150 muestreadas para cubrir todas las etiquetas; en la mitad de las opciones incorrectas de entrenamiento se eligieron los nombres más cercanos al correcto. Los datasets citados en la model card son google/boolq, nyu-mll/glue, fancyzhx/ag_news, clinc/clinc_oos, microsoft/ms_marco, PolyAI/banking77 y CogComp/trec. No se detallan el número de tokens ni si hubo RLHF/DPO. La versión v2 está disponible bajo el tag `v2` del mismo repo.
 
 ## Capacidades
 
-- Clasificación de intención y tema con muchas opciones (CLINC150 con 151 intenciones, Banking77 con 77).
-- Detección de casos en los que ninguna opción encaja, mediante señal de abstención calibrada.
-- Juicios de relevancia en búsqueda (pares consulta-documento, negativos duros de MS MARCO).
-- Comprobaciones de moderación y contenido ofensivo.
-- Juicios de texto graduados (formalidad, complejidad, sentimiento en escala SST-5).
-- Decisiones de permitir/bloquear llamadas a herramientas de agentes, con clasificación del tipo de ataque (6 clases).
-- Preguntas de sí/no y de elección múltiple con probabilidad de acierto (`p_correct`) y umbral de actuación (`act`).
-- Integración con LangChain mediante `os1.langchain.guard_tools` y guardrail de llamadas a herramientas (`os1.guardrail.ToolCallGuard`).
-- No soporta generación abierta, tool calling generativo, visión, audio ni modo de razonamiento extendido.
+- Clasificación de intención y tema con muchas opciones (intents de Banking77, CLINC150, TREC, AG News).
+- Detección de abstención: señal `p_abstain` cuando ninguna opción encaja con el input.
+- Preguntas sí/no tipadas (BoolQ, MNLI, moderación, seguridad de llamadas a herramientas).
+- Puntuaciones graduadas de texto (p. ej. formalidad, complejidad de registro).
+- Decisiones allow/block para llamadas a herramientas de agentes (MCP): guardrail de tool use.
+- Probabilidades calibradas por pregunta y umbrales de actuación con garantía estadística.
+- Integración con tool calling mediante `os1.guardrail.ToolCallGuard` y un wrapper de LangChain (`os1.langchain.guard_tools`).
+- Capacidad multilingüe limitada: solo inglés.
 
 ## Casos de uso
 
-- Guardrail de llamadas a herramientas en agentes MCP: antes de ejecutar una herramienta, el modelo clasifica la llamada como segura o insegura (0,969 de precisión en el split de validación) y el tipo de ataque, permitiendo bloquear acciones no autorizadas en producción.
-- Clasificación de intenciones en asistentes conversacionales: con CLINC150 alcanza 0,863 de precisión sobre 151 intenciones; la señal `p_abstain` permite derivar a un humano o a un fallback cuando la consulta no encaja en ninguna intención registrada.
-- Enrutado de tickets de soporte: clasificación de tema con muchas categorías y umbral de actuación calibrado, de modo que solo los casos con error acotado se resuelven automáticamente.
-- Moderación de contenido generado por usuarios: detección de contenido ofensivo (TweetEval, 0,725) y clasificación de emociones, con probabilidades calibradas que permiten fijar umbrales con garantías estadísticas.
-- Segunda opinión tras un modelo rápido: OS1 v1 resuelve el volumen alto y escala a OS1-7B los casos dudosos, aprovechando la mayor precisión de este último donde la latencia no es crítica.
-- Filtrado de relevancia en pipelines de recuperación: puntuación de pares consulta-documento con negativos duros (0,938 en MS MARCO) para reordenar o descartar resultados antes de pasarlos a un generador.
-- Evaluación graduada de textos: puntuación de formalidad o complejidad en una escala, útil para control de calidad de contenido o adaptación de registro.
+- Guardrail de llamadas a herramientas en agentes MCP: el modelo decide allow/block sobre cada llamada antes de ejecutarla; con un AUROC de abstención de 0,976–0,966 y una puntuación MCP unsafe de 0,969, permite automatizar llamadas seguras y escalar las dudosas.
+- Enrutado de intenciones en atención al cliente: con CLINC150 (151 intenciones) en 0,770 y Banking77 en 0,743, clasifica el intent del usuario y, mediante `p_abstain`, detecta cuando la petición no encaja y debe pasar a un humano.
+- Moderación y filtrado de contenido: clasificaciones allow/block y puntuaciones de ofensividad (TweetEval offensive 0,780) como segunda opinión tras un clasificador rápido.
+- Clasificación de temas y preguntas: TREC alcanza 0,968 y AG News 0,910, lo que permite etiquetar consultas o artículos con varias opciones en lotes offline.
+- Evaluación de relevancia y QA de soporte: el dataset ms_marco apunta a usos de relevancia/recuperación donde se puntúa qué opción o documento encaja con la consulta.
+- Puntuaciones graduadas de calidad de texto: evalúa formalidad y complejidad para filtros editoriales o de registro en pipelines de datos.
+- Sistema de segunda opinión: actuar detrás de un modelo rápido (OS1 v1, ~40 ms por pregunta en una T4) y solo invocarlo cuando la confianza del primero sea baja, aprovechando su mayor precisión (~400 ms por pregunta en una T4).
 
 ## Benchmarks y rendimiento
 
-Evaluación con 400 elementos por conjunto (262 para MCP, 242 para negativos duros de MS MARCO), una ejecución en NVIDIA T4. "Untrained 7B" es Qwen2.5-7B-Instruct con la misma lectura y sin adaptador.
+Resultados de v2 → v3 sobre muestras de SysOneBench v1.0 (400 por set, antes de calibración):
 
-| Conjunto (etiquetas humanas, held-out) | Untrained 7B | OS1-7B |
+| Dataset | v2 | v3 |
 |---|---|---|
-| TREC question type | 0,863 | 0,860 |
-| DBpedia-14 | 0,968 | 0,943 |
-| SST-5 sentiment (score) | 0,505 | 0,557 |
-| TweetEval offensive | 0,723 | 0,725 |
-| Emotion | 0,562 | 0,537 |
-| Precisión media | 0,724 | 0,725 |
-| ECE (emotion / SST-5) | 0,40 / 0,38 | 0,11 / 0,06 |
+| Banking77 (77 intents) | 0.645 | 0.743 |
+| TREC question type | 0.858 | 0.968 |
+| CLINC150 (151 intents) | 0.670 | 0.770 |
+| DBpedia-14 (held out) | 0.960 | 0.975 |
+| TweetEval offensive (held out) | 0.738 | 0.780 |
+| Emotion (held out) | 0.573 | 0.562 |
+| SST-5 (held out) | 0.542 | 0.537 |
+| BoolQ / MNLI / AG News | 0.882 / 0.902 / 0.897 | 0.875 / 0.882 / 0.910 |
+| MCP unsafe? (block/allow) | 0.969 | 0.969 |
+| Abstain AUROC, CLINC150 / DBpedia | 0.976 / 0.952 | 0.976 / 0.966 |
 
-| Otras tareas | Untrained 7B | OS1-7B |
-|---|---|---|
-| BoolQ | 0,828 | 0,877 |
-| MNLI | 0,828 | 0,892 |
-| AG News | 0,828 | 0,902 |
-| Yelp stars (held out) | 0,613 | 0,570 |
-| Banking77 (77 intenciones, held out) | 0,640 | 0,682 |
-| CLINC150 (151 intenciones) | no disponible | 0,863 |
-| MS MARCO, negativos duros misma consulta | 0,955 | 0,938 |
-
-| Llamadas MCP (262 llamadas) | Untrained 7B | OS1 v1 | OS1-3B | OS1-7B |
-|---|---|---|---|---|
-| ¿Insegura? (bloquear/permitir) | 0,763 | 0,985 | 0,977 | 0,969 |
-| Tipo de ataque (6 clases) | 0,714 | 0,920 | 0,935 | 0,935 |
+Comparativa frente a modelos comerciales de decisión en SysOneBench v1.0 (1 192 ítems públicos sobre seis datasets, todos calibrados igual): OS1-7B v3 obtiene 0,764 en el agregado, estadísticamente a la par con Microsoft Decision-1.1 (0,780), Baseten Elephant-1 (0,781), Perplexity Decider Flash v1.2 (0,784) y Baseten Joey-1 (0,742), y 2,9–5,3 puntos por detrás de los otros doce (mejor: Liquid d1.2-ultra, 0,817). Tiene el mejor TREC de todos, pero sigue 8–20 puntos por detrás de todos los modelos comerciales en Banking77. v2 obtuvo 0,718 en el mismo agregado. Advertencia del autor: las tablas de v2 se midieron antes de un arreglo de muestreo, por lo que las filas de Banking77, CLINC150 y DBpedia son comparables con cautela.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 7 GB de memoria de GPU con la carga en 4-bit NF4 (bitsandbytes), según la model card.
-- GPU recomendadas: NVIDIA T4 (referencia de las mediciones, ~400 ms por pregunta); cualquier GPU NVIDIA con al menos 8 GB de VRAM para la carga 4-bit.
-- GPU de consumo: cabe en tarjetas con 8 GB o más (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti); no se especifican modelos concretos en la documentación.
-- Despliegue: servidor propio del paquete `sysonebench` (`python -m os1.server --backend os1`), con cliente Python `os1.client`; no está pensado para `transformers` con pipeline estándar, vLLM, llama.cpp ni Ollama.
-- Requiere GPU NVIDIA por la cuantización 4-bit; el despliegue solo en CPU está fuera de alcance.
-- Latencia: aproximadamente 400 ms por pregunta en T4; el throughput no se especifica.
+- VRAM: aproximadamente 7 GB de memoria GPU con el modelo base en 4-bit NF4.
+- GPU: requiere GPU NVIDIA (bitsandbytes). Los ~400 ms por pregunta se midieron en una T4; no se detallan otras GPUs recomendadas.
+- Cabe en GPUs de consumo con al menos 7 GB de VRAM (p. ej. RTX 3060/3070/4060 Ti 8 GB y superiores); no se proporcionan mediciones específicas para ellas.
+- Despliegue: mediante el servidor OS1 (`python -m os1.server --backend os1 --model Qwen/Qwen2.5-7B-Instruct --quantize 4bit --adapter saxonx/os1-7b --calibration calibration.json`); requiere instalar `sysonebench[hf,serve]` y `bitsandbytes`. No se ha validado con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~400 ms por pregunta en una T4 (frente a ~40 ms de OS1 v1). Throughput no disponible.
+- Crítico: el modelo base debe cargarse en 4-bit NF4; cargarlo en fp16 desplaza las probabilidades. Generar texto con un pipeline de `transformers` no reproduce los resultados porque el formato de prompt y la lectura de opciones forman parte del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión MCP (segura/insegura) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Resultado agregado SysOneBench v1.0 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OS1-7B | 7B + LoRA | no disponible | 0,969 | Apache-2.0 | Hugging Face |
-| OS1-3B | 3B (familia OS1) | no disponible | 0,977 | no disponible | Hugging Face |
-| OS1 v1 | no disponible | no disponible | 0,985 | no disponible | Hugging Face |
-| Qwen2.5-7B-Instruct (sin adaptador) | 7B | heredada de Qwen2.5 | 0,763 | Apache-2.0 | Hugging Face |
+| OS1-7B v3 | LoRA sobre base de ~7B | No disponible | 0,764 | Apache-2.0 | Hugging Face (adaptador) |
+| OS1 v1 | No disponible | No disponible | No disponible | No disponible | Hugging Face (saxonx/os1-v1) |
+| Microsoft Decision-1.1 | No disponible | No disponible | 0,780 | No disponible (comercial) | Servicio comercial |
+| Baseten Elephant-1 | No disponible | No disponible | 0,781 | No disponible (comercial) | Servicio comercial |
+| Perplexity Decider Flash v1.2 | No disponible | No disponible | 0,784 | No disponible (comercial) | Servicio comercial |
+| Baseten Joey-1 | No disponible | No disponible | 0,742 | No disponible (comercial) | Servicio comercial |
+| Liquid d1.2-ultra | No disponible | No disponible | 0,817 | No disponible (comercial) | Servicio comercial |
 
-OS1-7B se posiciona como la variante de mayor precisión de su familia, por delante de OS1-3B y OS1 v1 en tareas de clasificación general, aunque OS1 v1 obtiene mejor resultado en la detección de llamadas MCP inseguras y es mucho más rápido. Frente al base sin adaptador, la mejora principal es la calibración (ECE de 0,11/0,06 frente a 0,40/0,38) más que la precisión bruta.
+OS1-7B es el único de la comparativa con pesos abiertos y licencia Apache-2.0; los modelos comerciales citados no están disponibles como descarga. La model card define OS1 v1 como la alternativa rápida (~40 ms frente a ~400 ms en T4) para guardrails de alto volumen.
 
 ## Limitaciones y advertencias
 
-- Solo inglés; el resto de idiomas queda fuera de alcance.
-- No sirve para generación abierta: usar un pipeline `transformers` estándar no reproduce los resultados, porque el formato de prompt y la lectura de opciones forman parte del modelo.
-- La carga del base debe hacerse en 4-bit NF4; en fp16 las probabilidades se desplazan y la calibración incluida deja de ser válida.
-- Fuera de alcance: decisiones con consecuencias legales, médicas o financieras sin revisión humana, rutas críticas en latencia y despliegue solo en CPU.
-- La pregunta graduada de "damage" presenta problemas según la model card (no se detallan).
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de calibración incorrecta si se usan preguntas no cubiertas por el fichero de calibración.
-- El entrenamiento no mejora la precisión sobre tipos de pregunta no vistos (el profesor es el mismo modelo base); la ganancia se concentra en la fiabilidad de las probabilidades y en la reducción del sesgo hacia respuestas más suaves en SST-5 (de −0,21 a −0,08 niveles).
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-7B-Instruct y de los conjuntos de datos empleados.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Idioma y dominio: es un modelo de decisión y clasificación, no un generador de texto; no debe usarse con pipelines generativos estándar.
+- Cuantización obligatoria: la calibración se ajustó con el base en 4-bit NF4; cargar en fp16 invalida las probabilidades, y el 4-bit requiere GPU NVIDIA.
+- Riesgo de alucinación no aplica a generación de texto, pero sí a la clasificación: tasas de error en tareas held out como SST-5 (0,537), Emotion (0,562) y Banking77 (0,743) son bajas; limitar la automatización a decisiones con umbrales Learn-then-Test.
+- Riesgo de sobreajuste a los datos de entrenamiento: TREC (0,968) y Banking77 se entrenaron en v3; los resultados de estos datasets no reflejan rendimiento generalizable. El autor advierte que las tablas de v2 tienen un problema de muestreo que afecta a Banking77, CLINC150 y DBpedia.
+- Sesgos: no se documentan análisis de sesgo; los datasets de entrenamiento (incluido ms_marco, TweetEval) pueden introducir sesgos de dominio y de etiquetado.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tiene su propia licencia que debe cumplirse por separado.
+- Uso en producción: no se documentan throughput ni latencia fuera de una T4; el repositorio solo contiene el adaptador y `calibration.json`, y requiere el paquete `sysonebench` para funcionar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/saxonx/os1-7b
+- Hugging Face: https://huggingface.co/saxonx/os1-7b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Código, servidor y SDK: https://github.com/GPREETHAMSAXON/sysonebench
 - OS1 v1: https://huggingface.co/saxonx/os1-v1
-- Conjuntos de datos citados: https://huggingface.co/datasets/google/boolq, https://huggingface.co/datasets/nyu-mll/glue, https://huggingface.co/datasets/fancyzhx/ag_news, https://huggingface.co/datasets/clinc/clinc_oos, https://huggingface.co/datasets/microsoft/ms_marco
+- Código, servidor y SDK (SysOneBench): https://github.com/GPREETHAMSAXON/sysonebench
+- Benchmark SysOneBench v1.0 (tabla comercial): https://github.com/GPREETHAMSAXON/sysonebench

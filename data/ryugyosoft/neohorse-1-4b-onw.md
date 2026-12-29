@@ -2,111 +2,109 @@
 
 ## Resumen
 
-NeoHorse-1-4B-onw es una conversión del modelo TokenRhythm/NeoHorse-1-4B, un fine-tuning de Qwen/Qwen3.5-4B orientado a uso como agente, tool calling, generación de código y seguimiento de instrucciones. El autor de la conversión es ryugyosoft, y su propósito no es reentrenar el modelo sino reempaquetarlo para que pueda ejecutarse íntegramente en la NPU integrada de los procesadores Intel Core Ultra mediante el motor onw (acrónimo de "ore no NPU ga konna ni ugoku wake nai", un guiño a la serie Evangelion).
+NeoHorse-1-4B-onw es una conversión del modelo TokenRhythm/NeoHorse-1-4B para el motor onw ("俺のNPUがこんなに動くわけない"), un runtime que ejecuta modelos de lenguaje íntegramente sobre la NPU de procesadores Intel Core Ultra. El modelo está empaquetado en formato propietario de onw (OpenVINO + NPU, cuantización INT4/INT8) y solo contiene pesos y metadatos; el motor se descarga por separado desde el repositorio de ryugyosoft.
 
-La relevancia de esta ficha está en que demuestra inferencia de un LLM de 4B parámetros a velocidad utilizable (6,3-6,5 tok/s de generación) sin GPU dedicada, usando solo la NPU de un portátil con Core Ultra 9 285HX. El modelo es texto puro, con arquitectura híbrida Gated DeltaNet más atención con compuertas, 32 capas y un contexto no especificado en la información disponible.
+Se trata de un transformer hybrid de 4B parámetros de tipo Gated DeltaNet más atención con puertas, derivado de Qwen/Qwen3.5-4B y afinado por TokenRhythm para uso como agente: llamada a herramientas en paralelo, generación de código y seguimiento de instrucciones. Según la model card, el fine-tuning del modelo base mejora entre 6 y 10 puntos las evaluaciones de agentes de Qwen3.5-4B y lleva su media de 10 evaluaciones de 58.9 a 64.9.
 
-El paquete pesa 2,4 GB y requiere unos 6 GB de memoria de trabajo tras la carga, lo que lo hace viable en equipos de 16 GB de RAM. La licencia es Apache 2.0, heredada del modelo base. Los idiomas declarados son japonés e inglés.
+Su relevancia actual reside en que permite inferencia local en NPU Intel (Meteor Lake, Arrow Lake, Lunar Lake y Panther Lake) sin GPU dedicada, con un perfil de memoria de unos 6 GB operativos, descarga de 2.4 GB y velocidad de 6.3–6.5 tokens/s en NPU 3720, aproximadamente 1.6 veces la del Qwen3.5-9B en la misma NPU. La versión actualizada (2026-12-26) regenera los pesos INT4 con GPTQ.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 32 capas (24 Gated DeltaNet + 8 atención con compuertas), derivado de Qwen3.5 |
-| Parametros totales | 4B (heredados del modelo base NeoHorse-1-4B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer híbrido Gated DeltaNet (24 capas) + atención con puertas (8 capas), 32 capas totales, 4 segmentos de 8 capas |
+| Parámetros totales | 4B (heredados de NeoHorse-1-4B / Qwen3.5-4B) |
+| Parámetros activos | No disponible (no es MoE según la información) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 (grupos de 128 en las 4 secciones de capas), INT8 (capa de salida), INT4 (embeddings); pesos originales en bf16 |
+| Tipos de cuantización | INT4 group 128 (capas internas, pesos GPTQ desde 2026-12-26), INT8 (capa de salida), INT4 (embeddings) |
 | Idiomas soportados | Japonés (ja), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario de onw: XML de segmentos (`seg*_S1.xml`, `seg*_S16.xml`, `seg*_S64.xml`) más ficheros binarios (`seg*.bin`, `seg*x.bin`, `shared.bin`); no es safetensors ni GGUF |
+| Formato de pesos | Propietario de onw: `seg*_S1.xml`, `seg*_S16.xml`, `seg*_S64.xml`, `seg*.bin`, `seg*x.bin`, `shared.bin`, `engine.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, TokenRhythm/NeoHorse-1-4B, es un fine-tuning de Qwen/Qwen3.5-4B sobre el que se aplicó entrenamiento adicional orientado a harness de agentes, tool calling, coding e instrucciones. Según la model card original, mejora a Qwen3.5-4B entre 6 y 10 puntos en evaluaciones de agentes y pasa de 58,9 a 64,9 en la media de 10 evaluaciones. La arquitectura es la de Qwen3.5: 32 capas combinando 24 capas Gated DeltaNet (atención lineal con estado recurrente) y 8 capas de atención con compuertas. Es un modelo solo de texto.
+El modelo mantiene la arquitectura de Qwen3.5: 32 capas compuestas por 24 bloques de Gated DeltaNet (atención lineal recurrente) y 8 bloques de atención con puertas. Es un modelo de texto puro, sin vision ni audio. En la conversión se reordenan las capas en 4 segmentos de 8 bloques cuantizados en INT4 con grupos de 128; la capa de salida comparte pesos con los embeddings y se emplea en INT8. La DeltaNet utiliza formato matricial por token en decodificación y un formato de procesamiento en chunks con inversa exacta (bloques S16 y S64) durante el prefill. Algunas salidas FP16 se escalan por 1024 y se preprocesa el RMSNorm con puerta posterior para evitar desbordamiento.
 
-La conversión a onw no implica entrenamiento: los pesos se recuantizan y reorganizan. Las 32 capas se dividen en 4 secciones de 8 capas, cada una con cuantización INT4 de grupo 128. La capa de salida se comparte con los embeddings (tie word embeddings) y se almacena en INT8, mientras que los embeddings quedan en INT4 y se consultan desde el host. En la fase de prompt processing se omite el cálculo de logits, ya que no son necesarios. Para DeltaNet, la generación usa una forma matricial de un token, mientras que el procesamiento de prompts de 16 tokens emplea una forma de chunk paralelo con inversa exacta por bloques duplicados. Las salidas que se vuelven demasiado pequeñas en FP16 se escalan por 1024, y la RMSNorm con compuertas posterior se preprocesa para evitar desbordamiento. Los detalles completos están en el documento técnico del motor onw.
+El fine-tuning posterior fue realizado por TokenRhythm sobre NeoHorse-1-4B para orientar a herramientas, agentes, código y seguimiento de instrucciones; la propia onw no añade aprendizaje, solo re-cuantiza y reorganiza. La actualización de diciembre de 2026 regenera los pesos INT4 con GPTQ usando textos de calibración, lo que sobre 10 textos (8 conversacionales y 2 documentales, 400 posiciones) eleva la coincidencia del token más probable frente al modelo bf16 del 82.5% al 88.5% y reduce el KL medio de 0.183 a 0.111 (mediana de 0.0479 a 0.0199). Con los pesos anteriores se verificó coincidencia exacta en 24/24 tokens en modo con razonamiento y correspondencia completa hasta el token de fin de respuesta en modo sin razonamiento; en 20 preguntas en japonés coincidió el primer token en 18/20, y las salidas de NPU y CPU FP32 resultaron idénticas.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés.
-- Razonamiento en modo pensamiento: la traza de pensamiento se devuelve en el campo `reasoning_content` de la API compatible con OpenAI.
-- Tool calling / function calling compatible con el parámetro `tools` de la API OpenAI, incluyendo llamadas paralelas (verificado con dos herramientas simultáneas).
-- Uso de resultados de herramientas para construir la respuesta final (multi-step reasoning).
-- Capacidades de agente y harness de herramientas, objetivo principal del fine-tuning del modelo base.
-- Generación de código y tareas de instrucción (según la model card del modelo base).
-- No soporta visión, audio ni otras modalidades: es texto puro.
-- Multilingüismo limitado a japonés e inglés.
+- Generación de texto en japonés e inglés en modo conversacional.
+- Razonamiento en modo "think" separado, con el campo `reasoning_content` en la API.
+- Llamada a herramientas (tool calling) compatible con la API OpenAI, incluida la llamada en paralelo múltiple.
+- Uso con dos herramientas en paralelo y consumo de sus resultados en la respuesta.
+- Seguimiento de instrucciones y generación de código orientados por el fine-tuning del modelo base.
+- Inferencia en NPU Intel mediante el runtime onw, con exportación de API OpenAI en `http://localhost:8000/v1`.
+- Procesamiento de prompts largos con prefill en chunks de 64 tokens (onw 2.0+), con 132 tok/s para 1024 tokens frente a 67 tok/s anteriores.
 
 ## Casos de uso
 
-- Asistente local de escritorio sin GPU: al ejecutarse en la NPU de un Core Ultra, permite tener un chatbot privado en un portátil de 16 GB sin depender de la nube ni de una tarjeta gráfica dedicada.
-- Agente de automatización de tareas en el propio equipo: el soporte de tool calling paralelo y de razonamiento multi-paso permite encadenar llamadas a APIs locales (sistema de ficheros, calendario, shell) con el modelo como planificador.
-- Generación de código en entornos con restricciones de hardware: integrable vía API compatible con OpenAI en `http://localhost:8000/v1`, útil para autocompletado o generación de scripts en máquinas de desarrollo sin GPU.
-- Procesamiento por lotes de documentos en japonés e inglés: con 1024 tokens de prompt procesados a unos 132 tok/s en la NPU 3720, es viable clasificar, resumir o extraer información de lotes moderados de texto.
-- Prototipado de pipelines de agentes antes de escalar a modelos mayores: la API OpenAI estándar permite desarrollar contra NeoHorse-1-4B-onw y cambiar después de endpoint sin reescribir el código.
-- Asistencia conversacional multi-turno en aplicaciones de escritorio: el modelo mantiene el contexto de conversación y separa la traza de pensamiento del texto visible, lo que facilita interfaces que ocultan el razonamiento interno.
-- Despliegue en entornos con requisitos de privacidad: al no requerir conexión externa, los datos no salen del equipo, adecuado para documentos sensibles en empresas con portátiles Intel Core Ultra.
+- Automatización en PC local sin GPU: ejecutar el asistente en equipos con Intel Core Ultra y NPU (Meteor Lake, Arrow Lake, Lunar Lake, Panther Lake) a 6.3–6.5 tokens/s con solo 2.4 GB de descarga y unos 6 GB de memoria, suficiente para un portátil de 16 GB.
+- Agente de escritorio con herramientas locales: explotar tool calling y llamadas en paralelo para consultar archivos, ejecutar búsquedas o invocar APIs desde un cliente OpenAI-compatible apuntando a `http://localhost:8000/v1`.
+- Asistentes conversacionales en japonés: el modelo está afinado sobre NeoHorse-1-4B con soporte nativo de ja/en y razonamiento separado, útil para agentes y chat en portales internos con usuarios japoneses.
+- Generación de código asistida en IDE local: el fine-tuning añade rendimiento de codificación y seguimiento de instrucciones, y la API OpenAI permite conectarlo a plugins de editores sin salir del equipo.
+- Razonamiento multi-paso con "thinking": activar el modo de razonamiento y leer `reasoning_content` para tareas de planificación donde interese inspeccionar la cadena de razonamiento antes de la respuesta.
+- Procesamiento de prompts largos en local: con el prefill en chunks S64 de onw 2.0 (hasta 132 tok/s por chunk de 1024 tokens), se pueden enviar documentos o logs extensos para resumen o preguntas, sujeto a los límites de contexto del modelo original no publicados.
+- Evaluación comparativa de backends NPU: usar el modelo como referencia ya probada (coincidencia 24/24 tokens con bf16) para validar calidad de carga y cuantización en nuevas plataformas Intel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible para esta conversión. La model card original del modelo base menciona una mejora de 6 a 10 puntos frente a Qwen3.5-4B en evaluaciones de agentes y una media de 58,9 a 64,9 en 10 evaluaciones, pero sin desglose por benchmark.
+Resultados publicados en la model card (todos medidos en NPU 3720, Core Ultra 9 285HX, salvo la comparación con CPU):
 
-Los únicos datos de rendimiento medidos son de velocidad y fidelidad de la conversión:
-
-| Metrica | Valor (NPU 3720, Core Ultra 9 285HX) |
+| Métrica | Valor |
 |---|---|
-| Velocidad de generación | 6,3-6,5 tok/s (aprox. 1,6x la de Qwen3.5-9B en la misma NPU) |
-| Procesamiento de prompt (23 tokens) | Aprox. 0,8 s |
-| Procesamiento de prompt largo (1024 tokens, onw 2.0+) | Aprox. 132 tok/s (el doble que los 16 tokens por bloque, aprox. 67 tok/s) |
-| Tamano de descarga | 2,4 GB |
-| Memoria de trabajo tras carga | Aprox. 6 GB |
-| Primer arranque (compilación para NPU) | Aprox. 6 min |
-| Arranques posteriores | Aprox. 20 s |
-| Fidelidad con el original (teacher forcing, con pensamiento) | 24/24 tokens idénticos |
-| Fidelidad con el original (sin pensamiento, hasta `<|im_end|>`) | Coincidencia total |
-| Primer token en 20 preguntas en japonés | 18/20 coincidencias (las 2 restantes eran empates o diferencias mínimas también en el modelo original) |
+| Generación (NPU 3720) | 6.3–6.5 tok/s (≈1.6× Qwen3.5-9B en la misma NPU) |
+| Prefill 23 tokens | ≈0.8 s |
+| Prefill 1024 tokens (onw 2.0, chunks de 64) | ≈132 tok/s (antes ≈67 tok/s con chunks de 16) |
+| Descarga | 2.4 GB (repo 4.3 GB) |
+| Memoria operativa tras carga | ≈6 GB |
+| Primer arranque | ≈6 minutos (compilación para NPU) / ≈20 s posteriores |
+| Coincidencia token top-1 vs bf16 (GPTQ) | 88.5% (82.5% antes) |
+| KL medio vs bf16 (GPTQ) | 0.111 (0.183 antes) |
+| KL mediano | 0.0199 (0.0479 antes) |
+| Coincidencia con modelo original (modo think) | 24/24 tokens |
+| Coincidencia primer token en japonés (20 preguntas) | 18/20 |
+| Media en 10 evaluaciones (NeoHorse-1-4B según su card) | 64.9 frente a 58.9 de Qwen3.5-4B |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores son de fidelidad de cuantización y rendimiento en NPU.
 
 ## Requisitos de hardware
 
-- NPU integrada en Intel Core Ultra de series 1, 2 y 3: Meteor Lake, Arrow Lake, Lunar Lake y Panther Lake.
-- Sistema operativo: Windows 11 o Ubuntu 22.04 o superior.
-- Memoria: aproximadamente 6 GB de working set tras la carga; funciona con equipos de 16 GB de RAM.
-- Almacenamiento: 2,4 GB para los pesos.
-- No requiere GPU dedicada; el motor onw ejecuta toda la inferencia en la NPU.
-- Despliegue mediante el motor onw: instalación con un script de PowerShell en Windows o `curl ... | bash` en Ubuntu; también admite `onw serve <carpeta>` tras descargar con `hf download`.
-- API compatible con OpenAI en `http://localhost:8000/v1`, consumible desde el SDK de OpenAI en Python.
-- No compatible con vLLM, llama.cpp, Ollama ni TGI: el formato de pesos es específico de onw.
-- Latencia y throughput medidos en la NPU 3720: 6,3-6,5 tok/s de generación y 132 tok/s de prompt processing con 1024 tokens; los valores variarán según la NPU y la memoria del equipo.
+- Hardware objetivo: NPU de Intel Core Ultra (series 1/2 Meteor Lake, Arrow Lake, Lunar Lake; serie 3 Panther Lake), en Windows 11 o Ubuntu 22.04+.
+- Memoria: ≈6 GB de memoria operativa tras la carga; encaja en equipos de 16 GB o más, según la card.
+- Almacenamiento: descarga de 2.4 GB (repositorio de 4.3 GB).
+- Primer arranque con compilación NPU: ≈6 minutos; arranques posteriores ≈20 segundos.
+- Despliegue: runtime onw (instalación con PowerShell `install.ps1` en Windows o script `curl | bash` en Ubuntu), más API OpenAI en `http://localhost:8000/v1`; también `onw serve <carpeta>` tras descargar con `hf download`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos es específico de onw.
+- Latencia/throughput directos: 6.3–6.5 tok/s de generación y ≈132 tok/s de prefill en 1024 tokens en NPU 3720.
+- No cabe en GPU convencional ni en inferencia CUDA; el formato XML/bin de onw no es compatible con checkpoints safetensors o GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Ejecucion en NPU Intel | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeoHorse-1-4B-onw | 4B | No disponible | Apache 2.0 | Si, via onw | Conversion INT4/INT8 del fine-tuning de Qwen3.5-4B para agentes |
-| TokenRhythm/NeoHorse-1-4B | 4B | No disponible | Apache 2.0 | No (bf16, CPU/GPU) | Modelo original; la conversion declara fidelidad casi total con el |
-| Qwen/Qwen3.5-4B | 4B | No disponible | No disponible en la informacion | No | Modelo base del fine-tuning; el original lo supera en 6-10 puntos en agentes |
-| Qwen3.5-9B en la misma NPU | 9B | No disponible | No disponible en la informacion | Si, via onw | Referencia de velocidad: NeoHorse-1-4B-onw es aprox. 1,6x mas rapido |
+| NeoHorse-1-4B-onw | 4B (INT4/INT8, formato onw) | No disponible | 6.3–6.5 tok/s en NPU 3720; coincidencia 88.5% top-1 vs bf16 | Apache 2.0 | HF (ryugyosoft), solo NPU con onw |
+| TokenRhythm/NeoHorse-1-4B | 4B (bf16) | No disponible | Card reporta media 64.9 en 10 evaluaciones | Apache 2.0 | HF, pesos bf16, requiere GPU/CPU |
+| Qwen/Qwen3.5-4B | 4B | No disponible | Media 58.9 en las 10 evaluaciones de la card | Apache 2.0 | HF, base sin fine-tuning de agente |
+| Qwen3.5-9B (en la misma NPU) | 9B | No disponible | ≈4 tok/s (1/1.6 del 4B-onw) | No disponible | No disponible en esta info |
 
 ## Limitaciones y advertencias
 
-- Solo texto: no procesa imágenes, audio ni vídeo.
-- Idiomas limitados a japonés e inglés; el rendimiento en castellano no está documentado y previsiblemente será inferior.
-- La longitud de contexto no se especifica en la información disponible; conviene validarla antes de usos con documentos largos.
-- Riesgo de alucinación inherente a un modelo de 4B, especialmente en tareas de conocimiento factual y razonamiento complejo.
-- El modelo base es un fine-tuning de Qwen3.5-4B; puede heredar sesgos de los datos de entrenamiento originales, no documentados en la información disponible.
-- Requiere hardware específico (NPU Intel Core Ultra) y el motor onw; no es portable a otras plataformas de inferencia sin reconversión.
-- El primer arranque tarda unos 6 minutos por la compilación para NPU; los arranques posteriores, unos 20 segundos.
-- El formato de pesos es propietario; un `git clone` sin Git LFS no descarga los pesos y el motor lo detecta y aborta.
-- La licencia Apache 2.0 permite uso comercial, pero se mantiene la atribución de copyright de Qwen incluida en el LICENSE original.
-- La configuración recomendada por el autor del modelo base es temperature 1.0, top_p 0.95 y top_k 20; el motor onw usa generación greedy por defecto, lo que puede cambiar el comportamiento respecto al original.
-- Las cifras de velocidad proceden de un único equipo de prueba (NPU 3720) y variarán según el modelo de NPU y la memoria disponible.
+- Solo texto; no soporta visión, audio ni multimodalidad.
+- Idiomas limitados a japonés e inglés.
+- La longitud de contexto no está publicada en la información; conviene validar el uso con prompts largos antes de producción.
+- El formato de pesos es propietario de onw: sin soporte de vLLM, llama.cpp, Ollama, TGI, GGUF ni safetensors. Los pesos requieren descarga con `hf download` o Git LFS; un `git clone` sin LFS no funciona.
+- Primer arranque muy lento (≈6 min) por compilación para NPU; la actualización de pesos GPTQ obliga a repetir ese proceso.
+- Dependencia de hardware Intel con NPU y de Windows 11 / Ubuntu 22.04+; no ejecuta en GPU CUDA.
+- Riesgo de alucinación en conversaciones agénticas; la card solo reporta métricas de fidelidad de cuantización (88.5% top-1, KL 0.111) frente a bf16, no evaluaciones de calidad de respuesta en tareas reales.
+- El fine-tuning de agentes y código proviene del modelo base NeoHorse-1-4B; no se documentan datos de entrenamiento ni composición del dataset.
+- Licencia Apache 2.0: hereda la licencia de Qwen y NeoHorse-1-4B, sin restricciones adicionales por parte de ryugyosoft; el autor indica que no hay entrenamiento en esta conversión.
+- Modelo con 0 likes y 111 descargas en la información, señales de baja validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ryugyosoft/NeoHorse-1-4B-onw
-- Modelo base (NeoHorse-1-4B): https://huggingface.co/TokenRhythm/NeoHorse-1-4B
-- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio Hugging Face: https://huggingface.co/ryugyosoft/NeoHorse-1-4B-onw
+- Modelo base: https://huggingface.co/TokenRhythm/NeoHorse-1-4B
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
 - Motor onw: https://huggingface.co/ryugyosoft/onw
 - Documentación técnica de onw: https://huggingface.co/ryugyosoft/onw/blob/main/TECHNICAL.md
-- README en inglés: README_en.md (enlazado desde la model card del repositorio)
+- README en inglés: README_en.md del mismo repositorio

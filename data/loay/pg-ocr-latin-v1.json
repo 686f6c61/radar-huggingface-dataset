@@ -79,6 +79,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (English, 755p)",
+      "metric": "Overall (EN)",
+      "value": 79.15
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (English, 755p)",
+      "metric": "Text Edit Distance",
+      "value": 0.08
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (English, 755p)",
+      "metric": "Formula CDM",
+      "value": 76.3
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (English, 755p)",
+      "metric": "Table TEDS",
+      "value": 69.14
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (English, 755p)",
+      "metric": "Table TEDS-S",
+      "value": 80.26
+    },
+    {
+      "task": "Document Parsing",
+      "dataset": "opendatalab/OmniDocBench (English, 755p)",
+      "metric": "Reading Order Edit",
+      "value": 0.1662
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (47 Latin langs)",
+      "metric": "Overall (47 Latin langs)",
+      "value": 56.1
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (47 Latin langs)",
+      "metric": "Text Edit Distance",
+      "value": 0.116
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (47 Latin langs)",
+      "metric": "Reading Order Edit",
+      "value": 0.048
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (47 Latin langs)",
+      "metric": "Table TEDS",
+      "value": 23.76
+    }
+  ],
   "sources": []
 }

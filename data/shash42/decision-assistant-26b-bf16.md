@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Decision Assistant 26B es un ajuste fino (finetune) de Inkling 2 Mini, un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Thinking Machines. El autor, shash42, ha fusionado un adaptador LoRA de rango 64 sobre el modelo base para especializarlo en tareas de forecasting (prediccion de resultados) entrenadas con datos de News, Reddit y Science. El checkpoint resultante tiene 26.388.641.280 parametros (aproximadamente 26,4 mil millones) y se distribuye en formato BF16 con pesos en safetensors.
+Decision Assistant 26B es un checkpoint de ajuste fino de tipo LoRA (rango 64) fusionado sobre el modelo base Inkling 2 Mini de Thinking Machines. Lo publica el usuario shash42 en Hugging Face y esta orientado a tareas de prediccion de resultados y asistencia a la decision, con soporte multimodal imagen-texto a texto. El modelo se entrena con aprendizaje por refuerzo sobre conjuntos de datos de noticias, Reddit y ciencia, segun indica la model card.
 
-La relevancia de este modelo radica en su especializacion: no es un modelo de proposito general, sino un asistente de decision orientado a predecir desenlaces a partir de informacion textual y visual. El entrenamiento incluyo tecnicas de aprendizaje por refuerzo (reinforcement-learning) segun las etiquetas declaradas, y el modelo conserva las capacidades conversacionales del base. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas.
+El checkpoint pesa 26.388.641.280 parametros (26B) y se distribuye en BF16 en formato safetensors, con un tamano de repositorio de 52,8 GB. Se licencia bajo Apache 2.0, lo que facilita su uso comercial y su integracion en aplicaciones de analisis y forecasting.
 
-El modelo se publica bajo la etiqueta de pipeline image-text-to-text, lo que indica soporte para entradas multimodales, aunque la model card no detalla las capacidades de vision mas alla de esa clasificacion. El repositorio ocupa 52,8 GB, coherente con el almacenamiento de pesos en BF16 de un modelo de 26,4B parametros.
+Es relevante ahora porque combina capacidades multimodales con un pipeline especifico de forecasting y razonamiento para toma de decisiones, un nicho poco cubierto por los modelos generalistas. El modelo base pertenece a la familia Inkling 2 Mini y la model card remite al paper "Decision Assistants" (Goel et al., 2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun referencia a "routed experts" en la model card |
-| Parametros totales | 26.388.641.280 (aproximadamente 26,4B) |
+| Arquitectura | Transformer multimodal imagen-texto a texto (Inkling 2 Mini, con expertos enrutados tipo MoE segun la model card) |
+| Parametros totales | 26.388.641.280 (26B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); no se detallan otras cuantizaciones |
+| Tipos de cuantizacion | BF16 (checkpoint publicado en bfloat16); no se indican otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Inkling 2 Mini de Thinking Machines, una arquitectura de transformer con mezcla de expertos (MoE), como indica la mencion a "routed experts" que fueron desquantizados antes de la fusion del adaptador. El checkpoint publicado es el resultado de fusionar un adaptador LoRA de rango 64 en el modelo base, lo que anade aproximadamente 26,4B parametros totales tras la fusion. No se dispone de informacion detallada sobre el numero de parametros activos por token ni sobre la longitud de contexto nativa del modelo base.
+El modelo parte de Inkling 2 Mini, un modelo multimodal de Thinking Machines con arquitectura de expertos enrutados (MoE) segun la referencia a "routed experts" de la model card. Sobre el se aplica un adaptador LoRA de rango 64, que se fusiona en los pesos base tras desquantizar los expertos enrutados. El pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada y genera texto.
 
-El entrenamiento del adaptador se realizo sobre el dataset "decision-assistants" del autor, compuesto por datos de News, Reddit y Science, con el objetivo de predecir resultados (forecasting). Las etiquetas del repositorio indican el uso de reinforcement-learning durante el ajuste. El modelo incluye el tokenizador y la plantilla de chat, pero omite la cabeza opcional de decodificacion especulativa. La model card advierte que la inferencia en BF16 puede diferir numericamente del servicio de entrenamiento, lo que sugiere que el entrenamiento se realizo en un entorno con precision o configuracion distinta.
+El entrenamiento combina aprendizaje por refuerzo con datos de noticias, Reddit y ciencia, orientado a forecasting de resultados y asistencia a la decision, segun la model card y las etiquetas del repositorio. El checkpoint incluye el tokenizador y la plantilla de chat, pero omite la cabeza opcional de decodificacion especulativa del modelo base. El autor advierte ademas de que la inferencia en BF16 puede diferir numericamente del servicio de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base Inkling 2 Mini.
-- Capacidades multimodales de imagen-texto-a-texto (pipeline tag image-text-to-text), aunque la model card no detalla tareas especificas de vision.
-- Forecasting o prediccion de resultados: el modelo fue entrenado especificamente para predecir desenlaces a partir de datos de News, Reddit y Science.
-- Razonamiento orientado a la toma de decisiones, segun la denominacion "Decision Assistant".
-- Aprendizaje por refuerzo aplicado durante el ajuste, segun las etiquetas del repositorio.
-- Soporte de plantilla de chat y tokenizador incluidos en el checkpoint.
-- No se declara soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generacion de texto y razonamiento conversacional.
+- Entrada multimodal imagen-texto para analisis de imagenes y documentos visuales.
+- Forecasting de resultados y apoyo a la toma de decisiones.
+- Capacidades reforzadas en dominios de noticias, Reddit y ciencia.
+- Uso de plantilla de chat incluida en el checkpoint.
+- Compatibilidad con endpoints (tag endpoints_compatible) y biblioteca transformers.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada (la model card no las menciona).
 
 ## Casos de uso
 
-- Prediccion de resultados en dominios de noticias: el modelo puede analizar articulos y titulares para estimar desenlaces futuros (por ejemplo, evolucion de eventos de actualidad), aprovechando su entrenamiento especifico en datos de News.
-- Analisis de sentimiento y tendencias en redes sociales: entrenado con datos de Reddit, puede evaluar discusiones y predecir su evolucion o impacto, util para monitorizacion de comunidades.
-- Apoyo a la toma de decisiones en investigacion cientifica: con datos de Science en el entrenamiento, puede asistir en la evaluacion de hipotesis o resultados experimentales a partir de texto y figuras.
-- Asistente conversacional especializado en escenarios de decision: integrable en interfaces de chat multi-turno donde el usuario plantea escenarios y solicita pronosticos razonados.
-- Analisis multimodal de documentos: al soportar entradas de imagen y texto, puede procesar graficos, tablas o figuras junto con texto para emitir juicios o predicciones.
-- Evaluacion de riesgo y escenarios contrafactuales: el modelo puede generar pronosticos condicionales ("que pasaria si...") en contextos de planificacion, aunque con las cautelas de alucinacion propias de un modelo de 26B.
-- Prototipado de sistemas de forecasting automatizado: su licencia Apache 2.0 y formato safetensors facilitan su despliegue en pipelines de investigacion y pruebas de concepto.
+- Analisis de noticias para prediccion de eventos: el modelo evalua textos de noticias y estima posibles desenlaces, aprovechando su entrenamiento especifico en datasets de noticias.
+- Asistente de decisiones empresariales: procesa informes y datos de entrada para sugerir cursos de accion en escenarios de planificacion.
+- Analisis de imagenes para toma de decisiones: al aceptar imagen y texto, puede interpretar graficos, capturas o tablas visuales y recomendar acciones.
+- Monitoreo de conversaciones en Reddit: extrae senales y patrones de discusiones publicas para forecasting de tendencias sociales.
+- Apoyo a investigacion cientifica: analiza articulos o resultados experimentales y ayuda a predecir o interpretar hallazgos.
+- Integracion conversacional en aplicaciones: la plantilla de chat incluida permite desplegarlo como asistente en flujos conversacionales.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 52,8 GB solo para pesos (26,4B parametros x 2 bytes), mas overhead de activaciones y cache KV; se recomienda al menos 64-80 GB de VRAM para inferencia comoda.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para BF16 sin cuantizar.
-- En GPU de consumo: no cabe en una RTX 4090 (24 GB) en BF16; requeriria cuantizacion a 4 bits (aproximadamente 13-15 GB) para caber en una 4090 o 3090, aunque no se publican versiones cuantizadas oficiales.
-- Opciones de despliegue: transformers (libreria declarada); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
-- Nota: la model card indica que se omite la cabeza opcional de decodificacion especulativa, por lo que no se dispone de aceleracion por decodificacion especulativa en este checkpoint.
+- VRAM estimada en BF16: aproximadamente 52 GB solo para pesos, mas memoria para activaciones y contexto; se recomienda un minimo cercano a 60-80 GB en GPU.
+- GPUs recomendadas: H100 de 80 GB o A100 de 80 GB para inferencia en BF16 sin cuantizar.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) en BF16; requeriria cuantizacion a 8 o 4 bits, no publicada en la informacion disponible.
+- Opciones de despliegue: transformers (libreria declarada); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Decision Assistant 26B (este) | 26,4B | no disponible | Apache 2.0 | Hugging Face (shash42) |
-| Inkling 2 Mini (base) | no disponible | no disponible | no disponible | Hugging Face (thinkingmachines) |
-| Alternativas de 26B en forecasting | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
+|---|---|---|---|---|---|
+| Decision Assistant 26B | 26B | no disponible | Apache 2.0 | Si (imagen-texto) | Fine-tune de Inkling 2 Mini para forecasting |
+| Inkling 2 Mini (base) | no disponible | no disponible | no disponible | Si | Modelo base de Thinking Machines; incluye cabeza opcional de decodificacion especulativa |
+| Adaptador LoRA Decision Assistant 26B (rango 64) | adaptador | no disponible | Apache 2.0 | Si (heredada del base) | Version ligera del mismo ajuste, sin fusionar |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (asistentes de decision o forecasting multimodal de tamano similar) en la informacion proporcionada. El unico comparable directo identificable es el modelo base Inkling 2 Mini, del que no se detallan parametros ni contexto en esta ficha.
+No se dispone de datos suficientes para comparar rendimiento numerico con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos, pero el entrenamiento con datos de News, Reddit y Science puede heredar sesgos de esas fuentes (sesgo editorial, de comunidad o de publicacion cientifica).
-- Riesgo de alucinacion: como modelo de 26B orientado a prediccion, puede generar pronosticos plausibles pero incorrectos; la naturaleza de forecasting implica incertidumbre inherente que el modelo puede no comunicar adecuadamente.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto; no se garantiza un rendimiento multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y distribucion con atribucion; no obstante, el modelo base Inkling 2 Mini podria tener condiciones adicionales no reflejadas en esta ficha.
-- Caveat de produccion: la model card advierte que la inferencia en BF16 puede diferir numericamente del servicio de entrenamiento, lo que puede afectar la reproducibilidad de resultados.
-- El checkpoint omite la cabeza de decodificacion especulativa, limitando optimizaciones de latencia.
-- El numero de descargas (18) y likes (0) es muy bajo, lo que sugiere poca validacion comunitaria del checkpoint.
-- No se han publicado benchmarks que permitan evaluar su rendimiento frente a alternativas.
+- La inferencia en BF16 puede diferir numericamente del servicio de entrenamiento, segun advierte el autor.
+- Al omitirse la cabeza opcional de decodificacion especulativa, no se aprovecha esa aceleracion del modelo base.
+- No se especifican idiomas soportados ni longitud de contexto, lo que limita la planificacion de produccion.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- Sesgos conocidos no documentados en la informacion disponible.
+- El modelo esta orientado a forecasting y decision; su uso en otros dominios sin evaluar puede degradar la calidad.
+- Licencia Apache 2.0: permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de cambios.
 
 ## Enlaces
 
-- Hugging Face (checkpoint BF16): https://huggingface.co/shash42/decision-assistant-26b-bf16
-- Adaptador LoRA de rango 64: https://huggingface.co/shash42/decision-assistant-26b
+- Modelo en Hugging Face: https://huggingface.co/shash42/decision-assistant-26b-bf16
+- Adaptador LoRA: https://huggingface.co/shash42/decision-assistant-26b
 - Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Dataset de entrenamiento: https://huggingface.co/datasets/shash42/decision-assistants
+- Dataset Decision Assistants: https://huggingface.co/datasets/shash42/decision-assistants
+- Paper: https://arxiv.org/abs/2612.37771

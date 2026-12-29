@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Qwen3-VL-8B-MedVQA es una variante de Qwen3-VL-8B-Instruct publicada por TysirAI (tysirai) orientada a respuesta visual a preguntas en el ambito medico (medical VQA). No se trata de un modelo entrenado desde cero: la model card indica explicitamente que es un uso zero-shot del checkpoint Qwen/Qwen3-VL-8B-Instruct (commit 0c351dd01ed8), cuyos pesos se cargan desde el repositorio original y no se copian en este. El modelo resuelve la tarea de responder preguntas cortas sobre imagenes medicas (por ejemplo, radiografias) con respuestas de una palabra o frase breve.
+tysirai/Qwen3-VL-8B-MedVQA es un modelo "hosted" publicado por TysirAI que aplica el modelo de visión-lenguaje Qwen3-VL-8B-Instruct de Alibaba, en modo zero-shot, a la tarea de respuesta visual a preguntas médicas (medical VQA). No se trata de un ajuste fino con pesos propios: el grafo carga los pesos originales de Qwen/Qwen3-VL-8B-Instruct desde su repositorio (commit `0c351dd01ed8`) y aplica un prompt específico (`medvqa_short_v1`) con decodificación greedy y un máximo de 32 tokens nuevos.
 
-La relevancia de esta ficha es doble: por un lado, ofrece una receta reproducible de evaluacion de un VLM generalista de 8B en benchmarks medicos (VQA-RAD y SLAKE) con prompting fijo y decodificacion greedy; por otro, deja claro que no hay entrenamiento especifico ni datos de entrenamiento divulgados, por lo que su utilidad practica es la de un baseline de referencia mas que la de un modelo clinico. Se publica bajo licencia Apache-2.0, heredada del modelo base.
+El modelo resuelve la evaluación reproducible de VQA médica sobre radiografías e imágenes clínicas, con una interfaz de dos entradas (imagen y pregunta) y dos salidas (respuestas de texto y una máscara booleana `text.clean`). Es relevante porque permite comparar el rendimiento zero-shot de un VLM generalista de 8B en dominios clínicos con métricas estandarizadas (exact match y token recall, separando preguntas abiertas y cerradas) sobre VQA-RAD y SLAKE.
+
+La arquitectura subyacente es la de Qwen3-VL-8B-Instruct (VLM transformer con codificador visual y modelo de lenguaje de 8B parámetros); el contexto, la cuantización y los idiomas no están documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM basada en Qwen3-VL-8B-Instruct (transformer multimodal, vision-language) |
-| Parametros totales | 8B (segun el identificador del modelo base; no se detalla en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (la evaluacion usa pesos en bfloat16) |
+| Arquitectura | VLM (transformer multimodal) heredada de Qwen3-VL-8B-Instruct |
+| Parametros totales | 8B (según el nombre del modelo base; no detallado en la ficha) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (la ficha indica bfloat16 para la inferencia de referencia) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: no divulgados |
-| Formato de pesos | safetensors (el repo referencia los pesos externos de Qwen/Qwen3-VL-8B-Instruct) |
+| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: undisclosed |
+| Formato de pesos | safetensors (pesos externos cargados desde Qwen/Qwen3-VL-8B-Instruct) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-VL-8B-Instruct, un modelo de lenguaje multimodal capaz de procesar imagenes y texto y generar texto. La model card no describe en detalle la arquitectura interna, la longitud de contexto ni la composicion del dataset; solo remite al informe tecnico de Qwen3-VL (Bai et al., arXiv:2511.21631, 2025) para los detalles del modelo base.
+El modelo es un envoltorio de inferencia ("hosted") sobre Qwen3-VL-8B-Instruct, un VLM de 8B parámetros descrito en el informe técnico de Bai et al. (arXiv:2511.21631, 2025). La ficha no aporta detalles propios de arquitectura interna: no se especifica el número de capas, la dimensión del codificador visual ni la longitud de contexto. Los pesos no se copian en el repositorio (tamaño del repo: 0.0 GB); se referencian desde el repositorio original en el commit `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`.
 
-No hay entrenamiento adicional documentado para la tarea medica: la ficha describe un uso zero-shot del checkpoint instruct. El procedimiento de evaluacion fija un prompt concreto (medvqa_short_v1), que anade a cada pregunta la instruccion "Answer with one word or a short phrase.", con decodificacion greedy, un maximo de 32 tokens nuevos, pesos en bfloat16 y un parser (medvqa.AnswerParser@1) que toma la primera linea no vacia como respuesta. La model card advierte de que los datos de entrenamiento del modelo base no se divulgan, por lo que no se puede descartar contaminacion con imagenes o preguntas de VQA-RAD o SLAKE. Tambien indica que las comprobaciones de fidelidad se realizaron en AMD Instinct MI300X con imagenes sinteticas y que un VLM puede responder de forma distinta en otro dispositivo o version de libreria.
+No hubo entrenamiento ni ajuste fino por parte de TysirAI: se trata de uso zero-shot del modelo base. El pipeline aplica el prompt `medvqa_short_v1`, que formula cada pregunta sobre la imagen seguida de la instrucción "Answer with one word or a short phrase.", con decodificación greedy, bfloat16 y un límite de 32 tokens nuevos; la respuesta se extrae como la primera línea no vacía mediante `medvqa.AnswerParser@1`. Los datos de entrenamiento del modelo base están marcados como no divulgados (undisclosed).
 
 ## Capacidades
 
-- Respuesta visual a preguntas (VQA) sobre imagenes medicas, con respuestas de una palabra o frase corta.
-- Procesamiento conjunto de imagen y texto como entrada (slot `images` de tipo image y slot `questions` de tipo text).
-- Generacion de texto condicionada a la imagen, con decodificacion greedy y limite de 32 tokens nuevos en la configuracion evaluada.
-- Salida estructurada: `text:answers` (respuestas) y `text:clean` (tensor booleano de limpieza por muestra).
-- Capacidades generales heredadas de Qwen3-VL-8B-Instruct (razonamiento, codigo, multilingue, tool calling) no estan documentadas en esta ficha y deben consultarse en la model card del modelo base.
-- No se documenta modo de razonamiento extendido, soporte de audio ni capacidades de agente en esta variante.
+- Respuesta visual a preguntas (VQA) sobre imágenes médicas, en particular radiografías y estudios de imagen clínica.
+- Manejo de preguntas cerradas (respuestas de una palabra o categoría) y abiertas (frases cortas), evaluadas por separado en la model card.
+- Generación de texto corto controlada (máximo 32 tokens nuevos, decodificación greedy) para respuestas concisas y reproducibles.
+- Salida adicional `text.clean` (tensor booleano por lote) para filtrar respuestas vacías o no válidas.
+- Interfaz programática vía la librería `tysirai` (`tysirai.load("hf://tysirai/Qwen3-VL-8B-MedVQA@v1")`) con entradas `images` (image) y `questions` (text).
+- Capacidades heredadas de Qwen3-VL-8B-Instruct (razonamiento multimodal general, tool calling, agentes) no están documentadas en esta ficha; no disponible.
 
 ## Casos de uso
 
-- Baseline de evaluacion en VQA medica: usar el modelo con el prompt medvqa_short_v1 y decodificacion greedy para reproducir las cifras publicadas en VQA-RAD y SLAKE y comparar nuevas variantes o prompts contra una referencia fija.
-- Investigacion sobre prompting en dominios clinicos: medir el efecto de instrucciones de formato ("Answer with one word or a short phrase.") en la exactitud de respuestas abiertas y cerradas, gracias a que la receta de evaluacion esta completamente especificada.
-- Prototipado de asistentes de lectura de imagen radiologica: generar descripciones breves de hallazgos en imagenes de prueba para validar pipelines de ingesta y postprocesado antes de pasar a modelos especializados.
-- Generacion de datos sinteticos de entrenamiento: producir pares pregunta-respuesta sobre imagenes medicas de dominio publico para aumentar datasets de VQA, con revision humana obligatoria.
-- Analisis de robustez y fidelidad: comparar las respuestas del modelo entre dispositivos (por ejemplo, MI300X frente a GPU NVIDIA) y versiones de libreria, dado que la model card advierte de posibles diferencias.
-- Filtrado y anotacion asistida en conjuntos de imagenes medicas: clasificar imagenes por la respuesta generada a preguntas cerradas (si/no) y priorizar casos para revision por especialistas.
-- Docencia y demostraciones: ilustrar en un aula o taller las limitaciones de los VLM generalistas en tareas clinicas, usando las metricas de exactitud abierta (21,0 en VQA-RAD) como evidencia cuantitativa.
+- Evaluación reproducible de VLM en VQA médica: el modelo permite ejecutar cero-shot Qwen3-VL-8B-Instruct sobre VQA-RAD y SLAKE con un prompt fijo y métricas estandarizadas, útil para comparar variantes o modelos base en un leaderboard.
+- Investigación en radiología asistida por IA: responder preguntas binarias o categóricas sobre radiografías de tórax (por ejemplo, presencia de derrame pleural) como paso previo a estudios más profundos.
+- Filtrado de respuestas en pipelines clínicos: el campo `text.clean` permite descartar salidas vacías o mal formadas antes de agregar resultados en un sistema de evaluación automática.
+- Benchmarking interno de modelos médicos: servir como línea base zero-shot frente a modelos ajustados en dominios como VQA-RAD y SLAKE, midiendo exact match y token recall por tipo de pregunta.
+- Prototipado de asistentes de segunda opinión sobre imágenes: integrar el modelo en demos de investigación que aceptan una imagen y una pregunta y devuelven una respuesta corta, siempre con supervisión humana.
+- Análisis de brechas abierto/cerrado: comparar el rendimiento en preguntas abiertas (21,0 exact match en VQA-RAD) frente a cerradas (73,71) para decidir qué tipo de preguntas delegar al modelo en un producto.
+- Docencia y formación en IA médica: usar la interfaz sencilla (imagen + pregunta) para ilustrar limitaciones de los VLM generalistas en tareas clínicas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados, `verified: false`) en el model-index de la model card:
+Resultados declarados por el autor (no verificados, `verified: false`) en el model-index de la model card:
 
 | Dataset | Metrica | Valor |
 |---|---|---|
-| VQA-RAD (test, v1) | exact_match | 50,33 |
-| VQA-RAD (test, v1) | exact_match_closed | 73,71 |
-| VQA-RAD (test, v1) | exact_match_open | 21,00 |
-| VQA-RAD (test, v1) | token_recall | 55,06 |
-| VQA-RAD (test, v1) | token_recall_closed | 73,71 |
-| VQA-RAD (test, v1) | token_recall_open | 31,67 |
-| SLAKE (test, v1) | exact_match | 54,95 |
-| SLAKE (test, v1) | exact_match_closed | 76,20 |
-| SLAKE (test, v1) | exact_match_open | 41,24 |
-| SLAKE (test, v1) | token_recall | 60,83 |
-| SLAKE (test, v1) | token_recall_closed | 76,92 |
-| SLAKE (test, v1) | token_recall_open | 50,45 |
+| VQA-RAD (test) | exact_match | 50,33 |
+| VQA-RAD (test) | exact_match_closed | 73,71 |
+| VQA-RAD (test) | exact_match_open | 21,00 |
+| VQA-RAD (test) | token_recall | 55,06 |
+| VQA-RAD (test) | token_recall_closed | 73,71 |
+| VQA-RAD (test) | token_recall_open | 31,67 |
+| SLAKE (test) | exact_match | 54,95 |
+| SLAKE (test) | exact_match_closed | 76,20 |
+| SLAKE (test) | exact_match_open | 41,24 |
+| SLAKE (test) | token_recall | 60,83 |
+| SLAKE (test) | token_recall_closed | 76,92 |
+| SLAKE (test) | token_recall_open | 50,45 |
 
-Las medias publicadas para `medvqa/vqa-rad@v1 average` y `medvqa/slake@v1 average` (revision 2026.1) coinciden con los valores anteriores. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Fuente declarada: TysirAI medvqa-vqa-rad board 2026.1 (run `f2952bc652b62c8e`) y TysirAI medvqa-slake board 2026.1 (run `2cc736e9728c21f9`). No se han publicado resultados de MMLU, HumanEval, GSM8K ni de comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia general para un VLM de 8B en bfloat16 se situa en torno a 16-20 GB, y en cuantizaciones de 4-8 bits puede bajar a 6-10 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible; la model card solo menciona que las comprobaciones de fidelidad se ejecutaron en AMD Instinct MI300X.
-- Cabe en GPU de consumo: no confirmado; por tamano del modelo base (8B) seria viable en tarjetas con 16 GB o mas en cuantizacion, pero no hay datos del autor.
-- Opciones de despliegue: la model card documenta la libreria `tysirai` (`tysirai.load("hf://tysirai/Qwen3-VL-8B-MedVQA@v1")`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; para un VLM de 8B en bfloat16 se requieren aproximadamente 16-18 GB de VRAM (estimación basada en el tamaño de parámetros, no aportada por el autor).
+- GPU recomendadas: no disponible en la ficha; para un 8B en bfloat16 se necesitan GPU con al menos 16 GB (por ejemplo, A100, H100, L40S o RTX 4090) según estimación estándar.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bfloat16 según la estimación anterior; en GPUs de 8-12 GB requeriría cuantización, no documentada.
+- Opciones de despliegue: la ficha solo documenta la librería `tysirai` con carga desde `hf://tysirai/Qwen3-VL-8B-MedVQA@v1`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este envoltorio.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada para modelos de VQA medica del mismo tamano. Como referencia estructural, el modelo base Qwen/Qwen3-VL-8B-Instruct (Apache-2.0, pesos externos referenciados en el commit 0c351dd01ed8) es la alternativa directa, ya que esta variante no modifica los pesos.
-
-| Modelo | Parametros | Contexto | Rendimiento VQA-RAD | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento VQA-RAD (exact match) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/Qwen3-VL-8B-MedVQA | 8B (base) | no disponible | exact_match 50,33 (declarado) | Apache-2.0 | Hugging Face (repo de 0,0 GB, pesos externos) |
-| Qwen/Qwen3-VL-8B-Instruct | 8B | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Otros VLM medicos de ~8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| tysirai/Qwen3-VL-8B-MedVQA | 8B (base Qwen3-VL-8B-Instruct) | no disponible | 50,33 (closed 73,71 / open 21,00) | Apache-2.0 | Hugging Face, hosted |
+| Qwen/Qwen3-VL-8B-Instruct | 8B | no disponible | no disponible en la ficha | Apache-2.0 | Hugging Face |
+| Otros modelos médicos VQA | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos comparativos con alternativas en la información proporcionada más allá de la referencia al modelo base Qwen/Qwen3-VL-8B-Instruct, del que este envoltorio depende directamente.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion, no un dispositivo medico: la model card prohibe explicitamente su uso para diagnostico.
-- No hay entrenamiento especifico en dominio medico documentado; el rendimiento proviene de un uso zero-shot del modelo base.
-- Los datos de entrenamiento del modelo base no se divulgan, por lo que no se puede descartar contaminacion con VQA-RAD o SLAKE.
-- Las metricas de exactitud abierta son bajas (21,00 en VQA-RAD y 41,24 en SLAKE), lo que indica una capacidad limitada para respuestas libres.
-- Riesgo de alucinacion en descripciones de imagenes medicas no cuantificado en la informacion disponible.
-- Las respuestas pueden variar segun el dispositivo y la version de la libreria; la fidelidad solo se comprobo en AMD Instinct MI300X con imagenes sinteticas.
-- El repositorio no contiene los pesos (tamano 0,0 GB): la inferencia depende de cargar Qwen/Qwen3-VL-8B-Instruct desde su propio repositorio, con la disponibilidad y los terminos de ese repositorio.
-- La licencia Apache-2.0 cubre codigo y pesos, pero no los datos de entrenamiento (no divulgados).
-- No se documentan idiomas soportados, longitud de contexto ni cuantizaciones disponibles.
+- No es un modelo entrenado específicamente para uso clínico: es un uso zero-shot de Qwen3-VL-8B-Instruct y no constituye un diagnóstico médico; la propia ficha advierte que el ejemplo de software no es un diagnóstico.
+- Rendimiento bajo en preguntas abiertas: 21,00 de exact match y 31,67 de token recall en VQA-RAD abierto, frente a 73,71 en cerrado, lo que limita su uso en preguntas descriptivas.
+- Métricas no verificadas: todos los resultados del model-index tienen `verified: false` y provienen del autor; deben interpretarse con cautela.
+- Datos de entrenamiento no divulgados (undisclosed): se desconoce si el modelo base vio datos médicos, lo que impide evaluar contaminación o sesgos específicos.
+- Sesgos conocidos: no documentados en la ficha; al ser un modelo generalista aplicado a dominio médico, se esperan sesgos de los datos de preentrenamiento.
+- Riesgo de alucinación: presente en VLM generalistas y no cuantificado en esta ficha.
+- Idiomas soportados no documentados.
+- Restricciones de licencia: Apache-2.0 para código y pesos; los pesos externos se cargan de Qwen/Qwen3-VL-8B-Instruct en un commit concreto, por lo que la reproducibilidad depende de ese repositorio.
+- Repo de pesos vacío (0.0 GB): el despliegue requiere acceso a red para cargar los pesos externos; no es autocontenido.
+- Longitud de contexto, cuantizaciones y requisitos de hardware no documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/Qwen3-VL-8B-MedVQA
+- Hugging Face: https://huggingface.co/tysirai/Qwen3-VL-8B-MedVQA
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Commit del modelo base referenciado: 0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
-- Paper: Bai et al., Qwen3-VL Technical Report, arXiv:2511.21631, 2025 (https://arxiv.org/abs/2511.21631)
-- Resultados VQA-RAD: https://huggingface.co/datasets/tysirai/Medical-VQA-RAD-Leaderboard-results/tree/2026.1
-- Resultados SLAKE: https://huggingface.co/datasets/tysirai/Medical-VQA-SLAKE-Leaderboard-results/tree/2026.1
+- Informe técnico de Qwen3-VL (Bai et al., 2025): https://arxiv.org/abs/2511.21631
+- Resultados de VQA-RAD: https://huggingface.co/datasets/tysirai/Medical-VQA-RAD-Leaderboard-results/tree/2026.1
+- Resultados de SLAKE: https://huggingface.co/datasets/tysirai/Medical-VQA-SLAKE-Leaderboard-results/tree/2026.1
+- Ejemplo de imagen de prueba: https://github.com/tysirai/examples/blob/samples-v1/samples/cxr/chest-pa.jpg
+- Repositorio de ejemplos: https://github.com/tysirai/examples

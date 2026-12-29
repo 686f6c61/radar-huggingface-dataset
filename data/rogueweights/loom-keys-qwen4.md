@@ -2,48 +2,50 @@
 
 ## Resumen
 
-RogueWeights/loom-keys-qwen4 es un repositorio de adaptadores lineales denominados Plato's Key (formato `.loomkey/`, guardados en Scaled FP16) creados por RogueWeights. Su función es conectar modelos host pequeños de código abierto, pertenecientes a familias y tokenizadores totalmente distintos entre sí, con el modelo destino `RogueWeights/loom-core-qwen4-lite` (configuración `Cut L04`, con `L01 PLE` a cero). El repositorio no es un modelo de lenguaje completo, sino un paquete de pesos auxiliares que actúa como puente entre representaciones.
+`RogueWeights/loom-keys-qwen4` es un paquete de adaptadores lineales Compact Scaled FP16 (formato `.loomkey/`) que conectan modelos host pequenos y open-weight con el core modular `RogueWeights/loom-core-qwen4-lite` (Cut L04, sin L01 PLE). Lo desarrolla el usuario RogueWeights y se distribuye bajo licencia Apache 2.0 con la libreria `mlx`, por lo que su ejecucion esta orientada al stack de Apple (MLX).
 
-Incluye tres adaptadores: uno para AllenAI `OLMo-2-0425-1B` (familia OLMo-2, tokenizador BPE de 100K, con tap en las capas `[0, 4, 9, 13]`, 96 MB), otro para Google `Gemma-3-1B-PT` (familia Gemma-3, SentencePiece de 262K, tap en `[0, 7, 15, 22]`, 54 MB) y otro para HuggingFace `SmolLM3-3B-Base` (familia SmolLM3, BPE tipo Llama-3 de 128K, tap en `[0, 10, 20, 30]`, 96 MB). El tamaño total del repositorio es de 0,3 GB y la librería declarada es `mlx`.
+No es un modelo de lenguaje en sentido estricto: es una coleccion de llaves de adaptacion que permiten acoplar hosts de familias y tokenizadores distintos —Qwen3.5-4B, NVIDIA Dory 2.0 4B, OLMo-2-1B, Gemma-3-1B-PT y SmolLM3-3B-Base— al core Qwen4 Lite, ya sea en modo Round-Trip Co-Processor (con escritura de vuelta y, en el caso de Dory, una matriz estatica `W_U` inversa verificada por SHA-256) o en modo One-Way.
 
-Su relevancia es de nicho y experimental: propone una arquitectura modular de IA en la que un modelo host pequeño puede canalizar su información hacia un modelo núcleo de otra familia mediante adaptadores ligeros entrenados sin ajuste fino de los pesos del host. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado resultados de evaluación.
+Su relevancia es experimental: cada llave se ajusta en CPU mediante regresion ridge sobre unos 13.000 tokens neutros en ingles, sin fine-tuning de los pesos del host, y la matriz inversa de Dory se resuelve sobre 97.397 tokens compartidos exactos sin prompts. El repositorio ocupa 0,5 GB, no registra descargas ni likes y su publicacion es muy reciente (diciembre de 2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores lineales Plato's Key (`.loomkey/`) en Scaled FP16 que conectan las capas de tap de un modelo host con `loom-core-qwen4-lite` (Cut L04, L01 PLE a cero) |
-| Parametros totales | No disponible (el repositorio contiene adaptadores, no un modelo completo; tamaños por adaptador: 96 MB, 54 MB y 96 MB) |
-| Parametros activos | No aplica (no es un MoE) |
+| Arquitectura | Adaptadores lineales Compact Scaled FP16 (`.loomkey/`) sobre core modular Qwen4 Lite (Cut L04, sin L01 PLE) |
+| Parametros totales | No disponible (adaptadores de 57 a 164 MB; el core referenciado es un modelo de 144M segun el enlace nativo) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Scaled FP16 (formato de los adaptadores); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (los adaptadores se ajustan con aproximadamente 13K tokens de calibración en inglés neutro) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.loomkey/` (Scaled FP16), librería `mlx` |
+| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en FP16 escalado) |
+| Idiomas soportados | No disponibles como lista oficial; la calibracion se realiza sobre unos 13.000 tokens neutros en ingles; el host Qwen3.5-4B se etiqueta como multilingue |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.loomkey/` (adaptadores), `static_wu_reverse.npz` para la matriz inversa de Dory 2.0; libreria `mlx` |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son transformaciones lineales (Plato's Key) que se aplican sobre las activaciones extraídas de capas concretas (tap layers) de un modelo host. Para OLMo-2-0425-1B se usan las capas `[0, 4, 9, 13]`, para Gemma-3-1B-PT las capas `[0, 7, 15, 22]` y para SmolLM3-3B-Base las capas `[0, 10, 20, 30]`. El destino es el modelo núcleo `RogueWeights/loom-core-qwen4-lite` en su variante `Cut L04` con `L01 PLE` desactivado. El mecanismo permite, según el autor, conectar familias de modelos con tokenizadores incompatibles (BPE de 100K, SentencePiece de 262K y BPE tipo Llama-3 de 128K) sin compartir vocabulario.
+El paquete no entrena un transformer nuevo: genera llaves de proyeccion lineal que mapean las representaciones de cada modelo host al espacio del core Qwen4 Lite. Cada llave se ajusta exclusivamente en CPU mediante regresion ridge sobre aproximadamente 13.000 tokens neutros de calibracion en ingles, sin palabras del dominio objetivo y sin modificar los pesos del host. Para el caso de Dory 2.0 4B (tokenizador distinto, 131K) se anade una Reverse Plato's Key estatica `W_U` resuelta sobre 97.397 tokens compartidos exactos con cero prompts, verificada por SHA-256, que habilita el modo Round-Trip Co-Processor con escritura de vuelta.
 
-El ajuste se realiza íntegramente en CPU mediante regresión ridge sobre aproximadamente 13K tokens de calibración en inglés neutro, sin palabras del dominio objetivo y sin ajuste fino de los pesos del modelo host. No se documenta el uso de RLHF, DPO ni datos de entrenamiento a gran escala; el proceso descripto es un calibrado estadístico de proyecciones lineales, no un entrenamiento de modelo de lenguaje.
+La arquitectura subyacente del core es modular: el repositorio referenciado `Loom-Core-150M-v1` sugiere un core nativo de 144M parametros, y el core Qwen4 Lite corresponde al corte L04 con la capa L01 PLE desactivada. No se documentan datos de pretraining, composicion del dataset, RLHF ni DPO para el core en la informacion disponible.
 
 ## Capacidades
 
-- Proyección de activaciones entre modelos host de familias distintas (OLMo-2, Gemma-3, SmolLM3) y `loom-core-qwen4-lite`.
-- Soporte de tokenizadores incompatibles (BPE de 100K, SentencePiece de 262K, BPE tipo Llama-3 de 128K) sin compartir vocabulario entre host y núcleo.
-- Inserción en múltiples capas (4 tap layers por host) para capturar representaciones en distintas profundidades.
-- Compatibilidad con el ecosistema `mlx` (Apple Silicon) y con la librería `rogueweights-loom`.
-- Flujo de trabajo con línea de comandos (`loom pull`, `loom console`) para cargar bundles de adaptadores.
-- Capacidad de generación de texto, razonamiento, código o visión: no disponible (el repositorio no incluye un modelo generativo propio; hereda lo que ofrezca el modelo host y el núcleo).
+- Adaptacion cross-family y cross-tokenizer: conecta hosts con vocabularios de 100K (OLMo-2 BPE), 128K (Llama-3 BPE), 131K (Dory), 248K (Qwen3.5) y 262K (Gemma-3 SentencePiece) al mismo core.
+- Modo Round-Trip Co-Processor: escritura de vuelta al host, disponible para `qwen35_4b` (multilingue, STEM y codigo) y `dory2_4b` (factual en ingles, STEM y codigo).
+- Modo One-Way: para `olmo2_1b` (chimera multilingue ultraligera), `gemma3_1b` (host en BF16) y `smollm3_3b` (profundidad completa).
+- Verificacion de integridad SHA-256 en cada adaptador del paquete.
+- Servicio local mediante CLI `loom serve --coprocessor` en un puerto configurable.
+- Matriz de compatibilidad consultable con `loom compat`.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Evaluación de arquitecturas modulares: experimentar con la conexión de diferentes modelos host (OLMo-2-1B, Gemma-3-1B-PT, SmolLM3-3B) a un mismo modelo núcleo para comparar cómo influye la familia del host en la salida.
-- Investigación sobre interoperabilidad de tokenizadores: probar qué calidad se obtiene al proyectar representaciones entre vocabularios BPE y SentencePiece sin reentrenar los modelos.
-- Experimentación en Apple Silicon: aprovechar la librería mlx para ejecutar el pipeline en equipos con silicio de Apple sin GPUs dedicadas.
-- Prototipado de aplicaciones de bajo coste: reutilizar un modelo host de 1B-3B y adaptadores de 54-96 MB para casos en los que no se puede desplegar un núcleo grande, siempre que se acepten las limitaciones de un modelo de nicho.
-- Estudio académico de adaptadores lineales (ridge regression) como alternativa a LoRA o fine-tuning para transferencia entre familias.
-- Integración en pipelines de evaluación de bundles (`loom pull --host ... --bundle starter`) para pruebas reproducibles de configuración.
+- Prototipado de arquitecturas modulares: acoplar un host de 1B a 4B ya entrenado a un core ligero de 144M para comparar calidad de generacion frente al host original sin reentrenar nada.
+- Investigacion en interpretabilidad: los papers asociados ("Reading Circuits from Static Weights" y "The Hidden Operating System Inside Large Language Models") apuntan a extraer circuitos de pesos estaticos, y estas llaves sirven de banco de pruebas reproducible.
+- Evaluacion de transferencia entre tokenizadores: comparar el rendimiento del core cuando el host usa BPE de Qwen3.5 frente a BPE Llama-3, SentencePiece de Gemma o el tokenizador de Dory, con la misma calibracion.
+- Escritura de vuelta controlada en ingles factual y codigo: usar `dory2_4b` en modo Round-Trip como co-procesador sobre un host NVIDIA de 4B para tareas de QA factual y generacion de codigo.
+- Chimera multilingue en hardware Apple: combinar `olmo2_1b` o `gemma3_1b` con el core en MLX para obtener una variante ligera multilingue ejecutable en portatiles con chip Apple Silicon.
+- Servicio local de co-procesado: levantar `loom serve --coprocessor --host qwen35_4b --port 8790` como endpoint HTTP para integrar el core en pipelines de evaluacion internos.
+- Reproduccion academica: re-ejecutar la resolucion por regresion ridge sobre los 13.000 tokens de calibracion y verificar las diferencias frente a la matriz estatica `W_U` de 97.397 tokens.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Adaptadores: 54-96 MB por adaptador en Scaled FP16; el repositorio completo ocupa 0,3 GB.
-- Modelo host: OLMo-2-0425-1B y Gemma-3-1B-PT (~1B parámetros) y SmolLM3-3B-Base (~3B parámetros); el modelo núcleo `loom-core-qwen4-lite` tendría que cargarse adicionalmente, sin que se documente su tamaño.
-- VRAM estimada: no disponible de forma explícita; para los modelos host de 1B y 3B en FP16 se puede esperar un rango de 2-4 GB y 6-8 GB respectivamente, aunque el autor no lo especifica.
-- GPU recomendadas: no disponible. Por la librería declarada (`mlx`), el despliegue apunta a Apple Silicon (M-series); no se documentan GPUs NVIDIA.
-- Cabida en GPU de consumo: no documentado; los adaptadores individuales (54-96 MB) caben en cualquier GPU, pero el conjunto host + núcleo depende de sus tamaños.
-- Opciones de despliegue: `mlx` con la librería `rogueweights-loom` (instalación vía `pip install "rogueweights-loom[mlx] @ git+https://github.com/rogueweights/loom.git"`); vLLM, llama.cpp, Ollama o TGI no constan como soportados.
+- VRAM orientativa: los adaptadores son pequenos (57 MB para `gemma3_1b`, 101 MB para `olmo2_1b` y `smollm3_3b`, 126 MB para `qwen35_4b`, 164 MB para `dory2_4b`); el consumo real lo domina el host y el core, no las llaves.
+- GPU compatibles: la libreria es `mlx`, por lo que el objetivo natural son chips Apple Silicon (M1 a M4). No se documenta soporte para CUDA, A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con MLX; no se acredita ejecucion en GPU NVIDIA de consumo.
+- Opciones de despliegue: CLI `rogueweights-loom >= 0.6.0` (`loom pull`, `loom serve --coprocessor`, `loom compat`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El repositorio no corresponde a una categoría estándar (no es un LLM completo ni un adapter LoRA convencional), y no se han publicado métricas que permitan compararlo con alternativas como LoRA, PEFT o adaptadores cross-family de otros autores.
+No se identifican paquetes equivalentes de adaptadores cross-family publicados en la informacion proporcionada. La comparacion mas cercana es interna al propio proyecto:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Paquete | Host | Modo | Tamano | Licencia |
 |---|---|---|---|---|
-| RogueWeights/loom-keys-qwen4 | Adaptadores de 54-96 MB (host de 1B-3B) | no disponible | apache-2.0 | Hugging Face (mlx) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| `qwen35_4b` | Qwen3.5-4B (248K) | Round-Trip | 126 MB | Apache 2.0 |
+| `dory2_4b` | NVIDIA Dory 2.0 4B (131K) | Round-Trip + `W_U` estatica | 164 MB | Apache 2.0 |
+| `olmo2_1b` | OLMo-2-0425-1B (100K) | One-Way | 101 MB | Apache 2.0 |
+| `gemma3_1b` | Gemma-3-1B-PT (262K) | One-Way | 57 MB | Apache 2.0 |
+| `smollm3_3b` | SmolLM3-3B-Base (128K) | One-Way | 101 MB | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene adaptadores, no un modelo de lenguaje completo: requiere cargar el modelo host correspondiente y `RogueWeights/loom-core-qwen4-lite` para funcionar.
-- El ajuste se hizo con aproximadamente 13K tokens de calibración en inglés neutro sin palabras del dominio objetivo; no se documenta cobertura multilingüe ni evaluación en tareas fuera de ese dominio.
-- No se han publicado benchmarks, métricas de perplejidad ni evaluaciones de calidad; el rendimiento real es desconocido.
-- Repositorio sin uso ni popularidad (0 descargas, 0 likes) y creado el 26 de diciembre de 2026; se trata de un artefacto de reciente publicación sin validación comunitaria.
-- La librería es `mlx`, orientada a Apple Silicon; el soporte en entornos CUDA/ROCm no está documentado.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados.
-- Licencia apache-2.0 en el repositorio de adaptadores; las licencias de los modelos host (OLMo-2, Gemma-3, SmolLM3) y del núcleo deben verificarse por separado, ya que Gemma-3 suele tener condiciones específicas de uso.
-- No se recomienda su uso en producción sin una evaluación propia del pipeline completo y sin verificar el estado experimental del proyecto `rogueweights-loom`.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia publica de validacion independiente ni de resultados de calidad medidos.
+- La calibracion se hace con unos 13.000 tokens neutros en ingles; el comportamiento fuera de ese dominio o en otros idiomas no esta documentado.
+- Solo funciona con la libreria `mlx` y con `rogueweights-loom >= 0.6.0`; no hay soporte documentado para otras plataformas de inferencia.
+- Dependencia estricta de versiones: la compatibilidad host x core x modo debe consultarse con `loom compat`; no se garantiza con otras revisiones del core.
+- El modo One-Way no tiene escritura de vuelta; solo `qwen35_4b` y `dory2_4b` ofrecen Round-Trip.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Licencia Apache 2.0 permisiva para uso comercial, pero los modelos host (Qwen3.5, Dory, OLMo-2, Gemma-3, SmolLM3) tienen sus propias licencias que deben verificarse por separado.
+- No se proporcionan resultados de benchmarks, contexto maximo ni latencias.
 
 ## Enlaces
 
-- Página en Hugging Face: https://huggingface.co/RogueWeights/loom-keys-qwen4
-- Modelo núcleo referenciado: https://huggingface.co/RogueWeights/loom-core-qwen4-lite
-- Repositorio de la librería: https://github.com/rogueweights/loom
+- [Hugging Face: RogueWeights/loom-keys-qwen4](https://huggingface.co/RogueWeights/loom-keys-qwen4)
+- [Core: RogueWeights/loom-core-qwen4-lite](https://huggingface.co/RogueWeights/loom-core-qwen4-lite)
+- [Cartuchos: RogueWeights/loom-cartridges-qwen4-q4](https://huggingface.co/RogueWeights/loom-cartridges-qwen4-q4)
+- [Core nativo: RogueWeights/Loom-Core-150M-v1](https://huggingface.co/RogueWeights/Loom-Core-150M-v1)
+- [Codigo y CLI: github.com/rogueweights/loom](https://github.com/rogueweights/loom)
+- [Matriz de compatibilidad](https://github.com/rogueweights/loom/blob/main/COMPATIBILITY.md)
+- [Paper: Reading Circuits from Static Weights](https://doi.org/10.5281/zenodo.25643571)
+- [Paper: The Hidden Operating System Inside Large Language Models](https://doi.org/10.5281/zenodo.25676413)

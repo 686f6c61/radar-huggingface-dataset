@@ -1,121 +1,121 @@
 # yash456k/Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw
 
 ## Resumen
-Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw es una cuantizacion de tercera generacion (formato EXL3-SC) del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario yash456k. Se trata de una cuantizacion mixta de 1,93 bits por peso (bpw) media que reduce los pesos del decodificador de texto en GPU hasta 6,75 GB, lo que permite ejecutar un modelo de 30B en GPUs de consumo de 8 GB con contextos largos.
 
-El punto diferencial frente a una PTQ convencional es el paso de destilacion consciente de la cuantizacion (QAD) sobre las escalas Hadamard (`suh`/`svh`) y los pesos RMSNorm, sin anadir bytes adicionales al checkpoint: la huella en GPU es identica a la de la PTQ previa, pero mejora la perplejidad en WikiText-2 de 8,48 a 8,15 y la tasa de aciertos en tareas agente multi-turno. El modelo esta orientado a tool calling, uso agentico y contextos de hasta 262.144 tokens, con torre de vision cuantizada a 4 bits y soporte de decodificacion especulativa mediante un modelo borrador DFlash-2.
+Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw es una cuantización EXL3 (ExLlamaV3) de 1,93 bits por peso del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario yash456k el 26 de diciembre de 2026. Se trata de un checkpoint de pesos en formato safetensors empaquetado para la librería exllamav3, con metadatos del Hub que declaran 5.204.654.464 parámetros y un repositorio de 10,4 GB, lo que refleja el proceso de cuantización de un modelo de 30.000 millones de parámetros nominales.
 
-Su relevancia actual es practica: demuestra que un modelo de 30B con ventana de 256K puede caber en 8-12 GB de VRAM usando cuantizacion mixta agresiva combinada con QAD, sin salirse del formato stock de ExLlamaV3 y por tanto compatible con TabbyAPI.
+El objetivo declarado de esta variante es ejecutar el modelo base en una GPU de consumo de 8 GB de VRAM, concretamente una RTX 4060 Laptop, mediante una combinación de cuantización agresiva (1,93 bpw con el método SC-QAD), una cabeza de salida aproximada, búsqueda de sufijos y un modelo asistente auxiliar de 439 MiB (DFlash-2) para decodificación especulativa. El autor documenta dos configuraciones: 16K de contexto con el asistente cargado y 96K con propuestas de sufijo calculadas en CPU y el asistente descargado.
 
-## Especificaciones tecnicas
+La relevancia de esta ficha es doble: por un lado, ilustra hasta dónde se puede comprimir un modelo de 30B para caber en 8 GB; por otro, el repositorio incluye resultados de evaluación reproducibles (HumanEval+ sobre 164 tareas) y mediciones de rendimiento en hardware de portátil, lo que permite evaluar el compromiso entre precisión y compresión. La licencia declarada es Apache-2.0, heredada del modelo base.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con 13 capas de atencion Global NoPE (verificar variantes en el modelo base; no disponible en detalle) |
-| Parametros totales | 5.204.654.464 (metadatos del Hub, pesos cuantizados) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens (262K) |
-| Tipos de cuantizacion | EXL3-SC (trellis, codebook `mul1`) a 1,93 bpw medio; `lm_head` en 4 bpw (H4); torre de vision en 4 bits; escalas y normas destiladas (QAD) |
-| Idiomas soportados | No disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors en 2 shards (10,41 GB en disco) |
+| Arquitectura | no disponible (el checkpoint es una cuantización EXL3 del modelo base; la arquitectura del base no se detalla en la información disponible) |
+| Parámetros totales | 5.204.654.464 (metadatos del Hub para el checkpoint cuantizado; el modelo base se denomina 30B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 16K y 96K según la configuración del runner documentada |
+| Tipos de cuantización | EXL3 (ExLlamaV3), 1,93 bits por peso, método SC-QAD; la configuración de 96K usa Q4 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería exllamav3) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer decoder-only de la familia Muse-Glimmer, con 13 capas de atencion Global NoPE (65 proyecciones) que el autor fija a un minimo de 3,0 bpw para no degradar la atencion de largo alcance. El proceso de cuantizacion combina dos fases: una PTQ de ExLlamaV3-SC a 1,93 bpw con sensibilidad mezclada 40/60 entre uso general y tool calling en formato Harmony, fijando el `lm_head` a 4 bpw y la torre de vision a 4 bits; y una segunda fase de QAD "zero-byte" que destila los logits (perdida KL + JSD) desde el profesor en BF16 sobre 2,10 millones de tokens de codigo, uso de herramientas Harmony, prosa y razonamiento matematico extrapolados a un conjunto de validacion OOD de 4 dominios de 131K tokens.
 
-La innovacion principal es que el QAD solo actualiza las escalas Hadamard preexistentes y los pesos de RMSNorm, manteniendo el diseno del checkpoint y la huella de memoria identica byte a byte (+0 bytes frente a la PTQ). Los 720 tensores trellis, `lm_head`, `embed_tokens` y los 1.718 tensores de vision son identicos a la PTQ; la mejora se consigue sin overhead adicional.
+No se dispone de información sobre la arquitectura interna del modelo base meta-models/Muse-Glimmer-1.5-30B ni sobre su proceso de entrenamiento (datos, tokens, fases de RLHF o DPO). Lo que sí documenta el autor es la técnica de compresión aplicada: cuantización EXL3 de ExLlamaV3 a 1,93 bpw con el esquema SC-QAD, orientada a reducir el peso del modelo hasta unos 10,4 GB en disco y permitir su carga en una GPU de 8 GB.
+
+El despliegue documentado incorpora varias optimizaciones técnicas: una cabeza de salida aproximada con cribado (screened head) que valida el primer paso finito y compara los primeros 16 IDs greedy con el generador estándar; búsqueda de sufijos (suffix lookup) para acelerar la generación; y decodificación especulativa con un asistente auxiliar DFlash-2 de 439 MiB. En la configuración de 96K, las propuestas de sufijo se calculan en CPU y el asistente se descarga para liberar memoria. El autor advierte de que la integración con TabbyAPI no está verificada ni en Windows ni en Linux.
 
 ## Capacidades
-- Generacion de texto y razonamiento en cadena, con posibles etiquetas think segun la model card del modelo base.
-- Tool calling y function calling en formato Harmony, con un suite interno de 24 tareas multi-turno que combina terminal y DeepSWE.
-- Uso agentico con hasta 12 tareas terminal resueltas y 9/12 en DeepSWE (contexto de 4.096 tokens por turno, SC-QAD).
-- Razonamiento de codigo y matematicas (entrenado con datos de matematica, salida de codigo como prioritarias).
-- Capacidades de vision (TORRE de 4 bits, 1.718 tensores), opcional.
-- Contexto largo de 262K, con recuperacion needle validada a 65K de distancia con Q4 KV.
-- Multilingue: no especificado por el autor (idiomas no disponibles).
-- Decodificacion especulativa con borrador DFlash-2 (modelo `Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw`), que acelera hasta 2,36x en tareas de codigo agentico.
+
+- Generación de texto y finalización de código: el autor evalúa 164 tareas de programación (HumanEval y HumanEval+ estricto) con una continuación greedy por problema.
+- Razonamiento con presupuesto de tokens: el autor menciona un presupuesto de razonamiento configurable (1.024 tokens en el servidor, esfuerzo bajo en el portátil).
+- Tool calling y flujo agéntico: el repositorio se etiqueta como "tool-calling" y "agentic" y documenta una transcripción sintética de herramienta como caso de prueba.
+- Edición de ficheros y reescritura de datos: se miden escenarios de edición de un fichero Python y reescritura de JSONL.
+- Contexto largo: se documenta recuperación (retrieval) con 92.639 tokens de prompt en la configuración de 96K.
+- Generación de prosa creativa: incluida en el conjunto de pruebas de humo, con divergencia respecto al generador estándar y recuperación mediante fallback y recuperación neuronal.
+- Idiomas y multimodalidad: no disponible.
 
 ## Casos de uso
-- Agentes terminal en produccion: el suite interno muestra 12/12 en tareas terminal con 4.096 tokens/turno y 0 errores de herramienta, por lo que puede utilizarse como policy model de un agente CLI ejecutando comandos en un sandbox con contexto largo.
-- Atencion al cliente con contexto largo: 262K tokens permiten cargar historiales extensos y politicas internas, manteniendo 6,75 GB de pesos en GPU y hasta ~100K tokens con KV Q4 en una RTX con 8 GB.
-- Automatizacion de tareas de desarrollo (DeepSWE): 9/12 tareas resueltas en el benchmark interno; integraria como backend de un agente de edicion de codigo con tool calling Harmony.
-- Analisis de documentos extensos con vision: la torre de vision a 4 bits permite extraer informacion de capturas o PDFs renderizados y combinarlo con el contexto de 262K.
-- Generacion de codigo con veracidad: es preferible cuantizar en SC-QAD que en PTQ pura porque la tasa de Top-1 en el slice de codigo sube +10,85 puntos; sirve para entornos donde no se puede ejecutar BF16.
-- Despliegue en hardware de consumo: el repo permite ejecutar un modelo de 30B en GPUs de 8 GB (RTX 3060/4060/4060 Ti 8 GB) con KV Q4 a ~98-100K de contexto, algo imposible con un 30B denso en FP16.
-- Evaluacion offline y experimentacion: con ExLlamaV3 >= 1.7.6 y TabbyAPI se puede levantar un endpoint local con endpoints tipo OpenAI para hacer pruebas de agentes sin coste de API.
+
+- Autocompletado y generación de código en portátil con GPU de 8 GB: el checkpoint permite ejecutar un modelo nominal de 30B en una RTX 4060 Laptop, con hasta 93,71 tok/s de decodificación y 51,36 tok/s de petición completa en tareas de edición de ficheros Python.
+- Agentes de tool calling en entornos locales: las etiquetas del repositorio y las pruebas de transcripción sintética de herramienta indican que el modelo está pensado para flujos con llamadas a herramientas; la decodificación especulativa con asistente reduce la latencia percibida.
+- Edición automatizada de ficheros de código en pipelines de desarrollo: las mediciones de edición de Python y reescritura de JSONL muestran un caso de uso directo para reescritura de datos estructurados con velocidades de decodificación de 58,24 y 92,46 tok/s en la configuración de 96K.
+- Recuperación sobre documentos extensos (RAG): la configuración de 96K con propuestas de sufijo en CPU alcanzó 8/8 en recuperación con 92.639 tokens de prompt, apta para responder sobre corpus que no caben en ventanas de 16K.
+- Evaluación reproducibilidad de cuantizaciones: el repositorio incluye código, revisiones fijadas y resultados de gradación (HumanEval+ estricto 151/164 en el portátil y 152/164 en el archivo original del servidor), útil para investigadores que comparan esquemas de cuantización.
+- Benchmarking de decodificación especulativa: el autor documenta la tasa de aceptación de propuestas (39.685 de 89.265 en 5.951 rondas) y los modos de ejecución, lo que sirve de banco de pruebas para evaluar técnicas de especulación en hardware limitado.
+- Inferencia de bajo presupuesto de memoria en entornos de desarrollo sin GPU de datacenter: el pico de memoria NVML documentado fue de 7.445,33 MiB en 16K y 7.200,62 MiB en 96K, con un peso en disco de 10,4 GB.
 
 ## Benchmarks y rendimiento
-WikiText-2 frente a BF16 (`exllamav3 eval/model_diff.py -r 10 -l 2048`):
 
-| Modelo | Pesos GPU | PPL | Top-1 | KL mediana | KL media | KL p90 |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 Teacher | n/a | 6,04 | 100,00% | 0,000 | 0,000 | 0,000 |
-| Stage A PTQ (1,93 bpw) | 6,75 GB | 8,48 | 75,46% | 0,187 | 0,419 | no disponible |
-| SC-QAD (1,93 bpw, +0 B) | 6,75 GB | 8,15 | 77,50% (+2,04 pts) | 0,143 (-23,5%) | 0,361 (-14,0%) | 0,840 |
+Los resultados proceden de la model card del autor y corresponden a una ejecución greedy por problema, con esfuerzo de razonamiento bajo, límite de 4.096 tokens y el conjunto HumanEvalPlus v0.1.10. La gradación estricta de HumanEval+ exige superar tanto las pruebas base como las adicionales.
 
-Validacion OOD 4 dominios (131K tokens, Step 0 a Step 128):
-- KL global: 0,2934 -> 0,2219 (-24,4%).
-- KL en posiciones assistant: 0,0955 -> 0,0667 (-30,1%).
-- Top-1 agreement en alta entropia: 57,30% -> 66,00% (+8,70 pts); slice de codigo 53,48% -> 64,33% (+10,85 pts).
-- Top-1 en tokens especiales Harmony: 90,46% -> 95,57% (+5,11 pts).
+| Configuración | HumanEval base | HumanEval+ estricto | Truncadas |
+|---|---:|---:|---:|
+| RTX 4060 Laptop, híbrido con cribado (16K) | 162/164 (98,78 %) | 151/164 (92,07 %) | 1 |
+| Cabeza estándar del servidor, regradada junto a las respuestas del portátil | 162/164 | 151/164 | 0 |
+| Cabeza estándar del servidor, archivo original | 162/164 | 152/164 | 0 |
 
-Suite interno de 24 tareas multi-turno Harmony (12 terminal + 12 DeepSWE, greedy, 32K ctx):
+| Medición en el portátil | Tokens | Segundos | tok/s ponderados |
+|---|---:|---:|---:|
+| Decodificación tras la primera emisión | 57.436 | 1.876,963 | 30,60 |
+| Peticiones completas incluyendo prefill y primeros lotes | 58.579 | 2.295,188 | 25,52 |
 
-| Modelo | Max tokens/turno | Resueltas | Terminal | DeepSWE | Errores tool | Errores parse | Corte length | Turnos medios | Velocidad |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Stage A PTQ | 2.048 | 16/24 | 12/12 | 4/12 | 0 | 2 | 3 | 5,25 | 125,3 tok/s |
-| SC-QAD | 2.048 | 18/24 | 12/12 | 6/12 | 0 | 1 | 1 | 5,92 | 137,9 tok/s |
-| Stage A PTQ | 4.096 | 20/24 | 12/12 | 8/12 | 1 | 0 | 0 | 6,25 | 140,3 tok/s |
-| SC-QAD | 4.096 | 21/24 (87,5%) | 12/12 | 9/12 | 0 | 0 | 0 | 5,62 | 142,9 tok/s |
+| Prefijo nuevo de 128 IDs | Decode tok/s | Request tok/s |
+|---|---:|---:|
+| Cold Python LRU | 35,80 | 5,42 |
+| Transcripción sintética de herramienta | 35,44 | 11,49 |
+| Edición de fichero Python | 93,71 | 51,36 |
+| Reescritura de JSONL | 119,74 | 9,70 |
+| Prosa creativa | 16,68 | 15,95 |
 
-Decodificacion especulativa con DFlash-2 (RTX PRO 6000 Blackwell, greedy):
-
-| Categoria | Baseline | DFlash-2 | Speedup | Aceptados/Draft |
-|---|---:|---:|---:|---:|
-| Agentic, codigo | 105,19 tok/s | 248,24 tok/s | 2,36x | 7,03/15,00 |
-| Agentic, curl | 103,70 tok/s | 136,54 tok/s | 1,32x | 3,34/15,00 |
-| Traduccion | 106,22 tok/s | 190,84 tok/s | 1,80x | 5,21/15,00 |
-| Traduccion (razonamiento) | 106,31 tok/s | 195,42 tok/s | 1,84x | 5,17/15,00 |
-| Repeticion trivial | 109,91 tok/s | 340,06 tok/s | 3,09x | 10,64/15,00 |
-| Codigo | 110,33 tok/s | 97,15 tok/s | 0,88x | 2,22/15,00 |
-| Creativo | 109,26 tok/s | 85,10 tok/s | 0,78x | 1,80/15,00 |
-| Creativo (razonamiento) | 108,50 tok/s | 87,10 tok/s | 0,80x | 1,87/15,00 |
-
-No se han publicado resultados de benchmarks oficiales de openEvals en la informacion disponible; los datos anteriores son internos del autor.
+Las cifras anteriores corresponden a la prueba de humo del paquete público con CPU y, según el autor, son una muestra de coincidencia: una lista corta K=256 puede perder al ganador nativo. En la ejecución de 16K el pico de memoria NVML fue de 7.445,33 MiB y el primer lote LRU tardó 20,16 s. En la configuración de 96K con Q4 y sufijos en CPU, la recuperación puntuó 8/8 tras un primer lote en frío de 396,07 s; los escenarios de edición y JSONL alcanzaron 58,24 y 92,46 tok/s de decodificación (29,91 y 48,29 para la petición completa), con un pico de 7.200,62 MiB. El objetivo aceptó 39.685 de 89.265 propuestas en 5.951 rondas de borrador (6,67/15). No se han publicado otros resultados de benchmarks (MMLU, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 6,75 GB de pesos en GPU (6,08 GB decodificador + 0,67 GB `lm_head`); a 262K contexto se estiman 11,85 GB con KV FP16. `embed_tokens` (2,69 GB en BF16) se queda en RAM del sistema.
-- Con KV FP16 a 16.384 de contexto: 6,74 GiB asignados, 7,35 GiB pico, 7,51 GiB reservados, cabe en GPU de 8 GB.
-- Con KV Q4 a 131.072: 6,99 GiB decode pico, 7,24 GiB prefill pico, 7,31 GiB reservados, 8,05 GiB total del proceso (NVML). Cabe en 8 GB hasta ~98-100K de contexto.
-- Recomendacion por GPU: RTX 3060/4060 8 GB para hasta ~100K con KV Q4; GPUs de 12-16 GB (RTX 4070/4080, RTX 3090, RTX A4000) para 262K completos, incluyendo FP16 KV + borrador DFlash-2; A100/H100 no son necesarias, se probo en RTX PRO 6000 Blackwell para decodificacion especulativa.
-- Opciones de despliegue: ExLlamaV3 >= 1.7.6 (formato nativo), TabbyAPI construida sobre ExLlamaV3 >= 1.7.6; vLLM y llama.cpp no soportan este formato EXL3-SC.
-- Latencia y throughput: 105-110 tok/s de baseline sin borrador; 137,9-142,9 tok/s con borrador DFlash-2 en tareas agenticas; picos de 248,24 tok/s en agentico-codigo y hasta 340,06 tok/s en repeticion trivial.
+
+- VRAM estimada: el pico documentado en una RTX 4060 Laptop de 8 GB fue de 7.445,33 MiB en la configuración de 16K y de 7.200,62 MiB en la de 96K, incluyendo la configuración.
+- GPU recomendadas: el autor solo reporta pruebas en una NVIDIA RTX 4060 Laptop GPU de 8 GB (Windows 11). No hay datos para A100, H100 u otras GPUs.
+- Cabe en GPU de consumo: sí, en una GPU de 8 GB con las optimizaciones del runner (cabeza aproximada, búsqueda de sufijos y asistente DFlash-2 de 439 MiB).
+- Opciones de despliegue: el camino verificado es el runner Python `exl3_8gb_turbo` del repositorio GitHub del autor, con CPython 3.12 x64, CUDA 12.8, Torch 2.9.0 y ExLlamaV3 1.7.6. La integración con TabbyAPI no está verificada en Windows ni en Linux. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: decodificación de 30,60 tok/s y peticiones completas de 25,52 tok/s en el conjunto de 164 tareas; la decodificación varía entre 16,68 tok/s (prosa) y 119,74 tok/s (reescritura de JSONL). El prefill puede dominar las peticiones cortas: el primer lote LRU tardó 20,16 s y el primer lote en frío de 96K, 396,07 s.
+- Memoria del host: el autor indica que dos cargas iniciales se detuvieron por el guard de memoria del host y que las reservas locales de 512 MiB (estándar y 96K) y 256 MiB (DFlash-2) dejan poco margen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw (este) | ~5,2B densos, 30B efectivos | 262.144 | 8,15 | apache-2.0 | HF (EXL3) |
-| Muse-Glimmer-1.5-30B EXL3-SC ToolCal 1.88bpw | 30B | 262.144 | no disponible | apache-2.0 | HF (EXL3, 8 GB) |
-| Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw (DFlash-2) | borrador | no disponible | no disponible | no disponible | HF (EXL3) |
-| meta-models/Muse-Glimmer-1.5-30B BF16 (profesor) | 30B | 262.144 | 6,04 | apache-2.0 | HF |
+No se dispone de datos de modelos comparables en la información proporcionada (ni de otras cuantizaciones del mismo modelo base ni de alternativas EXL3 de tamaño similar). La model card sí aporta comparaciones internas entre configuraciones del propio checkpoint:
+
+| Variante comparada | HumanEval base | HumanEval+ estricto | Truncadas |
+|---|---:|---:|---:|
+| Híbrido con cribado en RTX 4060 Laptop (16K) | 162/164 | 151/164 | 1 |
+| Cabeza estándar del servidor (regradada) | 162/164 | 151/164 | 0 |
+| Cabeza estándar del servidor (archivo original) | 162/164 | 152/164 | 0 |
+
+Según el autor, solo 74 de los programas extraídos fueron idénticos entre las ejecuciones del portátil y del servidor, y la tarea 145 se truncó únicamente en el portátil.
 
 ## Limitaciones y advertencias
-- La perdida frente al BF16 es sustancial: PPL 8,15 vs 6,04, Top-1 77,50% frente a 100%. No es equivalente a BF16 para tareas sensibles.
-- Riesgo de alucinacion elevado por el bajo ancho de bits (1,93 bpw medio); el `lm_head` a 4 bpw y las capas NoPE a 3,0 bpw reducen el dano en tool calling y atencion de largo alcance, pero no lo eliminan.
-- El autor indica explicitamente que los benchmarks de agentes son internos y que no son puntuaciones oficiales de openEvals.
-- No se han especificado los idiomas soportados; el entrenamiento de QAD usa principalmente datos en ingles (codigo, Harmony, prosa, matematicas). No asumir buen rendimiento en castellano.
-- La licencia apache-2.0 permite uso comercial siempre que se conserve el aviso; verificar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B`, que no se detalla en la informacion disponible.
-- Dependencia estricta de ExLlamaV3 >= 1.7.6 y TabbyAPI; no hay soporte para llama.cpp, Ollama ni vLLM, lo que limita la portabilidad y el numero de servidores de inferencia compatibles.
-- El checkpoint tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de produccion.
-- La decodificacion especulativa empeora el rendimiento en generacion creativa (0,78x-0,80x) y en codigo no agentico (0,88x); usar borrador solo en tareas agenticas o de traduccion.
-- El contexto maximo de 262K exige Q4 KV y GPUs de 12-16 GB; en 8 GB practica por debajo de ~100K.
-- El `lm_head` en H4 y la torre de vision a 4 bpw son puntos de precision adicionales que pueden degradar tareas de vision fina y clasificacion.
+
+- La compresión a 1,93 bpw puede degradar la precisión; el autor reconoce que una lista corta K=256 puede no recuperar el token ganador nativo y que la prosa creativa divergió del generador estándar (aunque el mecanismo de fallback la recuperó).
+- La cabeza de salida aproximada implica un cribado que puede introducir diferencias respecto al generador estándar; la coincidencia en los primeros 16 IDs greedy es una muestra, no una garantía.
+- Riesgo de alucinación: no evaluado ni documentado en la información disponible.
+- Idiomas soportados: no disponible.
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, siempre que se cumplan las condiciones de la licencia (atribución y avisos).
+- La integración con TabbyAPI no está verificada en Windows ni en Linux; solo el runner del repositorio del autor está probado.
+- Las reservas de memoria del host utilizadas (512 MiB y 256 MiB) dejaron poco margen y, según el autor, no son recomendaciones generales.
+- Los primeros lotes pueden dominar las peticiones cortas (20,16 s en frío para el LRU y 396,07 s para un prompt de 92.639 tokens).
+- El autor advierte de que no pudo obtener los IDs completos renderizados en el servidor y que la comparación entre conjuntos de respuestas no es exacta (solo 74 programas idénticos).
+- El repositorio registra un fallo de prueba adicional en la tarea 39 y un timeout de entrada de cuatro segundos en la comprobación diagnóstica de `prime_fib(12)`.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.94bpw
+
+- Modelo en Hugging Face: https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- GitHub con configs: https://github.com/Yash456k/Muse-Glimmer-1.5-30B-EXL3-ToolCal
-- Hermano 1.88 bpw: https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-exl3-SC-ToolCal-1.88bpw
-- Borrador DFlash-2: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Asistente DFlash-2 (439 MiB): https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-assistant-exl3-Win8GB-439MiB
+- Repositorio de código y runner: https://github.com/Yash456k/Muse-Glimmer-1.5-30B-EXL3-ToolCal
+- Runner exl3_8gb_turbo: https://github.com/Yash456k/Muse-Glimmer-1.5-30B-EXL3-ToolCal/tree/main/exl3_8gb_turbo
+- Guía de configuración en Windows: https://github.com/Yash456k/Muse-Glimmer-1.5-30B-EXL3-ToolCal/blob/main/exl3_8gb_turbo/README.md
+- Guía de reproducción: https://github.com/Yash456k/Muse-Glimmer-1.5-30B-EXL3-ToolCal/blob/main/REPRO.md
+- Opción SAM Turbo: https://github.com/Yash456k/Muse-Glimmer-1.5-30B-EXL3-ToolCal/tree/main/sam_turbo
+- Prueba de humo del paquete público: https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw/blob/main/results/rtx4060_8gb_turbo/public_repro_smoke.json
+- Resumen de evaluación HumanEval+: https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw/blob/main/results/rtx4060_8gb_turbo/full164_humanevalplus_laptop.json
+- Registro de tareas: https://huggingface.co/yash456k/Muse-Glimmer-1.5-30B-exl3-SC-QAD-1.93bpw/blob/main/results/rtx4060_8gb_turbo/tasks.csv

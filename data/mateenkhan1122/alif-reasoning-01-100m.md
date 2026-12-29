@@ -2,98 +2,88 @@
 
 ## Resumen
 
-MSSE-100M-Reasoning-1 (también referenciado como ALIF en el código de ejemplo) es un modelo de lenguaje causal de tipo Mixture-of-Experts (MoE) disperso de aproximadamente 98,55 millones de parámetros totales, de los cuales unos 61 millones se activan por token. Lo desarrolla Abdul Mateen (alias Mateenkhan1122 en Hugging Face) dentro de la familia MSSE (Multi-scale Sparse Expert) y está entrenado desde cero, sin modelo base previo, sobre el dataset propio MSSE-Dataset-Reasoning.
+alif-reasoning-01-100m (denominado MSSE-100M-Reasoning-1 en su model card) es un modelo de generacion de texto de tipo Mixture-of-Experts (MoE) disperso, con 98.550.272 parametros totales y aproximadamente 61 millones activos por token. Lo desarrolla Abdul Mateen (usuario de Hugging Face Mateenkhan1122) y pertenece a la familia MSSE (Multi-scale Sparse Expert). Se distribuye como modelo base preentrenado, sin etapas de instruction tuning ni alineamiento de seguridad.
 
-El modelo se publica como base preentrenada, sin etapas de ajuste por instrucciones ni alineación de seguridad. Su relevancia es fundamentalmente experimental: permite estudiar arquitecturas MoE dispersas con atención multi-escala (ventana deslizante local combinada con capas de atención global) a una escala muy reducida, entrenable y ejecutable en hardware de consumo. Cuenta con 12 capas, tamaño oculto de 512, vocabulario de 48.000 tokens y una longitud de secuencia de entrenamiento de 2.048 tokens, con un máximo configurado de 8.192 tokens que no se ha entrenado.
+Su interes practico reside en ser un MoE pequeño entrenado desde cero, con una arquitectura poco habitual (atencion global y local combinadas, experto compartido y enrutado top-2), que sirve como banco de pruebas para investigacion en MoE de baja escala y como punto de partida para fine-tuning. El modelo esta orientado a la categoria "reasoning", usa un vocabulario de 48.000 tokens y se entreno con secuencias de 2048 tokens, aunque la configuracion maxima declarada es de 8192.
 
-El modelo tiene 0 descargas y 0 likes en el momento de la consulta, con un repositorio de 0,2 GB y pesos en safetensors FP16. Su uso previsto es la investigación, la educación y el punto de partida para ajuste fino.
+Se publica bajo licencia CC-BY-4.0, en formato safetensors FP16, con codigo propio (`model.py`) que impide cargarlo mediante `AutoModelForCausalLM`. En el momento de la consulta registra 160 descargas y 0 likes en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE disperso con atención multi-escala (sliding window local + capas globales), GQA, RMSNorm pre-norm, RoPE (theta 500.000) |
+| Arquitectura | Transformer causal Mixture-of-Experts disperso, 12 capas, hidden size 512, GQA (8 cabezas query, 2 key-value) |
 | Parametros totales | 98.550.272 |
-| Parametros activos | Aproximadamente 61 millones por token |
-| Longitud de contexto | Entrenado a 2.048 tokens; máximo configurado 8.192 (no entrenado más allá de 2.048) |
-| Tipos de cuantizacion | No disponible (solo se publican pesos FP16 safetensors) |
-| Idiomas soportados | Inglés (en) |
+| Parametros activos | ~61 millones por token |
+| Longitud de contexto | 2048 tokens de entrenamiento; maximo configurado 8192 (no entrenado mas alla de 2048) |
+| Tipos de cuantizacion | No disponible (solo pesos FP16 safetensors publicados) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Safetensors (FP16) |
-
-Detalle adicional de arquitectura: 12 capas, hidden size 512, 8 cabezas de consulta y 2 cabezas clave-valor (GQA), ventana deslizante local de 4.096 tokens en capas locales y atención global en las capas 3, 7 y 11 (indexadas desde 0). Cada capa tiene 1 experto compartido que siempre se ejecuta y 6 expertos enrutados de los que se usan los top-2 por token. Bloque de experto SwiGLU con tamaño intermedio 512. Embeddings de entrada y salida compartidos (tied). Sin términos de bias en las capas lineales.
-
-Desglose de parámetros: expertos (todas las capas) 66.060.288; embedding de tokens (tied) 24.576.000; atención 7.864.320; routers 36.864; normalización 12.800; total 98.550.272.
+| Formato de pesos | safetensors (FP16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina atención multi-escala con MoE disperso. Las capas locales emplean una ventana deslizante de 4.096 tokens, mientras que las capas 3, 7 y 11 usan atención global; dado que las secuencias de entrenamiento eran de 2.048 tokens, la ventana local nunca llegó a saturarse durante el entrenamiento. El enrutamiento usa una pérdida auxiliar de equilibrio de carga con coeficiente 0,01, lo que introduce un componente de regularización en el entrenamiento además de la pérdida de lenguaje. El vocabulario es de 48.000 tokens, gestionado por el tokenizador MSSE-Tokenizer del mismo autor.
+El modelo es un transformer causal de 12 capas con hidden size 512. La atencion usa grouped-query attention con 8 cabezas de query y 2 cabezas key-value. Incorpora un esquema de contexto multi-escala: las capas locales emplean una ventana deslizante de 4096 tokens y las capas 3, 7 y 11 (indexadas desde 0) usan atencion global; como las secuencias de entrenamiento eran de 2048 tokens, la ventana local nunca se supero durante el preentrenamiento. Cada capa dispone de un experto compartido que siempre se ejecuta y 6 expertos enrutados de los que se activan los top-2 por token; el bloque de experto es SwiGLU con tamano intermedio 512. El enrutador se regula con una perdida auxiliar de balanceo de carga con coeficiente 0,01.
 
-El entrenamiento se realizó con AdamW (betas 0,9 y 0,95), learning rate pico de 6e-4, calentamiento de 200 pasos y decaimiento coseno hasta el 10% del pico, weight decay 0,1, clipping de gradiente 1,0, 131.072 tokens por paso de optimizador y aproximadamente 3.815 pasos planificados, con un objetivo de 500 millones de tokens en precisión mixta (bfloat16 o float16) y semilla de inicialización 1234 compartida en toda la familia. El procesamiento de datos extrae el texto de cada registro, une campos como instrucción y respuesta con saltos de línea, tokeniza cada documento, lo termina con `</s>` y empaqueta en secuencias de longitud fija. La pérdida final reportada es aproximada, en torno a 2-3, según el autor.
+El desglose de parametros es: 66.060.288 en expertos (todas las capas), 24.576.000 en embeddings de tokens (atados con la salida), 7.864.320 en atencion, 36.864 en routers y 12.800 en normalizacion. Se usan RMSNorm en pre-norm, embeddings posicionales rotatorios con theta 500.000, embeddings de entrada y salida atados y capas lineales sin terminos de bias.
+
+El entrenamiento, con AdamW (betas 0,9 y 0,95), learning rate maximo 6e-4, warmup de 200 pasos, decaimiento coseno hasta el 10 % del maximo, weight decay 0,1 y gradient clipping 1,0, planifico unas 3.815 iteraciones con 131.072 tokens por paso (objetivo de 500M tokens), en precision mixta (bf16 o fp16) y semilla de inicializacion 1234. Los datos provienen del dataset mateenkhan1122/MSSE-Dataset-Reasoning: se toma el texto de cada registro, se unen campos como instruccion y respuesta con saltos de linea, se tokeniza cada documento terminando en `</s>` y se empaqueta en secuencias de longitud fija. No se aplico RLHF, DPO ni alineamiento posterior.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés con tokens de fin de secuencia `</s>`.
-- Modelo base preentrenado: no está ajustado para instrucciones, por lo que la calidad de seguimiento de instrucciones es débil.
-- Categoría declarada: razonamiento (reasoning); el entrenamiento se centra en esa categoría y se esperan resultados pobres fuera de ella.
-- Ventana de contexto efectiva de 2.048 tokens en inferencia fiable; ventana local de 4.096 tokens y máximo configurado de 8.192 sin entrenamiento.
-- No dispone de tool calling, function calling, modo agente, capacidades multimodales (visión/audio) ni modo de pensamiento explícito.
-- No hay soporte multilingüe: solo inglés.
+- Generacion de texto autoregresiva en ingles, sin plantilla de chat ni seguimiento de instrucciones garantizado.
+- Orientado a la categoria "reasoning" (razonamiento elemental sobre texto), aunque sin benchmarks que lo avalen.
+- Modelo base preentrenado: no dispone de instruction tuning, por lo que el formato de respuesta depende de la distribucion del dataset de entrenamiento.
+- Tokenizador propio (MSSE-Tokenizer, vocabulario de 48.000 tokens) con token de fin de secuencia `</s>`.
+- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Capacidad multilingue limitada al ingles; el resto de repositorios de la familia MSSE son de urdu, pero este modelo concreto no cubre urdu.
 
 ## Casos de uso
 
-- Investigación sobre MoE dispersos de escala reducida: el modelo permite experimentar con enrutamiento top-2, expertos compartidos y pérdida auxiliar de equilibrio en una arquitectura de 12 capas ejecutable en una sola GPU, útil para estudiar el comportamiento del router sin el coste de modelos MoE grandes.
-- Educación y demostraciones de arquitectura: sirve para ilustrar atención multi-escala (ventana local + capas globales) y GQA con un código propio (`model.py`) fácil de inspeccionar y modificar.
-- Punto de partida para ajuste fino supervisado: al ser un base preentrenado con licencia CC-BY-4.0, puede adaptarse a tareas concretas de razonamiento en inglés mediante SFT sobre el dataset o datos propios.
-- Generación de texto de dominio muy acotado tras ajuste: con 2.048 tokens de contexto y vocabulario de 48.000, puede emplearse para completar secuencias cortas en tareas de razonamiento lógico elemental tras entrenamiento adicional.
-- Experimentos de cuantización y despliegue en hardware modesto: al tener ~98,5 M de parámetros en FP16 (unos 0,2 GB), permite probar pipelines de conversión y medición de latencia en GPU de consumo o CPU.
-- Evaluación de calidad de datos: el modelo puede usarse como sonda para comparar el efecto del dataset MSSE-Dataset-Reasoning frente a otros datos de razonamiento en el mismo esqueleto arquitectónico.
-- Prototipos de investigación de empaquetado y tokenización: con secuencias empaquetadas de longitud fija y `</s>` como terminador, sirve para validar pipelines de preprocesado y empaquetado propios.
+- Investigacion sobre MoE de baja escala: comparar el comportamiento de un MoE de ~98,6M parametros totales y ~61M activos con transformers densos equivalentes en experimentos de investigacion sobre enrutamiento y balanceo de expertos.
+- Punto de partida para fine-tuning: al ser un modelo base con licencia CC-BY-4.0, puede ajustarse con LoRA o fine-tuning completo en tareas de razonamiento o dominio especifico partiendo de los pesos publicados en FP16.
+- Entorno educativo: ilustrar el reparto de parametros (expertos, embeddings, atencion, routers) y la implementacion de GQA y atencion multi-escala en un modelo que cabe en una GPU domestica.
+- Generacion de texto en prototipos de bajo coste: para completar prefijos o generar continuaciones en tareas de laboratorio con requisitos de memoria minimos.
+- Evaluacion de diseno de atencion hibrida: el esquema de ventana local de 4096 tokens con capas globales en 3, 7 y 11 permite estudiar el impacto de la atencion global dispersa en secuencias medias.
+- Experimentos de tokenizacion: probar el tokenizador MSSE-Tokenizer y la concatenacion de campos del dataset MSSE-Dataset-Reasoning en pipelines propios de preprocesamiento de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente una pérdida aproximada de 2 a 3, obtenida del autor, y advierte de que la pérdida por sí sola no indica la utilidad ni la precisión de la salida.
-
-| Metrica | Valor |
-|---|---|
-| Pérdida de entrenamiento (aprox.) | 2-3 |
-| MMLU / HumanEval / GSM8K | No disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra reportada es una perdida aproximada de 2 a 3, estimada por el autor, que no permite inferir calidad de salida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos FP16 ocupan aproximadamente 0,2 GB (98,55 M parámetros a 2 bytes), más el overhead de activaciones y del enrutamiento MoE; en la práctica, menos de 1 GB para secuencias de hasta 2.048 tokens.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090, así como en CPU.
-- Cabe holgadamente en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en hardware integrado.
-- Opciones de despliegue: no hay soporte directo de `AutoModelForCausalLM` (usa código propio `model.py`); se ejecuta cargando `safetensors` y `tokenizers` en PyTorch. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos GGUF.
-- Latencia y throughput estimados: no disponible.
+- Inventario de pesos: 98.550.272 parametros en FP16, aproximadamente 0,2 GB en disco (tamano del repo 0,2 GB).
+- VRAM estimada en FP16: alrededor de 0,2-0,4 GB para los pesos, mas memoria para activaciones y KV cache; una GPU con 4-6 GB es holgada incluso con secuencias de 2048-8192 tokens.
+- Cabe en cualquier GPU de consumo, incluidas integradas o tarjetas antiguas con 4 GB (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090); tambien es viable en CPU.
+- Despliegue: no es compatible con `AutoModelForCausalLM`; requiere el codigo `model.py` del repositorio, `safetensors`, `tokenizers` y `huggingface_hub`. No hay conversiones a GGUF ni integracion documentada con vLLM, TGI, Ollama o llama.cpp.
+- Latencia y throughput: no disponibles; con 61M parametros activos, la inferencia en una GPU moderna deberia ser muy rapida, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MSSE-100M-Reasoning-1 | 98,55 M | ~61 M | 2.048 entrenados (8.192 configurados) | CC-BY-4.0 | Hugging Face |
-| MSSE-100M-Urdu-1 a -7 (misma familia) | ~98,55 M | ~61 M | 2.048 | CC-BY-4.0 | Hugging Face |
-| Otras alternativas MoE pequeñas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| alif-reasoning-01-100m (MSSE-100M-Reasoning-1) | 98,55M / ~61M | 2048 entrenado, 8192 configurado | CC-BY-4.0 | Hugging Face, codigo propio |
+| Otros modelos MoE pequenos de la misma familia (MSSE-100M-Urdu-1 a -7) | ~98,55M / ~61M | Igual | No disponible en la informacion | Hugging Face, idioma urdu |
+| Alternativas externas de ~100M parametros | No disponible | No disponible | No disponible | No disponible |
 
-La comparación más directa disponible es con el resto de la familia MSSE del mismo autor (MSSE-100M-Urdu-1 a MSSE-100M-Urdu-7), entrenados con un objetivo de 625 millones de tokens y orientados a urdu; este modelo se orienta a razonamiento en inglés con un objetivo de 500 millones de tokens. No se dispone de datos de benchmarks que permitan comparar rendimiento con modelos de terceros de tamaño similar.
+No se dispone de datos de benchmarks ni de comparativas publicadas con modelos similares en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base pequeño (98,55 M): puede generar texto falso, repetitivo o incoherente.
-- No está ajustado por instrucciones; es probable que no siga instrucciones correctamente.
-- Puede reflejar sesgos, errores u contenido ofensivo presente en los datos de entrenamiento.
-- Entrenado para una sola categoría (razonamiento en inglés); se esperan resultados débiles fuera de ese dominio.
-- Solo inglés: no hay capacidades multilingües declaradas.
-- Contexto de entrenamiento limitado a 2.048 tokens; aunque el máximo configurado es 8.192, no se entrenó más allá de 2.048, por lo que la calidad decae fuera de ese rango.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero exige citar al autor; no añade condiciones adicionales más allá de las del propio licenciamiento.
-- El modelo tiene 0 descargas y 0 likes, y la pérdida reportada (~2-3) es aproximada y solo indica el autor; no hay validación independiente de calidad.
-- Uso fuera de alcance declarado: decisiones médicas, legales, financieras o de seguridad, y cualquier uso donde una respuesta errónea pueda causar daño.
-- Conviene revisar y supervisar la salida con una persona cualificada antes de usarla en producción, y avisar a los usuarios cuando lean texto generado por máquina.
+- Modelo base muy pequeno (~98,6M parametros): puede generar texto falso, repetitivo o incoherente.
+- No esta instruido ni alineado; es probable que ignore instrucciones o formatos de conversacion.
+- Puede reproducir sesgos, errores o contenido ofensivo presentes en los datos de entrenamiento.
+- Entrenado para una unica categoria (razonamiento en ingles); se esperan resultados debiles fuera de ese dominio y fuera del idioma ingles.
+- Contexto real limitado a 2048 tokens pese a declarar 8192 configurados; no se entreno con secuencias mas largas.
+- La perdida reportada (2-3) es una estimacion del autor y no mide utilidad ni precision.
+- No debe usarse en decisiones medicas, legales, financieras ni de seguridad, ni en escenarios donde un error pueda causar daño.
+- Licencia CC-BY-4.0: permite uso comercial y modificaciones con atribucion; el autor añade recomendaciones de uso responsable que no modifican la licencia.
+- No es compatible con las utilidades estandar de Hugging Face (`AutoModelForCausalLM`), lo que complica su integracion en frameworks de produccion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Mateenkhan1122/alif-reasoning-01-100m
-- Tokenizador MSSE-Tokenizer: https://huggingface.co/mateenkhan1122/MSSE-Tokenizer
-- Dataset MSSE-Dataset-Reasoning: https://huggingface.co/datasets/mateenkhan1122/MSSE-Dataset-Reasoning
-- Variantes de la familia (MSSE-100M-Urdu): https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-1 y https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-7 (se citan como ejemplos de la familia; la model card lista siete repositorios)
-- Paper, blog, repositorio de código y demo: no disponible
+- [Modelo en Hugging Face](https://huggingface.co/Mateenkhan1122/alif-reasoning-01-100m)
+- [Tokenizador MSSE-Tokenizer](https://huggingface.co/mateenkhan1122/MSSE-Tokenizer)
+- [Dataset MSSE-Dataset-Reasoning](https://huggingface.co/datasets/mateenkhan1122/MSSE-Dataset-Reasoning)
+- [MSSE-100M-Urdu-1 (familia)](https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-1)

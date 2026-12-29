@@ -5,7 +5,7 @@
   "author": "mcra-anon-iclr27",
   "url": "https://huggingface.co/mcra-anon-iclr27/mcra-weights",
   "created_at": "2026-11-11T13:48:57.000Z",
-  "updated_at": "2026-11-15T03:52:40.000Z",
+  "updated_at": "2026-12-25T13:07:57.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "feature-extraction",
@@ -24,8 +24,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 21447913460,
-  "storage_human": "21.4 GB",
+  "storage_bytes": 36355829160,
+  "storage_human": "36.4 GB",
   "context_length": null,
   "base_model": "facebook/esm2_t33_650M_UR50D",
   "formats": [
@@ -40,5 +40,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "MCRA | Leading Medical Device/MedTech CRO & Consulting …",
+      "url": "https://www.mcra.com/",
+      "snippet": "MCRA offers specialized therapeutic expertise across the full spectrum of medical devices and biologics. We help clients navigate …"
+    },
+    {
+      "title": "Microsoft Cybersecurity Reference Architectures (MCRA)",
+      "url": "https://learn.microsoft.com/en-us/security/zero-trust/microsoft-reference-architecture",
+      "snippet": "Dec 12, 2026 · The MCRA is a component of the Microsoft Security Adoption Framework (SAF) that provides a standardized process …"
+    },
+    {
+      "title": "MANAGEMENT CENTRE DE RELATION ABONNE (MCRA)",
+      "url": "https://www.societe.com/societe/management-centre-de-relation-abonne-mcra-532822475.html",
+      "snippet": "Nov 7, 2025 · 9 482 sociétés exercent la même activité que MANAGEMENT CENTRE DE RELATION ABONNE (MCRA) dans le 75. …"
+    },
+    {
+      "title": "Architectures de référence de Microsoft pour la cybersécurité",
+      "url": "https://learn.microsoft.com/fr-fr/security/zero-trust/microsoft-reference-architecture",
+      "snippet": "Les architectures de référence Microsoft en matière de cybersécurité (MCRA) fournissent un ensemble complet d’architectures …"
+    },
+    {
+      "title": "MCRA - Modèles Club Roussillonnais Agnitaire",
+      "url": "http://mcra.free.fr/",
+      "snippet": "Le MCRA est le club d'aéromodélisme du territoire entre Bièvre et Rhône. Le club accueille au sein de son école de construction …"
+    }
+  ]
 }

@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`preetikaur/vit-sat-learning-run` es un repositorio alojado en Hugging Face que se presenta explicitamente como un ejercicio de aprendizaje de clasificacion de imagenes de satelite, construido sobre el modelo base `google/vit-base-patch16-224`. La model card declara de forma literal que se trata de un "fixture" de repositorio ficticio: no se entreno ni se publico ningun modelo derivado, y el modelo real al que se apunta es el Vision Transformer original de Google.
+`preetikaur/vit-sat-learning-run` es un repositorio alojado en Hugging Face que se presenta como un ejercicio de aprendizaje de clasificación de imágenes de satélite, declarado en su propia model card como un "fictional repository fixture": no se ha entrenado ni publicado ningún modelo derivado. El repositorio apunta como modelo base a `google/vit-base-patch16-224`, un Vision Transformer de Google de uso genérico en visión por computador.
 
-El modelo subyacente, `google/vit-base-patch16-224`, es un Vision Transformer de 86 millones de parametros que procesa imagenes de 224x224 pixeles divididas en parches de 16x16, preentrenado en ImageNet-21k y ajustado en ImageNet-1k. Es un clasificador de imagenes generico, no especifico de teledeteccion, por lo que su uso en imagenes de satelite requeriria un ajuste fino adicional sobre un dataset adecuado.
+El interés práctico del repositorio es, por tanto, nulo desde el punto de vista de inferencia: no contiene pesos derivados verificables, no declara pipeline, licencia ni idiomas, y no registra descargas ni likes. Cualquier evaluación real de capacidades de clasificación de imágenes de satélite debería realizarse sobre el modelo upstream `google/vit-base-patch16-224` o sobre checkpoints similares realmente entrenados con datos de teledetección (por ejemplo, EuroSAT o BigEarthNet).
 
-La relevancia de esta ficha es limitada desde el punto de vista practico: el repositorio no contiene pesos entrenados ni artefactos derivados, y sus metadatos (descargas cero, sin licencia declarada, etiqueta `synthetic-fixture`) indican que no debe emplearse en produccion. Cualquier evaluacion real de capacidades debe hacerse sobre el modelo upstream de Google.
+La ficha se redacta con la información disponible a fecha de actualización (29 de diciembre de 2026), marcando explícitamente como "no disponible" todo dato no proporcionado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolucion 224) |
-| Parametros totales | 86 millones (modelo base google/vit-base-patch16-224) |
+| Arquitectura | Vision Transformer (ViT), según modelo base `google/vit-base-patch16-224` (patch 16x16, resolución 224x224); no se documentan modificaciones en el repositorio |
+| Parametros totales | no disponible en el repositorio (el base ViT-B/16 tiene ~86 M, dato no confirmado en la información proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 224x224 según base) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
-| Licencia | no disponible en el repositorio; la del modelo upstream debe consultarse en google/vit-base-patch16-224 |
-| Formato de pesos | no disponible en este repositorio (el upstream se distribuye en safetensors y PyTorch binario) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible (la model card remite a la licencia del modelo upstream) |
+| Formato de pesos | no disponible (no se publican artefactos de pesos derivados) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene informacion sobre entrenamiento propio. La model card indica que no se entreno ni publico ningun modelo derivado y que se trata de un fixture ficticio. Por tanto, no hay datos sobre numero de tokens, composicion del dataset, tecnicas de ajuste (RLHF, DPO, fine-tuning supervisado) ni innovaciones tecnicas propias de este repositorio.
+El repositorio declara como base `google/vit-base-patch16-224`, un Vision Transformer estándar que divide la imagen en parches de 16x16 píxeles, los proyecta linealmente y los procesa con bloques de self-attention. No se documenta ninguna modificación arquitectónica ni cabezal específico para clasificación de imágenes de satélite.
 
-El modelo base referenciado, `google/vit-base-patch16-224`, es un transformer puro de vision que divide la imagen en 196 parches de 16x16, los proyecta linealmente, anade embeddings posicionales y procesa la secuencia con 12 capas de atencion multi-cabeza (12 cabezas, dimension oculta 768). Se preentreno en ImageNet-21k (14 millones de imagenes, 21.843 clases) y se ajusto en ImageNet-1k a 224x224. No incorpora mecanismos de decodificacion especulativa, atencion lineal ni componentes SSM.
+No se ha entrenado ni publicado ningún modelo derivado: la model card indica literalmente que se trata de un *fixture* ficticio. No hay información sobre volumen de tokens, composición del dataset, técnicas de ajuste (fine-tuning supervisado, RLHF, DPO), ni innovaciones técnicas. Tampoco se documenta el conjunto de datos de satélite que supuestamente motivaría el ejercicio.
 
 ## Capacidades
 
-- Clasificacion de imagenes generica en las 1.000 clases de ImageNet-1k (solo el modelo upstream; este repositorio no aporta pesos entrenados).
-- Extraccion de caracteristicas visuales mediante el encoder ViT, utilizable como backbone para tareas downstream.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Sin capacidades multilingues: es un modelo puramente visual, sin procesamiento de lenguaje.
-- Sin modo thinking, sin vision generativa y sin audio.
-- No se ha validado su comportamiento en imagenes de satelite; la model card lo describe como "ejercicio de aprendizaje" sin resultados.
+- No hay capacidades verificables del checkpoint `preetikaur/vit-sat-learning-run`, porque no existe checkpoint derivado.
+- El modelo base declarado (`google/vit-base-patch16-224`) permite clasificación de imágenes genéricas en 1.000 clases (ImageNet-1k), según la especificación estándar del upstream.
+- No se documenta soporte de tool calling ni de agentes.
+- No se documenta capacidad multilingüe (no aplica a una tarea de visión).
+- No se documentan modos especiales (thinking, visión extendida, audio).
 
 ## Casos de uso
 
-- Prototipado de pipelines de clasificacion de imagenes de satelite: el modelo upstream puede servir como backbone inicial para experimentar con fine-tuning sobre datasets de teledeteccion (EuroSAT, BigEarthNet), aunque este repositorio concreto no aporta pesos ajustados.
-- Extraccion de embeddings visuales para busqueda por similitud: usar el encoder ViT para generar representaciones de 768 dimensiones de recortes de imagen y construir indices vectoriales.
-- Baseline en experimentos academicos: comparar un ViT-Base generico frente a arquitecturas especificas de teledeteccion para medir la brecha de dominio.
-- Docencia y ejercicios de fine-tuning: el repositorio se presenta como ejercicio de aprendizaje, por lo que encaja en entornos formativos donde se practica el flujo de Hugging Face Trainer sobre un modelo base.
-- Clasificacion de imagenes naturales en aplicaciones de bajo requisito: el ViT-Base es ligero (86 M de parametros) y puede ejecutarse en CPU o GPU consumer para tareas genericas de vision.
-- Filtrado previo en pipelines de datos: usar el clasificador ImageNet-1k para descartar imagenes irrelevantes antes de un procesamiento posterior mas costoso.
+Dado que el repositorio no contiene un modelo entrenado ni publicado, no es posible recomendar casos de uso sobre este checkpoint concreto. Como referencia, las aplicaciones que motivarían un ejercicio de clasificación de imágenes de satélite con un ViT base serían:
+
+- Clasificación de cobertura del suelo a partir de parches Sentinel-2 (por ejemplo, sobre EuroSAT), usando el ViT base como extractor y un cabezal de clasificación ajustado.
+- Detección de cambios urbanos comparando pares de imágenes con el encoder ViT congelado y un clasificador binario.
+- Segmentación débil de cultivos mediante etiquetas a nivel de parche, aprovechando la resolución 224x224 del base.
+- Prototipado académico de fine-tuning de ViT en datasets de teledetección de tamaño medio (decenas de miles de imágenes).
+- Extracción de embeddings para búsqueda por similitud sobre catálogos de imágenes satelitales.
+- Validación de pipelines de preprocesado (normalización, redimensionado a 224x224) antes de entrenar modelos mayores.
+
+En todos estos casos, el modelo real a utilizar sería el upstream `google/vit-base-patch16-224` o un checkpoint de teledetección publicado, no este repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas propias ni evaluaciones sobre datos de satelite. Cualquier cifra de rendimiento deberia consultarse en la model card del modelo upstream `google/vit-base-patch16-224`, que no forma parte de la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card no reporta métricas de precisión, F1, mAP ni comparaciones sobre datasets de satélite.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision FP32: aproximadamente 350 MB solo para pesos (86 M de parametros x 4 bytes), mas activaciones y memoria del framework.
-- VRAM estimada en FP16/BF16: aproximadamente 175 MB para pesos, mas overhead de runtime.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente (RTX 3060, RTX 4090); en entornos de servidor, A100 o H100 no son necesarias para inferencia de un ViT-Base.
-- Cabe holgadamente en GPU consumer e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: PyTorch nativo, Hugging Face Transformers, Optimum, ONNX Runtime, TorchScript; no aplica llama.cpp ni Ollama por ser un modelo de vision.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible para este repositorio (no hay pesos publicados). Como referencia, un ViT-B/16 en fp32 ocupa del orden de 350 MB de pesos y requiere menos de 2 GB de VRAM en inferencia por lotes pequeños; en fp16, del orden de 170 MB de pesos.
+- GPU recomendadas: no disponible para el repositorio. Para el modelo base ViT-B/16, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: sí, para el modelo base declarado; el repositorio en sí no ofrece artefactos que desplegar.
+- Opciones de despliegue: no disponible. El base ViT-B/16 es compatible con `transformers`, ONNX Runtime y TensorRT.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| preetikaur/vit-sat-learning-run | no disponible (fixture) | imagenes 224x224 | clasificacion de satelite (declarada, no entrenada) | no disponible | repositorio ficticio, sin pesos |
-| google/vit-base-patch16-224 | 86 M | imagenes 224x224 | clasificacion ImageNet-1k | consultar upstream | publico en Hugging Face |
-| ResNet-50 | 25 M | imagenes 224x224 | clasificacion ImageNet-1k | consultar upstream | publico en torchvision |
-| DeiT-Base | 86 M | imagenes 224x224 | clasificacion ImageNet-1k | consultar upstream | publico en Hugging Face |
+| `preetikaur/vit-sat-learning-run` | no disponible (sin pesos derivados) | no disponible | no disponible | no disponible | Repositorio fixture sin checkpoint |
+| `google/vit-base-patch16-224` | ~86 M (ViT-B/16) | Imagen 224x224 | ImageNet-1k (no reportado en la información proporcionada) | No disponible en la información proporcionada | Público en Hugging Face |
+| `google/vit-large-patch16-224` | ~307 M (ViT-L/16) | Imagen 224x224 | No reportado en la información proporcionada | No disponible en la información proporcionada | Público en Hugging Face |
 
-La comparativa con modelos especificos de teledeteccion (por ejemplo, variantes de ViT ajustadas en EuroSAT) no esta disponible en la informacion proporcionada.
+Los modelos específicos de teledetección (por ejemplo, checkpoints ViT ajustados a EuroSAT o BigEarthNet) no se han identificado en la información proporcionada; por tanto, la comparativa con alternativas de la misma tarea queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio es un fixture ficticio segun su propia model card: no contiene un modelo entrenado ni artefactos derivados, por lo que no debe usarse en produccion.
-- No se declara licencia en el repositorio; cualquier uso comercial exige revisar la licencia del modelo upstream `google/vit-base-patch16-224`.
-- El modelo base es un clasificador generico de ImageNet-1k, no especializado en imagenes de satelite; su rendimiento en teledeteccion sin fine-tuning sera previsiblemente bajo.
-- Riesgo de alucinacion no aplica en sentido generativo, pero si de clasificacion erronea fuera de la distribucion de entrenamiento.
-- Sin soporte multilingue ni de texto: no puede emplearse en tareas de lenguaje.
-- Ausencia de benchmarks y de validacion en datos de satelite: no hay evidencia empirica de su utilidad para el caso de uso declarado.
-- Metadatos incompletos (sin pipeline, sin idiomas, sin licencia, cero descargas): indica que el repositorio no ha pasado por un proceso de publicacion cuidado.
+- El repositorio es explícitamente una fixture ficticia: no se ha entrenado ni publicado ningún modelo. No debe utilizarse en producción ni citarse como modelo de clasificación de imágenes de satélite.
+- No declara licencia propia; cualquier uso debe regirse por la licencia del modelo upstream `google/vit-base-patch16-224`, que no consta en la información disponible.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma, porque no hay modelo evaluable.
+- No se especifica el dataset de satélite subyacente, por lo que no hay garantía de que las clases o la resolución fuesen adecuadas para teledetección.
+- Cualquier integración que importe este repositorio desde Hugging Face fallará al intentar cargar pesos de un modelo no publicado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/preetikaur/vit-sat-learning-run
-- Modelo base upstream: https://huggingface.co/google/vit-base-patch16-224
-- Archivos del modelo upstream: https://huggingface.co/google/vit-base-patch16-224/tree/main
+- Modelo base: https://huggingface.co/google/vit-base-patch16-224
+- Ficheros del modelo base: https://huggingface.co/google/vit-base-patch16-224/tree/main

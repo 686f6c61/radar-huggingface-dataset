@@ -5,7 +5,7 @@
   "author": "staccs",
   "url": "https://huggingface.co/staccs/DeepSeek-V4.1-Flash-1017-abliterated-rumplestilzken-lecore-vq11cal-GGUF",
   "created_at": "2026-10-24T02:03:35.000Z",
-  "updated_at": "2026-12-17T03:32:07.000Z",
+  "updated_at": "2026-12-29T14:40:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 4745,
+  "downloads_30d": 4774,
   "trending_score": 0,
   "parameters": 106804403562,
   "parameters_human": "106.80B",
@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "STACCS | Board Game | BoardGameGeek",
-      "url": "https://boardgamegeek.com/boardgame/449465/staccs",
-      "snippet": "STACCS™ is a mind-bending card game of matching and stacking. Each DECC has all the same suits and numbers you’re used to …Read more"
-    },
-    {
-      "title": "STACCS, the card game with 3D energy – STICCY©©",
-      "url": "https://sticcy.cc/products/staccs-card-game-3d-energy",
-      "snippet": "STACCS is a mind-bending matching and stacking game where the cards look like cubes. Each card you STACC builds a unique …Read more"
-    },
-    {
-      "title": "Amazon.fr : Staccs Jeu",
-      "url": "https://www.amazon.fr/staccs-jeu/s?k=staccs+jeu",
-      "snippet": "30 résultats pour \"staccs jeu\" Résultats En apprendre plus sur ces résultats. Consultez la page de chaque produit pour connaître les …Read more"
-    },
-    {
-      "title": "STACCS, the Card Game with 3D Energy ~ Bestie Bundle",
-      "url": "https://www.amazon.com/STACCS-Energy-Bestie-Pocket-Sized-Gifting/dp/B0HS5W3ZGW",
-      "snippet": "STACCS is a mind-bending card game of matching and stacking. Each DECC has all the same suits and numbers you’re used to …Read more"
-    },
-    {
-      "title": "STICCY©©",
-      "url": "https://sticcy.cc/",
-      "snippet": "STACCS is the card game that'll break your brain! Experience 3D energy with the playing cards that look like cubes. Each game you …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -1,87 +1,102 @@
 # tysirai/ViT-B-16-CIFAR-100
 
 ## Resumen
-tysirai/ViT-B-16-CIFAR-100 es un modelo de clasificación de imágenes basado en Vision Transformer (ViT-B/16), publicado por el proyecto TysirAI y derivado de pesos entrenados por Eduardo Dadalto (edadaltocg). Resuelve la tarea de clasificación de imágenes en 100 clases del dataset CIFAR-100, con una precisión declarada de 0,9316 sobre el conjunto de test.
 
-Es relevante porque ejemplifica un patrón de distribución "hosted" de TysirAI: el repositorio no contiene los pesos, sino un grafo que carga externamente el checkpoint de `edadaltocg/vit_base_patch16_224_in21k_ft_cifar100` en un commit fijado (`5cc7bb89`), verificando su SHA-256. La arquitectura es ViT-B/16 de timm, con 86 millones de parámetros, parche de 16x16 y resolución de entrada 224x224 (preprocesado mediante redimensionado bicúbico a 248 y recorte central a 224).
+ViT-B-16-CIFAR-100 es un modelo de clasificación de imágenes ViT-Base con parches de 16x16, publicado por el usuario tysirai dentro de su ecosistema de modelos "hosted" (grafos que referencian pesos alojados en terceros). El modelo es un ViT-B/16 de la librería timm, preentrenado en ImageNet-21k, ajustado en ImageNet-1k y posteriormente afinado sobre las 100 clases del conjunto CIFAR-100. El autor original del entrenamiento y de los pesos es Eduardo Dadalto (edadaltocg en Hugging Face), y tysirai empaqueta un grafo de inferencia que descarga esos pesos desde su repositorio de origen y verifica su integridad mediante SHA-256.
 
-El modelo se publica bajo licencia MIT en pesos (código Apache-2.0), con interfaz Python propia (`tysirai.load`), y su valor práctico reside en la integración de referencia con el runtime TysirAI más que en innovaciones técnicas propias.
+El modelo resuelve la tarea de clasificación de imágenes en 100 categorías con logits, probabilidades y etiqueta predicha. Es relevante como ejemplo reproducible de empaquetado de un backbone ViT clásico (paper arXiv:2010.11929, ICLR 2021) en un runtime declarativo, con verificación de fidelidad numérica frente al código original (logits coincidentes con error 0.0e+00 sobre 8 imágenes sintéticas de 32x32). El repo ocupa 0.0 GB porque no almacena pesos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16), patch 16x16 |
-| Parametros totales | No disponible en la información proporcionada (ViT-B/16 estándar: ~86 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; entrada de imagen 224x224) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (clasificación de imágenes); texto de etiquetas no especificado |
-| Licencia | MIT (pesos), Apache-2.0 (código) |
-| Formato de pesos | No almacenados en el repo; carga externa de `pytorch_model.bin` (safetensors en la metadata de HF) |
+| Arquitectura | Vision Transformer (ViT-B/16) |
+| Parametros totales | no disponible (ViT-Base estándar: ~86 M, dato no declarado en la ficha) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224x224 px, parches 16x16) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | MIT (pesos y modelo); Apache-2.0 (código); datos de entrenamiento: no declarados |
+| Formato de pesos | pytorch_model.bin (referenciado externamente, no alojado en este repo) |
+
+Parámetros adicionales relevantes de la ficha:
+
+| Parametro | Valor |
+|---|---|
+| Tarea | image-classification (100 clases) |
+| Librería | tysirai |
+| Entrada | imagen redimensionada a 248 (bicúbica), recorte central a 224 y normalización |
+| Salidas | `cls:logits`, `cls:probs` (opcional), `cls:label` (opcional) |
+| Repositorio de pesos | edadaltocg/vit_base_patch16_224_in21k_ft_cifar100 @ 5cc7bb89 |
+| Descargas | 254 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
-El modelo es un ViT-B/16 estándar de la librería `timm`, basado en el paper "An Image is Worth 16x16 Words" (Dosovitskiy et al., ICLR 2021, arXiv:2010.11929). Consta de un codificador transformer con atención completa sobre una secuencia de parches de 16x16; la imagen de entrada se preprocesa redimensionando bicúbicamente a 248 píxeles, recortando al centro a 224x224 y normalizando, según el `config.json` del repositorio original.
 
-El entrenamiento tiene tres fases documentadas: preentrenamiento en ImageNet-21k, ajuste en ImageNet-1k y fine-tuning posterior en CIFAR-100 (dataset `tysirai/CIFAR-100@v1`), con validación sobre el mismo split. El autor original es Eduardo Dadalto (repositorio `edadaltocg/detectors`). No se documenta RLHF, DPO ni técnicas de decodificación especulativa; no aplica en un clasificador.
+Se trata de un Vision Transformer estándar del tipo ViT-B/16 de timm: la imagen de entrada se divide en parches de 16x16 que se proyectan linealmente y se procesan con un encoder transformer. El preentrenamiento se realizó en ImageNet-21k, seguido de ajuste en ImageNet-1k, y el afinado final se hizo sobre CIFAR-100 (según la ficha, `tysirai/CIFAR-100@v1` tanto para entrenamiento como para validación). El código original de entrenamiento procede del repositorio `edadaltocg/detectors`.
+
+Un punto técnico importante documentado por el autor: el script de entrenamiento del autor original valida sobre el split de test de CIFAR-100 y selecciona el checkpoint con mejor precisión en test, por lo que la precisión reportada es optimista. La fidelidad del grafo de tysirai está verificada: sobre 8 imágenes sintéticas de 32x32 los logits coinciden con una red construida según el código original con error 0.0e+00; las tolerancias declaradas son atol 0.001 y rtol 0 para `cls:logits` y `cls:probs`.
 
 ## Capacidades
-- Clasificación de imágenes en las 100 clases de CIFAR-100 (clases superconjunto: 20 superclases de 5 clases cada una).
-- Salida de logits (`cls:logits`, Tensor(B, C)) y, opcionalmente, probabilidades (`cls:probs`) y etiqueta predicha (`cls:label`, int64).
-- Procesamiento por lotes (dimensión B en los tensores de salida).
-- Integración directa con el runtime TysirAI mediante `tysirai.load("hf://tysirai/ViT-B-16-CIFAR-100@v1")`.
-- No soporta tool calling, agentes, generación de texto ni capacidades multimodales más allá de la clasificación de imagen.
-- No se documentan capacidades de detección ni segmentación; las salidas son exclusivamente de clasificación a nivel de imagen.
+
+- Clasificación de imágenes en 100 clases de CIFAR-100, devolviendo logits, probabilidades y etiqueta.
+- Backbone ViT preentrenado en ImageNet-21k / ImageNet-1k y afinado en CIFAR-100.
+- Inferencia sobre CPU en el ejemplo documentado (con tysirai 0.1.8), con salida verificada sobre una imagen de leopardo (clase 42, probabilidad 0.9998).
+- Carga de pesos desde repositorios externos con verificación SHA-256 e identificación de commit.
+- No dispone de generación de texto, tool calling, capacidades de agente, multilingüismo ni modos especiales (thinking, audio, vídeo).
 
 ## Casos de uso
-- Clasificación de imágenes de bajo nivel en pipelines de investigación: útil para experimentos con CIFAR-100 o datasets de dominio similar, aprovechando la precisión declarada de 0,9316 y la arquitectura ViT-B/16 estándar.
-- Prototipado rápido en TysirAI: la API `tysirai.load` permite integrar el modelo en flujos existentes sin descargar manualmente los pesos, ideal para validar pipelines de infraestructura antes de entrenar modelos propios.
-- Reproducción de resultados académicos: permite recalcular métricas de ViT-B/16 en CIFAR-100 con el criterio de fidelidad declarado (atol 0,001 en logits) para contrastar implementaciones.
-- Verificación de integridad de checkpoints: el chequeo SHA-256 sobre el commit fijado `5cc7bb89` permite validar la procedencia de pesos en auditorías de modelos externos.
-- Benchmark de hardware de inferencia en visión: con 224x224 de entrada y 86 M de parámetros, es un punto de referencia reproducible para medir throughput y latencia en GPUs o nodos de cómputo.
-- Docencia y formación: ejemplo didáctico de ViT y de un patrón de "modelo hosted" con dependencia externa verificada, apropiado para explicar reproducibilidad y trazabilidad de pesos.
+
+- Clasificación automática de imágenes en 100 categorías: el modelo emite logits y probabilidades directas sobre CIFAR-100, útil como referencia de precisión (0.9316 declarada) para pipelines de visión.
+- Baseline de investigación en visión: permite reproducir resultados de ViT-B/16 afinado en CIFAR-100 y comparar arquitecturas o métodos de entrenamiento contra este checkpoint.
+- Prototipado rápido de clasificadores con el runtime tysirai: el snippet de la ficha carga el modelo en una línea (`tysirai.load("hf://tysirai/ViT-B-16-CIFAR-100@v1")`) y ejecuta inferencia sobre una imagen RGB, útil para pruebas de integración.
+- Verificación de fidelidad de graphs: el modelo sirve como caso de prueba de faithfulness (coincidencia de logits con el código original), útil a quienes construyen y validan grafos de inferencia.
+- Docencia y demostraciones de ViT: ejemplo autocontenido con salida conocida y reproducible (imagen de leopardo, clase 42) para explicar el pipeline de preprocesado (redimensionado 248 bicúbico, recorte central 224, normalización).
+- Selección de modelo en entornos con verificación de licencias: al declarar separadamente licencias de código (Apache-2.0), pesos (MIT) y datos (no declarados), facilita la revisión legal antes de integrar el checkpoint en un producto.
+- Etiquetado asistido de conjuntos de imágenes de baja resolución: el modelo acepta entradas redimensionadas a 224 y ha sido entrenado con imágenes CIFAR de 32x32, por lo que es funcional sobre datos de resolución baja.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks exhaustivos en la información disponible. El único dato numérico reportado es la precisión en CIFAR-100 test:
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| CIFAR-100 test accuracy | 0,9316 | Protocolo `cls/cifar-100@v1`, 10 000 imágenes; valor heredado de la model card original |
-| Fidelidad de logits | atol 0,001, rtol 0 | Sobre 8 imágenes sintéticas de 32x32; coincidencia con la red original de 0,0e+00 |
+| Dataset | Metrica | Resultado | Nota |
+|---|---|---|---|
+| CIFAR-100 test (10.000 imágenes, protocolo cls/cifar-100@v1) | Accuracy | 0.9316 | Valor de la model card original; optimista porque el checkpoint se seleccionó sobre el test |
 
-Advertencia: el checkpoint se seleccionó midiendo la precisión sobre el propio test set (el script `scripts/train.py` de `edadaltocg/detectors` valida en el split de test y conserva los pesos con mejor precisión), por lo que el 0,9316 es optimista.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la información proporcionada. Como referencia, un ViT-B/16 en fp32 ocupa aproximadamente 350 MB de pesos más activaciones de inferencia; no se proporcionan cifras oficiales.
-- GPU recomendadas: no especificadas. Por tamaño, cualquier GPU con ~1-2 GB de VRAM libre en inferencia en fp16 sería suficiente en la práctica, pero no hay datos verificados.
-- Cabe en GPU de consumo: previsiblemente sí en cualquier GPU con más de ~2 GB de VRAM, no confirmado por el autor.
-- Opciones de despliegue: runtime TysirAI (vía `tysirai.load`, con la nota de que el nodo `cls.HubTimmClassifier@1` requiere la rama principal del repo hasta la próxima versión). No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI; son herramientas orientadas a modelos generativos y no aplican a este clasificador.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; el ejemplo documentado se ejecutó en CPU con tysirai 0.1.8 y una única imagen. Por el tamaño típico de un ViT-Base (~86 M parámetros, no declarado), la inferencia en FP32 rondaría el rango de 0.5-1 GB de memoria, pero es una estimación no proporcionada por el autor.
+- GPU recomendadas: no disponible en la ficha.
+- Cabe en GPU de consumo: no se indica; no hay datos de memoria declarados.
+- Opciones de despliegue: runtime `tysirai` con `tysirai.load("hf://tysirai/ViT-B-16-CIFAR-100@v1")`; requiere instalación desde la rama main hasta el próximo release, porque el nodo `cls.HubTimmClassifier@1` está disponible en TysirAI a partir de la versión posterior a v0.1.6. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de visión).
+- Latencia y throughput: no disponibles; solo se conoce un ejemplo de ejecución en CPU sobre una imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Precisión (CIFAR-100 test) | Contexto/entrada | Licencia |
+| Modelo | Parametros | Contexto / entrada | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/ViT-B-16-CIFAR-100 | ~86 M (ViT-B/16 estándar) | Clasificación de imagen (CIFAR-100) | 0,9316 | 224x224 | MIT (pesos), Apache-2.0 (código) |
-| edadaltocg/vit_base_patch16_224_in21k_ft_cifar100 | ViT-B/16 | Clasificación de imagen (CIFAR-100) | 0,9316 (origen del valor) | 224x224 | MIT |
-| ViT-B/16 en CIFAR-100 sin fine-tuning en ImageNet-21k | ViT-B/16 | Clasificación de imagen (CIFAR-100) | No disponible | 224x224 | No disponible |
+| tysirai/ViT-B-16-CIFAR-100 | no declarado (ViT-B/16 timm) | 224x224 px | 0.9316 accuracy en CIFAR-100 (optimista) | MIT (pesos), Apache-2.0 (código) | Repo tysirai + pesos externos |
+| edadaltocg/vit_base_patch16_224_in21k_ft_cifar100 | no disponible | 224x224 px | Mismo checkpoint (0.9316 en su model card) | MIT | Hugging Face (origen de los pesos) |
+| Otros modelos ViT-B/16 afinados en CIFAR-100 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo de TysirAI envuelve efectivamente al checkpoint `edadaltocg/vit_base_patch16_224_in21k_ft_cifar100`, por lo que su rendimiento es idéntico al de ese repositorio; la diferencia radica en la interfaz y en el patrón de carga externa.
+La alternativa directa es el repositorio original `edadaltocg/vit_base_patch16_224_in21k_ft_cifar100`, del que este modelo usa exactamente los mismos pesos en el commit `5cc7bb89`. No se han identificado en la información disponible otros clasificadores CIFAR-100 comparables con datos verificables.
 
 ## Limitaciones y advertencias
-- Precisión optimista: el checkpoint se seleccionó sobre el split de test de CIFAR-100, por lo que el 0,9316 sobrevalora el rendimiento esperable en datos nuevos.
-- Pesos no incluidos: el repo tiene 0,0 GB y carga `pytorch_model.bin` desde otro repositorio en un commit fijado; requiere conectividad y disponibilidad del repositorio externo (aunque se verifica el SHA-256).
-- Sin documentación de datos de entrenamiento: la licencia del dataset de entrenamiento es "none stated".
-- Sin soporte de cuantización documentado: no hay GGUF ni formatos ligeros listados.
-- Dominio limitado: entrenado para CIFAR-100 (imágenes de 32x32 redimensionadas); no se garantiza buen comportamiento en imágenes fuera de ese dominio.
-- Sin capacidades de detección, segmentación, generación ni texto; únicamente clasificación a nivel de imagen.
-- Requiere la rama principal del repo TysirAI (posterior a v0.1.6) para el nodo `cls.HubTimmClassifier@1`; hasta la siguiente release puede haber inestabilidad.
-- Sesgos conocidos en el modelo base: no documentados en la información disponible.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí riesgo de confianza excesiva en etiquetas incorrectas; no se documentan curvas de calibración.
+
+- La precisión de 0.9316 en CIFAR-100 es optimista: el checkpoint se seleccionó validando sobre el split de test del conjunto, según documenta la ficha.
+- Solo clasifica en las 100 clases de CIFAR-100; fuera de ese dominio el comportamiento no está especificado.
+- El preprocesado es estricto (resize bicúbico a 248, center crop 224, normalización según config.json); desviarse de él degrada la salida.
+- Los pesos no se alojan en este repositorio: se descargan de `edadaltocg/vit_base_patch16_224_in21k_ft_cifar100` en el commit indicado; si ese repositorio cambia o desaparece, la carga falla salvo que el hash SHA-256 coincida.
+- Requiere instalar la rama main de tysirai (nodo `cls.HubTimmClassifier@1` disponible solo después de v0.1.6).
+- Licencia de los datos de entrenamiento no declarada ("none stated"): conviene revisar los términos de ImageNet-21k, ImageNet-1k y CIFAR-100 antes de uso comercial.
+- No hay resultados de benchmarks en el repositorio más allá de una única imagen de ejemplo; no se debe inferir capacidad general a partir de ese caso.
+- Sesgos conocidos y riesgo de alucinación: no disponibles (el modelo no genera texto; el riesgo aplicable es de clasificación errónea, no de alucinación).
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/tysirai/ViT-B-16-CIFAR-100
-- Repositorio original de pesos: https://huggingface.co/edadaltocg/vit_base_patch16_224_in21k_ft_cifar100
-- Commit fijado de pesos: https://huggingface.co/edadaltocg/vit_base_patch16_224_in21k_ft_cifar100/resolve/5cc7bb891962bc86be8a6a1c4d4235ab6b09e3b7/pytorch_model.bin
-- Código original: https://github.com/edadaltocg/detectors
-- Paper de ViT: https://arxiv.org/abs/2010.11929
+
+- Repositorio Hugging Face: https://huggingface.co/tysirai/ViT-B-16-CIFAR-100
+- Pesos originales (externos): https://huggingface.co/edadaltocg/vit_base_patch16_224_in21k_ft_cifar100
+- Commit de los pesos: https://huggingface.co/edadaltocg/vit_base_patch16_224_in21k_ft_cifar100/resolve/5cc7bb891962bc86be8a6a1c4d4235ab6b09e3b7/pytorch_model.bin
+- Paper ViT (arXiv:2010.11929): https://arxiv.org/abs/2010.11929
+- Código original (detectors): https://github.com/edadaltocg/detectors
+- Ejemplo y dataset de muestra: https://github.com/tysirai/examples/blob/samples-v2/samples/README.md

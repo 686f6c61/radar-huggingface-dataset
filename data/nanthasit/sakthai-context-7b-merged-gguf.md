@@ -1,93 +1,85 @@
 # Nanthasit/sakthai-context-7b-merged-GGUF
 
 ## Resumen
+SakThai Context 7B merged (GGUF) es la version cuantizada en formato GGUF del checkpoint fusionado `Nanthasit/sakthai-context-7b-merged`, desarrollado por Nanthasit (Nanthasit Burankum) como parte de la familia SakThai. Se trata de un modelo de lenguaje de 7.615.616.512 parametros derivado de Qwen2.5-7B-Instruct, que combina el comportamiento de uso de herramientas (tool calling) procedente de `sakthai-context-7b-tools` con la capacidad de contexto largo de `sakthai-context-7b-128k`.
 
-SakThai Context 7B merged (GGUF) es la distribucion cuantizada en formato GGUF del checkpoint fusionado `Nanthasit/sakthai-context-7b-merged`, desarrollado por el autor Nanthasit dentro de la familia SakThai (House of Sak). El modelo parte de Qwen2.5-7B-Instruct y combina el comportamiento de uso de herramientas de `sakthai-context-7b-tools` con la capacidad de contexto largo de `sakthai-context-7b-128k`.
+El modelo se distribuye exclusivamente como un unico fichero `sakthai-context-7b-merged-Q8_0.gguf` de 8,10 GB (8.098.526.816 bytes), pensado para inferencia en llama.cpp y Ollama, tanto en CPU como en GPU. Es relevante porque permite ejecutar un modelo de 7B con soporte de function calling y contexto largo en hardware de consumo, con licencia Apache 2.0 heredada de Qwen2.5-7B-Instruct.
 
-Resuelve un problema practico: ofrecer un modelo de 7.615.616.512 parametros (aproximadamente 7,6 B) con soporte de tool calling y contexto largo que pueda ejecutarse en CPU o en GPU de consumo mediante llama.cpp u Ollama, sin necesidad de servidores de inferencia de gama alta. El repositorio contiene unicamente el archivo cuantizado Q8_0 (8.098.526.816 bytes, unos 8,10 GB), mientras que los pesos completos en safetensors, el tokenizador y los archivos de evaluacion permanecen en el repositorio principal.
-
-Su relevancia radica en la combinacion de tres factores: licencia Apache 2.0 heredada del modelo base, integracion directa con el ecosistema llama.cpp/Ollama y un checkpoint que agrega dos lineas de entrenamiento (herramientas y contexto largo) sobre una base ampliamente probada.
+El repositorio tiene 488 descargas y 1 like, fue creado el 26 de diciembre de 2026 y actualizado el 29 de diciembre de 2026. Los pesos completos en safetensors, el tokenizer y los ficheros de evaluacion residen en el repositorio principal; este repositorio hermano contiene solo los ficheros GGUF comprimidos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, basada en Qwen2.5-7B-Instruct (merge de checkpoints `sakthai-context-7b-tools` y `sakthai-context-7b-128k`) |
+| Arquitectura | Transformer derivado de Qwen2.5-7B-Instruct (no se detallan capas ni dimensiones en la informacion disponible) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 128 000 tokens en el checkpoint `sakthai-context-7b-128k` de origen; los ejemplos de ejecucion usan `-c 4096` / `n_ctx=4096`, configurables en tiempo de inferencia |
-| Tipos de cuantizacion | Q8_0 (unico archivo publicado en este repositorio) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el repositorio principal contiene safetensors) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | El repositorio no especifica la ventana nativa; los ejemplos de uso emplean `-c 4096` / `n_ctx=4096`. La variante de origen se denomina `sakthai-context-7b-128k`, pero no se confirma aqui que la ventana sea de 128.000 tokens |
+| Tipos de cuantizacion | Unica cuantizacion disponible: Q8_0 (8.098.526.816 bytes) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (heredada de Qwen2.5-7B-Instruct) |
+| Formato de pesos | GGUF (llama.cpp / Ollama); los pesos originales safetensors estan en el repositorio base |
 
 ## Arquitectura y entrenamiento
+El modelo es un checkpoint fusionado (merged) construido sobre Qwen2.5-7B-Instruct. Segun la model card, fusiona dos variantes del autor: el comportamiento de tool use de `sakthai-context-7b-tools` y la capacidad de contexto largo de `sakthai-context-7b-128k`. No se detallan en la informacion disponible el metodo de fusion exacto (por ejemplo, weight merging o model soup), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
 
-La arquitectura corresponde a la de Qwen2.5-7B-Instruct, un transformer de 7,615.616.512 parametros, sin mezcla de expertos. El checkpoint publicado aqui es el resultado de una fusion (merge) de dos variantes entrenadas sobre la misma base: `sakthai-context-7b-tools`, orientada a tool calling y function calling, y `sakthai-context-7b-128k`, orientada a contexto largo. No se detalla en la informacion disponible la tecnica exacta de fusion (por ejemplo, peso medio, SLERP o DARE) ni los hiperparametros empleados.
-
-Los datos de entrenamiento declarados son tres conjuntos: `Nanthasit/sakthai-combined-v6`, `Nanthasit/sakthai-combined-v7` y `Nanthasit/sakthai-irrelevance-supplement`, este ultimo aparentemente destinado a reforzar la deteccion de consultas irrelevantes. No se especifica el numero de tokens, la composicion del corpus ni si se aplico RLHF, DPO o alguna tecnica de alineamiento posterior. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal; el modelo se distribuye para ejecucion estandar con llama.cpp, incluyendo soporte de plantilla Jinja (`--jinja`).
+Los datasets declarados en las etiquetas del Hub son `Nanthasit/sakthai-combined-v6`, `Nanthasit/sakthai-combined-v7` y `Nanthasit/sakthai-irrelevance-supplement`. Este ultimo sugiere un tratamiento especifico de datos irrelevantes, orientado probablemente a mejorar la deteccion de consultas que no requieren invocar herramientas, aunque no se aportan detalles tecnicos al respecto. El checkpoint base tiene una identidad definida en la model card (SakThai, valor "Dream") dentro de la familia Sak Family de seis modelos del autor.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno en ingles.
-- Tool calling y function calling, herencia de la variante `sakthai-context-7b-tools`.
-- Soporte de agentes y razonamiento multi-paso mediante llamadas encadenadas a herramientas.
-- Manejo de contexto largo, hasta 128 000 tokens segun el checkpoint de origen.
-- Deteccion de consultas irrelevantes o fuera de dominio, gracias al conjunto `sakthai-irrelevance-supplement`.
-- Ejecucion en CPU o GPU de consumo mediante llama.cpp, llama-server, llama-cpp-python y Ollama.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de vision, audio, generacion de codigo especializada ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto conversacional en ingles (`pipeline: text-generation`).
+- Soporte de tool calling y function calling (etiquetas `tool-calling` y `function-calling`).
+- Uso en flujos de agentes y razonamiento multi-paso (etiqueta `agent`).
+- Capacidad de contexto largo heredada de la variante `sakthai-context-7b-128k` (sin cifra de ventana confirmada en este repositorio).
+- Inferencia en CPU y GPU mediante llama.cpp y Ollama.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con `llama-cpp-python`.
+- Capacidades multilingues: limitado al ingles segun el campo `language` del Hub.
 
 ## Casos de uso
-
-- Agentes de automatizacion con herramientas: el modelo puede emitir llamadas estructuradas a funciones, por lo que resulta adecuado para flujos donde un orquestador expone APIs (calendario, CRM, consultas a bases de datos) y el modelo decide que herramienta invocar y con que argumentos.
-- Asistentes conversacionales de contexto largo: con capacidad de hasta 128 000 tokens, puede mantener el historial de una sesion extensa o procesar documentos largos en una sola pasada sin fragmentar el contexto.
-- Inferencia en CPU y entornos sin GPU: al distribuirse en GGUF Q8_0 y ofrecer recetas para llama.cpp y Ollama, es viable desplegarlo en portatiles, servidores sin acelerador o entornos de desarrollo locales.
-- Filtrado de consultas fuera de dominio: el conjunto de irrelevancia sugiere que el modelo puede clasificar peticiones que no corresponden al dominio de una aplicacion antes de enrutarlas.
-- Prototipado rapido de pipelines de agentes: la integracion con `llama-cpp-python` permite incrustar el modelo en scripts Python con `create_chat_completion`, util para validar disenos de agente antes de pasar a un modelo mayor.
-- Chat de soporte tecnico en ingles: la combinacion de contexto largo y llamadas a herramientas permite recuperar informacion de sistemas internos y responder en una misma conversacion.
-- Evaluacion comparativa de cuantizaciones: al ser Q8_0 el unico formato publicado, sirve como referencia de alta fidelidad para medir la perdida de calidad frente a cuantizaciones menores que el usuario genere a partir de los safetensors del repositorio principal.
+- Asistente de function calling en local: el modelo invoca funciones definidas por el desarrollador (por ejemplo, consultas meteorologicas) mediante `create_chat_completion` o `llama-server --jinja`, sin necesidad de API en la nube, lo que encaja en entornos con datos sensibles.
+- Agentes sobre documentos largos: combinando un contexto amplio con tool calling, puede leerse un documento extenso y llamar a herramientas de busqueda o extraccion dentro de la misma sesion; es adecuado por su origen en la variante de 128k, siempre que se verifique la ventana real con `llama.cpp`.
+- Automatizacion de escritorio o CLI: en una maquina sin GPU potente, la unica cuantizacion Q8_0 permite ejecutar el modelo en CPU con llama.cpp para tareas de clasificacion, redaccion y llamadas a scripts locales.
+- Prototipado rapido con Ollama: con `ollama run hf.co/Nanthasit/sakthai-context-7b-merged-GGUF:Q8_0` se despliega un endpoint conversacional en minutos para pruebas de concepto de agentes.
+- Procesamiento de informacion irrelevante en pipelines de agentes: el dataset `sakthai-irrelevance-supplement` apunta a filtrar consultas que no deben disparar llamadas a herramientas, util en sistemas donde hay que decidir cuando invocar una API y cuando responder directamente.
+- Servidor de chat autoalojado para equipos pequenos: al ser un GGUF unico de 8,1 GB con licencia Apache 2.0, puede servirse con `llama-server` o integrarse en aplicaciones Python con `llama-cpp-python`.
+- Evaluacion comparativa de modelos de la familia SakThai: el autor mantiene un leaderboard y la coleccion de la familia, por lo que el modelo sirve como punto de referencia reproducible para comparar versiones.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio principal (`Nanthasit/sakthai-context-7b-merged`) para consultar benchmarks, limites y detalles de entrenamiento, pero esos datos no aparecen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el archivo Q8_0 ocupa 8,10 GB (8.098.526.816 bytes); con overhead de contexto y cache KV, se recomienda al menos 10-12 GB de memoria para ejecucion completa en GPU con contexto moderado (4096 tokens).
-- GPU recomendadas: GPU con 12 GB o mas de VRAM para descargar todas las capas en GPU (`n_gpu_layers=-1`), como RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100. En GPU de 8 GB seria necesario descargar parte de las capas a CPU.
-- Ejecucion en CPU: viable, ya que el modelo esta empaquetado en GGUF y la model card incluye la etiqueta `cpu-inference`; el rendimiento dependera del numero de nucleos y del ancho de banda de memoria.
-- Opciones de despliegue: llama.cpp (`llama serve -hf ...:Q8_0 -c 4096` o `llama-server -m ... -c 4096 --jinja`), Ollama (`ollama run hf.co/Nanthasit/sakthai-context-7b-merged-GGUF:Q8_0`) y llama-cpp-python.
-- Latencia y throughput: no disponible; no se publican mediciones.
+- VRAM estimada para inferencia: el fichero Q8_0 ocupa 8,10 GB, por lo que requiere aproximadamente 9-10 GB de memoria (VRAM o RAM mas overhead de KV cache) para cargarlo completo. La model card no publica cifras de VRAM.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano del fichero, son adecuadas GPU con 12 GB o mas de VRAM.
+- Cabe en consumer GPU: si el fichero completo se carga en VRAM, encaja en GPU de 12 GB o superiores; en GPU de 8 GB habria que repartir capas entre GPU y CPU (`n_gpu_layers`) o ejecutar en CPU, opcion contemplada por la etiqueta `cpu-inference`. No se listan modelos concretos de GPU en la model card.
+- Opciones de despliegue: llama.cpp (`llama serve`, `llama-server`), Ollama y `llama-cpp-python`. No se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. La ventana de contexto usada en los ejemplos es de 4096 tokens (`-c 4096`, `n_ctx=4096`).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SakThai Context 7B merged (GGUF) | 7.615.616.512 | hasta 128 000 tokens (checkpoint de origen) | Apache 2.0 | GGUF Q8_0 | Merge de variantes tools y 128k sobre Qwen2.5-7B-Instruct |
-| Qwen2.5-7B-Instruct | 7,6 B aprox. | 128 000 tokens | Apache 2.0 | safetensors, GGUF (comunidad) | Modelo base oficial; sin el ajuste de tool calling ni el suplemento de irrelevancia |
-| SakThai Context 7B (repositorio principal) | 7.615.616.512 | hasta 128 000 tokens | Apache 2.0 | safetensors | Pesos completos, tokenizador y evaluacion; incluye benchmarks |
+| Nanthasit/sakthai-context-7b-merged-GGUF | 7,62B | no disponible en este repo (variante de origen 128k) | GGUF Q8_0 | Apache 2.0 | Hugging Face (488 descargas) |
+| Nanthasit/sakthai-context-7b-merged | no disponible | no disponible | safetensors | Apache 2.0 | Hugging Face (repositorio base) |
+| Qwen2.5-7B-Instruct | 7B | 131.072 tokens (segun Qwen2.5; dato no presente en la informacion proporcionada) | safetensors / GGUF en terceros | Apache 2.0 | Hugging Face |
+| sakthai-context-7b-tools | no disponible | no disponible | no disponible | Apache 2.0 | Repositorio del autor |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad.
+La comparacion se limita a los datos disponibles: no hay cifras de rendimiento para ninguno de los modelos en la informacion proporcionada, y los detalles de contexto y formato de las variantes `tools` y `128k` no estan documentados en este repositorio.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan; al derivar de Qwen2.5-7B-Instruct y de datasets propios del autor, hereda los sesgos del modelo base y de esos conjuntos, que no se describen.
-- Riesgo de alucinacion: no se publican tasas de alucinacion ni evaluaciones de fidelidad; en tareas de tool calling conviene validar los argumentos generados antes de ejecutar acciones.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Contexto: aunque el checkpoint de origen soporta 128 000 tokens, los ejemplos de la model card configuran 4096 tokens; el uso de ventanas muy largas incrementa el consumo de memoria y puede degradar la calidad sin evaluaciones publicadas.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento, que no se detallan.
-- Cuantizacion: solo se ofrece Q8_0; no hay versiones Q4_K_M, Q5_K_M ni otras que reduzcan el requisito de memoria.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validacion independiente.
-- No se documentan benchmarks, limites de entrenamiento ni detalles de la fusion, lo que dificulta la evaluacion rigurosa en produccion.
+- Idiomas: el campo `language` del Hub solo declara ingles; no hay soporte documentado de espanol ni de tailandes, pese al nombre "SakThai".
+- Unica cuantizacion disponible: solo existe Q8_0, por lo que no se puede reducir el peso por debajo de ~8,1 GB sin recurrir a cuantizaciones de terceros.
+- Contexto: la ventana real del checkpoint fusionado no se especifica en el repositorio; los ejemplos usan 4096 tokens. Hay que verificar el limite con el parametro `-c` o `n_ctx` antes de usarlo en tareas de contexto largo.
+- Dataset de irrelevancia: el uso de `sakthai-irrelevance-supplement` implica un entrenamiento orientado a descartar consultas irrelevantes; conviene validar que no incremente rechazos en dominios legitimos.
+- Riesgo de alucinacion: no se documenta en la model card; es un riesgo habitual en modelos de 7B fusionados sin evaluacion publica.
+- Fusion sin evaluacion publicada: no hay benchmarks en la informacion disponible para verificar que la fusion de tool use y contexto largo no degrade ninguna de las dos capacidades.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las obligaciones de atribucion heredadas de Qwen2.5-7B-Instruct.
+- Repositorio con escasa traccion (488 descargas, 1 like, creado el 26-12-2026): el soporte y las actualizaciones son limitados, y el contenido de la model card incluye texto personal del autor que no aporta informacion tecnica.
+- No se han publicado resultados de benchmarks; cualquier decision de produccion debe basarse en evaluaciones propias.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/Nanthasit/sakthai-context-7b-merged-GGUF
-- Repositorio principal (pesos safetensors y evaluacion): https://huggingface.co/Nanthasit/sakthai-context-7b-merged
-- Archivo Q8_0: https://huggingface.co/Nanthasit/sakthai-context-7b-merged-GGUF/resolve/main/sakthai-context-7b-merged-Q8_0.gguf
-- Dataset `sakthai-combined-v6`: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v6
-- Dataset `sakthai-combined-v7`: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
-- Dataset `sakthai-irrelevance-supplement`: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
+- Repositorio base: https://huggingface.co/Nanthasit/sakthai-context-7b-merged
+- Fichero Q8_0: https://huggingface.co/Nanthasit/sakthai-context-7b-merged-GGUF/resolve/main/sakthai-context-7b-merged-Q8_0.gguf
+- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Dataset: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v6
+- Dataset: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
+- Dataset: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement

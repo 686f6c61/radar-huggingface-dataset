@@ -2,80 +2,98 @@
 
 ## Resumen
 
-Groot-19B-A3B-261023-i1-GGUF es una cuantizacion en formato GGUF del modelo GrootTeam/Groot-19B-261023, publicada por el usuario ggufvault el 23 de diciembre de 2026. El repositorio contiene 18.985.723.008 parametros en los pesos completos y ocupa 22,3 GB, lo que lo convierte en una opcion de despliegue local orientada a inferencia con llama.cpp, Ollama y stacks compatibles con GGUF.
+Groot-19B-A3B-261023-i1-GGUF es la version cuantizada en formato GGUF del modelo Groot-19B-A3B-261023, publicado por el usuario ggufvault. El modelo base, desarrollado por GrootTeam, es un modelo de lenguaje de tipo MoE (mixture of experts) con 18.985.723.008 parametros totales segun los metadatos del Hub (la model card indica 19,43B) y arquitectura Qwen3_5MoeForConditionalGeneration (`qwen3_5_moe`), orientado a generacion de texto conversacional y a tareas image-text-to-text.
 
-La nomenclatura "19B-A3B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 19.000 millones de parametros totales y unos 3.000 millones activos por token, si bien la model card disponible es minima y no confirma explicitamente la arquitectura ni el numero de expertos. El modelo esta etiquetado como conversacional, con licencia Apache 2.0 y con metadatos que apuntan a endpoints compatibles.
+Esta variante concreta aplica cuantizacion con Importance Matrix (imatrix) en los formatos IQ4_NL e IQ4_XS, generada con llama.cpp y calibrada con el corpus `bartowski_v6` (mezcla de chat, tool calling, codigo y cadena de pensamiento). Su relevancia practica es que permite ejecutar un modelo MoE de ~19B en hardware de consumo mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI, algo inviable con los pesos completos en precision nativa.
 
-Su relevancia practica reside en ser una distribucion cuantizada de un modelo reciente de diciembre de 2026 con licencia permisiva (Apache 2.0), publicado con tecnologia de cuantizacion imatrix, que facilita ejecutar un modelo de ~19B en hardware de consumo o de una sola GPU de datacenter sin depender de APIs externas. No obstante, la informacion publica disponible es escasa: no hay model card tecnica con datos de entrenamiento, benchmarks ni idiomas soportados.
+La licencia es Apache 2.0, lo que facilita el uso comercial. El repositorio ocupa 22,3 GB y acumula 1800 descargas desde su creacion el 23 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible; la nomenclatura "A3B" sugiere MoE (no confirmado) |
-| Parametros totales | 18.985.723.008 (segun metadatos del Hub) |
-| Parametros activos | No disponible; la nomenclatura indica ~3B activos (no confirmado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion imatrix (niveles concretos no disponibles) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3_5MoeForConditionalGeneration (`qwen3_5_moe`), transformer MoE |
+| Parametros totales | 18.985.723.008 (metadatos Hub) / 19,43B (model card) |
+| Parametros activos | no disponible (el sufijo A3B sugiere ~3B activos, no confirmado en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (con imatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 22,3 GB); libreria declarada: transformers |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors segun el Hub |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), integrada en `tokenizer.chat_template` |
+| Opciones de muestreo por defecto | temperature=1.0, top_p=0.95, top_k=20 |
+| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
+| Calibracion | imatrix.dat con corpus `bartowski_v6` (Chat + Tool + Code + CoT) |
+| Tamano del repositorio | 22,3 GB |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la informacion disponible detalles sobre la arquitectura interna del modelo base Groot-19B-261023: no consta si se trata de un transformer denso, un MoE, un hibrido o un SSM. El sufijo "A3B" es la unica pista, y apunta a un esquema MoE con aproximadamente 3.000 millones de parametros activos sobre un total de ~19.000 millones, pero el autor no lo confirma.
+El modelo base emplea una arquitectura MoE de la familia Qwen 3.5, identificada en los metadatos como `qwen3_5_moe` y en la clase de transformers `Qwen3_5MoeForConditionalGeneration`. Se trata de un transformer con capas de mezcla de expertos, disenado para activar solo una fraccion de los parametros por token (el sufijo A3B indica aproximadamente 3B activos sobre ~19B totales, aunque la informacion disponible no lo confirma de forma explicita). La plantilla de chat incluye etiquetas de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), asi que el modelo base tiene capacidad multimodal image-text-to-text, ademas de la generacion de texto.
 
-Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF, DPO u otro ajuste por preferencias, ni sobre tecnicas destacables como decodificacion especulativa o atencion lineal. Lo unico documentado es el proceso de publicacion: una cuantizacion GGUF realizada con imatrix y una etiqueta "endpoints_compatible", lo que indica que el formato es compatible con puntos de servicio que consumen GGUF.
+Sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no hay informacion disponible en la model card proporcionada. Lo que si se detalla es el proceso de cuantizacion de esta variante: se aplico cuantizacion ponderada con importancia matrix (imatrix) usando el corpus `bartowski_v6`, que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla busca preservar calidad en conversacion multiturno, llamadas a herramientas, matematicas con razonamiento y codigo. La asignacion de bits usa pesos tensor-locked (`kaggle_27b_q8`) para las capas mas sensibles.
 
 ## Capacidades
 
-- Generacion de texto en orientacion conversacional (tag "conversational").
-- Ejecucion local mediante el formato GGUF.
-- Compatibilidad declarada con endpoints (tag "endpoints_compatible"), lo que sugiere integracion en servidores de inferencia.
-- Razonamiento, codigo, matematicas, vision, audio, tool calling, uso de agentes, modo think y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multiturno con plantilla ChatML compatible con Qwen y preparada para modo "thinking" (etiquetas think).
+- Razonamiento de cadena de pensamiento (CoT), reforzado en la calibracion con `gsm8k`.
+- Generacion y edicion de codigo, con instrucciones de Python presentes en la calibracion.
+- Llamadas a herramientas y funciones (tool calling / function calling) con formato `<tool_call>` JSON, soportado por la plantilla Jinja.
+- Capacidad multimodal image-text-to-text heredada del modelo base (la plantilla admite imagenes y video); la ejecucion practica en llama.cpp/GGUF puede variar segun el soporte del runtime.
+- Capacidades agenticas y razonamiento multi-paso implicitamente por el formato de tool calling y la plantilla thinking-ready.
+- Capacidades multilingues: no disponibles (la model card no las documenta).
+- Compatibilidad con endpoints y runtimes: llama.cpp, Ollama, LM Studio, Jan, Open WebUI.
 
 ## Casos de uso
 
-- Chatbot conversacional autoalojado: el modelo esta etiquetado como conversacional y su licencia Apache 2.0 permite desplegarlo en un servidor propio sin restricciones de uso comercial. Se usaria como servicio de chat interno con llama.cpp o Ollama.
-- Prototipado rapido en estacion de trabajo: la cuantizacion GGUF permite cargar el modelo en un equipo con GPU de consumo o CPU para probar prompts, evaluar la calidad de las respuestas y ajustar el flujo de la aplicacion antes de decidir un despliegue mayor.
-- Servicio de inferencia expuesto como endpoint: la etiqueta "endpoints_compatible" indica que el repo es consumible por infraestructura de endpoints, util para desplegar el modelo detras de una API REST propia.
-- Entorno de desarrollo sin conectividad: en escenarios con requisitos de privacidad (datos que no deben salir de la red corporativa), la ejecucion local con GGUF permite procesar documentos y generar respuestas sin enviar datos a terceros.
-- Evaluacion comparativa interna: al ser una cuantizacion de un modelo base de diciembre de 2026, sirve para ejecutar pruebas A/B de calidad frente a otros modelos abiertos de tamano similar en el propio hardware.
-- Aplicaciones con licencia permisiva: el uso comercial y la redistribucion estan permitidos por Apache 2.0, lo que lo hace apto para integrarlo en productos o servicios sin obligaciones de apertura de codigo.
-- No hay informacion que permita confirmar casos de uso especificos de codigo, razonamiento matematico, tool calling o agentes.
+- Asistente conversacional local: desplegando el GGUF IQ4_NL en Ollama o LM Studio, el modelo gestiona conversaciones multiturno con plantilla ChatML y un modelo de ~19B cuya huella en VRAM cabe en tarjetas de consumo, ideal para prototipos y uso personal sin enviar datos a la nube.
+- Agentes con tool calling: la plantilla soporta el bloque `<tools>` y `<tool_call>` JSON, por lo que un agente puede decidir invocar APIs (busquedas, calculadoras, consultas de bases de datos) en bucles multi-paso.
+- Generacion y revision de codigo: el corpus de calibracion incluye `python_code_instructions`, de modo que el modelo mantiene calidad razonable en tareas de programacion, utilizable como asistente de codigo integrado en IDE via endpoint compatible con OpenAI en llama.cpp.
+- Razonamiento matematico asistido: con el modo de pensamiento y la calibracion en `gsm8k`, el modelo puede resolver problemas aritmeticos paso a paso, util para herramientas educativas locales.
+- Analisis de imagenes y documentos visuales: al ser un modelo `image-text-to-text`, puede describir imagenes o extraer informacion de capturas y diagramas (sujeto al soporte multimodal del runtime GGUF elegido).
+- Asistente interno en entornos con requisitos de privacidad: al ejecutarse en local con licencia Apache 2.0, encaja en empresas que no pueden enviar datos a APIs externas, con modelos de chat y resumen desplegados en servidores internos con llama.cpp server.
+- Prototipado y evaluacion en investigacion: los ficheros cuantizados con imatrix permiten probar el modelo en GPUs modestas antes de pasar a los pesos completos en A100/H100, reduciendo coste de experimentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de MMLU, HumanEval, GSM8K ni de ningun otro benchmark para este modelo o para su modelo base.
+La model card enlaza dos imagenes con graficas del modelo base (`scatter_19b.png` y `bars_19b.png`) procedentes de GrootTeam/Groot-19B-A3B-261023, pero no incluye cifras numericas en texto. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repo ocupa 22,3 GB, por lo que el checkpoint completo en precision original no cabe en GPU de consumo; la version GGUF cuantizada reduce este requisito.
-- VRAM estimada segun cuantizacion (sin datos oficiales del autor):
-  - Q8_0: en torno a 20-21 GB, cabe en GPU de 24 GB (RTX 4090, RTX 3090) con poco margen.
-  - Q4_K_M: en torno a 11-12 GB, cabe en GPU de 12-16 GB (RTX 4070 Ti, RTX 4080) y en tarjetas de 24 GB con holgura.
-  - Q2_K / Q3_K: en torno a 6-8 GB, ejecutable en GPU de 8 GB, con perdida de calidad probable.
-- Si se confirma la arquitectura MoE con ~3B activos, el rendimiento por token sera mayor que el de un denso de 19B, pero no hay mediciones publicadas; por tanto, latencia y throughput: no disponible.
-- Opciones de despliegue: llama.cpp, Ollama, y otros motores que consuman GGUF; la libreria declarada es transformers, pero los pesos GGUF requieren conversion o un runtime compatible.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para cuantizaciones de 4 bits y superiores con holgura; A100/H100 solo si se requiere mayor contexto o concurrencia, sin datos para justificar su uso.
-- No hay datos de requisitos concretos de CPU ni de RAM para ejecucion sin GPU.
+- VRAM estimada para inferencia en IQ4_XS/IQ4_NL: ~10-11 GB para los pesos de un modelo de ~19B con cuantizacion de 4 bits y overhead; sumar 1-2 GB para el contexto KV cache segun longitud.
+- GPU de datacenter recomendadas: A100 40GB/80GB, H100 80GB o L40S para contextos largos y concurrencia con vLLM o TGI.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y en RTX 3090 (24 GB) con holgura; tambien en RTX 4080/3080 (16 GB) con contextos moderados. En GPUs de 12 GB (RTX 3060 12GB, RTX 4070) es posible con IQ4_XS y contexto reducido, o con offload parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; en el repo secundario (`ggufvault/Groot-19B-A3B-261023-GGUF`) hay variantes Q8_0, Q6_K, Q5_K_M y Q4_K_M para mayor calidad o menor tamano, respectivamente.
+- Latencia y throughput estimados: no disponibles; al tratarse de un MoE con ~3B activos (segun el sufijo A3B) se espera mayor throughput que un modelo denso de 19B del mismo tamano en pesos, pero no hay cifras publicadas.
+- Almacenamiento: 22,3 GB para el repo completo; cada fichero IQ4 ocupa aproximadamente 10-11 GB.
+- Recomendacion de muestreo por defecto: temperature=1.0, top_p=0.95, top_k=20.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria, y sin arquitectura, contexto ni benchmarks confirmados no es posible establecer una comparativa fiable con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Groot-19B-A3B-261023 (i1-GGUF) | ~19B (MoE, A3B) | no disponible | Apache 2.0 | GGUF (IQ4_NL, IQ4_XS) | Cuantizado con imatrix; soporta vision y tool calling |
+| Groot-19B-A3B-261023 (GGUF estandar) | ~19B (MoE) | no disponible | Apache 2.0 | GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0) | Mismo modelo base, cuantizacion K-quants estandar; mayor peso y calidad en Q8_0 |
+| Groot-19B-A3B-261023 (original) | ~19B (MoE) | no disponible | Apache 2.0 | safetensors | Pesos sin cuantizar; requiere GPUs de datacenter o cuantizacion on-the-fly |
+| Alternativas MoE de ~20B (Qwen3-MoE, Mixtral, etc.) | no disponible | no disponible | no disponible | no disponible | No hay datos suficientes en la informacion proporcionada para una comparativa numerica |
 
 ## Limitaciones y advertencias
 
-- Informacion tecnica muy escasa: no hay datos de entrenamiento, contexto, idiomas ni arquitectura confirmada; el sufijo "A3B" no es una garantia de MoE.
-- El modelo conserva los sesgos y el riesgo de alucinacion propios de los LLM de su escala; sin benchmarks no se puede acotar su fiabilidad.
-- No hay informacion sobre idiomas, por lo que el uso en castellano u otros idiomas no esta verificado.
-- La cuantizacion GGUF introduce perdida de calidad frente a la precision original; el nivel "i1" (imatrix) no esta documentado en cuanto a bits por peso.
-- La model card es practicamente vacia (solo licencia y menciones a la cuantizacion); el autor ggufvault no documenta el proceso de conversion ni verificacion de calidad.
-- Licencia Apache 2.0: uso comercial y redistribucion permitidos, con atribucion; no hay restricciones adicionales conocidas.
-- No se han publicado pruebas de tool calling ni de capacidades agente; utilizar el modelo en pipelines automatizados con herramientas es un riesgo no mitigado.
+- Sesgos conocidos: no disponibles; no hay analisis de sesgo publicados para el modelo base ni para la cuantizacion.
+- Riesgo de alucinacion: como todo LLM, puede generar contenido incorrecto; la cuantizacion a 4 bits puede aumentar ligeramente el riesgo respecto a pesos completos.
+- Idiomas: la model card no documenta idiomas soportados; el rendimiento fuera de ingles y chino (idiomas habituales en modelos Qwen) no esta verificado.
+- Capacidad multimodal: la plantilla admite imagenes y video, pero el soporte GGUF en llama.cpp/LM Studio puede no cubrir todas las funciones de vision del modelo base; conviene verificar en el runtime elegido.
+- Cuantizacion: IQ4_NL e IQ4_XS son cuantizaciones agresivas de 4 bits; aunque preservan calidad razonablemente, pueden degradar tareas sensibles como matematicas o codigo respecto a Q6_K o Q8_0. Para produccion critica se recomienda Q5_K_M o Q6_K del repo estandar.
+- Licencia: Apache 2.0 permite uso comercial y modificaciones, pero exige incluir el aviso de licencia y no impone restricciones de atribucion mas alla de las estandar; no obstante, verificar la licencia y los terminos del modelo base original en GrootTeam/Groot-19B-A3B-261023 antes de produccion.
+- Precisiones de parametros: los metadatos del Hub indican 18.985.723.008 y la model card 19,43B; puede haber discrepancias por tokens especiales o capas de vision no contabilizadas en un lado u otro.
+- Datos de rendimiento: no hay benchmarks numericos publicados para esta variante cuantizada; las cifras de calidad deben medirse en el propio entorno.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Groot-19B-A3B-261023-i1-GGUF
-- Modelo base: GrootTeam/Groot-19B-A3B-261023 (referenciado en los metadatos del Hub; enlace al repositorio del autor no disponible en la informacion proporcionada)
-- No hay papers, blogs, repos ni demos adicionales en la informacion disponible.
+- Repositorio GGUF (esta variante): https://huggingface.co/ggufvault/Groot-19B-A3B-261023-i1-GGUF
+- Repositorio GGUF estandar (K-quants): https://huggingface.co/ggufvault/Groot-19B-A3B-261023-GGUF
+- Modelo base original: https://huggingface.co/GrootTeam/Groot-19B-A3B-261023
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Fichero de calibracion imatrix: https://huggingface.co/ggufvault/Groot-19B-A3B-261023-i1-GGUF/resolve/main/imatrix.dat
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- LM Studio: https://lmstudio.ai

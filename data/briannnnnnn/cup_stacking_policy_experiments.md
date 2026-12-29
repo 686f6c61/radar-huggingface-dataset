@@ -1,93 +1,104 @@
 # Briannnnnnn/cup_stacking_policy_experiments
 
 ## Resumen
-`cup_stacking_policy_experiments` es un repositorio de Hugging Face que agrupa tres politicas de control robótico entrenadas para una tarea de apilamiento de vasos (vaso azul sobre vaso rosa) con un robot Franka en el simulador Isaac Sim. Lo publica el usuario `Briannnnnnn` como parte de un proyecto de curso y contiene checkpoints en formato LeRobot de tres familias: Diffusion Policy (DDIM, 10 pasos de inferencia), SmolVLA (ajustado desde `lerobot/smolvla_base`) y GR00T N1.5 (con visión y lenguaje congelados). Todas se entrenaron sobre el dataset `Abner0501/cup_stacking_sm_v2` con el mismo aumento de brillo y contraste, usando LeRobot 0.4.4.
 
-El interés del repositorio es comparativo: no es un modelo generalista, sino un banco de experimentos que mide cuánto rinde cada arquitectura en una tarea de manipulación concreta bajo condiciones idénticas. Las tasas de éxito en evaluación pública (100 episodios, semilla 42) son 52/100 para Diffusion Policy, 37/100 para SmolVLA y 4/100 para GR00T N1.5; la mejor política del proyecto, ACT con 98/100, está en un repositorio separado.
+`Briannnnnnn/cup_stacking_policy_experiments` es un repositorio de Hugging Face que agrupa cuatro politicas de robotica entrenadas para una tarea de apilamiento de vasos (vaso azul sobre vaso rosa) con un brazo Franka en Isaac Sim. Lo publica el usuario Briannnnnnn como parte de un proyecto de curso y compara cuatro familias de politicas: ACT, Diffusion Policy, SmolVLA y GR00T N1.5, todas entrenadas con el mismo dataset (`Abner0501/cup_stacking_sm_v2`) y las mismas aumentaciones de brillo y contraste mediante LeRobot 0.4.4.
 
-Su relevancia ahora es metodológica: sirve como referencia reproducible para depurar politicas de imitación en simulación, ya que documenta modos de fallo concretos (cierre del gripper desplazado 2-3 cm respecto al vaso, con un margen de tolerancia de ±1,6 cm) y permite descargar cada checkpoint con su `train_config.json` completo.
+El resultado destacado es ACT, con 98 aciertos sobre 100 episodios de evaluacion publica (semilla 42), muy por encima de Diffusion Policy (52/100), SmolVLA (37/100) y GR00T N1.5 (4/100). El checkpoint ganador tambien se publica de forma independiente en `Briannnnnnn/cup_stacking_act_e6`. Es relevante como referencia practica de comparacion entre familias de politicas para manipulacion robotica en simulacion, no como un modelo de proposito general.
+
+El repositorio ocupa 9,1 GB e incluye los checkpoints tal y como los guarda LeRobot, con `train_config.json` en cada carpeta. No dispone de descargas ni likes en el momento de la consulta y no declara licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tres familias: Diffusion Policy (DDIM, 10 pasos de inferencia), SmolVLA (base VLM SmolVLM2) y GR00T N1.5 (visión y lenguaje congelados) |
-| Parametros totales | No disponible (el repo ocupa 8,9 GB; GR00T N1.5 referencia el checkpoint de 3B de NVIDIA) |
+| Arquitectura | Cuatro familias de politicas de robotica: ACT, Diffusion Policy (DDIM, 10 pasos de inferencia), SmolVLA (fine-tuned desde `lerobot/smolvla_base`) y GR00T N1.5 (vision y lenguaje congelados) |
+| Parametros totales | No disponible (GR00T N1.5 carga `nvidia/GR00T-N1.5-3B`, 3B; SmolVLA carga su backbone SmolVLM2; ACT y Diffusion no especifican) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (el modelo está orientado a robótica y no expone capacidades lingüísticas) |
+| Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors, en estructura de checkpoints de LeRobot (con `train_config.json` por carpeta) |
+| Formato de pesos | Safetensors (formato de guardado de LeRobot; el repo incluye `train_config.json` por carpeta) |
 
 ## Arquitectura y entrenamiento
-El repositorio contiene tres checkpoints de políticas de imitación entrenadas con LeRobot 0.4.4 sobre el dataset `Abner0501/cup_stacking_sm_v2`, con el mismo preprocesado de aumento de brillo y contraste:
 
-- `E10_diffusion_v2_aug/`: Diffusion Policy con muestreo DDIM y 10 pasos de inferencia (`--policy_type lerobot-diffusion`).
-- `E9_smolvla/`: SmolVLA ajustado desde `lerobot/smolvla_base` (`--policy_type lerobot-smolvla`), que carga su backbone SmolVLM2 del Hub en el primer uso.
-- `E7_groot_v2/`: GR00T N1.5 con visión y lenguaje congelados (`--policy_type lerobot-groot`), que carga `nvidia/GR00T-N1.5-3B` del Hub en el primer uso.
+El repositorio contiene cuatro checkpoints independientes entrenados sobre el mismo dataset (`Abner0501/cup_stacking_sm_v2`) con la misma aumentacion de brillo y contraste y la misma version de libreria (LeRobot 0.4.4):
 
-No se documentan en la información disponible detalles sobre el número de tokens o episodios de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas más allá de la configuración indicada.
+- **ACT** (`E6_act_v2_aug/`, `--policy_type=lerobot-act`): politica de imitacion tipo transformer con prediccion de acciones por chunking, la mejor del conjunto con 98/100.
+- **Diffusion Policy** (`E10_diffusion_v2_aug/`, `--policy_type=lerobot-diffusion`): modelo generativo de acciones con DDIM y 10 pasos de inferencia; 52/100.
+- **SmolVLA** (`E9_smolvla/`, `--policy_type=lerobot-smolvla`): fine-tuning de `lerobot/smolvla_base`, con backbone SmolVLM2 descargado del Hub en el primer uso; 37/100.
+- **GR00T N1.5** (`E7_groot_v2/`, `--policy_type=lerobot-groot`): politica de NVIDIA cargada desde `nvidia/GR00T-N1.5-3B` con vision y lenguaje congelados; 4/100.
+
+No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO: son modelos de imitacion entrenados a partir de demostraciones, no de lenguaje. Cada carpeta guarda el checkpoint tal y como lo serializa LeRobot, incluido `train_config.json` con la configuracion completa de entrenamiento.
 
 ## Capacidades
-- Generación de acciones de control de extremo a extremo para una tarea de manipulación robótica: colocar un vaso azul sobre un vaso rosa con un brazo Franka en Isaac Sim.
-- Ejecución de rollouts en simulación mediante `scripts/rollout.py` del repositorio del proyecto, con soporte de cámaras y modo headless.
-- Comparación controlada entre tres familias de políticas bajo el mismo dataset, aumento de datos y framework (LeRobot 0.4.4).
-- Inferencia en GPU (`--device=cuda`) con políticas que cargan pesos auxiliares del Hub en el primer uso.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo, visión generalista, audio o modo de pensamiento.
+
+- Generacion de acciones de manipulacion robotica para una tarea concreta: colocar un vaso azul sobre uno rosa con un brazo Franka.
+- Ejecucion en simulacion Isaac Sim mediante `scripts/rollout.py` del repositorio del curso.
+- Evaluacion reproducible con 100 episodios y semilla 42.
+- Carga mediante la libreria LeRobot 0.4.4 con los tipos de politica `lerobot-act`, `lerobot-diffusion`, `lerobot-smolvla` y `lerobot-groot`.
+- Descarga selectiva de una sola variante con `hf download --include "E10_diffusion_v2_aug/*"`.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes ni multilingues: es un conjunto de politicas de robotica, no un modelo de lenguaje.
 
 ## Casos de uso
-- Evaluación comparativa de políticas de imitación: descargar los tres checkpoints y ejecutar 100 episodios con semilla fija para reproducir la tabla de tasas de éxito (52/100, 37/100 y 4/100) y analizar cuál priorizar.
-- Depuración de modos de fallo de agarre: los logs indican que las tres políticas fallan principalmente cerrando el gripper a 2-3 cm del vaso frente a un margen de ±1,6 cm, lo que permite diseñar ajustes de calibración o aumentos de datos específicos.
-- Estudio del efecto del congelado de visión y lenguaje: el checkpoint de GR00T N1.5 congelado aporta una línea base (4/100) útil para justificar experimentos con ajuste completo.
-- Reproducción de experimentos académicos: el repositorio incluye `train_config.json` por carpeta y enlaza a `report/policy_experiments/README.md` en el repositorio del curso, lo que permite repetir condiciones exactas.
-- Selección de arquitectura para tareas de apilamiento en simulación: Diffusion Policy a 10 pasos DDIM es la mejor de las tres aquí, lo que sirve como criterio orientativo para tareas de contacto preciso.
-- Integración en pipelines de validación con LeRobot: al seguir el formato estándar de checkpoints de LeRobot 0.4.4, los modelos se pueden cargar con `--policy_checkpoint_path` desde cualquier script compatible.
-- Análisis de estabilidad de agarre en SmolVLA: el README señala que esta política abre y cierra el gripper alrededor del agarre, un comportamiento útil para estudios de histeresis en control.
+
+- **Comparacion de familias de politicas en un mismo entorno**: el repositorio ofrece cuatro politicas entrenadas con el mismo dataset y aumentaciones, lo que permite medir de forma controlada el impacto de ACT frente a Diffusion Policy, SmolVLA y GR00T N1.5 en la misma tarea (98, 52, 37 y 4 aciertos sobre 100 episodios respectivamente).
+- **Evaluacion reproducible de un checkpoint de robotica**: la evaluacion publica con 100 episodios y semilla 42 permite reproducir resultados y comparar cambios de entrenamiento sin reentrenar el resto de variantes.
+- **Despliegue de una politica de imitacion para manipulacion pick-and-place**: el checkpoint de ACT (98/100) puede usarse como referencia para tareas de apilado o colocacion con precision de agarre de aproximadamente ±1,6 cm.
+- **Estudio de modos de fallo en agarre**: el README documenta que Diffusion, SmolVLA y GR00T fallan principalmente al cerrar la pinza a 2-3 cm del vaso, y que SmolVLA ademas abre y cierra la pinza alrededor del agarre, lo que sirve como analisis diagnostico de politicas.
+- **Integracion de politicas en simulacion Isaac Sim**: los comandos de `scripts/rollout.py` con `--enable_cameras --headless --eval_rounds=100` permiten lanzar rollouts automatizados en modo sin interfaz para validacion masiva.
+- **Benchmarking de Fine-tuning de VLA**: SmolVLA y GR00T N1.5 son casos de estudio de fine-tuning de modelos vision-language-action sobre un dataset de demostraciones pequeno, midiendo cuanto aporta sobre una politica de imitacion clasica como ACT.
 
 ## Benchmarks y rendimiento
-Evaluación pública en Isaac Sim: 100 episodios, semilla 42.
 
-| Política | Carpeta | Tipo (`--policy_type`) | Éxito |
-|---|---|---|---|
-| Diffusion Policy (DDIM, 10 pasos) | `E10_diffusion_v2_aug/` | `lerobot-diffusion` | 52/100 |
-| SmolVLA (desde `lerobot/smolvla_base`) | `E9_smolvla/` | `lerobot-smolvla` | 37/100 |
-| GR00T N1.5 (visión y lenguaje congelados) | `E7_groot_v2/` | `lerobot-groot` | 4/100 |
-| ACT (referencia, en otro repo) | `Briannnnnnn/cup_stacking_act_e6` | no disponible en esta ficha | 98/100 |
+Evaluacion publica: 100 episodios, semilla 42, segun el README del autor.
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Politica | `--policy_type` | Aciertos (sobre 100) |
+|---|---|---|
+| ACT | `lerobot-act` | 98 |
+| Diffusion Policy (DDIM, 10 pasos) | `lerobot-diffusion` | 52 |
+| SmolVLA (fine-tuned desde `lerobot/smolvla_base`) | `lerobot-smolvla` | 37 |
+| GR00T N1.5 (vision y lenguaje congelados) | `lerobot-groot` | 4 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, al tratarse de una tarea de robotica en simulacion.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita. El repo ocupa 8,9 GB y GR00T N1.5 referencia un checkpoint de 3B, lo que implica requisitos superiores a los de SmolVLA y Diffusion Policy.
-- GPU recomendadas: no disponibles; el comando de rollout usa `--device=cuda`, por lo que se requiere una GPU CUDA.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: LeRobot 0.4.4 con `scripts/rollout.py` del repositorio `abner0501/physical-final-project`, ejecutado en el entorno del simulador (`scripts/sim_env.sh`), con `--enable_cameras`, `--headless` y `--eval_rounds=100`; las políticas GR00T y SmolVLA descargan pesos auxiliares del Hub en el primer uso.
-- Latencia y throughput: no disponibles. Diffusion Policy está configurada con 10 pasos de inferencia DDIM, pero no se reportan tiempos por episodio.
+
+- **VRAM estimada para inferencia**: no disponible de forma explicita. El repositorio completo ocupa 9,1 GB en disco y mezcla cuatro checkpoints; GR00T N1.5 carga `nvidia/GR00T-N1.5-3B` (3B) y SmolVLA carga su backbone SmolVLM2 desde el Hub, por lo que requieren mas memoria que ACT o Diffusion Policy. No se especifican requisitos por variante.
+- **GPU recomendadas**: no disponibles en la informacion proporcionada.
+- **Ejecucion en GPU de consumo**: no confirmada; no se indica si alguna de las cuatro politicas cabe en una GPU consumer.
+- **Opciones de despliegue**: libreria LeRobot 0.4.4 con los tipos `lerobot-act`, `lerobot-diffusion`, `lerobot-smolvla` y `lerobot-groot`, ejecutando `scripts/rollout.py` con `--device=cuda`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles. La unica referencia temporal es que Diffusion Policy usa DDIM con 10 pasos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Diffusion Policy (este repo, `E10_diffusion_v2_aug`) | No disponible | No aplica | 52/100 | No disponible | Hugging Face, repo público |
-| SmolVLA (este repo, `E9_smolvla`) | No disponible | No aplica | 37/100 | No disponible | Hugging Face, repo público |
-| GR00T N1.5 (este repo, `E7_groot_v2`) | Referencia `nvidia/GR00T-N1.5-3B` | No disponible | 4/100 | No disponible | Hugging Face, repo público |
-| ACT (`Briannnnnnn/cup_stacking_act_e6`) | No disponible | No aplica | 98/100 | No disponible | Hugging Face, repo público |
+Dentro del propio repositorio se comparan las cuatro politicas en la misma tarea y con el mismo dataset:
 
-No se dispone de datos de otros modelos comparables fuera de este conjunto de experimentos.
+| Modelo | Tipo | Fine-tuning / backbone | Aciertos (100 episodios, seed 42) | Licencia |
+|---|---|---|---|---|
+| ACT (`E6_act_v2_aug`) | Politica de imitacion | No indicado | 98 | No disponible |
+| Diffusion Policy (`E10_diffusion_v2_aug`) | Generativa (DDIM, 10 pasos) | No indicado | 52 | No disponible |
+| SmolVLA (`E9_smolvla`) | VLA | `lerobot/smolvla_base` (backbone SmolVLM2) | 37 | No disponible |
+| GR00T N1.5 (`E7_groot_v2`) | VLA | `nvidia/GR00T-N1.5-3B`, vision y lenguaje congelados | 4 | No disponible |
+
+No se dispone de comparaciones externas con otras politicas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Rendimiento bajo en la tarea: la mejor política del repositorio logra 52/100 y la peor 4/100; no son adecuadas para uso productivo sin ajustes.
-- Modo de fallo sistemático: las tres políticas cierran el gripper a 2-3 cm del vaso frente a un margen de tolerancia de ±1,6 cm; SmolVLA además abre y cierra el gripper alrededor del agarre.
-- Específicas de una tarea y un simulador: entrenadas solo para apilar un vaso azul sobre uno rosa con un Franka en Isaac Sim; no hay evidencia de generalización a otros objetos, robots o entornos reales.
-- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
-- Dependencias externas en el primer uso: GR00T y SmolVLA descargan pesos del Hub (`nvidia/GR00T-N1.5-3B` y el backbone SmolVLM2), lo que exige conectividad y puede introducir requisitos de licencia adicionales.
-- Sin información de sesgos, alucinación o cobertura lingüística: al ser un modelo de robótica sin capacidades lingüísticas expuestas, estas dimensiones no son evaluables con los datos disponibles.
-- Repositorio con 0 descargas y 0 likes, creado y actualizado el 2026-12-26: es un artefacto de curso sin validación externa conocida.
+
+- **Alcance estrecho**: las cuatro politicas estan entrenadas para una unica tarea (vaso azul sobre vaso rosa con Franka en Isaac Sim) y no se reportan capacidades de generalizacion fuera de ella.
+- **Modos de fallo documentados**: Diffusion, SmolVLA y GR00T fallan mayoritariamente al cerrar la pinza 2-3 cm desviados del vaso, fuera del margen de aproximadamente ±1,6 cm; SmolVLA ademas abre y cierra la pinza durante el agarre.
+- **Dependencias de descarga externa**: GR00T y SmolVLA necesitan descargar del Hub `nvidia/GR00T-N1.5-3B` y el backbone SmolVLM2 en el primer uso, ademas del entorno de simulacion.
+- **Licencia no disponible**: no se declara licencia, por lo que no puede asumirse permiso para uso comercial ni redistribucion; conviene contactar con el autor antes de usarlo en produccion.
+- **Idiomas no disponibles**: no aplica en sentido linguistico, pero la model card y las instrucciones estan en ingles.
+- **Naturaleza academica**: proviene de un proyecto de curso (`abner0501/physical-final-project`), sin proceso de publicacion revisado ni evaluacion externa; las cifras son autoinformadas por el autor.
+- **Idioma y contexto**: no se declara ninguna ventana de contexto ni soporte multilingue porque el modelo no procesa texto libre; es una politica de acciones.
 
 ## Enlaces
-- Repositorio del modelo en Hugging Face: https://huggingface.co/Briannnnnnn/cup_stacking_policy_experiments
+
+- Hugging Face: https://huggingface.co/Briannnnnnn/cup_stacking_policy_experiments
+- Checkpoint independiente de ACT: https://huggingface.co/Briannnnnnn/cup_stacking_act_e6
 - Dataset de entrenamiento: https://huggingface.co/datasets/Abner0501/cup_stacking_sm_v2
-- Política ACT de referencia: https://huggingface.co/Briannnnnnn/cup_stacking_act_e6
-- Repositorio del proyecto (código y logs): https://github.com/abner0501/physical-final-project
-- Checkpoint GR00T N1.5 referenciado: `nvidia/GR00T-N1.5-3B` (en el Hub de Hugging Face; sin URL explícita en la información disponible)
-- Backbone SmolVLA base referenciado: `lerobot/smolvla_base` (en el Hub de Hugging Face; sin URL explícita en la información disponible)
+- Repositorio del proyecto (codigo y logs): https://github.com/abner0501/physical-final-project
+- Punto de entrada de LeRobot (libreria): https://github.com/huggingface/lerobot
+- Backbone de GR00T N1.5: https://huggingface.co/nvidia/GR00T-N1.5-3B

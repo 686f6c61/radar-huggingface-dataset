@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Regulus es un sistema de síntesis de voz (text-to-speech) open source desarrollado por el usuario mmmhusto, orientado específicamente al eslovaco y al inglés. El modelo combina un modelo acústico de 42 millones de parámetros con un vocoder de 18 millones de parámetros, exportados a ONNX para su ejecución tanto en servidores como en navegador mediante `onnxruntime` y `onnxruntime-web`.
+Regulus es un sistema de síntesis de voz (text-to-speech) multimodal y multilingüe publicado por el usuario mmmhusto en Hugging Face. El modelo convierte texto en audio en ocho idiomas —eslovaco, inglés, checo, polaco, alemán, español, italiano y ruso— y está diseñado para ejecutarse íntegramente en local, sin clave de API ni envío de datos a la nube. La versión 6.0, publicada el 28 de diciembre de 2026, añade seis nuevos idiomas (checo, polaco, alemán, español, italiano y ruso) a partir de un único modelo con una voz por idioma.
 
-Su principal valor diferencial es el frontend de texto completo para el eslovaco, que gestiona números, fechas, horas, moneda, porcentajes, abreviaturas, asimilación de sonoridad entre palabras, acentos y pausas, con una tasa de error de caracteres declarada del 1,3 % en frases no vistas. Para el inglés ofrece dos voces (femenina de estilo audiolibro y masculina conversacional) y clonación de voz a partir de 10 a 30 segundos de audio.
+El sistema se compone de dos piezas: un modelo acústico de 42 millones de parámetros y un vocodificador de 18 millones, ambos exportados a ONNX para su uso con `onnxruntime` en servidor o portátil, y con `onnxruntime-web` en el navegador mediante WebGPU o WebAssembly. El modelo acústico emplea una arquitectura de flow matching. El paquete en eslovaco solo requiere las dependencias `numpy`, `onnxruntime` y `soundfile`, lo que reduce la barrera de despliegue.
 
-La relevancia del modelo radica en que se ejecuta íntegramente en el dispositivo, sin claves de API ni costes por carácter, con un tamaño total de repositorio de 2,1 GB y un modo rápido en CPU aproximadamente 9 veces más veloz que el tiempo real. El peso total de parámetros completos reportado por los metadatos del Hub es de 41.829.514.
+Su relevancia actual radica en combinar una calidad medida —alrededor del 1,3 % de tasa de error de caracteres en eslovaco y cerca del 1 % en los seis idiomas nuevos— con un tamaño reducido (2,4 GB en el repositorio) que le permite funcionar en CPU convencional y en el navegador sin conexión. Incluye además un frontend de texto completo para eslovaco, con normalización de números, fechas, horas, monedas y porcentajes, asimilación de sonoridad entre palabras y pronunciación de nombres extranjeros (Biden, Musk), y permite clonación de voz en inglés a partir de 10 a 30 segundos de audio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico flow-matching + vocoder (Regulus 5 / BigVGAN según versión); exportado a ONNX |
-| Parametros totales | 41.829.514 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Acústica con flow matching; vocodificador neuronal (Regulus 5 en v5.2) |
+| Parametros totales | 41.829.514 (modelo acústico + vocodificador; metadatos Hub) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos exportados a ONNX; el repositorio se distribuye en formato ONNX y safetensors) |
-| Idiomas soportados | Eslovaco (sk), inglés (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Eslovaco, inglés, checo, polaco, alemán, español, italiano, ruso |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | ONNX y safetensors |
+| Formato de pesos | ONNX, safetensors |
+| Pipeline | Text-to-speech |
+| Librería | onnxruntime, onnxruntime-web |
+| Tamaño del repositorio | 2,4 GB |
+| Descargas / likes | 550 descargas, 2 likes |
 
 ## Arquitectura y entrenamiento
 
-Regulus emplea un modelo acústico basado en flow-matching de aproximadamente 42 millones de parámetros, acompañado de un vocoder de aproximadamente 18 millones de parámetros. La versión 5 del vocoder es la opción por defecto en eslovaco y se declara unas 13 veces más rápida que BigVGAN en CPU con calidad de sonido medida casi equivalente; la etiqueta `vocoder="bigvgan"` permite reproducir el vocoder de la versión v5.1. El modelo se exporta a ONNX para ejecutarse con `onnxruntime` en CPU y `onnxruntime-web` en navegador (WebGPU o WebAssembly).
+Regulus se organiza en dos componentes separados: un modelo acústico de 42 millones de parámetros basado en flow matching, que genera la representación acústica intermedia a partir del texto, y un vocodificador de 18 millones de parámetros que reconstruye la señal de audio. La versión 5.2 introdujo "Regulus 5", un vocodificador aproximadamente 13 veces más rápido que BigVGAN en CPU, publicado además de forma independiente para su uso con otros modelos TTS. Todo el conjunto está exportado a ONNX, con soporte para ejecución en CPU mediante `onnxruntime` y en navegador con `onnxruntime-web` (WebGPU o WebAssembly), lo que permite la inferencia completamente offline y local.
 
-El entrenamiento se ha realizado sobre un conjunto de datasets públicos listados en la model card: streams-sro/trepal, vsisik/voice-dataset-lili, google/fleurs, sarulab-speech/commonvoice22_sidon, MikhailT/hifi-tts y eustlb/dailytalk. El autor no detalla el volumen total de tokens ni si se aplicaron técnicas de RLHF o DPO; estos datos figuran como no disponibles. Las innovaciones técnicas destacadas incluyen el frontend de texto completo para eslovaco (gestión de casos gramaticales en números, fechas, horas, importes y porcentajes; abreviaturas; asimilación de sonoridad; acentuación; interrogación y pausas; y unos 360 nombres extranjeros), la síntesis por frases con streaming, y la clonación de voz para inglés a partir de 10 a 30 segundos de audio (v2.2).
+No se detallan en la información disponible ni el número exacto de tokens de entrenamiento, ni la composición del dataset, ni la existencia de procesos de RLHF o DPO. El modelo card lista los datasets utilizados: `streams-sro/trepal`, `vsisik/voice-dataset-lili`, `google/fleurs`, `sarulab-speech/commonvoice22_sidon`, `MikhailT/hifi-tts`, `eustlb/dailytalk` y `PHBJT/cml-tts-filtered`. La innovación técnica más visible es el frontend de texto completo para eslovaco, que gestiona números, fechas, horas, monedas, porcentajes, abreviaturas, asimilación de sonoridad entre palabras, acentuación, interrogaciones y pausas, además de la pronunciación de unos 360 nombres extranjeros. También destaca el streaming de audio frase a frase, que permite reproducir mientras se genera el resto del texto.
 
 ## Capacidades
 
-- Síntesis de voz en eslovaco con frontend completo de texto (números, fechas, horas, moneda, porcentajes, abreviaturas, nombres propios extranjeros).
-- Síntesis de voz en inglés con dos voces predefinidas: `en_hifi_92_clean` (femenina, estilo audiolibro de estudio) y `en_dt_0` (masculina, conversacional).
-- Clonación de voz en inglés a partir de 10 a 30 segundos de habla (versión v2.2).
-- Streaming por frases: generación y reproducción incremental de textos largos.
-- Modo rápido en CPU (decodificador de 2 pasos + Vocos) aproximadamente 9 veces más rápido que el tiempo real.
-- Ejecución local íntegra: en servidor, portátil o navegador (WebGPU/WebAssembly), sin clave de API y sin salida de audio del dispositivo.
-- Soporte de etiquetas técnicas y unidades de frecuencia en el frontend eslovaco, así como formas como "3D" y "3D-čko".
-- Salida de audio a 24 kHz mono en formato float32 (matriz de NumPy) o guardado a WAV.
+- Síntesis de voz (text-to-speech) en ocho idiomas: eslovaco, inglés, checo, polaco, alemán, español, italiano y ruso.
+- Frontend de texto completo en eslovaco: lectura de números, fechas, horas, importes, porcentajes y abreviaturas con las terminaciones de caso correctas.
+- Normalización de números, fechas, horas, monedas y abreviaturas en los seis idiomas añadidos en la v6.0.
+- Pronunciación de nombres extranjeros en eslovaco (uns 360 nombres, como Biden, Washington o Musk).
+- Dos voces estables en inglés (una femenina tipo audiolibro y otra masculina conversacional).
+- Clonación de voz en inglés a partir de 10 a 30 segundos de audio (v2.2).
+- Modo rápido de CPU en inglés, aproximadamente 9 veces más rápido que el tiempo real.
+- Streaming de audio frase a frase.
+- Ejecución offline en CPU, en GPU o en navegador (WebGPU/WebAssembly) con `onnxruntime`.
+- Pronunciación con acento de España en español.
 
 ## Casos de uso
 
-- Lectura de noticias y contenido informativo en eslovaco: el frontend interpreta correctamente fechas, horas, importes y porcentajes con las terminaciones de caso adecuadas, lo que permite publicar boletines o resúmenes diarios sin revisión manual del texto.
-- Audiolibros y narración de contenido largo en inglés: las dos voces predefinidas (femenina de estudio y masculina conversacional) y el streaming por frases permiten empezar a reproducir mientras se genera el resto del texto.
-- Accesibilidad web en navegador: la ejecución con `onnxruntime-web` (WebGPU o WebAssembly) permite integrar lectura en voz alta en aplicaciones web sin enviar el texto a servidores externos, lo que es relevante para contenidos sensibles o privados.
-- Asistentes de voz embebidos y sistemas on-device: el tamaño (42 M parámetros acústicos + 18 M vocoder) y la ausencia de dependencias de API facilitan el despliegue en portátiles y dispositivos con CPU sin GPU.
-- Generación de audio para interfaz y sistemas de atención automatizada en eslovaco: la gestión de nombres extranjeros y etiquetas técnicas reduce errores de pronunciación en anuncios y avisos de servicios públicos o privados.
-- Clonación de voz con consentimiento para doblaje o accesibilidad: la versión v2.2 permite crear una voz personalizada a partir de 10 a 30 segundos de habla en inglés, utilizable para leer contenidos propios del hablante.
-- Pruebas y prototipado de aplicación de TTS en entornos sin conectividad: la ejecución offline y sin costes por carácter abarata las pruebas de integración y los despliegues en entornos aislados.
+- Lectura accesible de documentos en local: el modelo convierte artículos, avisos o libros en audio sin conexión, lo que es adecuado para entornos sin internet o con requisitos de privacidad.
+- Atención al cliente telefónica o por voz: al ser offline y ejecutarse en CPU, puede desplegarse en el servidor de la propia organización sin coste por carácter ni fuga de datos, y leer correctamente números y fechas en los ocho idiomas.
+- Generación de audiolibros y podcasts: las voces estables en inglés y el modo rápido de CPU permiten producir horas de audio en tiempo razonable, con streaming frase a frase para preescucha.
+- Integración en aplicaciones web del navegador: mediante `onnxruntime-web` con WebGPU o WebAssembly, la síntesis se realiza en el dispositivo del usuario, de modo que el audio no sale del navegador.
+- Clonación de voz consentida en proyectos creativos: en inglés, con 10 a 30 segundos de audio del propietario, se pueden generar voces personalizadas para doblaje o audiolibros.
+- Localización de contenido multilingüe: un mismo texto puede sintetizarse en eslovaco, checo, polaco, alemán, español, italiano o ruso con lecturas correctas de cifras y abreviaturas, útil para versiones de audio de noticias o avisos.
+- Sistemas de avisos y mensajería en kioscos o dispositivos嵌入式: al ser un modelo de 42 M de parámetros, funciona en CPU y no requiere GPU, por lo que resulta viable en mini-PC o Raspberry Pi con los archivos descargados previamente.
+- Accesibilidad en aplicaciones nativas: la dependencia mínima (`numpy`, `onnxruntime`, `soundfile` en el paquete eslovaco) simplifica la integración en aplicaciones de escritorio o móviles que necesiten lectura de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos en la información disponible. La model card únicamente declara una tasa aproximada de error de caracteres del 1,3 % en frases no vistas para el eslovaco, y una velocidad en CPU aproximadamente 9 veces superior al tiempo real en modo rápido para el inglés (decodificador de 2 pasos + Vocos) y unas 13 veces más rápida que BigVGAN para el vocoder Regulus 5 en CPU.
+La información disponible no incluye resultados de benchmarks estandarizados (MMLU, HumanEval, etc., no aplican a TTS). Los datos de calidad que sí se aportan son:
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Tasa de error de caracteres (eslovaco) | ~1,3 % | Frases no vistas |
-| Velocidad en CPU (inglés, modo rápido) | ~9x tiempo real | Decodificador de 2 pasos + Vocos |
-| Velocidad del vocoder Regulus 5 frente a BigVGAN | ~13x más rápido en CPU | Calidad de sonido medida casi equivalente |
+| Métrica | Valor |
+|---|---|
+| Tasa de error de caracteres (eslovaco, frases no vistas) | ~1,3 % |
+| Tasa de error de caracteres (checo, polaco, alemán, español, italiano, ruso) | ~1 % |
+| Velocidad del modo rápido en CPU (inglés) | ~9x tiempo real |
+| Velocidad del vocodificador Regulus 5 frente a BigVGAN en CPU | ~13x |
+| Tamaño del modelo acústico | 42 M parámetros |
+| Tamaño del vocodificador | 18 M parámetros |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo acústico y el vocoder suman aproximadamente 60 millones de parámetros; en ONNX el paquete eslovaco (`web/`) ocupa unos 150 MB y el repositorio completo 2,1 GB. No se publica una cifra de VRAM concreta; por tamaño, la inferencia es viable en CPU sin GPU.
-- GPU recomendadas: no se especifican; el despliegue declarado es en CPU de servidor o portátil y en navegador con WebGPU o WebAssembly. No hay recomendaciones publicadas de GPU dedicadas como A100, H100 o RTX 4090.
-- Compatibilidad con GPU de consumo: el modelo está diseñado para ejecutarse en CPU y en navegador; no se publican requisitos ni pruebas sobre GPU de consumo concretas.
-- Opciones de despliegue: `onnxruntime` en servidor o portátil con Python (paquete `tts_slovak` para eslovaco; `tts_english` en PyTorch para inglés) y `onnxruntime-web` en navegador con WebGPU o WebAssembly.
-- Latencia y throughput: en inglés, el modo rápido en CPU se declara aproximadamente 9 veces más rápido que el tiempo real; el vocoder Regulus 5 se declara unas 13 veces más rápido que BigVGAN en CPU (modelo completo unas 2 veces más rápido). Para eslovaco no se publican cifras de latencia.
+- VRAM estimada: no disponible explícitamente; al ser un modelo de ~42 M parámetros en ONNX y ejecutarse en CPU, la inferencia no requiere GPU dedicada.
+- GPU recomendadas: no ha especificaciones; la ejecución en navegador admite WebGPU, y en servidor puede usarse CPU con `onnxruntime`.
+- Cabe en GPU de consumo: sí, n.d. especificaciones concretas de modelos por no disponerse de datos; el flujo principal está pensado para CPU.
+- Opciones de despliegue: `onnxruntime` en servidor o portátil, `onnxruntime-web` en navegador (WebGPU o WebAssembly). No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no son aplicables a un modelo TTS ONNX.
+- Latencia y throughput: el modo rápido de CPU en inglés es aproximadamente 9 veces más rápido que el tiempo real; el vocodificador Regulus 5 es unas 13 veces más rápido que BigVGAN en CPU. No hay cifras de latencia por frase.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Regulus | 41.829.514 (acústico 42 M + vocoder 18 M) | No disponible | Eslovaco, inglés | CC BY-SA 4.0 | ONNX (CPU, navegador), PyTorch en inglés |
-| Coqui TTS (XTTS v2) | No disponible en la información | No disponible | Multilingüe | Coqui Public Model License | PyTorch |
-| Piper TTS | No disponible en la información | No disponible | Multilingüe | MIT (según modelo) | ONNX (CPU) |
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada. A modo orientativo, los modelos de TTS comparables por tamaño y orientación offline serían Piper TTS y Coqui XTTS-v2, pero no hay valores de comparación de parámetros, contexto o rendimiento disponibles en la documentación suministrada.
 
-Los datos de los modelos comparativos no están incluidos en la información proporcionada; la tabla solo recoge lo que figura en la model card de Regulus y en los metadatos del Hub. Se recomienda verificar las cifras de los modelos alternativos en sus respectivas fichas antes de tomar decisiones.
+| Modelo | Tipo | Licencia | Ejecución offline | Idiomas | Datos comparables |
+|---|---|---|---|---|---|
+| Regulus | TTS ONNX (flow matching + vocoder) | CC BY-SA 4.0 | Sí (CPU y navegador) | 8 | No disponible |
+| Otros comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma limitado: solo eslovaco e inglés; no se declara soporte de otros idiomas.
-- El frontend de texto completo (números, fechas, moneda, abreviaturas) está orientado al eslovaco; la model card no asegura el mismo nivel de cobertura en inglés.
-- La clonación de voz en inglés exige el consentimiento del propietario de la voz según la model card.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir bajo la misma licencia las obras derivadas, lo que puede condicionar la distribución de productos derivados.
-- Riesgo de alucinación en el texto hablado: al tratarse de un sistema TTS, el riesgo se concentra en la pronunciación de nombres propios no recogidos, abreviaturas y símbolos técnicos no cubiertos por el frontend.
-- No se publican datos sobre sesgos fonéticos, de género o de acento en las voces disponibles.
-- No se publican benchmarks de inteligibilidad ni MOS objetivos, solo la tasa de error de caracteres declarada para eslovaco (1,3 %).
-- El repositorio convive varias versiones (main/v5.2 para eslovaco, v2.2 para inglés) con paquetes distintos (`tts_slovak` en ONNX, `tts_english` en PyTorch), lo que añade complejidad de integración y coexistencia de dependencias.
+- Sesgos conocidos: no se documentan sesgos específicos; la calidad y naturalidad pueden variar según el idioma y la voz, con una única voz por cada uno de los seis idiomas nuevos.
+- Riesgo de alucinación: no aplica en el sentido de texto generado, pero sí puede haber errores de pronunciación o de normalización de entidades raras no incluidas en el frontend.
+- Limitaciones de idioma: la cobertura del frontend es más elaborada en eslovaco; en los demás idiomas la normalización se limita a números, fechas, horas, importes y abreviaturas. El español usa pronunciación de España.
+- Clonación de voz: requiere 10 a 30 segundos de audio y el consentimiento del propietario de la voz; debe usarse con responsabilidad.
+- Licencia: CC BY-SA 4.0, que exige atribución y compartir las obras derivadas bajo la misma licencia; las obras derivadas deberán distribuirse bajo CC BY-SA 4.0, lo que puede ser restrictivo para uso comercial propietario.
+- Dependencias: el paquete eslovaco exige solo `numpy`, `onnxruntime` y `soundfile`, pero la ejecución en navegador depende de `onnxruntime-web` y WebGPU o WebAssembly.
+- No se dispone de datos sobre longitud de contexto, cuantizaciones disponibles ni rendimiento medido en hardware concreto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mmmhusto/Regulus
+- Hugging Face: https://huggingface.co/mmmhusto/Regulus
 - Demo en navegador: https://huggingface.co/spaces/mmmhusto/TTS-English-demo
-- Versión v2.1 (inglés): https://huggingface.co/mmmhusto/Regulus/tree/v2.1
-- Muestras de audio en eslovaco (v5.1/main): https://huggingface.co/mmmhusto/Regulus/resolve/main/samples/
-- Datasets citados por el autor: streams-sro/trepal, vsisik/voice-dataset-lili, google/fleurs, sarulab-speech/commonvoice22_sidon, MikhailT/hifi-tts, eustlb/dailytalk
+- Vocodificador Regulus 5 independiente: https://huggingface.co/mmmhusto/Regulus-Vocoder

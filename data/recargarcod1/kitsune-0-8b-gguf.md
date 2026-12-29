@@ -2,90 +2,97 @@
 
 ## Resumen
 
-Kitsune 0.8B (versión SemVer 1.2.0) es una adaptación del modelo base `unsloth/Qwen3.5-0.8B` publicada en formato GGUF por el usuario `recargarcod1`. Se presenta como el modelo local gratuito del proyecto Kitsune, consumido por el host embebido "Kitsune Power", que ejecuta inferencia con `llama.cpp` a través de `llama-cpp-2` sin dependencias de ejecutables externos. El repo incluye una cuantización `q4_k_m` de un modelo de 772.845.888 parámetros totales (aproximadamente 0,77 mil millones).
+Kitsune 1.3.0-0.8B es un modelo de lenguaje de 772 millones de paramentos publicado en formato GGUF por el usuario recargarcod1, derivado de la base limpia unsloth/Qwen3.5-0.8B. Se distribuye como un archivo único Q4_K_M (Kitsune-0.8B-Q4_K_M.gguf) pensado para ejecutarse con llama.cpp a través del host embebido Kitsune Power, sin binarios externos. Está orientado a uso conversacional en local y a su consumo automático desde las aplicaciones cliente de Kitsune.
 
-El modelo se regenera semanalmente mediante un ciclo denominado Data Flywheel: un proceso de afinado iterativo que parte de la base `unsloth/Qwen3.5-0.8B` y mezcla trayectorias de la comunidad verificadas y sanitizadas (un 70% nuevas y un 30% de base curada). Según la model card, la versión 1.2.0 reporta una mejora de +68,0 puntos en `score_global` respecto a la versión 1.1.0, calculada sobre 20.000 trayectorias (14.000 nuevas y 6.000 de base).
+El ciclo de generación es un Data Flywheel semanal: el modelo se reconstruye desde la base y se ajusta con trayectorias verificadas y sanitizadas de la comunidad (70% nuevas y 30% base curada). Según la model card, la versión 1.3.0 se entrenó con 35.000 trayectorias nuevas y reporta una mejora de +78,0 puntos en la métrica interna score_global respecto de la versión anterior 1.2.0. Es relevante ahora porque representa un patrón de publicación continua de pesos cuantizados de pequeño tamaño, con cliente que descarga e instala actualizaciones en segundo plano sin reiniciar la aplicación.
 
-Su relevancia es acotada: se trata de un modelo pequeño de tipo conversacional, pensado para ejecución local en cliente y actualización automática por revisión de `main` del repositorio, más que para competiciones de benchmarks. La información pública sobre arquitectura interna, licencia, idiomas y resultados de evaluación es muy limitada: la card solo aporta metadatos del ciclo de flywheel y del archivo GGUF.
+No hay información pública en el repositorio sobre la arquitectura interna, la longitud de contexto, los idiomas soportados ni la licencia, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de Qwen3.5-0.8B; familia de transformer no confirmada en la card) |
-| Parametros totales | 772.845.888 (metadatos del Hub) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4_k_m en el archivo publicado (`Kitsune-0.8B-Q4_K_M.gguf`); otros tipos no disponibles |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (libreria llama.cpp) |
+| Arquitectura | No disponible (modelo base: Qwen3.5-0.8B; nombre de familia sugerido en tags, sin detalle arquitectónico publicado) |
+| Parametros totales | 772.845.888 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (único archivo publicado: Kitsune-0.8B-Q4_K_M.gguf) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (librería llama.cpp) |
+| Version del modelo | SemVer 1.3.0 (anterior 1.2.0; base 1.0.0) |
+| Tamano del repositorio | 3,1 GB |
+| Fecha UTC de la build | 2026-12-28T23:36:06Z |
+| SHA-256 del archivo | 8cf913b1cf7c51dafb941c7d52b1e668c8fa411c02d63ef22624689de5d3563c |
+| Metadatos de version | version.json y flywheel_meta.json |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura más allá de indicar que el modelo base es `unsloth/Qwen3.5-0.8B` y que la inferencia se realiza con `llama.cpp` mediante `llama-cpp-2`. Con 772.845.888 parámetros y los tags `qwen3.5`, se previsiblemente corresponde a la familia Qwen3.5 en tamaño 0.8B, pero no se detalla si emplea atención completa estándar, técnicas de atención lineal o decodificación especulativa. Tampoco se documenta el número de capas, dimensiones ocultas, cabezas de atención ni el vocabulario.
+La model card no detalla la arquitectura interna del modelo. El único dato estructural disponible es el modelo base declarado, unsloth/Qwen3.5-0.8B, a partir del cual se construye cada revisión. No se publican número de capas, dimensiones de atención, tipo de normalización, vocabulario ni mecanismos especiales de atención.
 
-En cuanto al entrenamiento, el procedimiento descrito es un ciclo de Data Flywheel semanal que parte de la base limpia `unsloth/Qwen3.5-0.8B` y afina con trayectorias "verificadas y sanitizadas" de la comunidad. La versión 1.2.0 se generó con 20.000 trayectorias, de las cuales 14.000 son nuevas y 6.000 proceden de la base curada. No se especifica el número de tokens totales consumidos, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se indica el método de cuantización empleado para generar el archivo `q4_k_m` (por ejemplo, si es llama.cpp quantization estándar con `imatrix` o sin ella).
+El entrenamiento sigue un ciclo semanal denominado Data Flywheel. En la versión 1.3.0 se han utilizado 35.000 trayectorias verificadas y sanitizadas de la comunidad, de las cuales 35.000 son nuevas y 0 provienen de la base curada; la composición declarada del pipeline es del 70% de trayectorias nuevas y el 30% de base curada. No se indica si hubo RLHF, DPO u otra técnica de alineamiento, ni el número total de tokens de entrenamiento. La model card reporta una mejora de +78,0 puntos en la métrica interna score_global frente a la versión anterior, sin publicar la definición de dicha métrica ni el conjunto de evaluación.
+
+El despliegue se apoya en llama.cpp vía llama-cpp-2, con un host embebido propietario denominado Kitsune Power. Los clientes Kitsune descargan la última revisión de la rama main cuando cambia, avisan de la nueva versión, la bajan en segundo plano y la instalan en el siguiente turno, sin reiniciar. El nombre del archivo GGUF es estable y no incluye versión, que se gestiona mediante version.json y flywheel_meta.json.
 
 ## Capacidades
 
-- Generación de texto de tipo conversacional (tag `conversational`), orientada a diálogo multi-turno.
-- Compatible con endpoints (tag `endpoints_compatible`), lo que sugiere integración con APIs de estilo OpenAI.
-- Ejecución local en `llama.cpp` y en el host embebido Kitsune Power (`llama-cpp-2`).
-- Actualización automática del modelo en cliente: los clientes descargan la última revisión de `main` en segundo plano y la aplican en el siguiente turno.
-- Sin evidencia publicada de soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión o audio.
-- Capacidades multilingües: no disponibles.
-- Modo "thinking" o etiquetas think: no mencionado en la información proporcionada.
+- Generación de texto conversacional en formato multi-turno, según la etiqueta conversational y el caso de uso declarado.
+- Ejecución local mediante llama.cpp y llama-cpp-2, sin ejecutables externos.
+- Compatibilidad declarada con endpoints (tag endpoints_compatible).
+- Actualización automática de pesos por parte de los clientes Kitsune sin reinicio de la aplicación.
+- Razonamiento, generación de código, matemáticas, soporte de tool calling o function calling, visión, audio y modo de pensamiento: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles, ya que no se declaran idiomas.
 
 ## Casos de uso
 
-- **Asistente conversacional embebido en aplicación de escritorio:** un modelo de ~0,77B en cuantización `q4_k_m` (repo de 2,6 GB, archivo inferior a ese tamaño presuntamente) puede cargarse en el propio proceso con `llama-cpp-2` sin depender de ejecutables externos, lo que encaja en aplicaciones cliente con presupuesto de RAM reducido.
-- **Despliegue en endpoints compatibles:** el tag `endpoints_compatible` sugiere que puede servirse tras APIs compatibles con OpenAI en `llama.cpp server` y consumirse desde aplicaciones web o móviles.
-- **Pruebas de ciclos de Data Flywheel y ajuste iterativo:** útil para equipos que quieran experimentar con el bucle de regeneración semanal a partir de trayectorias propias, ya que la card documenta versionado SemVer, `flywheel_meta.json` y `version.json`.
-- **Aplicaciones offline con presupuesto de memoria estricto:** el modelo puede ejecutarse en portátiles con GPU integrada o incluso en CPU, dado el tamaño reducido, aunque no se han publicado cifras de throughput.
-- **Integración en prototipos con actualización automática de modelo:** el mecanismo de descarga en segundo plano de la última revisión de `main` permite actualizar pesos sin reiniciar la aplicación, patrón útil para pruebas A/B de versiones.
-- **Generación de texto corto para tareas ligeras (resúmenes breves, reescritura, completado de diálogo):** por su tamaño y naturaleza conversacional, encaja en pipelines de bajo coste donde no se requiere razonamiento complejo.
+- Asistente conversacional local para aplicaciones de escritorio: el modelo se sirve embebido vía llama-cpp-2 y permite conversaciones multi-turno sin conexión, con la ventaja de que las actualizaciones de pesos se aplican en segundo plano en el siguiente turno.
+- Prototipado rápido de agentes conversacionales en máquinas sin GPU dedicada: al ser un GGUF Q4_K_M de unos 773 millones de parámetros, se ejecuta en CPU con llama.cpp y permite validar flujos de diálogo antes de escalar a modelos mayores.
+- Servicios de chat autoalojados con actualización gobernada por versión: el nombre de archivo estable y los metadatos version.json y flywheel_meta.json permiten fijar o auditar exactamente qué revisión está desplegada en cada cliente.
+- Integración en pipelines de distribución software para clientes Kitsune: el mecanismo de descarga e instalación automática de la última revisión de main encaja en despliegues de flota donde se quiere evolucionar el modelo sin reiniciar la aplicación.
+- Evaluación de ciclos de mejora continua de modelos pequeños: el histórico 1.0.0, 1.2.0 y 1.3.0 con trayectorias y métricas internas permite estudiar cómo evoluciona un modelo de 0,8B bajo un pipeline tipo flywheel.
+- Filtrado y triaje de conversaciones en entornos de recursos limitados: al ser un archivo GGUF único de tamaño reducido, es apto para clasificar o resumir texto en dispositivos de borde donde no cabe un modelo de varios miles de millones de parámetros.
+- Investigación sobre cuantización Q4_K_M en modelos de menos de 1.000 millones de parámetros: el repo publica un único punto de cuantización, útil como referencia reproducible (SHA-256 y metadatos de versión incluidos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
-La card únicamente menciona un `score_global` interno con una mejora de +68,0 puntos frente a la versión 1.1.0, sin especificar la métrica, el conjunto de evaluación ni el valor absoluto. No hay datos comparables con otros modelos.
+El único dato de rendimiento declarado por el autor es la mejora en una métrica interna, score_global, de +78,0 puntos en la versión 1.3.0 frente a la 1.2.0. No se especifica la definición de score_global, el conjunto de evaluación ni la escala, por lo que no es comparable con MMLU, HumanEval, GSM8K u otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** no disponible explícitamente. Como referencia orientativa, un modelo de ~0,77B en `q4_k_m` suele ocupar menos de ~700 MB de pesos y adicionalmente el contexto en KV cache (no calculable aquí por falta de parámetros de arquitectura).
-- **GPU recomendadas:** no disponibles en la información proporcionada. Por tamaño, cabría en GPUs consumer con 4 GB o menos de VRAM (p. ej., GTX 1650, RTX 3050 6 GB, iGPU modernas), sujeto a confirmar configuración de contexto.
-- **Cabe en consumer GPU:** previsiblemente sí, por tamaño de pesos, aunque no hay datos oficiales.
-- **Opciones de despliegue:** `llama.cpp` (librería principal declarada), `llama-cpp-2` y el host embebido Kitsune Power. Otros runtimes (Ollama, vLLM, TGI) no se mencionan; `Ollama` y `LM Studio` pueden cargar GGUF, pero no está documentado por el autor.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 772.845.888 parámetros en Q4_K_M, una estimación orientativa sitúa el peso en el entorno de 0,4–0,5 GB de memoria, más el coste de la caché KV, que depende de la longitud de contexto (no publicada).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Ejecución en GPU de consumo: no confirmada por el autor. Por tamaño de parámetros, el modelo encaja teóricamente en cualquier GPU de consumo moderna con 4 GB o más de VRAM, pero este dato es una estimación y no una especificación declarada.
+- Despliegue: llama.cpp y llama-cpp-2 (host embebido Kitsune Power). No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kitsune 0.8B (este) | 772.845.888 | no disponible | no disponible | GGUF (q4_k_m) | Hugging Face, 0 descargas, 0 likes |
-| `unsloth/Qwen3.5-0.8B` (base) | no disponible en la información | no disponible | no disponible aquí (consultar repo base) | safetensors presumiblemente | Hub (enlazado como base) |
-| Alternativas de ~0,8B en GGUF (p. ej., derivados de Qwen/Llama en ese rango) | no disponible en la información | no disponible | no disponible | GGUF | no disponible |
+| Kitsune 1.3.0-0.8B (este modelo) | 772.845.888 | No disponible | Mejora interna de +78,0 pts en score_global frente a 1.2.0; sin benchmarks públicos | No disponible | Hugging Face, formato GGUF Q4_K_M |
+| unsloth/Qwen3.5-0.8B (modelo base) | No disponible en la información | No disponible | No disponible | No disponible | Hugging Face |
+| Kitsune 1.2.0 (revisión anterior) | Misma familia | No disponible | Referencia base para la mejora reportada | No disponible | No disponible |
 
-No hay datos suficientes para una comparativa de rendimiento: la card no publica benchmarks ni métricas estandarizadas frente a otros modelos. La única comparación cuantitativa es interna (+68,0 pts en `score_global` frente a la versión 1.1.0 del propio Kitsune).
+No se dispone de datos suficientes en la información proporcionada para establecer comparativas con otros modelos de 0,8B.
 
 ## Limitaciones y advertencias
 
-- **Licencia no especificada:** la card no indica licencia del modelo derivado; en uso comercial o redistribución se debe consultar la licencia del modelo base `unsloth/Qwen3.5-0.8B` y confirmar compatibilidad con la distribución del GGUF.
-- **Sin datos de idiomas ni cobertura multilingüe:** no se indica qué idiomas domina; el comportamiento fuera del idioma de las trayectorias de entrenamiento es desconocido.
-- **Entrenamiento basado en trayectorias de comunidad "verificadas y sanitizadas":** no se describe el método de verificación ni de sanitización, lo que introduce riesgo de sesgos, datos personales residuales o alucinaciones dependientes de la calidad de las trayectorias.
-- **Sin benchmarks públicos:** no hay mediciones independientes de calidad; el `score_global` es una métrica interna sin detalle.
-- **Contexto no documentado:** se desconoce la ventana máxima soportada, lo que impide planificar tareas de contexto largo.
-- **Repositorio sin tracción:** 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación por terceros.
-- **Riesgo de alucinación esperable en modelos de ~0,8B:** para razonamiento complejo o matemáticas, la precisión será previsiblemente limitada, aunque no se aportan datos.
-- **Actualización automática por `main`:** el mecanismo de descarga en segundo plano de la última revisión de `main` implica que los pesos en cliente pueden cambiar sin intervención del usuario; conviene fijar una revisión concreta por SHA-256 (`441945cf0e3b73331bbd95001cafcabceb7546cfd98b66a25c72f08bb5502523` en la versión 1.2.0) para entornos de producción.
-- **Nombre de archivo estable sin versión:** `Kitsune-0.8B-Q4_K_M.gguf` no lleva el número de versión; la versión debe leerse de `version.json` y `flywheel_meta.json`, lo que puede complicar la trazabilidad si solo se dispone del archivo.
+- Sesgos conocidos: no disponibles. No se documenta el origen ni la composición demográfica o idiomática de las trayectorias de entrenamiento.
+- Riesgo de alucinación: no cuantificado; no se han publicado evaluaciones de fidelidad o veracidad.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están declarados, lo que impide garantizar el comportamiento en conversaciones largas o en castellano.
+- Licencia no declarada: al no indicarse licencia, no puede asumirse permiso para uso comercial ni redistribución; es un bloqueo para producción.
+- Dependencia de un host propietario: el diseño está optimizado para Kitsune Power y los clientes Kitsune, con un flujo de actualización automática de main; esto puede introducir cambios de pesos no fijados por versión en despliegues que no gestionen version.json.
+- Evaluación no reproducible: la métrica score_global no está definida y las trayectorias de entrenamiento no son públicas, por lo que la mejora reportada no es verificable de forma independiente.
+- Se trata de un modelo de 0,8B parámetros: la calidad en razonamiento complejo, matemáticas y generación de código será previsiblemente inferior a la de modelos de varios miles de millones, aunque esto no se cuantifica en la información disponible.
+- El repositorio no declara pipeline ni idiomas, lo que impide confirmar las tareas admitidas más allá del uso conversacional indicado.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/recargarcod1/Kitsune-0.8B-GGUF
+- Hugging Face: https://huggingface.co/recargarcod1/Kitsune-0.8B-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
-- Documentación de `llama.cpp`: https://github.com/ggml-org/llama.cpp
-- Documentación de `llama-cpp-2` (binding Rust): https://github.com/utilityai/llama-cpp-rs
-- Ficheros de versión citados en la card: `version.json` y `flywheel_meta.json` dentro del repositorio del modelo.
+- Model card con metadatos de versión: https://huggingface.co/recargarcod1/Kitsune-0.8B-GGUF/blob/main/model_card.md (referencia declarada en la ficha; contenido consultado vía la página del repositorio)
+- Archivo de pesos: https://huggingface.co/recargarcod1/Kitsune-0.8B-GGUF/blob/main/Kitsune-0.8B-Q4_K_M.gguf
+- Metadatos de versión: https://huggingface.co/recargarcod1/Kitsune-0.8B-GGUF/blob/main/version.json y https://huggingface.co/recargarcod1/Kitsune-0.8B-GGUF/blob/main/flywheel_meta.json
+- Papers, blogs, repositorios y demos adicionales: no disponibles en la búsqueda web proporcionada.

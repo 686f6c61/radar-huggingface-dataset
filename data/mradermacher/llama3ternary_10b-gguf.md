@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Llama3Ternary_10b-GGUF es la version cuantizada en formato GGUF del modelo CMSManhattan/Llama3Ternary_10b, un transformer de tipo Llama 3 con pesos ternarios (1,58 bits) desarrollado por CMS Manhattan. La cuantizacion la ha realizado mradermacher, conocido por publicar versiones GGUF de modelos abiertos, y emplea los tipos de cuantizacion ternaria TQ1_0 y TQ2_0 propios de llama.cpp para pesos de tres valores (-1, 0, +1).
+Llama3Ternary_10b-GGUF es la version cuantizada en formato GGUF del modelo CMSManhattan/Llama3Ternary_10b, un modelo de lenguaje de 9.640.873.984 parametros basado en Llama 3 y entrenado con pesos ternarios (esquema BitNet 1.58-bit). La cuantizacion la ha realizado mradermacher, manteniendo el modelo en dos variantes de empaquetado ternario compatibles con llama.cpp: TQ1_0 y TQ2_0.
 
-El modelo resuelve el problema de ejecutar un LLM de aproximadamente 9.640 millones de parametros en hardware muy limitado: los ficheros GGUF ternarios ocupan entre 2,6 GB y 3,0 GB, lo que permite inferencia en CPU o en GPUs de consumo con poca VRAM. Es relevante porque combina el ecosistema de Llama 3 (tokenizador, arquitectura, formato de chat) con las tecnicas de cuantizacion extrema tipo BitNet, un area de investigacion activa para reducir el coste de despliegue.
+El modelo resuelve el problema del coste de memoria en inferencia: al almacenar los pesos en ternario, la variante TQ1_0 ocupa 2,6 GB y la TQ2_0 ocupa 3,0 GB, frente a los aproximadamente 19 GB que ocuparian los pesos en FP16 de un modelo de casi 10.000 millones de parametros. Esto permite ejecutar un modelo de esta escala en hardware de consumo modesto.
 
-La ficha cubre la version GGUF; el modelo original en safetensors esta alojado en el repositorio CMSManhattan/Llama3Ternary_10b y requiere solicitud de acceso manual. La informacion publica disponible sobre el entrenamiento, los datos y los benchmarks es muy escasa, por lo que muchos campos se marcan como no disponibles.
+Es relevante porque el modelo base requiere una solicitud de acceso manual con revision humana en Hugging Face (formulario con empresa, pais, hardware previsto y uso planificado), y esta cuantizacion sirve como puente para desarrolladores que trabajan con el ecosistema GGUF, aunque la distribucion sigue sujeta a la licencia Llama 3. El modelo solo declara soporte para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama 3 con pesos ternarios (1,58 bits) |
+| Arquitectura | Transformer tipo Llama 3 con pesos ternarios (BitNet, 1.58-bit); detalles internos no disponibles |
 | Parametros totales | 9.640.873.984 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | TQ1_0 (2,6 GB) y TQ2_0 (3,0 GB); no hay quants imatrix/pesados publicados |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Llama 3 (license_name: llama3, license: bsl-1.0 con enlace a la licencia de Llama 3) |
-| Formato de pesos | GGUF (original en safetensors bajo acceso restringido) |
+| Tipos de cuantizacion | TQ1_0 (2,6 GB, empaquetado ternario compacto) y TQ2_0 (3,0 GB, empaquetado ternario mas rapido) |
+| Idiomas soportados | ingles (en) |
+| Licencia | llama3 (license: other, con enlace a la licencia de Llama 3) |
+| Formato de pesos | GGUF (repo de 5,5 GB; cuantizacion estatica por mradermacher) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con la arquitectura de Llama 3, adaptado para operar con pesos ternarios de tres valores (-1, 0, +1), lo que corresponde a una representacion de aproximadamente 1,58 bits por peso. Esta tecnica, popularizada por los trabajos de BitNet, sustituye las multiplicaciones de matrices densas por sumas y restas, reduciendo drasticamente el coste computacional y de memoria. El modelo original fue publicado por CMS Manhattan y su acceso esta restringido mediante un formulario con revision manual.
+El modelo base esta basado en la familia Llama 3 con cuantizacion ternaria nativa (esquema 1.58-bit de BitNet), segun los tags del modelo y del repositorio. Los parametros totales ascienden a 9.640.873.984. La model card disponible no documenta datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO, por lo que esos datos no estan disponibles.
 
-No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre innovaciones especificas mas alla de la propia cuantizacion ternaria. La model card de la version GGUF no incluye detalles de entrenamiento; solo indica que se trata de cuantizaciones estaticas del modelo original generadas con la herramienta de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf).
+La innovacion tecnica principal es el uso de pesos ternarios (-1, 0, +1) en lugar de los pesos de precision reducida convencionales, lo que reduce drasticamente la huella de memoria. La cuantizacion realizada por mradermacher es estatica, con tipos TQ1_0 y TQ2_0, y la model card indica que no hay cuantizaciones imatrix/weighted disponibles en el momento de la ultima revision (readme_rev: 1). No consta informacion sobre decodificacion especulativa, atencion lineal u otras optimizaciones de inferencia en el material proporcionado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con el formato de chat heredado de Llama 3.
-- Razonamiento basico y respuesta a instrucciones, condicionado por la perdida de calidad inherente a la cuantizacion ternaria.
-- Generacion de codigo y matematicas: capacidad esperable por herencia de Llama 3, aunque no hay evaluaciones publicadas que la confirmen.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en ingles, con pipeline text-generation.
+- Uso conversacional (tag conversational en el repositorio).
+- Compatible con endpoints (tag endpoints_compatible).
+- Capacidad de razonamiento, codigo o matematicas: no documentada en la model card disponible. La cuantizacion hereda las capacidades del modelo base CMSManhattan/Llama3Ternary_10b, pero no se detallan.
+- Tool calling y function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: solo ingles declarado; no hay evidencia de otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Inferencia en CPU y equipos sin GPU: con 2,6-3,0 GB de fichero, el modelo puede ejecutarse en llama.cpp sobre un portatil convencional, lo que lo hace util para prototipos y demos locales sin infraestructura dedicada.
-- Despliegue en GPUs de consumo con poca VRAM: una GPU de 4-6 GB puede cargar el quant TQ1_0 completo, permitiendo experimentar con un modelo de casi 10.000 millones de parametros en hardware asequible.
-- Investigacion en cuantizacion extrema: sirve como referencia para estudiar la degradacion de calidad de pesos ternarios frente a cuantizaciones de 4 u 8 bits en tareas de generacion de texto.
-- Generacion de texto en ingles para entornos con restricciones de memoria: resumenes, reescritura y respuestas conversacionales en aplicaciones donde el presupuesto de RAM/VRAM es el factor limitante.
-- Educacion y experimentacion: permite a estudiantes ejecutar un LLM de escala media en sus propios equipos para practicar con pipelines de transformers y llama.cpp.
-- Evaluacion comparativa de formatos TQ1_0 frente a TQ2_0: util para medir el compromiso entre tamano, velocidad y perplejidad en la practica.
-- Prototipado de chatbots en ingles con despliegue ligero: integrable via llama.cpp u Ollama para pruebas de concepto antes de migrar a un modelo mayor.
+- Inferencia local en hardware de consumo: gracias a los 2,6 GB de TQ1_0 o 3,0 GB de TQ2_0, el modelo puede cargarse en portatiles con GPU integrada o en CPU con llama.cpp, algo inviable con un modelo de ~10B en FP16.
+- Despliegue en servidores de baja memoria: en contenedores o instancias con poca RAM/VRAM, el modelo permite servir generacion de texto en ingles con una huella reducida y sin necesidad de GPU de gama alta.
+- Prototipado de aplicaciones conversacionales en ingles: el tag conversational y el pipeline text-generation lo hacen adecuado para generacion de respuestas en chat basicas antes de escalar a modelos mayores.
+- Evaluacion comparativa de cuantizaciones ternarias: permite a desarrolladores comparar TQ1_0 frente a TQ2_0 en calidad y velocidad para decidir el equilibrio tamano/throughput en su despliegue.
+- Integracion en pipelines compatibles con endpoints: el tag endpoints_compatible facilita incorporarlo como backend de generacion en arquitecturas de servicio existentes.
+- Investigacion sobre modelos ternarios: con 729 descargas y un repo de 5,5 GB, es un recurso util para estudiar el comportamiento de modelos 1.58-bit en tareas de texto en ingles.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 3 GB para TQ1_0 y 3,5 GB para TQ2_0, incluyendo overhead de contexto y cache KV.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; tarjetas como RTX 3050, RTX 4060, RTX 4090 o superiores pueden ejecutarlo con holgura. Tambien A100/H100 para despliegues por lotes.
-- GPU de consumo: si cabe en GPUs consumer de gama baja y media (4-8 GB).
-- Opciones de despliegue: llama.cpp es el soporte nativo para TQ1_0 y TQ2_0; Ollama si se empaqueta el GGUF; vLLM y TGI no soportan de forma estandar los tipos ternarios de llama.cpp.
-- Latencia y throughput: no disponibles; dependeran fuertemente del backend y del hardware.
+- VRAM estimada: aproximadamente 2,6 GB para TQ1_0 y 3,0 GB para TQ2_0 solo en pesos; se debe adicionar memoria para la ventana de contexto, no cuantificada en la model card.
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible. Por huella, deberia poder ejecutarse en GPU consumer.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con al menos 4-6 GB de VRAM (por ejemplo, RTX 3050/3060 en adelante); no hay validacion oficial indicada.
+- Opciones de despliegue: el formato GGUF es compatible con llama.cpp; tambien se referencia Ollama y otros runners GGUF. La libreria declarada es transformers. Opciones como vLLM o TGI no estan documentadas para este repositorio.
+- Latencia y throughput: no disponibles. La model card indica que TQ2_0 es un empaquetado ternario "mas rapido" que TQ1_0, pero no aporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama3Ternary_10b-GGUF | 9.640 M | no disponible | Ternaria (TQ1_0/TQ2_0) | Llama 3 | GGUF abierto; original con acceso restringido |
-| Llama 3 8B (Meta) | 8.030 M | 8.192 tokens | 4/8 bits, GGUF estandar | Llama 3 | Abierto |
-| BitNet b1.58 (Microsoft) | 700 M - 3.900 M | 2.048 tokens | Ternaria nativa | MIT (investigacion) | Abierto |
-| Llama 3.1 8B | 8.030 M | 131.072 tokens | 4/8 bits, GGUF estandar | Llama 3.1 | Abierto |
+| Llama3Ternary_10b-GGUF (este) | 9.640.873.984 | no disponible | GGUF (TQ1_0, TQ2_0) | llama3 | Repo publico; acceso al modelo base con revision manual |
+| CMSManhattan/Llama3Ternary_10b (base) | 9.640.873.984 (según modelo derivado) | no disponible | pesos transformers | llama3 | Requiere solicitud de acceso aprobada manualmente |
+| Alternativas de ~10B en GGUF convencional | no disponible | no disponible | GGUF | variable | no disponible |
 
-La comparativa es orientativa: no hay datos publicos de rendimiento de Llama3Ternary_10b que permitan contrastar calidad frente a Llama 3 8B en cuantizacion estandar.
+No se dispone de datos de rendimiento de alternativas comparables en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion ternaria introduce una perdida de calidad notable frente al modelo original en safetensors; no se han publicado mediciones de perplejidad o benchmarks que la cuantifiquen.
-- Riesgo de alucinacion elevado, especialmente en tareas de razonamiento o datos factuales, agravado por la cuantizacion extrema.
 - Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- La licencia es la de Llama 3, con terminos especificos (incluida la politica de uso aceptable de Meta) y el modelo original exige solicitud de acceso manual, lo que puede limitar el uso comercial directo.
-- La model card mezcla campos de licencia (bsl-1.0 y llama3) que conviene verificar antes de un despliegue en produccion.
-- No hay quants imatrix o ponderados publicados por el autor, lo que limita las opciones de optimizacion de calidad.
-- El soporte de tool calling, agentes y contexto largo no esta confirmado; no debe asumirse en produccion.
-- La fecha de creacion del repositorio (2026) y la escasez de documentacion sugieren un modelo poco validado por la comunidad (615 descargas, 1 like).
+- La cuantizacion ternaria puede reducir la calidad respecto al modelo base en FP/BF16; no hay benchmarks publicados que lo cuantifiquen.
+- La model card no documenta la longitud de contexto, el protocolo de entrenamiento ni datos de alineacion (RLHF/DPO), lo que dificulta evaluar fiabilidad en tareas complejas.
+- Riesgo de alucinacion: inherente a modelos de lenguaje de esta escala; no hay evaluaciones publicadas.
+- Licencia llama3: el uso comercial y la redistribucion estan sujetos a los terminos de la licencia de Llama 3 y a la politica de acceso (solicitud con revision manual del modelo base). No se garantiza acceso sin aprobacion.
+- Las cuantizaciones son estaticas; la model card indica que no hay cuantizaciones imatrix/weighted de mradermacher en el momento de la revision.
+- Repositorio con muy baja popularidad (1 like, 729 descargas); no hay comunidad que valide su comportamiento en produccion.
+- Para produccion se recomienda validar la calidad de las cuantizaciones TQ1_0/TQ2_0 frente al modelo base antes de desplegar.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Llama3Ternary_10b-GGUF
 - Modelo base: https://huggingface.co/CMSManhattan/Llama3Ternary_10b
-- Pagina de descargas del autor: https://hf.tst.eu/model#Llama3Ternary_10b-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Llama3Ternary_10b-GGUF
 - Licencia Llama 3: https://www.llama.com/llama3/license/
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH: https://www.nethype.de/
+- Guia de cuantizaciones GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de cuantizaciones de baja calidad: https://www.nethype.de/huggingface_embed/quantpplgraph.png

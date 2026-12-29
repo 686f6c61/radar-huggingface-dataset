@@ -1,111 +1,100 @@
 # MouseWurX/Wicked-Glimmer1.5-30B-Muse-GGUF
 
 ## Resumen
-Wicked Glimmer1.5 30B Muse GGUF es una coleccion de cuantizaciones GGUF del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por MouseWurX bajo su metodo propio denominado WickTrim (imatrix con precision mixta y seleccion de escalado). Su proposito es reducir el modelo base de aproximadamente 27.854 millones de parametros a tamanos entre 10,7 GB y 19,8 GB para que pueda ejecutarse en GPU de consumo con llama.cpp, manteniendo el error de cuantizacion lo mas bajo posible.
+Wicked Glimmer1.5-30B-Muse-GGUF es una cuantización en formato GGUF del modelo denso Muse-Glimmer-1.5-30B publicado por Meta el 18 de diciembre de 2026, distribuida por el usuario MouseWurX bajo la técnica propia WickTrim (mezcla de precisión mixta y matrices de importancia, imatrix). El objetivo es reducir el modelo original de aproximadamente 27.850 millones de parámetros a archivos que quepan en GPU de consumo (desde 10,7 GB) manteniendo la mayor fidelidad posible respecto al modelo completo en la elección del siguiente token. El repositorio ofrece seis niveles de cuantización entre 10,7 GB y 19,8 GB, con el modelo original como base y licencia Apache-2.0.
 
-La relevancia actual reside en que el autor publica los errores medidos frente a otras cuantizaciones competidoras (GSQ-RCO de Xylolabs e ISTA DASLab, y las de Unsloth), lo que permite comparar objetivamente la fidelidad de cada archivo respecto al modelo original. El repositorio tiene 213,5 GB en total y acumula 13.145 descargas.
+La relevancia inmediata está en que permite ejecutar un modelo denso de 30B en tarjetas de 12 GB y 16 GB mediante llama.cpp, cosa imposible con los pesos completos. El autor declara compatibilidad con visión mediante un archivo adicional, si bien el pipeline declarado en el Hub es text-generation.
 
-Se trata de una version no oficial: el modelo original es de Meta y el autor declara explicitamente que Meta no respalda esta cuantizacion.
+No se dispone de información sobre idiomas soportados ni sobre longitud de contexto en los metadatos o la model card proporcionados; ambos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hijo del modelo base Muse-Glimmer-1.5-30B, del que no se detalla arquitectura) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,85 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ3_XXS, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M (GGUF, precision mixta con imatrix) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
-
-Tabla de archivos publicados por el autor:
-
-| Archivo | Descarga | Memoria grafica estimada | Error Wikipedia | Error C | Error otro codigo |
-|---|---|---|---|---|---|
-| 10.7GB-IQ2_XXS | 10,7 GB | 10,1 GB | 0,108 | 0,084 | 0,091 |
-| 11.5GB-IQ3_XXS | 11,5 GB | 10,9 GB | 0,079 | 0,062 | 0,066 |
-| 14.1GB-Q3_K_M | 14,1 GB | 13,3 GB | 0,034 | 0,026 | 0,032 |
-| 15.3GB-IQ4_XS | 15,3 GB | 14,5 GB | 0,024 | 0,031 | 0,034 |
-| 16.9GB-Q4_K_M | 16,9 GB | 16,2 GB | 0,011 | 0,015 | 0,017 |
-| 19.8GB-Q5_K_M | 19,8 GB | 18,9 GB | 0,005 | 0,006 | 0,006 |
-
-El error mide cuanto se aleja la prediccion del siguiente token del modelo cuantizado respecto a la del modelo completo; valores mas bajos indican mayor fidelidad.
+| Arquitectura | Transformer denso (etiqueta "dense" en la model card), sin mezcla de expertos |
+| Parametros totales | 27.854.794.240 (~27,85 mil millones, según metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con precisión mixta e imatrix: IQ2_XXS, IQ3_XXS, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
-Esta ficha corresponde a una cuantizacion, no a un modelo entrenado desde cero. El modelo de partida es meta-models/Muse-Glimmer-1.5-30B (relacion base_model_relation: quantized), del cual no se documentan en la informacion disponible ni arquitectura detallada, ni volumen de tokens de entrenamiento, ni metodo de alineacion (RLHF/DPO).
+WickTrim no modifica la arquitectura del modelo base: Muse-Glimmer-1.5-30B es un transformer denso de aproximadamente 27,85 mil millones de parámetros. El trabajo del autor consiste exclusivamente en cuantización de precisión mixta guiada por matrices de importancia (imatrix) para reducir el espacio de almacenamiento preservando la fidelidad con el modelo original. La model card advierte de que el modelo base fue anunciado por Meta el 18 de diciembre de 2026 y que WickTrim no es una versión oficial de Meta.
 
-La innovacion tecnica del repositorio es el metodo WickTrim, que combina calibracion con imatrix, precision mixta por capas y ajuste de escalado. Segun el autor, los tres archivos mas pequenos se seleccionaron mediante estas puntuaciones y, en los de 10,7 GB y 11,5 GB, tambien se eligio el ultimo paso de escalado a partir de ellas. El autor advierte que estas puntuaciones se evaluaron sobre texto nuevo que el proceso de calibracion no habia visto.
+No se han publicado detalles en la información disponible sobre datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF o DPO del modelo base, como tampoco sobre innovaciones de inferencia (decodificación especulativa, atención lineal, etc.). Los únicos datos oficiales son los enlaces a documentos de WickTrim (paper técnico, repositorio Lamplight y repositorio Lightsmith) y una lista extensa de referencias arXiv que aparecen en las etiquetas del Hub, cuyo contenido no se ha podido confirmar.
 
 ## Capacidades
-- Generacion de texto conversacional (pipeline_tag: text-generation, tag conversational).
-- Ejecucion local en llama.cpp y en cualquier aplicacion basada en llama.cpp que soporte Muse Glimmer 1.5, con soporte de plantilla de chat mediante la opcion --jinja.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades sobre codigo (C y otros lenguajes), evaluadas indirectamente a traves del error de prediccion por token.
-- Generacion de texto general en estilo enciclopedico, evaluada sobre texto de Wikipedia.
-- Soporte multimodal: no disponible; el autor indica que estos archivos gestionan solo texto.
-- Tool calling, agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Generación de texto en formato conversacional (pipeline_tag "text-generation", etiqueta "conversational").
+- Capacidad de visión declarada mediante un archivo adicional (sección "can it see pictures" de la model card). El pipeline del Hub figura como text-generation, por lo que la visión requiere confirmación práctica.
+- Ejecución en llama.cpp mediante GGUF, lo que permite inferencia en CPU, GPU y entornos mixtos.
+- Compatibilidad con endpoints de Hugging Face (etiqueta "endpoints_compatible").
+- No se dispone de datos sobre tool calling, function calling, agentes, capacidades multilingües específicas, modo razonamiento ni uso de etiquetas think.
 
 ## Casos de uso
-- Ejecucion local en GPU de 12 GB: el archivo 10.7GB-IQ2_XXS ocupa unos 10,1 GB de memoria grafica y deja margen para el contexto de conversacion. El autor recomienda empezar por el para tarjetas de 12 GB (sin haberlo probado el mismo en esas tarjetas).
-- Ejecucion local en GPU de 16 GB: el archivo 14.1GB-Q3_K_M (13,3 GB de memoria) reduce el error a aproximadamente un tercio del de IQ2_XXS en Wikipedia (0,034 frente a 0,108), siendo la opcion recomendada para ese rango de VRAM.
-- Asistencia de programacion en produccion ligera: los archivos Q4_K_M y Q5_K_M alcanzan errores muy bajos en codigo C (0,015 y 0,006) y otro codigo (0,017 y 0,006), lo que los hace adecuados para autocompletado y revision de codigo con fidelidad cercana al modelo completo.
-- Servidor de chat autoalojado: despliegue mediante llama-server -m <archivo>.gguf --jinja -ngl 99 para ofrecer un endpoint de generacion de texto compatible con clientes preparados para plantillas jinja.
-- Aplicaciones con presupuesto de VRAM ajustado en servidores: en tarjetas de 24 GB o superiores, Q5_K_M (19,8 GB) ofrece la mayor fidelidad de la coleccion, con errores por debajo de 0,006 en las tres metricas.
-- Prototipado e investigacion sobre cuantizacion: la coleccion incluye errores medidos frente a alternativas de Unsloth, Xylolabs e ISTA DASLab, lo que la hace util como material de referencia para estudio comparativo de politicas de cuantizacion.
+- Asistente local en estación de trabajo con GPU de 16 GB: usar el archivo Q3_K_M (14,1 GB descargados, 13,3 GB de VRAM) con llama.cpp para diálogo y generación de texto sin depender de servidores externos, priorizando la fidelidad del siguiente token (93,3% en Wikipedia, 96,6% en C según las métricas del autor).
+- Instalación en GPU de 12 GB: seleccionar el archivo IQ2_XXS (10,7 GB, 10,1 GB de VRAM) para tareas de resumen, reescritura y respuesta a preguntas en entornos domésticos o educativos, asumiendo una fidelidad menor (87,8% en Wikipedia) frente al modelo completo.
+- Generación de código asistida en escritorio: usar los archivos de 14,1 GB o 15,3 GB con puntuaciones de coincidencia superiores al 96% en C y más del 95,7% en otros lenguajes según el autor, adecuados para autocompletado y pequeñas refactorizaciones.
+- Integración en pipelines de llama.cpp dentro de servicios propios: al estar en GGUF y ser compatible con endpoints de Hugging Face, puede desplegarse en un servidor modesto para tareas de generación de documentación, transformación de texto o resúmenes por lotes.
+- Evaluación comparativa de técnicas de cuantización: investigadores que analicen WickTrim pueden reproducir las métricas declaradas en la model card (coincidencia del siguiente token frente al modelo completo) y comprobarlas sobre sus propios conjuntos de datos.
+- Escenario con visión (a validar): si se confirma la capacidad de visión con el archivo adicional indicado en la model card, el modelo podría servir para descripción de imágenes y respuesta visual a preguntas en local. Debe verificarse antes de llevarlo a producción porque el Hub lo clasifica solo como text-generation.
+- Experimentación en aula o laboratorio de IA: el peso reducido (10,7 a 19,8 GB) permite demostrar modelos densos de 30B en equipos de gama alta, algo inviable con los pesos completos de aproximadamente 55 GB en fp16.
 
 ## Benchmarks y rendimiento
-El autor no publica benchmarks de tareas (MMLU, HumanEval, GSM8K u otros). Publica metricas propias de error de prediccion del siguiente token respecto al modelo completo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica una métrica propia de fidelidad respecto al modelo completo (frecuencia con la que el archivo cuantizado coincide en el siguiente token):
 
-| Metrica (error, menor es mejor) | IQ2_XXS 10,7 GB | IQ3_XXS 11,5 GB | Q3_K_M 14,1 GB | IQ4_XS 15,3 GB | Q4_K_M 16,9 GB | Q5_K_M 19,8 GB |
-|---|---|---|---|---|---|---|
-| Wikipedia | 0,108 | 0,079 | 0,034 | 0,024 | 0,011 | 0,005 |
-| Codigo C | 0,084 | 0,062 | 0,026 | 0,031 | 0,015 | 0,006 |
-| Otro codigo | 0,091 | 0,066 | 0,032 | 0,034 | 0,017 | 0,006 |
+| Archivo | Descarga | VRAM del modelo | Wikipedia | C | Otro codigo |
+|---|---|---|---|---|---|
+| 10.7GB-IQ2_XXS | 10,7 GB | 10,1 GB | 87,8% | 93,9% | 92,7% |
+| 11.5GB-IQ3_XXS | 11,5 GB | 10,9 GB | 89,6% | 94,6% | 93,6% |
+| 14.1GB-Q3_K_M | 14,1 GB | 13,3 GB | 93,3% | 96,6% | 95,7% |
+| 15.3GB-IQ4_XS | 15,3 GB | 14,5 GB | 94,4% | 96,6% | 95,7% |
+| 16.9GB-Q4_K_M | 16,9 GB | 16,2 GB | 95,8% | 97,5% | 96,9% |
+| 19.8GB-Q5_K_M | 19,8 GB | 18,9 GB | 97,4% | 98,5% | 98,1% |
 
-Comparaciones que el autor cita explicitamente: en 10,7 GB, WickTrim tiene un 11 % menos de error que Unsloth UD-IQ2_XXS en texto de Wikipedia, un 22 % menos en codigo C y un 21 % menos en otro codigo; frente a IQ2_XXS de Xylolabs, un 8 %, 28 % y 30 % menos respectivamente. El autor tambien indica que en 14,1 GB y 15,3 GB los archivos de otros autores pueden ser preferibles en algunos casos.
+Según el autor, los datos de evaluación son páginas de Wikipedia de abril de 2026 y código C, Python, Rust y TypeScript de sendos proyectos. No hay comparaciones con otros modelos cuantizados en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: entre 10,1 GB (IQ2_XXS) y 18,9 GB (Q5_K_M) segun el archivo, mas espacio adicional para la ventana de contexto.
-- GPU recomendadas: el autor sugiere empezar con el archivo de 10,7 GB en tarjetas de 12 GB y con el de 14,1 GB en tarjetas de 16 GB, aclarando que no los ha probado en esas tarjetas. Para Q5_K_M se necesita una GPU con al menos 24 GB de VRAM (por ejemplo, clase RTX 4090 o superiores).
-- Cabe en GPU de consumo: si, desde 12 GB de VRAM con IQ2_XXS o IQ3_XXS, y desde 16 GB con Q3_K_M.
-- Opciones de despliegue: llama.cpp y cualquier aplicacion basada en el que soporte Muse Glimmer 1.5; ejemplo oficial: llama-server -m Wicked-Glimmer1.5-30B-Muse-11.5GB-IQ3_XXS.gguf --jinja -ngl 99. Compatible con endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM estimada (solo modelo, sin el espacio necesario para el chat): 10,1 GB (IQ2_XXS), 10,9 GB (IQ3_XXS), 13,3 GB (Q3_K_M), 14,5 GB (IQ4_XS), 16,2 GB (Q4_K_M) y 18,9 GB (Q5_K_M).
+- El autor advierte de que, al ser un modelo denso sin expertos que poder mover a memoria convencional, todo el archivo pesado salvo los embeddings debe caber en la GPU para velocidad máxima.
+- Recomendación del autor: en tarjeta de 12 GB, empezar por el archivo de 10,7 GB; en tarjeta de 16 GB, por el de 14,1 GB. Estas recomendaciones se han derivado del tamaño de los archivos y no se han probado en esas tarjetas.
+- No se proporcionan datos de latencia ni throughput. No hay especificación de GPU concretas (A100, H100, RTX 4090) en la información disponible; solo las cifras de VRAM, que implican compatibilidad práctica con GPUs de consumo de gama alta a partir de 16 GB.
+- Despliegue: llama.cpp es el entorno principal (el autor indica que los archivos se han generado para llama.cpp). El Hub marca compatibilidad con endpoints de Hugging Face.
+- No se menciona soporte de vLLM, TGI ni Ollama en la información disponible.
 
 ## Comparativa con modelos similares
+No se dispone de modelos comparables concretos en la información proporcionada. La model card menciona que, en los archivos de 14,1 y 15,3 GB, "otros archivos de terceros" pueden ser más convenientes, pero no los identifica.
 
-| Cuantizacion | Tamano (Wikipedia) | Tamano (C) | Tamano (otro codigo) | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| WickTrim (este repo), 10,7 GB | 0,108 | 0,084 | 0,091 | apache-2.0 |
-| Xylolabs GSQ-RCO, 10 GB | 0,118 | 0,117 | 0,130 | no disponible |
-| Unsloth UD-IQ2_XXS, 10 GB | 0,121 | 0,109 | 0,115 | no disponible |
-| ISTA DASLab GSQ-RCO, 10 GB | 0,169 | 0,163 | 0,189 | no disponible |
-| WickTrim, 18,5 GB (Q5_K_M, 19,8 GB) | 0,005 | 0,006 | 0,006 | apache-2.0 |
-| Unsloth, 18,5 GB | 0,007 | 0,008 | 0,008 | no disponible |
-| Xylolabs regular, 18,5 GB | 0,006 | 0,010 | 0,010 | no disponible |
-
-Nota: la grafica de Wikipedia del autor incluye el punto WickTrim 18,5 GB con error 0,005, mientras que la tabla de descargas lista Q5_K_M en 19,8 GB; no se detalla la correspondencia exacta entre ambos datos. El autor aclara que los archivos "regular" de Xylolabs son los generados con la mezcla propia de tipos de llama.cpp.
+| Wicked Glimmer1.5-30B-Muse-GGUF | ~27,85 B (dense) | No disponible | Apache-2.0 | Hugging Face (MouseWurX) |
+| Muse-Glimmer-1.5-30B (original) | ~27,85 B (dense) | No disponible | Apache-2.0 | Hugging Face (meta-models) |
+| Otras cuantizaciones GGUF de terceros | No disponible | No disponible | No disponible | No identificadas |
 
 ## Limitaciones y advertencias
-- Version no oficial: el modelo original es de Meta; el autor declara que Meta no respalda ni avala esta cuantizacion.
-- Solo texto: el autor indica explicitamente que estos archivos gestionan unicamente texto.
-- Fidelidad imperfecta: el propio autor advierte que todo proceso de reduccion altera las respuestas respecto al modelo original; incluso en IQ2_XXS el error de prediccion es de 0,108 en Wikipedia.
-- Recomendaciones de hardware no verificadas: las sugerencias para tarjetas de 12 GB y 16 GB se derivaron de los tamanos de archivo y el autor indica que no las ha probado en esas GPU.
-- Dependencia de variedad de backend: requiere aplicaciones basadas en llama.cpp que soporten Muse Glimmer 1.5; el soporte en otras herramientas (vLLM, TGI) no se documenta.
-- Idiomas: no disponibles; no se puede confirmar cobertura multilingue ni comportamiento en castellano.
-- Sesgos y alucinaciones: no disponibles en la informacion proporcionada.
-- Licencia Apache-2.0 en los archivos de cuantizacion; las condiciones del modelo base deben consultarse en su propio repositorio.
+- No es una versión oficial de Meta: el modelo base es Muse-Glimmer-1.5-30B, y WickTrim es una cuantización de terceros (MouseWurX) sin aval del autor original.
+- La cuantización introduce divergencias respecto al modelo completo: según el autor, los archivos más pequeños (IQ2_XXS) coinciden en el siguiente token solo en el 87,8% de los casos en Wikipedia. En general, cuanto menor el tamaño del archivo, mayor la pérdida de fidelidad.
+- Las métricas de fidelidad del autor han sido calculadas con el mismo autor y sobre muestras limitadas (Wikipedia de abril de 2026 y código de algunos proyectos); no equivalen a una evaluación estándar. No hay benchmarks públicos (MMLU, HumanEval, GSM8K).
+- Capacidad de visión a verificar: la model card la anuncia con un archivo adicional, pero el Hub lo etiqueta como text-generation; probar antes de usar en producción.
+- No hay datos sobre idiomas soportados; la calidad en castellano no está documentada.
+- No hay datos sobre longitud de contexto; los modelos densos de este tamaño suelen requerir VRAM extra para KV cache, que el autor menciona solo como "espacio adicional para el chat".
+- La licencia Apache-2.0 permite uso comercial y modificación, pero se recomienda verificar que el modelo base comparte la misma licencia y cumple las condiciones del autor original.
+- El repositorio ocupa 221,3 GB: descargar solo el archivo GGUF deseado (10,7 a 19,8 GB), no el repositorio completo.
+- Riesgo de alucinación no documentado en la información disponible; en general, los modelos cuantizados pueden amplificar errores del modelo base.
+- El modelo está en fase reciente de publicación (actualizado el 29 de diciembre de 2026), por lo que puede haber cambios en los archivos y en la documentación.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/MouseWurX/Wicked-Glimmer1.5-30B-Muse-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Paper tecnico (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Codigo en GitHub: https://github.com/MouseWurX/WickTrim
-- Perfil del autor: https://huggingface.co/MouseWurX
-- Video explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
-- Cuantizaciones Xylolabs GSQ-RCO: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Cuantizaciones ISTA DASLab GSQ-RCO: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Graficas de error: https://mousewurx-wicktrim-paper.static.hf.space/graphs/glimmer-fresh-wiki.svg, https://mousewurx-wicktrim-paper.static.hf.space/graphs/glimmer-fresh-c.svg, https://mousewurx-wicktrim-paper.static.hf.space/graphs/glimmer-fresh-other.svg
-- Articulos referenciados en los tags: arxiv:2505.22988 y arxiv:2611.26157
+- Modelo en Hugging Face: https://huggingface.co/MouseWurX/Wicked-Glimmer1.5-30B-Muse-GGUF
+- Modelo base (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Historial de commits del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/commits/main
+- Primer repositorio WickTrim: https://huggingface.co/MouseWurX/Wicked-Muse-Glimmer-1.5-30B-GGUF
+- Paper técnico de WickTrim (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Paper Lightwell (Space): https://huggingface.co/spaces/MouseWurX/Lightwell-paper
+- Código de WickTrim en GitHub: https://github.com/MouseWurX/WickTrim
+- Repositorio Lamplight: https://github.com/MouseWurX/lamplight
+- Repositorio Lightsmith: https://github.com/MouseWurX/Lightsmith
+- Brasil del autor en Hugging Face: https://huggingface.co/MouseWurX
+- Vídeo explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
+- Anuncio de Meta del modelo original: https://x.com/AIatMeta/status/2134035004175028414
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

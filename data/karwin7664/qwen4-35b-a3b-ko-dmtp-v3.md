@@ -2,108 +2,110 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-KO-DMTP-v3` es un drafter especulativo auxiliar (no un modelo generativo autonomo) publicado por el usuario karwin7664 sobre el modelo base `Qwen/Qwen4-35B-A3B`. Se trata de un modulo de 5 capas y aproximadamente 403,5 millones de parametros (770 MiB / 807 MB en `safetensors`) que implementa el esquema DMTP (Diffusion-MTP), una variante de prediccion multiple de tokens que genera en paralelo las continuaciones T2..T7 a partir de una condicion T1 producida por la cabeza MTP embebida del modelo objetivo.
+Qwen4-35B-A3B-KO-DMTP-v3 es un drafter especulativo bilingüe coreano-inglés desarrollado por karwin7664 para el modelo base Qwen/Qwen4-35B-A3B. No es un modelo de lenguaje completo: su función es acelerar la decodificación de Qwen4-35B-A3B mediante decodificación especulativa paralela DMTP (Diffusion-MTP), prediciendo hasta siete tokens futuros (T2..T7) a partir de la condición T1 generada por el cabezal MTP embebido del modelo objetivo.
 
-El modelo esta disenado para acelerar la decodificacion especulativa de Qwen4-35B-A3B en el ecosistema de inferencia CUDAXceed, con atencion especial a GPU Volta (V100), mediante el fork VoltaXceed. Extrae caracteristicas intermedias de las capas 20, 24, 28, 32 y 36 del modelo objetivo en modo `attn_mix` y aplica un selector de candidatos de dos etapas (248K a top-16). Incluye un vocabulario de borrador de 64K orientado a coreano (100% Hangul) con cobertura de ingles, codigo y matematicas.
+El drafter tiene cinco capas, dimensión oculta H=2048, interfaz 6144 y 16 cabezales de atención, con pesos totales de unos 403,5 millones de parámetros en safetensors y un repositorio de 0,8 GB. Se apoya en los taps de atención `attn_mix` de las capas 20, 24, 28, 32 y 36 de Qwen4 y está diseñado específicamente para ejecutarse junto al motor VoltaXceed sobre GPUs NVIDIA Volta (V100).
 
-Su relevancia es acotada pero tecnica: demuestra una via concreta para explotar hardware Volta con decodificacion especulativa a nivel de capa intermedia en un modelo MoE de gran tamano, con metricas verificadas de hasta 269,60 tok/s en configuracion 4+1 V100-16GB NVLink. Es un artefacto de investigacion experimental (`qwen4exp`, `dmtp`, `dflash2`) con 174 descargas y sin likes, no un modelo listo para produccion generalizada.
+Su relevancia radica en que reduce la latencia de generación de un modelo MoE de 35B en hardware V100 sin mecanismos de tensor cores modernas, y en que publica telemetría de entrenamiento y un vocabulario de borrador de 64K orientado a hangul. La versión v3 ha sido sustituida por la v4 del mismo autor, re-destilada sobre los GGUF `FITQ-5.1bpw` y el MTP oficial del 7 de diciembre.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Drafter especulativo DMTP (Diffusion-MTP) de 5 capas bidireccionales con condicionamiento T1 (`mtp_prefix_conditioner`) y taps `attn_mix` sobre Qwen4-35B-A3B |
-| Parametros totales | 403.551.488 (770 MiB / 807 MB en safetensors) |
-| Parametros activos | No aplica (el drafter es denso de 5 capas; el modelo base Qwen4-35B-A3B es MoE, pero no se detallan parametros activos) |
-| Longitud de contexto | No disponible como ventana de contexto autonoma; `sliding_window = 2048` y `block_size = 8` en el drafter |
-| Tipos de cuantizacion | No disponible para el drafter (pesos en `safetensors`; el modelo objetivo asociado se distribuye en FITQ 4.5bpw / Q8_0 segun la model card) |
-| Idiomas soportados | `ko`, `en` (vocabulario borrador con 100% Hangul y cobertura de ingles, codigo y matematicas) |
+| Arquitectura | Transformer bidireccional de 5 capas con `tap_mode = attn_mix` y conditioning T1 |
+| Parámetros totales | 403.551.488 (según metadatos del Hub) |
+| Parámetros activos | No disponible (el drafter no es MoE; el modelo objetivo Qwen4-35B-A3B sí lo es) |
+| Longitud de contexto | No disponible (ventana deslizante de 2048 en el drafter; bloque de borrador de 8 tokens) |
+| Tipos de cuantización | No disponible en la model card de este repositorio (se mencionan GGUF `KO-FITQ-*` y `KO-Q8_0` del ecosistema relacionado) |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` |
+| Formato de pesos | safetensors (0,8 GB en el repositorio) |
+| Modelo base | Qwen/Qwen4-35B-A3B (`qwen4exp`) |
+| Dimensión oculta | 2048 |
+| Dimensión intermedia | 6144 |
+| Cabezales de atención | 16 |
+| Ventana deslizante | 2048 |
+| Tamaño de bloque de borrador | 8 |
+| Capas objetivo (taps) | 20, 24, 28, 32, 36 |
+| Vocabulario de borrador | 64K (`qwen4_ko_vocab64k_ids.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El drafter DMTP-v3 es una red de 5 capas con dimension oculta `H = 2048`, `intermediate = 6144`, 16 cabezas de atencion y `sliding_window = 2048`. En lugar de generar tokens de forma autorregresiva, recibe como condicion el token T1 predicho por la cabeza MTP embebida de 1 capa del modelo objetivo (`--drafter @embedded`) y fusiona su embedding con el estado oculto post-normalizacion `h_MTP`, transmitido de forma asincrona a una V100 auxiliar mediante `VX_DMTP_P2P`. Esa fusion se pasa por `mtp_prefix_conditioner` y, en una unica pasada bidireccional de 5 capas, se generan en paralelo los tokens T2..T7. Un `CandidateSelector` de dos etapas reduce 248K candidatos a los 16 mejores.
+El drafter es una red de cinco capas con atención bidireccional sobre un bloque de hasta ocho posiciones, que recibe como condición la representación T1. En tiempo de ejecución, VoltaXceed ejecuta el cabezal MTP embebido de una capa del modelo objetivo (`--drafter @embedded`) para predecir T1 y transmitir de forma asíncrona su estado oculto post-norm (`h_MTP`) a una V100 auxiliar mediante P2P (`VX_DMTP_P2P`). El drafter fusiona `[T1_embedding, h_MTP]` en el módulo `mtp_prefix_conditioner` y genera T2..T7 en una única pasada paralela. Después aplica un `CandidateSelector` en dos etapas (248K a top-16) para filtrar los candidatos.
 
-El drafter consume caracteristicas internas del modelo objetivo mediante taps en las capas `[20, 24, 28, 32, 36]` con `tap_mode = attn_mix`, detectados automaticamente por VoltaXceed cuando `H == 2048` tanto en ventanas de decode como en prefill fragmentado S4 con Tensor Cores (`VX_DFLASH2_S4_PREFILL=1`). Se indica que fue entrenado por destilacion propia (`custom-distilled`) con telemetria incluida en `metrics_dmtp.json`, pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El modelo base declarado es `Qwen/Qwen4-35B-A3B` con relacion `base_model:finetune`.
+Los taps de atención `attn_mix` se detectan automáticamente (H=2048) tanto en las ventanas de decodificación como en el prefill por bloques con tensor cores S4 (`VX_DFLASH2_S4_PREFILL=1`). El repositorio incluye telemetría completa de entrenamiento (`metrics_dmtp.json`), pero la model card no detalla el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO en el entrenamiento del drafter. El autor documenta una re-destilación para la versión v4 sobre los GGUF `FITQ-5.1bpw` con el MTP oficial `e45bb95`.
 
 ## Capacidades
 
-- Prediccion especulativa paralela de continuaciones T2..T7 condicionada por T1 del modelo objetivo Qwen4-35B-A3B.
-- Extraccion y fusion de estados ocultos intermedios en modo `attn_mix` de las capas 20, 24, 28, 32 y 36.
-- Selector de candidatos de dos etapas con reduccion de 248K a top-16.
-- Vocabulario borrador de 64K (`qwen4_ko_vocab64k_ids.txt`) con cobertura 100% Hangul para coreano y soporte de ingles, codigo y matematicas.
-- Transmision asincrona P2P (`VX_DMTP_P2P`) entre GPU principal y V100 auxiliar.
-- Integracion con el ecosistema CUDAXceed/VoltaXceed, incluyendo buckets de CUDA-graph calibrados para Qwen4 (`6.65 / 7.55 / 10.20 / 13.90 ms`).
-- Soporte de concurrencia GPU-batched hasta `N = 4` peticiones simultaneas con `R = 16` (`dmtp_batch_min_cap = 3`).
-- No es un generador de texto autonomo: no incorpora chat, tool calling, agentes ni vision por si mismo; esas funciones residen en el modelo objetivo.
+- Predicción especulativa paralela de continuaciones de tokens (T2..T7) condicionada por la representación T1 del cabezal MTP embebido de Qwen4-35B-A3B.
+- Decodificación especulativa en modo estricto (`--no-relax`) y en modo relajado (`--relax 0.30`).
+- Integración nativa con el ecosistema CUDAXceed/VoltaXceed sobre GPUs `sm_70` (V100, Titan V).
+- Vocabulario de borrador de 64K con cobertura completa de hangul y cobertura de inglés, código y matemáticas.
+- Compatibilidad con concurrencia por lotes GPU: `dmtp_batch_min_cap = 3`, entrada hasta N=4 peticiones concurrentes con R=16.
+- Ejecución en prefill por bloques S4 con tensor cores y ventanas de decodificación de longitud variable.
+- No es un modelo de chat ni un modelo generativo independiente: no genera texto por sí solo fuera del pipeline de decodificación especulativa.
 
 ## Casos de uso
 
-- Decodificacion especulativa de alta concurrencia con Qwen4-35B-A3B en servidores Volta: el drafter permite servir hasta 4 peticiones simultaneas por GPU con reduccion de latencia, alcanzando 269,60 tok/s en modo relax frente a 141,46 tok/s sin MTP.
-- Inferencia en granjas de V100 de segundo uso: al estar disenado para 4x V100-16GB NVLink mas una V100 auxiliar con reloj bloqueado a 877,5 MHz, permite reutilizar hardware Volta sin migrar a GPU mas recientes.
-- Servicios de generacion en coreano con bajo presupuesto de latencia: el vocabulario borrador 100% Hangul reduce el coste de verificacion en dominios coreanos respecto a un drafter generico formado solo en ingles.
-- Motor de inferencia custom en investigacion sobre decodificacion especulativa: sirve como banco de pruebas reproducible con `metrics_dmtp.json` y benchmarks publicados de comparacion entre `S1`, `@embedded` y `4+1 DMTP-v3`.
-- Prefill fragmentado en modelos MoE largos: la deteccion automatica de `attn_mix` con `H == 2048` y el prefill S4 con Tensor Cores permiten usar el drafter tambien durante procesamiento de prefijos largos.
-- Evaluacion comparativa de drafter a nivel de capa: los taps en las capas 20, 24, 28, 32 y 36 permiten estudiar la sensibilidad del rendimiento especulativo a la seleccion de capas intermedias en un modelo MoE de 35B.
-- Sustitucion como pieza en pipelines CUDAXceed: se integra en los forks VoltaXceed, TuringXceed, AmpereXceed, AdaXceed y BlackwellXceed, por lo que puede desplegarse en distintas generaciones de GPU con el mismo artefacto.
+- Aceleración de la inferencia de Qwen4-35B-A3B en flotas de V100: el drafter se ejecuta en una V100 auxiliar y genera hasta siete tokens por pasada del modelo objetivo, reduciendo la latencia por token en despliegues con hardware Volta.
+- Servidores de inferencia multi-tenant con concurrencia limitada: con `dmtp_batch_min_cap = 3` y entrada por lotes hasta N=4, el pipeline puede atender varias peticiones simultáneas y amortizar el coste del drafter entre las mismas.
+- Procesamiento de texto en coreano: el vocabulario de borrador de 64K está construido para hangul, lo que hace que las continuaciones en coreano tengan alta tasa de aceptación y menor sobrecarga de lecturas redundantes del modelo objetivo.
+- Pipelinas de generación de código y matemáticas en inglés: el vocabulario incluye cobertura explícita de código y matemáticas, adecuada para autocompletado asistido en entornos de desarrollo.
+- Servicios de chat y atención al cliente en coreano e inglés: el drafter funciona en decodificación autoregresiva sobre el modelo objetivo, por lo que cualquier aplicación conversacional multiuso puede beneficiarse sin cambios en la lógica de la aplicación.
+- Evaluación y benchmarking de decodificación especulativa: el repositorio incluye métricas de aceptación y la model card publica tablas comparativas con y sin MTP, útiles para calibrar presupuestos de latencia y throughput en producción.
+- Entrenamiento de nuevos drafters: el vocabulario, los taps `attn_mix` y la telemetría (`metrics_dmtp.json`) sirven como material de referencia para re-destilaciones sobre otras cuantizaciones del modelo objetivo, como la propia v4 del autor.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados proporcionados por el autor sobre 4x V100-16GB NVLink mas 1 V100 auxiliar a 877,5 MHz, con 0 fallos y sujeto a benchmark:
+La model card anuncia una tabla titulada "Verified Pure Stock 877.5 MHz V100 Benchmarks (`4× V100-16GB NVLink + 1× Aux V100`, `0` Misses)" con columnas para "No-MTP (`S1`)", "@embedded Strict", "`4+1 DMTP-v3` Strict (`--no-relax`)" y "`4+1 DMTP-v3` Relax (`--relax 0.30`)". Los datos numéricos de esas columnas no aparecen en la información proporcionada.
 
-| Modelo objetivo | Suite de prompts | Sin MTP (S1) | `@embedded` estricto | 4+1 DMTP-v3 estricto (`--no-relax`) | 4+1 DMTP-v3 relax (`--relax 0.30`) |
-|---|---|---:|---:|---:|---:|
-| VX-Qwen4-35B-A3B-KO-FITQ-4.5bpw | `bench12` (256t, `--lang-guard auto`) | 141,46 tok/s | 223,38 tok/s | 254,27 tok/s (tau 2,559; 1,80x) | 269,60 tok/s (tau 3,269; 1,91x) |
-| VX-Qwen4-35B-A3B-KO-FITQ-4.5bpw | `calib4` (256t) | datos no completos en la model card | datos no completos en la model card | datos no completos en la model card | datos no completos en la model card |
-
-La model card menciona de forma adicional que la version v4 (`Qwen4-35B-A3B-KO-DMTP-v4`) mejora en +13,27 tok/s en el perfil `Relax chain7c0.5` frente a una referencia no detallada. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el drafter ocupa aproximadamente 770 MiB / 807 MB en precision completa; debe sumarse la VRAM del modelo objetivo Qwen4-35B-A3B (no especificada en la informacion disponible, aunque se referencia la version `VX-Qwen4-35B-A3B-KO-FITQ-4.5bpw`).
-- GPU recomendadas: configuracion verificada de 4x V100-16GB con NVLink mas 1 V100 auxiliar; el ecosistema CUDAXceed cubre Volta (`sm_70`), Turing (`sm_75`), Ampere (`sm_80/86`), Ada (`sm_89`) y Blackwell (`sm_100a/120a/121a`).
-- Cabe en GPU consumer: no hay datos verificados para RTX consumer; el soporte de amperes/ada/blackwell en forks sugiere compatibilidad con RTX 30, RTX 40 y RTX 50, pero no se aportan cifras de VRAM ni rendimiento para esas GPUs.
-- Opciones de despliegue: CUDAXceed como hub principal y forks VoltaXceed, TuringXceed, AmpereXceed, AdaXceed y BlackwellXceed. La compatibilidad con vLLM, llama.cpp, Ollama o TGI no esta indicada en la informacion disponible; el esquema requiere `--drafter @embedded` y `VX_DMTP_P2P`, especificos de estas implementaciones.
-- Latencia y throughput: hasta 269,60 tok/s en la configuracion 4+1 V100-16GB con `bench12` en modo relax, y 254,27 tok/s en estricto. Los costes de bucket de CUDA-graph calibrados para Qwen4 son 6,65 / 7,55 / 10,20 / 13,90 ms.
+- VRAM para el drafter: 0,8 GB de pesos en safetensors (menos de 1 GB), más buffers de activación y gráficos CUDA; el consumo completo depende del modelo objetivo Qwen4-35B-A3B.
+- Configuración documentada: 4× V100-16GB NVLink para el modelo objetivo más 1× V100 auxiliar de 16 GB para el drafter, con comunicación P2P (`VX_DMTP_P2P`).
+- GPUs soportadas por el ecosistema CUDAXceed: `sm_70` (Volta, destino primario de este drafter), además de `sm_75` (Turing), `sm_80/86` (Ampere), `sm_89` (Ada), `sm_90a` (Hopper) y `sm_100a/103a/120a/121a` (Blackwell).
+- No cabe ejecutar el pipeline completo en una GPU de consumidor única: el modelo objetivo de 35B requiere memoria y ancho de banda superiores a los de tarjetas como RTX 4090 en configuración individual.
+- Opciones de despliegue: motor VoltaXceed (fork de CUDAXceed) con las opciones `--drafter @embedded`, `--no-relax` y `--relax 0.30`; prefill S4 con `VX_DFLASH2_S4_PREFILL=1`; buckets de grafo CUDA calibrados para Qwen4 con costes de 6,65 / 7,55 / 10,20 / 13,90 ms.
+- Latencia y throughput: la documentación menciona `dmtp_min_t1_p = 0.45`, `dmtp_batch_min_cap = 3` y entrada por lotes hasta N=4 con R=16; los valores concretos de tok/s de la tabla de benchmarks no están disponibles en la información proporcionada. La versión v4 se anuncia con `+13,27 tok/s` en Relax `chain7c0.5`.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Qwen4-35B-A3B-KO-DMTP-v3 | Qwen4-35B-A3B-KO-DMTP-v4 | Cabeza MTP embebida (`@embedded`) |
-|---|---|---|---|
-| Rol | Drafter especulativo DMTP de 5 capas | Drafter especulativo DMTP re-destilado | Cabeza MTP de 1 capa integrada en el modelo objetivo |
-| Parametros | 403.551.488 (807 MB) | No disponible | No aplica (cabeza integrada) |
-| Contexto / bloque | `sliding_window = 2048`, `block_size = 8` | No disponible | No disponible |
-| Rendimiento en `bench12` (256t) | 269,60 tok/s (relax); 254,27 tok/s (estricto) | +13,27 tok/s en `Relax chain7c0.5` respecto a su referencia | 223,38 tok/s |
-| Licencia | Apache 2.0 | Apache 2.0 (hereda del modelo base segun metadatos) | Apache 2.0 (modelo base Qwen4-35B-A3B) |
-| Disponibilidad | Publico en Hugging Face (174 descargas) | Publico en Hugging Face | Incluida en el modelo base Qwen4-35B-A3B |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-KO-DMTP-v3 | Drafter especulativo DMTP de 5 capas | 403,5 M | No disponible | Apache 2.0 | Hugging Face (ID del autor) |
+| Qwen4-35B-A3B-KO-DMTP-v4 | Drafter especulativo DMTP re-destilado | No disponible | No disponible | No disponible | Hugging Face (ID del autor) |
+| Qwen/Qwen4-35B-A3B | Modelo objetivo MoE (no drafter) | 35B totales (A3B activos) | No disponible | Apache 2.0 (según metadatos del base_model) | Hugging Face |
+| Drafters MTP nativos (`--drafter @embedded`) | Cabezal MTP embebido de una capa | No disponible | No disponible | Apache 2.0 (viene con el modelo objetivo) | Incluido en Qwen4-35B-A3B |
 
-No se dispone de datos sobre drafters especulativos comparables fuera del ecosistema CUDAXceed en la informacion proporcionada.
+No hay datos de comparación con drafters de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un drafter auxiliar, no un modelo autonomo: no puede generar texto por si solo y depende de la cabeza MTP embebida de Qwen4-35B-A3B y del motor VoltaXceed/CUDAXceed.
-- Riesgo de divergencia especulativa: el rendimiento depende de la tasa de aceptacion de los candidatos; la configuracion estricta (`--no-relax`) es mas conservadora que la relax (`--relax 0.30`) y no se detalla el riesgo de calidad en modo relax.
-- Soporte linguistico restringido: el vocabulario borrador esta disenado para coreano e ingles; otros idiomas pueden degradar la tasa de aceptacion.
-- Requiere hardware especifico para alcanzar las cifras publicadas: los benchmarks se obtuvieron con 4+1 V100-16GB NVLink a 877,5 MHz; no se garantizan prestaciones equivalentes en otras configuraciones sin recalibrar.
-- Documentacion incompleta: faltan detalles de entrenamiento (tokens, dataset, metodo de destilacion exacto), de cuantizacion y de despliegue fuera del ecosistema CUDAXceed.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse que el modelo base Qwen4-35B-A3B y los artefactos derivados (FITQ/Q8_0) mantengan la misma licencia y condiciones.
-- Modelo experimental (`qwen4exp`, `dmtp`, `dflash2`) con 0 likes y documentacion parcial en ingles y coreano; el uso en produccion exige validacion propia de estabilidad y tasas de aceptacion.
-- La model card redirige a la version v4 recien publicada (26 de diciembre de 2026), por lo que esta v3 puede quedar obsoleta frente a la nueva destilacion.
+- No es un modelo de propósito general: no genera texto por sí solo ni puede usarse fuera de un pipeline de decodificación especulativa con Qwen4-35B-A3B y VoltaXceed.
+- Requiere hardware específico: la ejecución verificada usa 4× V100-16GB NVLink más 1× V100 auxiliar con `sm_70`; en otras arquitecturas el soporte depende de los forks de CUDAXceed (TuringXceed, AmpereXceed, etc.).
+- Idiomas limitados a coreano e inglés: no se documenta soporte para otros idiomas.
+- Ventana deslizante de 2048 en el drafter y bloque de borrador de 8 tokens: la longitud efectiva de la especulación está acotada aunque el modelo objetivo pueda manejar contextos mayores.
+- El repositorio está en proceso de sustitución: la v4 reemplaza a la v3 para los GGUF parcheados del 8 de diciembre y el MTP oficial `e45bb95`; usar la v3 con esas versiones puede degradar la tasa de aceptación.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre la calidad y las salidas del drafter recae en quien despliega, no en el autor.
+- Riesgo de alucinación: al ser un drafter, la alucinación efectiva depende del modelo objetivo; una tasa de aceptación baja solo aumenta el coste, pero una aceptación errónea puede propagar tokens incorrectos dentro de una secuencia especulada.
+- El repositorio no documenta el dataset de entrenamiento ni los filtros aplicados, por lo que no se pueden auditar sesgos conocidos.
+- La model card no incluye resultados numéricos completos de los benchmarks anunciados; la tabla aparece truncada en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v3
-- Version v4 del drafter: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v4
-- Modelo objetivo FITQ 4.5bpw referenciado: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-KO-FITQ-4.5bpw
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Simulador interactivo de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Hugging Face: https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v3
+- Versión posterior (v4): https://huggingface.co/karwin7664/Qwen4-35B-A3B-KO-DMTP-v4
+- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Repositorio VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Repositorio TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Repositorio AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Repositorio AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Repositorio HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Repositorio BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Simulador interactivo de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Perfil en X: https://x.com/CudaXceed
-- Patrocinio del proyecto: https://github.com/sponsors/wjsghk7664
+- Cuenta de X del proyecto: https://x.com/CudaXceed
+- Patrocinio del autor: https://github.com/sponsors/wjsghk7664
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

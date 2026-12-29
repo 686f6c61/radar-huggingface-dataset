@@ -2,104 +2,123 @@
 
 ## Resumen
 
-SoulPlay-27B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal conversacional SoulPlay-27B, publicado por AATensorPlay. Se trata de un modelo de 27.320.697.856 parametros (unos 27,3 mil millones), afinado a partir de Qwen/Qwen3.8-27B y entrenado con la plataforma TensorPlay Mega sobre GPUs domesticas MetaX C550. El repositorio incluye cuatro cuantizaciones (Q4_K_M, Q5_K_M, Q6_K y Q8_0) generadas con imatrix, mas un proyector de vision en F16 (`mmproj-SoulPlay-27B-F16.gguf`) que habilita el modo multimodal.
+SoulPlay-27B-GGUF es el repositorio de cuantizaciones oficiales en formato GGUF del modelo SoulPlay-27B, desarrollado por AATensorPlay (TensorPlay) a partir de Qwen/Qwen3.8-27B. Incluye cuatro niveles de cuantizacion (Q4_K_M, Q5_K_M, Q6_K y Q8_0) generados con imatrix, ademas de un proyector de vision F16 (`mmproj`) que habilita capacidades multimodales cuando se empareja con cualquiera de las cuantizaciones. Los ficheros estan pensados para ejecutarse en Ollama, llama.cpp, LM Studio, PocketPal AI y ChatterUI.
 
-El objetivo de esta publicacion es poner el modelo al alcance de flujos de inferencia local y autoalojada mediante llama.cpp y Ollama, sin necesidad de GPUs de centro de datos: la cuantizacion Q4_K_M ocupa 15,84 GiB y cabe en tarjetas de 24 GB de VRAM. El modelo esta orientado a conversacion bilingue chino-ingles, con configuracion recomendada de `num_ctx=8192`, `temperature=0.7`, `top_p=0.9` y `top_k=20`, y un perfil de esfuerzo de razonamiento configurable (`reasoning_effort`) incluido en el Modelfile de Ollama.
+Con 27.320.697.856 parametros en los pesos completos y un tamano de repositorio de 89,1 GB, el modelo es un transformer conversacional de gran tamano orientado a generacion de texto y razonamiento multimodal. Su relevancia inmediata radica en que combina licencia Apache-2.0 con soporte nativo para herramientas de inferencia local de amplia adopcion, lo que facilita el despliegue en entornos de produccion y en estaciones de trabajo con 24 GB de VRAM o en sistemas unificados de 32 GB.
 
-Su relevancia actual reside en dos factores: es una de las pocas publicaciones que documenta cuantizaciones GGUF con imatrix y soporte de vision para un modelo afinado sobre Qwen3.8, y el repositorio incluye checksums SHA-256 por archivo, lo que facilita la verificacion de integridad en despliegues de produccion. La licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas.
+El repositorio fue creado el 26 de diciembre de 2026 y actualizado el 28 de diciembre de 2026, con 6.997 descargas y 2 likes en el Hub. La model card documenta una evaluacion propia en EQ-Bench (50 items) donde SoulPlay-27B en BF16 obtiene 76,80 puntos frente a los 73,60 de OmniDimen-e en BF16 y los 72,80 de OmniDimen-e en Q4_K_M.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-27B, tag `qwen3_5`; arquitectura exacta no detallada en la model card) |
-| Parametros totales | 27.320.697.856 (~27,3 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (valor de `num_ctx` recomendado por el autor; maximo nativo no disponible) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF con imatrix); BF16 y W4A16 (`.mega`) en ediciones separadas |
+| Arquitectura | Transformer conversacional multimodal (base Qwen3.8-27B); no se detalla si es MoE o densa |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8192 tokens (configuracion recomendada en la model card; no se indica el maximo nativo) |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector de vision F16 (mmproj); edicion adicional W4A16 (`.mega`) en repo separado |
 | Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivos `.gguf`); `mmproj-SoulPlay-27B-F16.gguf` en F16 para vision |
+| Formato de pesos | GGUF (con fichero mmproj GGUF F16 para vision); BF16 y W4A16 en repos separados |
+
+Detalle de ficheros GGUF:
+
+| Fichero | Cuantizacion | Tamano | BPW | Memoria recomendada |
+|---|---|---|---|---|
+| `SoulPlay-27B-Q4_K_M.gguf` | Q4_K_M | 15,84 GiB | 4,98 | 24 GB VRAM / 32 GB unificada |
+| `SoulPlay-27B-Q5_K_M.gguf` | Q5_K_M | 18,29 GiB | 5,75 | 24 GB VRAM / 32 GB unificada |
+| `SoulPlay-27B-Q6_K.gguf` | Q6_K | 20,89 GiB | 6,57 | 32 GB VRAM / 48 GB unificada |
+| `SoulPlay-27B-Q8_0.gguf` | Q8_0 | 27,05 GiB | 8,50 | 32-48 GB VRAM / 64 GB unificada |
+| `mmproj-SoulPlay-27B-F16.gguf` | F16 (mmproj) | 884,6 MiB | no disponible | Soporte de vision (emparejar con cualquier cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna, pero identifica el modelo como un afinado de Qwen/Qwen3.8-27B, etiquetado con `qwen3_5`, y lo describe como un modelo multimodal conversacional de 27B. El entrenamiento se realizo con la plataforma TensorPlay Mega sobre GPUs MetaX C550, un acelerador domestico chino. El repositorio distribuye cuantizaciones GGUF generadas con imatrix, lo que implica una calibracion especifica para preservar la calidad numerica en precisiones bajas, y un proyector de vision independiente en F16 que se acopla a cualquiera de las cuantizaciones de texto.
+SoulPlay-27B es un fine-tune de Qwen/Qwen3.8-27B, segun indica la model card, realizada por el equipo de Qwen y ajustada posteriormente por TensorPlay con su infraestructura TensorPlay Mega sobre GPU domesticas MetaX C550. El repositorio no detalla la arquitectura interna (densa o MoE), el numero de capas, la dimension de los embeddings ni el mecanismo de atencion; la etiqueta `qwen3_5` aparece en los tags del Hub, aunque la model card cita como base Qwen3.8-27B, por lo que la correspondencia exacta entre nomenclaturas no queda documentada.
 
-No se han publicado en la informacion disponible datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se emplearon tecnicas de RLHF, DPO o aprendizaje reforzado. Tampoco se detallan innovaciones tecnicas de inferencia como decodificacion especulativa o atencion lineal. El unico mecanismo documentado relacionado con el razonamiento es el parametro `reasoning_effort`, fijado a `medium` por defecto en el Modelfile incluido, que sugiere un modo de razonamiento extendido configurable del modelo base.
+No se publican datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otros metodos de alineacion. La model card indica que el modelo usa un modo de razonamiento con `reasoning_effort="medium"` por defecto y documenta etiquetas think en la configuracion de Ollama (Modelfile incluido en el repositorio). Las cuantizaciones GGUF se generaron con imatrix, y la edicion W4A16 en formato `.mega` se distribuye como fichero separado de 18,12 GiB.
 
 ## Capacidades
 
 - Generacion de texto conversacional multi-turno en chino e ingles.
-- Modo multimodal de vision: acepta imagenes locales emparejando cualquier cuantizacion con el proyector `mmproj-SoulPlay-27B-F16.gguf`.
-- Razonamiento configurable mediante `reasoning_effort` (valor por defecto `medium`).
-- Generacion de codigo y matematicas: no se documenta de forma explicita, pero es esperable por herencia de Qwen3.8; no disponible como capacidad confirmada en la model card.
-- Soporte de tool calling y function calling: no disponible (no se menciona en la informacion proporcionada).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de audio: no disponible.
-- Compatibilidad con `endpoints_compatible` en Hugging Face, orientada a despliegue via API.
+- Razonamiento con modo de esfuerzo configurable (`reasoning_effort`), con `medium` como valor por defecto documentado.
+- Capacidades de vision mediante el proyector `mmproj-SoulPlay-27B-F16.gguf` emparejado con cualquiera de las cuantizaciones.
+- Soporte de `tool calling` / function calling mediante API compatible con OpenAI (`endpoints_compatible`) expuesta por `llama-server` y `megainfer-server`.
+- Integracion con flujos de agentes a traves de la API compatible con OpenAI y la configuracion de contexto de 8192 tokens.
+- Ejecucion local en clientes de escritorio y moviles: Ollama, llama.cpp, LM Studio, PocketPal AI y ChatterUI.
+- Evaluacion documentada en EQ-Bench (50 items), suite orientada a inteligencia emocional y conversacional.
 
 ## Casos de uso
 
-- Chat bilingue autoalojado chino-ingles: con `num_ctx=8192` y los ajustes recomendados (temperatura 0.7, top-p 0.9, top-k 20), el modelo sirve como asistente conversacional local para equipos que necesitan atender clientes o usuarios en ambos idiomas sin salida a APIs externas.
-- Analisis de imagenes locales con privacidad estricta: emparejando la cuantizacion Q4_K_M o Q5_K_M con `mmproj-SoulPlay-27B-F16.gguf` en llama-server, se pueden describir o consultar capturas, documentos escaneados y fotos sin enviar datos fuera del entorno.
-- Despliegue en estacion de trabajo con GPU de 24 GB: la cuantizacion Q4_K_M (15,84 GiB) deja margen para el proyector de vision (884,6 MiB) y la cache de contexto en tarjetas RTX 4090 o equivalentes, habilitando asistentes tecnicos locales.
-- Contenedor Ollama para prototipado rapido: la publicacion incluye un Modelfile listo para usar con `ollama run hf.co/AATensorPlay/SoulPlay-27B-GGUF:Q4_K_M`, lo que permite levantar un endpoint compatible en minutos sin escribir configuracion.
-- Despliegue en entornos con aceleracion china: el modelo fue entrenado sobre MetaX C550 y se etiqueta con `metax-c550`, por lo que encaja en infraestructuras con esa familia de aceleradores o con GPUs domesticas que requieran modelos verificados en ese stack.
-- Generacion de texto en pipelines batch mediante llama.cpp: llama-server expone una API HTTP con contextos fijos de 8192 tokens, adecuada para procesos de resumen, reescritura o clasificacion de documentos en chino e ingles.
-- Verificacion de integridad en produccion: los checksums SHA-256 publicados para los cinco archivos permiten automatizar la validacion de descargas y la reproducibilidad de despliegues.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto de 8192 tokens y un modo de razonamiento configurable, lo que permite mantener el hilo de una consulta y aplicar esfuerzo de razonamiento medio para respuestas equilibradas en latencia y calidad.
+- Asistente local de escritorio con interfaz grafica: se puede cargar en LM Studio o llama.cpp con la cuantizacion Q4_K_M (15,84 GiB) en una GPU de 24 GB, ofreciendo respuestas privadas sin salida a la nube mediante la API compatible con OpenAI.
+- Analisis de imagenes en local: emparejando `mmproj-SoulPlay-27B-F16.gguf` con Q5_K_M o Q6_K se habilita vision para tareas como descripcion de capturas, extraccion de texto de imagenes o soporte a usuarios que adjuntan capturas de pantalla.
+- Integracion en pipelines de agentes: la API compatible con OpenAI de `llama-server` o `megainfer-server` permite exponer el modelo a frameworks de agentes que requieran tool calling y multiple razonamiento por pasos, con control de temperatura (0,7), `top_p` (0,9) y `top_k` (20) para respuestas deterministas o creativas segun el caso.
+- Generacion de codigo asistida en editor o CI: el modelo puede servir como backend de autocompletado o revision de codigo a traves de la API compatible, siempre que el contexto de 8192 tokens sea suficiente para el fichero o fragmento analizado.
+- Despliegue movil con PocketPal AI o ChatterUI: con Q4_K_M (4,98 BPW) el modelo cabe en dispositivos con 24 GB de memoria o en sistemas unificados de 32 GB, permitiendo asistentes conversacionales sin conexion en iOS y Android.
+- Evaluacion comparativa de calidad conversacional: la model card incluye resultados en EQ-Bench que permiten usar el modelo como referencia en pruebas de empatia y consistencia conversacional dentro de un banco de pruebas interno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card solo publica resultados de EQ-Bench (50 items), evaluados con `temperature=0.0` y `max_tokens=2048`:
+
+| Modelo | Precision | EQ-Bench (50) | Parse Rate | MAE (menor es mejor) |
+|---|---|---|---|---|
+| SoulPlay-27B | BF16 | 76,80 | 100% (50/50) | 1,160 |
+| OmniDimen/OmniDimen-e | BF16 | 73,60 | 100% (50/50) | 1,320 |
+| OmniDimen/OmniDimen-e | Q4_K_M | 72,80 | 98% (49/50) | no disponible |
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras suites estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (cifras del autor):
-  - Q4_K_M: 15,84 GiB, recomendado 24 GB de VRAM o 32 GB de memoria unificada.
-  - Q5_K_M: 18,29 GiB, recomendado 24 GB de VRAM o 32 GB de memoria unificada.
-  - Q6_K: 20,89 GiB, recomendado 32 GB de VRAM o 48 GB de memoria unificada.
-  - Q8_0: 27,05 GiB, recomendado 32-48 GB de VRAM o 64 GB de memoria unificada.
-- Proyector de vision: `mmproj-SoulPlay-27B-F16.gguf` ocupa 884,6 MiB adicionales y se empareja con cualquier cuantizacion.
-- Cabe en GPU de consumo: si, Q4_K_M y Q5_K_M encajan en tarjetas de 24 GB como la RTX 4090 o la RTX 3090; Q6_K requiere 32 GB (RTX 5090 o memoria unificada de 48 GB); Q8_0 requiere 32-48 GB.
-- GPUs recomendadas por el autor: no se especifican modelos concretos; el entrenamiento se realizo sobre MetaX C550.
-- Opciones de despliegue: llama.cpp (`llama-server`) y Ollama; el repositorio incluye un Modelfile para Ollama. No se mencionan vLLM ni TGI para esta publicacion GGUF.
-- Latencia y throughput: no disponibles. El autor recomienda `num_ctx=8192` como valor por defecto, por debajo de lo que suelen permitir modelos de esta familia, lo que sugiere que el rendimiento en contextos largos no esta validado.
+- Q4_K_M (15,84 GiB): 24 GB de VRAM o 32 GB de memoria unificada. Cabe en GPU de consumo con 24 GB como la RTX 4090, y en sistemas Apple Silicon con 32 GB unificados.
+- Q5_K_M (18,29 GiB): 24 GB de VRAM o 32 GB unificados.
+- Q6_K (20,89 GiB): 32 GB de VRAM o 48 GB unificados.
+- Q8_0 (27,05 GiB): 32-48 GB de VRAM o 64 GB unificados; no cabe en GPU de consumo de 24 GB.
+- Proyector de vision F16: 884,6 MiB adicionales al cargar cualquier cuantizacion con multimodalidad.
+- Edicion W4A16 (`.mega`, 18,12 GiB) y BF16 (51,75 GiB) disponibles en repositorios separados.
+- Opciones de despliegue: Ollama (`ollama run hf.co/AATensorPlay/SoulPlay-27B-GGUF:Q4_K_M`), llama.cpp (`llama-server`), LM Studio, PocketPal AI, ChatterUI y MegaInfer (`megainfer-server`).
+- Configuracion recomendada por el autor: `temperature=0.7`, `top_p=0.9`, `top_k=20`, `repeat_penalty=1.05`, `num_ctx=8192`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | SoulPlay-27B-GGUF | Qwen/Qwen3.8-27B (modelo base) | SoulPlay-27B BF16 | SoulPlay-27B-W4A16 |
-|---|---|---|---|---|
-| Parametros | ~27,3 mil millones | ~27B (no disponible con precision) | ~27,3 mil millones | ~27,3 mil millones |
-| Contexto | 8192 recomendado | no disponible | no disponible | no disponible |
-| Formato | GGUF Q4_K_M-Q8_0 | BF16 | BF16 | W4A16 (`.mega`) |
-| Tamano en disco | 15,84-27,05 GiB | 51,75 GiB | 51,75 GiB | 18,12 GiB |
-| Vision | Si (mmproj F16) | no disponible | Si (edicion original) | no disponible |
-| Licencia | Apache-2.0 | no disponible en la informacion | Apache-2.0 | Apache-2.0 |
-| Disponibilidad | Hugging Face y ModelScope | Hugging Face | Hugging Face y ModelScope | Hugging Face y ModelScope |
+| Modelo | Parametros | Contexto | Benchmark EQ-Bench | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SoulPlay-27B (BF16) | 27,32 B | 8192 tokens recomendados | 76,80 (BF16) | Apache-2.0 | HF, ModelScope, GGUF, W4A16 |
+| OmniDimen/OmniDimen-e | no disponible | no disponible | 73,60 (BF16) / 72,80 (Q4_K_M) | no disponible | referencia en la model card |
+| Qwen/Qwen3.8-27B (base) | no disponible | no disponible | no disponible | no disponible en esta fuente | HF como modelo base citado |
 
-Alternativas de la misma categoria (modelos conversacionales multilingues de ~27B con cuantizaciones GGUF) no se han identificado en la informacion proporcionada; los unicos puntos de comparacion disponibles son las ediciones del propio SoulPlay-27B.
+No se dispone de otros modelos comparable de 27 B con datos verificables en la informacion proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al estar entrenado sobre Qwen3.8 con datos bilingues chino-ingles, es esperable un sesgo hacia esas dos culturas e idiomas.
-- Riesgo de alucinacion: el modelo incluye un modo de razonamiento (`reasoning_effort`) pero no se han publicado evaluaciones de factualidad ni tasas de alucinacion.
-- Cobertura de idiomas: solo chino e ingles estan listados; el castellano y otros idiomas no estan soportados oficialmente, lo que puede degradar la calidad.
-- Contexto: el valor recomendado es de 8192 tokens; no se documenta el maximo nativo ni el comportamiento de la atencion por encima de esa cifra, por lo que no conviene asumir ventanas mayores.
-- Cuantizaciones: las cifras de VRAM recomendadas tienen en cuenta solo los pesos; la cache KV y el proyector de vision anaden consumo, por lo que en tarjetas de 24 GB con Q5_K_M el margen es ajustado.
-- Conservadurismo de la publicacion: el repositorio tiene 5 descargas y 1 like en el momento de la consulta, lo que indica validacion comunitaria practicamente nula.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no se han identificado restricciones adicionales del autor.
-- No se documenta soporte de tool calling, function calling ni modo agente, por lo que no es recomendable para orquestaciones que dependan de esas capacidades sin validacion previa.
-- Vision: la model card solo detalla el emparejamiento con el proyector en llama-server via `--mmproj`; el soporte en Ollama no se detalla, aunque el tag `multimodal` aparece en el repositorio.
-- Entorno de inferencia: la etiqueta `metax-c550` sugiere un stack de entrenamiento no NVIDIA; si el despliegue se hace en GPUs NVIDIA, el rendimiento real no esta documentado y debe medirse.
+- Idiomas: la model card solo declara soporte de chino e ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Contexto limitado: la configuracion recomendada es de 8192 tokens, por debajo de otros modelos modernos de rango similar.
+- No hay documentacion sobre sesgos, toxicidad o seguridad; el autor no publica evaluaciones al respecto.
+- Riesgo de alucinacion inherente a los modelos generativos de este tamano; no se aportan metricas de fidelidad ni de calibracion.
+- La evaluacion publicada se limita a EQ-Bench con 50 items, insuficiente para caracterizar rendimiento general (razonamiento, codigo, matematicas).
+- El repositorio GGUF pesa 89,1 GB; la descarga completa requiere espacio y ancho de banda considerables. Los ficheros individuales van de 15,84 GiB a 27,05 GiB.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo es un fine-tune de Qwen/Qwen3.8-27B: deben revisarse las condiciones de la licencia del modelo base antes de redistribuir derivados.
+- Las cuantizaciones por debajo de Q4_K_M no se distribuyen oficialmente; el autor desaconseja cuantizaciones menores por perdida de calidad conversacional segun la model card.
+- La model card menciona GPU MetaX C550 para el desarrollo, pero no aporta datos de rendimiento en GPU NVIDIA o AMD; el throughput real depende del backend y del hardware no validado por el autor.
+- El estado del repositorio lleva pocos dias activo (creado el 26 de diciembre de 2026) y la model card puede cambiar sin aviso.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/AATensorPlay/SoulPlay-27B-GGUF
-- Modelo base SoulPlay-27B (HF): https://huggingface.co/AATensorPlay/SoulPlay-27B
-- Edicion W4A16 (HF): https://huggingface.co/AATensorPlay/SoulPlay-27B-W4A16
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Espejo en ModelScope (GGUF): https://modelscope.cn/models/TensorPlay/SoulPlay-27B-GGUF
-- Espejo en ModelScope (BF16): https://modelscope.cn/models/TensorPlay/SoulPlay-27B
-- Espejo en ModelScope (W4A16): https://modelscope.cn/models/TensorPlay/SoulPlay-27B-W4A16
-- Plataforma TensorPlay Mega: https://www.tensorplay.cn/
+- Hugging Face (GGUF): https://huggingface.co/AATensorPlay/SoulPlay-27B-GGUF
+- Modelo base BF16: https://huggingface.co/AATensorPlay/SoulPlay-27B
+- Edicion W4A16: https://huggingface.co/AATensorPlay/SoulPlay-27B-W4A16
+- ModelScope (GGUF): https://modelscope.cn/models/TensorPlay/SoulPlay-27B-GGUF
+- ModelScope (BF16): https://modelscope.cn/models/TensorPlay/SoulPlay-27B
+- ModelScope (W4A16): https://modelscope.cn/models/TensorPlay/SoulPlay-27B-W4A16
+- Qwen/Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Sitio de SoulPlay: https://soul.tensorplay.cn/
+- Guia de despliegue: https://soul.tensorplay.cn/deploy/
+- Blog de lanzamiento (EN): https://blog.tensorplay.cn/en/posts/soulplay-27b-tensorplay-mega/
+- Blog de lanzamiento (ZH): https://blog.tensorplay.cn/zh/posts/soulplay-27b-tensorplay-mega/
+- TensorPlay: https://www.tensorplay.cn/
+- MegaInfer (GitHub): https://github.com/ohtensorplay/megainfer
+- GitHub de TensorPlay: https://github.com/ohtensorplay
+- Blog de ingenieria: https://blog.tensorplay.cn/
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

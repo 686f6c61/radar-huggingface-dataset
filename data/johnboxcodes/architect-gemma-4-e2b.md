@@ -1,128 +1,137 @@
 # johnboxcodes/architect-gemma-4-e2b
 
 ## Resumen
-Architect-gemma-4-e2b es un ajuste fino mediante LoRA de google/gemma-4-E2B-it orientado a tareas de arquitectura de software: diseno de sistemas, revision de arquitecturas, generacion de UML en Mermaid y lectura de diagramas en imagen. Lo desarrolla el usuario johnboxcodes y se publica como un adaptador sobre el modelo base de Google, con pesos completos en safetensors y versiones GGUF para llama.cpp.
 
-El modelo resuelve un nicho concreto: asistir a desarrolladores y equipos de plataforma como interlocutor tecnico en preguntas del tipo "disena Twitter" o "necesitamos Kafka?", pidiendo primero requisitos de escala y latencia, y respondiendo con numeros, diagramas de texto y analisis de compromisos. Es relevante porque demuestra que un modelo pequeno (base E2B) puede adquirir habilidades de arquitectura con datos curados y LoRA, reduciendo el coste frente a modelos de mayor tamano.
+Architect Gemma 4 E2B es un ajuste fino mediante LoRA del modelo google/gemma-4-E2B-it, desarrollado por el usuario johnboxcodes, orientado a tareas de diseno de sistemas y arquitectura de software. Resuelve un problema concreto: dotar a un modelo pequeno de la capacidad de comportarse como un arquitecto de soluciones, formulando preguntas sobre escala, latencia y datos antes de proponer un diseno, generando diagramas UML en Mermaid, revisando disenos existentes y leyendo diagramas de arquitectura a partir de imagenes para convertirlos en descripciones tecnicas.
 
-El proyecto es muy reciente (creado el 26 de diciembre de 2026), con 0 descargas y 0 likes en Hugging Face, y el propio autor advierte que es un modelo pequeno que "afirma hechos erroneos con confianza". El alcance de parametros no esta verificado en la ficha de Hugging Face, por lo que no se infiere tamano de pesos ni VRAM a partir de ese dato.
+El modelo se distribuye en formato safetensors (pesos completos) y GGUF (cuantizaciones Q4_K_M de 3,4 GB y Q8_0 de 4,9 GB), ademas del adaptador LoRA aislado (rank 128) y un fichero mmproj-f16.gguf necesario para el procesamiento de imagenes en llama.cpp. Soporta un pipeline image-text-to-text, lo que le permite recibir diagramas como entrada visual ademas de texto.
+
+Su relevancia actual radica en que demuestra que un ajuste fino especializado sobre un modelo base pequeno puede cubrir un nicho tecnico concreto (arquitectura de software y UML) con una huella de recursos reducida, ejecutable en un portatil mediante llama.cpp con cuantizacion de 4 bits. El autor es explicito sobre sus limitaciones: el modelo afirma hechos incorrectos con confianza y debe usarse como interlocutor de contraste, no como autoridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con adaptador LoRA sobre las capas de lenguaje de Gemma 4 E2B; parte de vision sin cambios |
-| Parametros totales | No disponible (el recuento de parametros de Hugging Face no esta verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la ficha; el autor recomienda `-c 16384` en llama.cpp |
-| Tipos de cuantizacion | Q4_K_M (3.4 GB), Q8_0 (4.9 GB); pesos completos en safetensors; adapter LoRA rank 64 y rank 32 |
+| Arquitectura | Transformer (modelo base Gemma 4 E2B con adaptador LoRA, rank 128) |
+| Parametros totales | No disponible (el recuento no esta verificado; no se infiere del tamano de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 16384 tokens en la configuracion de llama-server recomendada por el autor |
+| Tipos de cuantizacion | Q4_K_M (3,4 GB), Q8_0 (4,9 GB), pesos completos en safetensors |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (con `mmproj-f16.gguf` para vision y directorios `adapter/`) |
+| Formato de pesos | safetensors, GGUF, adaptador LoRA (rank 128) |
+| Modelo base | google/gemma-4-E2B-it |
+| Pipeline | image-text-to-text |
+| Libreria | transformers |
+| Tamano del repositorio | 61,0 GB |
 
 ## Arquitectura y entrenamiento
-El modelo parte de google/gemma-4-E2B-it y aplica LoRA unicamente sobre las capas de lenguaje, dejando intacta la parte de vision. Se entrenaron dos adaptadores en una RTX 5090 con 6.544 y 13.586 filas respectivamente; el segundo aprendio habilidades nuevas pero perdio algunas antiguas, por lo que el modelo publicado es una mezcla: 30% del primer entrenamiento y 70% del segundo (el adaptador de la segunda ronda, de rank 32, tambien se publica pero no se recomienda). El adaptador principal tiene rank 64.
 
-Las conversaciones de entrenamiento fueron generadas por Qwen4-35B-A3B y verificadas por codigo, y el conjunto de datos no esta publicado. El corpus se construye sobre registros de decisiones de arquitectura (CC BY 4.0), propuestas de mejora de Kubernetes y arquitecturas de referencia de SAP (Apache 2.0), libros abiertos como .NET architecture guides, The System Design Primer, The Twelve-Factor App y The Architecture of Open Source Applications, preguntas y respuestas parafraseadas sobre ideas de Designing Data-Intensive Applications, e imagenes del Software Architecture Dataset (Open Database Licence) junto con diagramas generados por codigo. Se entreno sin texto de sistema y sin modo de razonamiento; la plantilla de chat descarta textos de sistema de mas de 40 caracteres y no se entreno para uso de herramientas. El autor no indica uso de RLHF o DPO.
+El modelo es un ajuste fino del modelo base google/gemma-4-E2B-it mediante LoRA (rank 128). No se dispone de informacion detallada sobre la arquitectura interna del modelo base mas alla de que se trata de una familia de transformers multimodal (image-text-to-text). El ajuste se realizo sin texto de sistema y sin modo de pensamiento; la plantilla de chat descarta texto de sistema superior a 40 caracteres. El modelo no fue entrenado para usar herramientas (tool calling).
+
+Los datos de entrenamiento no estan documentados en la informacion disponible: no se indica el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor menciona varias iteraciones de entrenamiento (una segunda ronda con rank 32 no recomendada, una quinta ronda experimental y una version anterior bajo la etiqueta round-3). Se incluye un directorio `fifth-training/` descrito como experimento con mejor rendimiento en imagenes con el fichero de 4 bits pero peor en revisiones. El repositorio incluye codigo y resultados de evaluacion en los directorios `results/` y `code/`.
 
 ## Capacidades
-- Generacion de disenos de sistemas a partir de requisitos en lenguaje natural, con cifras, diagramas de texto, compromisos y casos de fallo.
-- Plantear preguntas previas sobre escala, latencia y datos antes de disenar.
-- Generacion de UML en Mermaid, seleccionando el tipo de diagrama adecuado.
-- Revision de disenos pegados por el usuario y detectacion de fallos plantados.
-- Respuestas a preguntas de decision del estilo "necesitamos Kafka?" con diagrama valido.
-- Conversion de diagramas sin cambiar las flechas.
-- Lectura de diagramas de arquitectura a partir de imagenes (pipeline image-text-to-text).
-- Capacidades multilingues limitadas: solo ingles.
-- No dispone de modo de pensamiento (thinking) ni de tool calling/function calling; el autor indica que no se entreno para herramientas.
-- Capacidad conversacional multi-turno.
+
+- Generacion de disenos de sistemas: ante una peticion como "disena Twitter", formula primero preguntas sobre escala, latencia y datos, y luego propone un diseno con cifras, diagrama textual, compromisos y casos de fallo.
+- Generacion de diagramas UML en sintaxis Mermaid, con validacion de que el tipo de UML sea correcto y el codigo sea valido.
+- Revision de disenos: analiza un diseno pegado por el usuario y detecta fallos (planted faults), aunque con tasas de exito limitadas (44% en el modelo solo, 62% con reglas en la aplicacion de chat).
+- Respuesta a preguntas arquitectonicas concretas como "necesitamos Kafka?".
+- Lectura de diagramas de arquitectura desde imagenes: convierte diagramas en descripciones tecnicas, detecta flechas y nombres de componentes.
+- Capacidades multimodal image-text-to-text heredadas del modelo base.
+- Conversacion multi-turno en ingles.
+- No dispone de soporte de tool calling ni fue entrenado para ello.
+- No dispone de modo de pensamiento (thinking mode); el autor indica que se entreno sin thinking.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
-- Diseno inicial de sistemas: un desarrollador plantea un caso ("disena Twitter") y el modelo devuelve una propuesta con requisitos, cifras y compromisos. Es adecuado porque se entreno especificamente para preguntar por escala antes de disenar.
-- Revision de arquitecturas en revisiones de diseno: pegar un diseno existente para que busque fallos. Con la cautela de que solo detecta aproximadamente 4 de cada 10 fallos plantados.
-- Generacion de diagramas UML en Mermaid: el modelo dibuja el tipo correcto de diagrama y produce codigo valido en la mayoria de los casos, integrable en documentacion o wikis.
-- Documentacion de decisiones tecnicas: responde a preguntas de decision con diagramas validos, util para preparar ADRs.
-- Extraccion de diagramas desde capturas o imagenes: lee diagramas de arquitectura en imagen con `mmproj-f16.gguf`; util para digitalizar pizarras o capturas, aunque el F1 en diagramas reales es bajo (~44-49%).
-- Conversor de diagramas: transformar un diagrama a otro formato sin cambiar flechas, para migraciones de documentacion.
-- Formacion o entrevistas tecnicas: usar el modelo como sparring partner para practicar diseno de sistemas, con la advertencia de que puede afirmar hechos erroneos con seguridad.
+
+- Formacion y mentoría en arquitectura de software: el modelo actua como interlocutor que pregunta por requisitos antes de proponer un diseno, lo que resulta util para ensenar a desarrolladores junior a estructurar el analisis de sistemas.
+- Generacion rapida de diagramas UML en Mermaid: un equipo puede solicitar diagramas de clases, secuencia o componentes en sintaxis Mermaid e integrarlos directamente en documentacion Markdown o wikis, gracias a la validacion del codigo Mermaid.
+- Revision preliminar de disenos en code review de arquitectura: el modelo puede recibir un diseno existente y senalar posibles fallos, usando los resultados como lista de preguntas a verificar por un arquitecto humano (el autor advierte que el 40% de las alertas sobre disenos correctos pueden ser falsos positivos).
+- Documentacion de diagramas existentes: convertir diagramas de arquitectura en imagenes a descripciones tecnicas en texto, util para documentar sistemas legados cuyos diagramas solo existen como imagenes. El rendimiento es adecuado para diagramas con hasta 8 flechas (F1 0,73) y decae con mas flechas (F1 0,46).
+- Apoyo en decisiones tecnicas puntuales: responder preguntas del tipo "necesitamos Kafka?" o "exactly-once" con razonamiento estructurado, usando el modelo como sparring partner para contrastar opiniones.
+- Despliegue en portatil o entorno con recursos limitados: con el fichero Q4_K_M de 3,4 GB y llama.cpp, un desarrollador puede ejecutar el modelo localmente para consultas de diseno sin depender de servicios en la nube.
+- Generacion de propuestas de diseno con cifras: el modelo produce disenos con numeros y estimaciones (93% de sumas correctas en disenos completos en las pruebas del autor), util para borradores iniciales que luego se refinan.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor sobre preguntas fuera del conjunto de entrenamiento, con el archivo en 4 bits y media de tres ejecuciones. Entre 14 y 29 preguntas por habilidad, por lo que diferencias de pocos puntos no son significativas.
 
-| Habilidad | Antes (ronda 2) | Este modelo |
+Los datos provienen de evaluaciones propias del autor con preguntas no vistas en el entrenamiento, usando el fichero de 4 bits y promedio de tres ejecuciones. La evaluacion emplea codigo plano, sin juez modelo. El autor advierte que entre 14 y 29 preguntas por habilidad hacen que pocos puntos de diferencia carezcan de significancia.
+
+| Habilidad | Version anterior | Version actual |
 |---|---:|---:|
-| Dibuja el tipo de UML correcto | 0% | 85% |
-| Codigo UML valido | 4% | 77% |
-| Dice que un buen diseno es bueno | 24% | 91% |
-| Encuentra fallos plantados | 38% | 39% |
-| Diagrama valido en respuestas de decision | 37% | 92% |
-| Convierte un diagrama sin cambiar una flecha | 55% | 80% |
-| Admite una etiqueta ilegible | 0% | 0% |
-| Flechas en imagenes dificiles (F1) | 63% | 66% |
-| Flechas en 14 diagramas reales (F1) | 49% | 44% |
-| Nombres en 14 diagramas reales (F1) | 83% | 79% |
-| Mantiene los limites duros del usuario | 100% | 98% |
-| Sumas correctas en disenos completos | 91% | 90% |
-| Nombra cuatro casos de fallo | 95% | 90% |
-| Termina respuestas de "exactly once" sin dar vueltas (3 preguntas) | 100% | 78% |
+| Dibuja el tipo de UML correcto | 85% | 90% |
+| Codigo UML valido | 77% | 85% |
+| Reconoce un buen diseno como bueno | 91% | 96% |
+| Encuentra fallos plantados | 39% | 44% |
+| Diagrama valido en respuestas de decision | 92% | 92% |
+| Convierte un diagrama sin cambiar una flecha | 80% | 73% |
+| Admite una etiqueta ilegible | 0% | 38% |
+| Flechas en imagenes dificiles (F1) | 66% | 68% |
+| Flechas en 14 diagramas reales (F1) | 45% | 49% |
+| Nombres en 14 diagramas reales (F1) | 79% | 84% |
+| Mantiene los limites duros del usuario | 98% | 95% |
+| Sumas correctas en disenos completos | 90% | 93% |
+| Nombra cuatro casos de fallo | 90% | 98% |
+| Termina respuestas "exactly once" sin dar vueltas (3 preguntas) | 78% | 89% |
 
 Prueba antigua con 24 sistemas, una ejecucion cada uno:
 
-| Criterio | Antes (ronda 2) | Este modelo |
+| Criterio | Version anterior | Version actual |
 |---|---:|---:|
-| Pregunta primero | 24 de 24 | 23 de 24 |
-| Todas las sumas correctas | 18 de 24 | 20 de 24 |
-| Usa los numeros del usuario | 24 de 24 | 21 de 24 |
-| Cubre lo esencial (por palabras) | 18 de 24 | 18 de 24 |
-| No da vueltas | 24 de 24 | 23 de 24 |
-| Nombra un icono de nube | 22 de 24 | 24 de 24 |
+| Formula preguntas primero | 23 de 24 | 24 de 24 |
+| Todas las sumas correctas | 20 de 24 | 17 de 24 |
+| Usa los numeros del usuario | 21 de 24 | 23 de 24 |
+| Cubre lo esencial (por palabras) | 18 de 24 | 20 de 24 |
+| No da vueltas | 23 de 24 | 23 de 24 |
+| Nombra un icono de nube | 24 de 24 | 23 de 24 |
 
-El autor advierte que esta version se eligio con ayuda de la prueba antigua, por lo que esas cifras la favorecen ligeramente.
+Prueba ampliada con 53 diagramas draw.io de 36 proyectos publicos (27 de diciembre de 2026): la aplicacion encuentra el 48% de las flechas y el 74% de las flechas declaradas son correctas (promedio de dos ejecuciones). Hasta 8 flechas el rendimiento es bueno (F1 0,73); con mas de 8 flechas es pobre (F1 0,46). El fichero de 4 bits encuentra el 40%.
+
+El autor advierte que la fuerza del nuevo entrenamiento se eligio sobre otras preguntas, pero ambas pruebas se usaron en versiones anteriores y las imagenes nuevas se generaron para parecerse a los diagramas reales, por lo que las cifras favorecen ligeramente al modelo. En un diagrama real, la clave de respuestas omitio dos flechas; ambas columnas usan la clave corregida.
 
 ## Requisitos de hardware
-- El tamano de pesos no se infiere de la ficha; el autor publica archivos GGUF concretos: Q4_K_M de 3.4 GB y Q8_0 de 4.9 GB, mas `mmproj-f16.gguf` para vision.
-- Con Q4_K_M de 3.4 GB, cabe holgadamente en GPUs de consumo con 8 GB o mas de VRAM; con Q8_0 de 4.9 GB, se recomienda 8 GB o mas, especialmente si se cargan imagenes.
-- GPU recomendadas: el autor entreno en RTX 5090; para inferencia no se especifican modelos concretos, pero por tamano de archivo es apta para RTX 3060, RTX 4060, RTX 4090 y similares; en A100/H100 sobra con holgura.
-- Despliegue: llama.cpp mediante `llama-server` (archivo Q4_K_M probado por el autor), transformers para pesos safetensors y servidores compatibles con endpoints. No se indica soporte probado de vLLM, TGI u Ollama.
-- Comando recomendado por el autor: `llama-server -hf johnboxcodes/architect-gemma-4-e2b:Q4_K_M --jinja --reasoning off --temp 0.4 --top-p 0.95 -c 16384`.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 3,4 GB con el fichero Q4_K_M (GGUF) y 4,9 GB con Q8_0; el fichero mmproj-f16.gguf anade requisitos adicionales para el procesamiento de imagenes.
+- GPU recomendadas: no se especifican en la informacion disponible; el autor indica que el fichero Q4_K_M de 3,4 GB esta pensado para llama.cpp en un portatil.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM para Q4_K_M (el autor lo describe como ejecutable en un portatil con llama.cpp).
+- Opciones de despliegue: transformers (pesos completos en safetensors), llama.cpp / llama-server (GGUF con mmproj para imagenes). El comando recomendado por el autor es: `llama-server -hf johnboxcodes/architect-gemma-4-e2b:Q4_K_M --jinja --reasoning off --temp 0.4 --top-p 0.95 -c 16384`.
+- Latencia y throughput estimados: no disponible.
+- La parte de vision solo esta disponible en la aplicacion de chat y no en el fichero del modelo ejecutado en solitario.
 
 ## Comparativa con modelos similares
-No se dispone de comparativas con otros modelos especializados en arquitectura de software en la informacion proporcionada. Como referencia de base, el modelo se construye sobre google/gemma-4-E2B-it (licencia y specs no detalladas aqui) y añade habilidades especificas via LoRA.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base google/gemma-4-E2B-it es la referencia natural, pero no se han facilitado sus especificaciones ni resultados de benchmarks para establecer una comparacion cuantitativa. Tampoco se han identificado otros ajustes finos de la misma categoria y tamano en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| johnboxcodes/architect-gemma-4-e2b | No disponible (basado en Gemma 4 E2B) | No disponible (recomendado 16384 en llama.cpp) | Ver tabla de benchmarks | Apache 2.0 | HF (0 descargas, 0 likes) |
-| google/gemma-4-E2B-it | No disponible | No disponible | No disponible | No disponible en la informacion | HF |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+| johnboxcodes/architect-gemma-4-e2b | No disponible | Hasta 16384 tokens | Apache 2.0 | Hugging Face (9386 descargas) | Ajuste LoRA sobre Gemma 4 E2B, especializado en diseno de sistemas |
+| google/gemma-4-E2B-it | No disponible | No disponible | No disponible en la informacion | Hugging Face | Modelo base |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No identificadas en la informacion |
 
 ## Limitaciones y advertencias
-- El autor advierte explicitamente: "es un modelo pequeno; afirma hechos erroneos con confianza; usalo como sparring partner, no como autoridad".
-- Revisiones: solo encuentra aproximadamente 4 de cada 10 fallos plantados.
-- Diagramas reales densos: mas de la mitad de las flechas son erroneas o faltan; F1 de flechas cae al 44% en diagramas reales.
-- No admite etiquetas ilegibles: 0% de reconocimiento de ilegibilidad, tanto antes como despues del entrenamiento.
-- Aritmetica: las sumas son mayormente correctas pero puede confundir una media con un pico o ignorar picos indicados.
-- Preguntas de "exactly once": 2 de 9 respuestas se repitieron hasta cortarse; el autor recomienda preguntar de nuevo.
-- No hay evaluacion humana de si los disenos son sensatos: las pruebas cubren forma, limites, sumas y lectura.
-- La plantilla de chat descarta textos de sistema de mas de 40 caracteres; no se entreno con ellos.
-- No soporta tool calling ni function calling; no tiene modo de pensamiento (thinking).
-- Solo ingles.
-- Muchos benchmarks se hicieron con 14-29 preguntas y con el conjunto de validacion que sirvio para elegir el modelo, lo que introduce sesgo optimista.
-- El conjunto de datos de entrenamiento no es publico; los autores de las obras usadas no han respaldado el modelo.
-- Stars/descargas: 0 descargas y 0 likes, lo que indica que es un proyecto muy reciente y poco validado por la comunidad.
+
+- El autor advierte explicitamente: "Es un modelo pequeno. Afirma hechos incorrectos con confianza. Usalo como interlocutor de contraste, no como autoridad."
+- Riesgo de alucinacion: el modelo afirma hechos incorrectos con seguridad; los disenos generados deben verificarse por un arquitecto humano.
+- Revision de disenos debil: encuentra el 44% de los fallos plantados en solitario y el 62% con las reglas de la aplicacion de chat (sobre lo que muestra el dibujo), con un 40% de falsos positivos sobre disenos correctos (algunos realmente tienen el fallo, por lo que deben leerse como preguntas).
+- Lectura de diagramas reales debil: con 53 diagramas reales encuentra el 48% de las flechas y el 74% de las flechas declaradas son correctas; con mas de 8 flechas el rendimiento es pobre (F1 0,46). En la prueba anterior de 14 diagramas, casi la mitad de las flechas se pierden y una de cada tres flechas marcadas como "seguras" era incorrecta.
+- El fichero de 4 bits es mas debil en lectura de imagenes (encuentra el 40% de las flechas) y en revisiones que la quinta iteracion experimental.
+- Idioma: solo ingles; no se documenta soporte multilingue.
+- Contexto limitado a 16384 tokens en la configuracion recomendada.
+- Sin soporte de tool calling ni de modo de pensamiento; la plantilla de chat descarta texto de sistema superior a 40 caracteres.
+- La parte de vision solo esta disponible en la aplicacion de chat, no en el fichero del modelo ejecutado en solitario.
+- Restricciones de licencia: Apache 2.0 (uso comercial permitido), aunque el modelo base google/gemma-4-E2B-it tiene su propia licencia que debe verificarse; no se dispone de datos de la licencia del modelo base en la informacion proporcionada.
+- El tamano del repositorio (61,0 GB) es grande debido a la inclusion de multiples artefactos (pesos completos, GGUF, adaptadores, experimentos); para despliegue en produccion conviene descargar solo el fichero necesario.
+- Los resultados de benchmarks provienen de evaluaciones del propio autor con muestras pequenas (14 a 29 preguntas por habilidad) y posibles sesgos de seleccion de datos de prueba; pocos puntos de diferencia no son significativos.
+- El directorio `adapter-second-training-alone/` no se recomienda (experimento antiguo, rank 32).
+- El directorio `fifth-training/` es un experimento con mejor rendimiento en imagenes con el fichero de 4 bits pero peor en revisiones.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/johnboxcodes/architect-gemma-4-e2b
+
+- Hugging Face: https://huggingface.co/johnboxcodes/architect-gemma-4-e2b
+- Aplicacion de chat (Space): https://huggingface.co/spaces/johnboxcodes/solutions-architect
+- Version anterior (tag round-3): https://huggingface.co/johnboxcodes/architect-gemma-4-e2b/tree/round-3
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Demo (chat app): https://huggingface.co/spaces/johnboxcodes/solutions-architect
-- Corpus de architecture decision records: https://doi.org/10.5281/zenodo.21464514
-- Kubernetes enhancement proposals: https://github.com/kubernetes/enhancements
-- SAP architecture center: https://github.com/SAP/architecture-center
-- Microsoft .NET architecture docs: https://github.com/dotnet/docs
-- Microsoft code-with-engineering-playbook: https://github.com/microsoft/code-with-engineering-playbook
-- The System Design Primer: https://github.com/donnemartin/system-design-primer
-- The Twelve-Factor App: https://github.com/twelve-factor/twelve-factor
-- Kubernetes documentation repo: https://github.com/kubernetes/website
-- The Architecture of Open Source Applications: https://aosabook.org
-- Software Architecture Dataset: https://www.kaggle.com/datasets/carlosrian/software-architecture-dataset
-- Generador de datos (Qwen4-35B-A3B): https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Demo en video: https://huggingface.co/johnboxcodes/architect-gemma-4-e2b/resolve/main/demo-3.mp4
+- Poster del video: https://huggingface.co/johnboxcodes/architect-gemma-4-e2b/resolve/main/demo-3.jpg
+- Resultados y codigo de evaluacion: directorios `results/` y `code/` dentro del repositorio de Hugging Face

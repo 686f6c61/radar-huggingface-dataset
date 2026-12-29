@@ -5,7 +5,7 @@
   "author": "pastashrimps",
   "url": "https://huggingface.co/pastashrimps/Agent-Venus-125BA6B-oQ4h-Vision-MTP",
   "created_at": "2026-12-28T05:20:16.000Z",
-  "updated_at": "2026-12-28T05:23:48.000Z",
+  "updated_at": "2026-12-28T06:14:20.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 76,
   "trending_score": 0,
   "parameters": 74280827687,
   "parameters_human": "74.28B",

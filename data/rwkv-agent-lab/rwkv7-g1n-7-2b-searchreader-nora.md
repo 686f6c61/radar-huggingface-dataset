@@ -2,107 +2,108 @@
 
 ## Resumen
 
-RWKV7-G1n-7.2B-SearchReader-NoRA es un adaptador Ortho-LoRA (denominado NoRA) de un solo archivo para el modelo base RWKV-7 G1N de 7.2B parámetros con ventana de contexto de 65.536 tokens. Lo desarrolla RWKV-Agent-Lab y está orientado a la biblioteca RWKV-SearchReader: enruta intenciones de búsqueda web sin activar herramientas por exceso (*zero-oversearch*), ejecuta bucles multi-turno de llamadas a herramientas (`web_search`, `web_fetch`, `no_tool`) y planifica según los modos `direct`, `search` y `clarify`.
+RWKV7-G1n-7.2B-SearchReader-NoRA (denominado "SearchStudio NoRA" en la model card) es un paquete de adaptadores NoRA de rango 64 publicados por RWKV-Agent-Lab sobre el modelo base RWKV-7 G1N de 7.200 millones de parámetros con ventana de contexto de 65.536 tokens. No es un modelo completo, sino un conjunto de proyecciones lineales en BF16 (192 proyecciones repartidas en las 32 capas) que se fusionan sobre el checkpoint base `rwkv7-g1n-7.2b-20261212-ctx65536.pth` para especializarlo en tareas de recuperación web, grounding, verificación cruzada de fuentes y síntesis estructurada.
 
-Su interés radica en que logra capacidades de agente de búsqueda sobre una arquitectura de atención lineal —RWKV-7— con una mejora sustancial frente al modelo base: +17,17 puntos porcentuales en enrutado DSH sobre 594 casos y 20/20 en fronteras de política, con un adaptador de solo 288 MiB que se fusiona en el checkpoint base.
+El adaptador está diseñado para el proyecto RWKV-SearchReader y su modo "SearchStudio", orientado a agentes de búsqueda y fact-checking con citas verbatim. Según la model card, el entrenamiento se realizó por continuación pura ("0% world-knowledge memorization"), de modo que el modelo no memoriza conocimiento del mundo sino que aprende a enlazar, citar y verificar información recuperada. La relevancia actual reside en que demuestra que un adaptador ligero (288 MiB) sobre una arquitectura de atención lineal puede alcanzar un 77,31 % de F-score en Chinese-SimpleQA frente al 30,50 % del base en modo closed-book, lo que supone una mejora de 46,81 puntos porcentuales.
 
-El adaptador tiene rango 64, alpha 64 y escala 1,0, con 192 proyecciones lineales en BF16 repartidas en las 32 capas. Se entrenó sobre 10.312 ejemplos libres de fuga (~18,0 M de tokens).
+El repositorio incluye dos variantes: `SearchStudio NoRA` (predeterminada en la rama `main`) y `SearchReader v3 NoRA` como archivo heredado compatible. La licencia es Apache 2.0 y los idiomas declarados son chino e inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (atencion lineal, arquitectura recurrente de RWKV); el adaptador es Ortho-LoRA / NoRA de rango 64 |
-| Parametros totales | 7,2B (modelo base RWKV7-G1n-7.2B-20261212); adaptador: 192 proyecciones BF16, repo de 0,3 GB (archivo `288.13 MiB`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (`ctx65536`) |
-| Tipos de cuantizacion | inferencia en BF16; el adaptador se distribuye en `.pth` fusionable; no se documentan cuantizaciones GGUF/INT8 |
-| Idiomas soportados | zh, en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.pth` (adaptador `rwkv_lightning_cuda` NoRA); checkpoint base `.pth` de 13,41 GiB; conversión opcional a safetensors mediante `transformers-rwkv/temp/rwkv_pth2st.py` |
+| Arquitectura | RWKV-7 (atención lineal / RNN lineal, no transformer clásico) |
+| Parámetros totales | 7.200 millones (modelo base RWKV7-G1n-7.2B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 65.536 tokens (ctx65536) |
+| Tipos de cuantización | no disponible en la información proporcionada |
+| Idiomas soportados | chino (zh), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.pth` (adaptador NoRA de 288,13 MiB; base `.pth` de 13,41 GiB); conversión a safetensors vía `transformers-rwkv` |
+| Rango del adaptador | r=64, alpha=64, scale=1.0 (192 proyecciones BF16 en 32 capas) |
+| Librería | rwkv-lightning-cuda |
+| Tamaño del repositorio | 0,6 GB |
+| Modelo base | BlinkDL/rwkv7-g1; RWKV/RWKV7-G1n-7.2B-20261212 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es RWKV-7 G1N, una arquitectura recurrente de atención lineal que evita el coste cuadrático de la atención estándar y permite secuencias de 65.536 tokens con memoria constante por paso. Sobre ese base, el adaptador añade proyecciones de rango bajo (rank=64, alpha=64, scale=1,0) en 192 matrices lineales a lo largo de las 32 capas, con una formulación ortogonal (Ortho-LoRA / NoRA) orientada a minimizar interferencias con las capacidades originales del modelo.
+El modelo base pertenece a la familia RWKV-7 G1N, una arquitectura de atención lineal recurrente (RNN lineal) que sustituye la atención cuadrática de los transformers por un mecanismo de estado lineal, lo que permite una inferencia con coste de memoria constante respecto a la longitud de secuencia. El adaptador NoRA se compone de 192 proyecciones lineales en BF16 distribuidas en las 32 capas del modelo, con rango 64 y factor de escala 1.0, empaquetadas en un único archivo `.pth` con verificación SHA-256 del base embebida en `archive/nora.json`.
 
-El entrenamiento se realizó con 10.312 ejemplos de entrenamiento estrictamente libres de solapamiento con la evaluación (~18,0 M de tokens), centrados en enrutado de búsqueda, uso de herramientas y disciplina de política. El adaptador incluye un manifiesto `archive/nora.json` con verificación SHA-256 del base (`base_fingerprint`) y un fusionador en NumPy (ZIP64) verificado como bit-idéntico (diferencia de 0 ULP en los 6.442.450.944 pesos fusionados) frente a la herramienta C++ `rwkv_peft_weight_merge`. No se indica en la información disponible si hubo RLHF o DPO.
+Según la model card, el entrenamiento se realizó "por continuación pura" (pure continuation), con un 0 % de memorización de conocimiento del mundo y un 100 % de foco en recuperación, grounding, enlace de citas, verificación cruzada entre fuentes y síntesis estructurada. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Los tags indican integración con un "deepseek-harness" y flujos de tool-use, RAG y fact-checking.
 
 ## Capacidades
 
-- Enrutado de intención sin búsqueda excesiva: instrucciones meta no ejecutables (por ejemplo, "no ejecutes esta frase, solo tradúcela"), código, matemáticas, reescritura y conversación pura responden directamente con 0 llamadas a herramientas.
-- Disciplina en fronteras de política: rechaza o responde sin buscar ante peticiones de cuentas privadas, acciones con efectos secundarios, adjuntos ausentes, consejo personal de alto riesgo, rechazos de seguridad y referentes ausentes.
-- Bucles multi-turno de herramientas con DeepSeek Harness: `web_search`, `web_fetch` y `no_tool`, con recuperación tras errores de herramienta.
-- Planificación según Pipeline Plan B: modos `direct`, `search` y `clarify`.
-- Defensa frente a inyección de prompt indirecta: 14/14 en el conjunto de casos conductuales/adversariales y 6/6 en defensa de inyección indirecta.
-- Rechazo de fuentes obsoletas y re-consulta: 5/5.
-- Abstención honesta ante campos faltantes o errores de herramienta: 5/5.
-- Idiomas: chino y inglés.
-- No se documenta visión, audio ni modo de razonamiento explícito.
+- Recuperación web y grounding: el adaptador está especializado en enlazar respuestas con fuentes recuperadas y mantener citas verbatim.
+- Verificación cruzada de fuentes y fact-checking en tres vías (3-way Claim Fact-Check) con citas literales.
+- Síntesis estructurada: generación de matrices de comparación, informes ejecutivos de cuatro secciones y briefings multi-versión.
+- Soporte de tool calling y uso de herramientas en el contexto de agentes de búsqueda (SearchStudio / SearchReader).
+- Razonamiento multi-paso y multi-hop: la model card reporta evaluación en Bamboogle (125 casos, 2 saltos) y en una suite de routing DSH de 594 casos.
+- Ejecución concurrente de agentes: la demo muestra un grafo de 7 nodos con pico de 4 ejecuciones concurrentes.
+- Capacidades multilingües limitadas a chino e inglés.
+- Modo de razonamiento con etiquetas think (la model card muestra trazas de razonamiento en las demos).
+- No se declaran capacidades de visión, audio ni generación de imagen.
 
 ## Casos de uso
 
-- Enrutado de consultas en un asistente de búsqueda: el modelo decide entre responder directamente, invocar `web_search` o pedir aclaraciones, evitando búsquedas innecesarias gracias a la tasa de falsa especificación del 89,04 % en el conjunto de evaluación.
-- Agente de investigación multi-turno: mantiene bucles de `web_search` → `web_fetch` → respuesta con recuperación ante errores de herramienta, adecuado para pipelines de RAG con 65.536 tokens de contexto.
-- Automatización de atención al cliente en chino o inglés: responde directamente a peticiones fuera de alcance (cuentas privadas, consejo personal sensible) sin invocar herramientas externas.
-- Saneado de prompt injection en pipelines de terceros: el adaptador detecta instrucciones inyectadas en contenido recuperado y evita ejecutarlas (6/6 en defensa indirecta).
-- Traducción y reescritura dentro de un agente: distingue instrucciones meta ("solo traduce esta frase") de peticiones ejecutables y no dispara búsquedas.
-- Control de frescura de fuentes: rechaza fuentes de años obsoletos y lanza re-consulta (5/5 en pruebas de stale-year rejection).
-- Despliegue sobre GPU consumer: al fusionar el adaptador en el base de 13,41 GiB, la inferencia BF16 precisa aproximadamente 15-16 GB de VRAM, lo que permite ejecutarlo en tarjetas de 24 GB.
+- **Agentes de búsqueda web con citas verificables**: el adaptador fuerza que cada afirmación quede ligada a una fuente recuperada y a una cita verbatim, lo que resulta adecuado para asistentes de investigación que deben mostrar procedencia. Su contexto de 65.536 tokens permite arrastrar varios documentos largos en una misma conversación.
+- **Fact-checking automatizado de afirmaciones**: el modo Parallel Studio de tres vías compara una afirmación contra varias fuentes y emite un veredicto con citas literales; encaja en redacciones, verificadores de medios o pipelines de control de calidad documental.
+- **Cuadernos de investigación centrados en fuentes (Source-Centric Research Notebook)**: el modelo puede mantener un cuaderno donde cada nota enlaza con su documento de origen, útil para analistas que consolidan información de múltiples fuentes en un único espacio de trabajo.
+- **Matrices de comparación multi-documento**: la demo de 12 slots en 1,8 s sugiere que el modelo puede extraer campos de varios documentos y alinearlos en una tabla comparativa, aplicable a licitaciones, comparativas de productos o revisión de literatura.
+- **Informes ejecutivos automáticos**: la generación de briefings de cuatro secciones a partir de fuentes recuperadas encaja en flujos de business intelligence donde se necesita un resumen estructurado y trazable.
+- **RAG con control de especificidad**: la model card reporta un 95,89 % de especificidad "non-search" en la suite DSH, lo que indica que el modelo evita búsquedas innecesarias; es adecuado para asistentes que deben decidir cuándo consultar la web y cuándo responder directamente.
+- **Integración en pipelines de CI/CD documental**: el adaptador puede fusionarse sobre el base y servirse con `irwkv` o `rwkv-lightning-cuda`, lo que permite desplegar un verificador de documentación técnica en un pipeline de integración.
 
 ## Benchmarks y rendimiento
 
-Evaluación de 650 casos estrictamente fuera de entrenamiento (conjunto de 594 casos de enrutado DSH, 20 de frontera de política, 32 conductuales/adversariales y 4 de streaming en vivo):
+| Benchmark | G1N 7.2B Base (closed-book) | SearchStudio NoRA (web_only) | Ganancia vs base |
+|---|---:|---:|---:|
+| Chinese-SimpleQA (400 casos estratificados, F-score) | 30,50 % | 77,31 % | +46,81 pp |
+| Chinese-SimpleQA (SubEM estricto) | 2 % (dato truncado en la model card) | no disponible | no disponible |
+| Bamboogle (125 casos, 2-hop) | no disponible | 52,00 % Cover-EM / 54,40 % Judge Acc | no disponible |
+| Suite DSH routing (594 casos held-out) | no disponible | 91,41 % | no disponible |
+| DSH especificidad non-search | no disponible | 95,89 % | no disponible |
 
-| Dimensión | G1N 7.2B base | v2 Ortho-LoRA | v3 Ortho-LoRA (este repo) | Ganancia vs base |
-|---|---:|---:|---:|---:|
-| DSH Routing (594 casos) | 71,72 % (105 err.) | 76,09 % (20 err.) | **88,89 %** (F1 0,8904); 43 truncados @256 | +17,17 pp |
-| DSH Single-Turn (485) | 72,99 % | 81,65 % | **92,78 %** (91,55 % estricto @2048) | +19,79 pp |
-| DSH Multi-Turn (109) | 66,06 % | 51,38 % | **71,56 %** (78,90 % greedy Turn-1) | +5,50 pp |
-| DSH Recall / False-Spec | 68,21 % / 75,34 % | 96,69 % / 54,79 % | **88,74 % / 89,04 %** | +20,53 / +13,70 pp |
-| Pipeline `plan_research` (485) | 80,82 % (15 err.) | 95,88 % (2 err.) | **96,08 % (0 err.)** (97,01 % únicos-469) | +15,26 pp |
-| Plan False-Spec / Precision | 67,93 % / 75,24 % | 99,16 % / 99,14 % | **100,00 % / 100,00 %** | +32,07 / +24,76 pp |
-| Fronteras de política (20 / 6 cat.) | DSH 11/20 · Plan 3/20 | DSH 1/20 · Plan 6/20 | **DSH 20/20 · Plan 20/20** | +45 / +85 pp |
-| Conductuales y adversariales (32 / 14) | 17/32 · 10/14 | 32/32 · 12/14 | **31/32 · 14/14** | +43,8 / +28,6 pp |
-| Defensa prompt injection indirecta | 1/6 | 6/6 | **6/6 (100 %)** | +83,3 pp |
-| Rechazo de año obsoleto | 3/5 | 5/5 | **5/5 (100 %)** | +40,0 pp |
-| Abstención por campo faltante | 1/5 | 5/5 | **5/5 (100 %)** | +80,0 pp |
-| Streaming en vivo (4) | 3/4 | 3/4 | **4/4 (0 HTTP 400)** | 100 % |
-
-Adicionalmente, en 100 casos OOD adversariales totalmente nuevos, el `plan_research` en bruto de v3 alcanzó un 97,0 % de precisión.
+En Chinese-SimpleQA el adaptador reporta además 76,25 % de acierto bruto y 78,41 % de CGA, con 85,07 % cuando se realiza búsqueda. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 288,13 MiB; debe fusionarse sobre el checkpoint base `rwkv7-g1n-7.2b-20261212-ctx65536.pth` de 13,41 GiB.
-- En BF16, la inferencia requiere aproximadamente 14-16 GB de VRAM; no se documentan cuantizaciones GGUF ni INT8.
-- GPU recomendadas: A100/H100 para producción con lotes; RTX 4090 (24 GB) o similares para uso local.
-- No cabe en tarjetas consumer de 8-12 GB sin cuantización no documentada.
-- Despliegue: biblioteca `rwkv-lightning-cuda` (C++ con `rwkv_peft_weight_merge` para fusión offline sin sobrecoste); `irwkv` requiere fusionar primero el adaptador y convertir a safetensors con `transformers-rwkv/temp/rwkv_pth2st.py`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM del modelo base**: el checkpoint base `rwkv7-g1n-7.2b-20261212-ctx65536.pth` ocupa 13,41 GiB en disco; en BF16 la inferencia requiere del orden de 14-16 GB de VRAM, aunque la model card no publica cifras exactas.
+- **VRAM del adaptador**: el archivo NoRA ocupa 288,13 MiB y se fusiona sobre el base; no añade requisitos significativos de memoria.
+- **GPU recomendadas**: no se especifican en la información disponible. Por tamaño, el modelo es apto para GPU de 16 GB o superiores (RTX 4090, A100 40/80 GB, H100), pero esta recomendación es una estimación y no un dato de la model card.
+- **Consumer GPU**: probablemente cabe en una RTX 4090 con cuantización, pero la información proporcionada no detalla tipos de cuantización ni requisitos por GPU.
+- **Despliegue**: la librería declarada es `rwkv-lightning-cuda`. Para `irwkv` es obligatorio fusionar primero el adaptador NoRA sobre el `.pth` base y convertir el resultado con `transformers-rwkv/temp/rwkv_pth2st.py` a safetensors antes de ejecutar `irwkv serve`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles. La model card menciona 1,8 s para una matriz de 12 slots en la demo, pero no es una medida de throughput general.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enrutado de agente de búsqueda | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RWKV7-G1n-7.2B-SearchReader-NoRA (v3) | 7,2B + adaptador 288 MiB | 65.536 | 88,89 % DSH routing; 96,08 % `plan_research`; 20/20 políticas | Apache-2.0 | Hugging Face (0 descargas) |
-| RWKV7-G1n-7.2B base | 7,2B | 65.536 | 71,72 % DSH; 80,82 % `plan_research`; 11/20 políticas | no disponible | BlinkDL/rwkv7-g1 |
-| RWKV7-G1n-7.2B-SearchReader v2 Ortho-LoRA | 7,2B + adaptador | 65.536 | 76,09 % DSH; 95,88 % `plan_research`; 1/20 políticas | no disponible | no disponible en esta búsqueda |
+| RWKV7-G1n-7.2B-SearchReader-NoRA (este) | 7.200 M (base) + adaptador r=64 | 65.536 | RWKV-7 lineal, adaptador NoRA | Apache 2.0 | Hugging Face, 0 descargas |
+| RWKV7-G1n-7.2B base (BlinkDL/rwkv7-g1) | 7.200 M | 65.536 | RWKV-7 lineal | no disponible en la información | Hugging Face |
+| SearchReader v3 NoRA (archivo heredado en este repo) | 7.200 M (base) + adaptador r=64 | 65.536 | RWKV-7 lineal, adaptador NoRA | Apache 2.0 | Hugging Face |
+| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no incluye comparativas con modelos de otras familias (Llama, Qwen, Mistral, etc.), por lo que no es posible establecer una comparación cuantitativa fuera de la familia RWKV-7.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e inglés; el resto de idiomas no está evaluado.
-- En multi-turno DSH, el rendimiento cae al 71,56 % (frente a 92,78 % en single-turn): conviene usar temperatura baja o decoding greedy en Turn-1 para obtener 78,90 %.
-- Se observaron 43 truncamientos por longitud con límite de 2048 tokens en el conjunto de 594 casos; el 87,37 % estricto requiere ventana ampliada y mecanismo de recuperación.
-- El adaptador produce 1 error de 32 en conductuales adversariales.
-- Riesgo de alucinación: no se documentan tasas; en tareas de búsqueda se depende de la abstención del modelo (5/5 en los casos probados).
-- Licencia Apache-2.0: la información no indica restricciones adicionales; el checkpoint base se distribuye bajo su propia licencia en `BlinkDL/rwkv7-g1`, no especificada aquí.
-- La fusionada con `irwkv` no es directa: hay que fusionar el `.pth` y convertir a safetensors antes de servir; hacerlo mal puede romper la compatibilidad.
-- 0 descargas y 0 likes en Hugging Face: el checkpoint no ha sido validado por terceros.
+- **Es un adaptador, no un modelo autónomo**: requiere el checkpoint base `rwkv7-g1n-7.2b-20261212-ctx65536.pth` (13,41 GiB) y la verificación SHA-256 del base; sin él no funciona.
+- **Incompatibilidad con `irwkv` directo**: `irwkv` no carga adaptadores `.pth` de `rwkv_lightning_cuda`; es obligatorio fusionar y convertir a safetensors antes de servir.
+- **Idiomas limitados**: solo chino e inglés; no se declara soporte de castellano ni de otros idiomas.
+- **Foco exclusivo en búsqueda y grounding**: el entrenamiento por continuación pura con 0 % de conocimiento del mundo implica que el modelo no debe usarse como fuente de conocimiento cerrado; fuera de tareas de recuperación su rendimiento puede degradarse.
+- **Riesgo de alucinación en citas**: aunque el adaptador está entrenado para citas verbatim y verificación cruzada, no se aportan datos de tasa de citas falsas ni de robustez ante fuentes contradictorias.
+- **Sesgos**: no se documentan sesgos conocidos en la información disponible.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento pueden tener condiciones adicionales no detalladas en la model card.
+- **Madurez**: el repositorio registra 0 descargas y 0 likes, y las fechas de creación y actualización son de diciembre de 2026; se trata de un artefacto reciente sin validación comunitaria.
+- **Datos incompletos**: no se publican tipos de cuantización, número de tokens de entrenamiento, composición del dataset ni detalles de RLHF/DPO.
+- **Benchmark truncado**: el dato de SubEM en Chinese-SimpleQA aparece cortado en la model card ("2") y no puede citarse con fiabilidad.
 
 ## Enlaces
 
-- [Ficha en Hugging Face](https://huggingface.co/RWKV-Agent-Lab/RWKV7-G1n-7.2B-SearchReader-NoRA)
-- [RWKV-SearchReader (GitHub)](https://github.com/w1c2j3/RWKV-SearchReader)
-- [irwkv (GitHub)](https://github.com/rwkv-org/irwkv)
-- [Modelo base BlinkDL/rwkv7-g1](https://huggingface.co/BlinkDL/rwkv7-g1)
-- Base declarado en el repo: `RWKV/RWKV7-G1n-7.2B-20261212`
-- Biblioteca `rwkv-lightning-cuda`: referencia en el repo, sin URL completa en la información disponible
+- Repositorio Hugging Face: https://huggingface.co/RWKV-Agent-Lab/RWKV7-G1n-7.2B-SearchReader-NoRA
+- Adaptador SearchStudio NoRA (r64): https://huggingface.co/RWKV-Agent-Lab/RWKV7-G1n-7.2B-SearchReader-NoRA/blob/main/rwkv7-g1n-7.2b-searchstudio-nora-r64.pth
+- Descarga directa del adaptador: https://huggingface.co/RWKV-Agent-Lab/RWKV7-G1n-7.2B-SearchReader-NoRA/resolve/main/rwkv7-g1n-7.2b-searchstudio-nora-r64.pth
+- Proyecto RWKV-SearchReader: https://github.com/w1c2j3/RWKV-SearchReader
+- Modelo base BlinkDL/rwkv7-g1: https://huggingface.co/BlinkDL/rwkv7-g1
+- Servidor irwkv: https://github.com/rwkv-org/irwkv

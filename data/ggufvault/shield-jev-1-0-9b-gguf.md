@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Shield-Jev-1.0-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Shield-Jev-1.0-9B, desarrollado por ggufvault a partir del modelo base ant-intl/Shield-Jev-1.0-9B (linaje upstream: baselabs/elephant-1). Se trata de un modelo vision-lenguaje de 9,41B parametros orientado a tareas de gestion de riesgos, cumplimiento normativo y toma de decisiones basada en documentos e imagenes.
+Shield-Jev-1.0-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Shield-Jev-1.0-9B, desarrollado por ant-intl y distribuido en cuantizaciones por ggufvault. El modelo esta disenado para tareas de gestion de riesgos, cumplimiento normativo y toma de decisiones, e incorpora capacidades de vision e imagen-texto a texto. Esta construido sobre la arquitectura Qwen3_5ForConditionalGeneration, con aproximadamente 9.410 millones de parametros segun la model card (8.953.803.264 parametros en los metadatos del Hub) y una linea de ascendencia que se remonta a baselabs/elephant-1.
 
-La publicacion responde a la necesidad de desplegar localmente un modelo multimodal de ~9B con cuantizacion estatica K-Quant (Q6_K, Q5_K_M, Q4_K_M) compatible con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El repositorio incluye proyector multimodal (mmproj) y una plantilla ChatML de Qwen lista para modo thinking y tool calling, lo que facilita su integracion en pipelines de analisis documental y agentes.
+La relevancia de esta publicacion reside en que ofrece cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M, Q4_K_M) listas para ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, lo que permite desplegar un modelo especializado en analisis de riesgos y cumplimiento en infraestructura propia sin necesidad de GPUs de gran tamano. El repositorio tiene un tamano total de 22,0 GB e incluye los ficheros necesarios para inferencia multimodal mediante mmproj.
 
-Su relevancia actual radica en la combinacion de capacidades multimodales con cuantizaciones que reducen el consumo de VRAM hasta rangos de GPU de consumo, manteniendo soporte de function calling y razonamiento multi-paso dentro de un flujo conversacional tipo ChatML.
+La model card destaca que el modelo soporta plantilla de chat ChatML con modo de razonamiento (etiquetas think) y function calling mediante etiquetas tool_call, aunque solo declara el ingles como idioma soportado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal vision-lenguaje) |
-| Parametros totales | 9,41B segun model card; 8.953.803.264 parametros en metadatos del Hub |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal) |
+| Parametros totales | 9,41B segun model card; 8.953.803.264 segun metadatos del Hub |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF separado |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas); IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
+| Idiomas soportados | Ingles (en) |
 | Licencia | other |
-| Formato de pesos | GGUF (con mmproj para vision), repositorio de 22,0 GB |
+| Formato de pesos | GGUF (con mmproj para vision) |
+
+Datos adicionales relevantes: el modelo base es ant-intl/Shield-Jev-1.0-9B, el pipeline es image-text-to-text, la plantilla de chat es ChatML (Qwen, compatible con modo thinking y con `--jinja`), los tokens de parada/EOS son `<|im_end|>` e `<|im_start|>`, y el repositorio ocupa 22,0 GB con 1.133 descargas y 1 like en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal de tipo vision-lenguaje con pipeline image-text-to-text. La plantilla de chat incrustada en el GGUF (ChatML de Qwen, 7.756 caracteres) soporta contenido multimodal con marcadores de vision para imagenes y video, etiquetas think para razonamiento y bloques tool_call para function calling. El checkpoint GGUF se genera mediante conversion estatica K-Quant con llama.cpp.
+La arquitectura declarada es Qwen3_5ForConditionalGeneration, una arquitectura de transformer multimodal de la familia Qwen con soporte de entrada de imagen y video (la plantilla Jinja muestra tokens especificos `<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>` y `<|video_pad|>`). La model card indica que el modelo pertenece a la estirpe de ant-intl/Shield-Jev-1.0-9B, que a su vez deriva de baselabs/elephant-1. En las imagenes de la model card se menciona un marco denominado CMDA para la arquitectura y el entrenamiento, pero no se proporcionan detalles explicitos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Los detalles de entrenamiento del modelo base no se documentan en la informacion disponible. Como referencia del proceso de cuantizacion, ggufvault emplea el corpus de calibracion bartowski_v6 Hybrid, que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con el proposito declarado de cubrir chat multi-turno, tool calling, razonamiento matematico y codigo. No consta informacion sobre numero de tokens de entrenamiento, composicion del dataset del modelo base ni uso de RLHF o DPO.
+Respecto al proceso de cuantizacion, ggufvault ha utilizado el metodo estatico K-Quant de llama.cpp con un corpus de calibracion llamado `bartowski_v6` en su variante v6 Hybrid, que combina Chat + Tool + Code + CoT. La composicion del dataset de calibracion incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla estratificada busca cubrir conversacion multiturno, function/tool calling, razonamiento matematico encadenado y fragmentos de codigo para minimizar la perdida de calidad en las cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles con plantilla ChatML.
-- Procesamiento multimodal image-text-to-text mediante proyector mmproj: interpretacion de imagenes para analisis y decision.
-- Soporte de vision para imagenes y video en la plantilla de chat (marcadores vision_start, image_pad, video_pad).
-- Modo thinking integrado en la plantilla (etiquetas think), orientado a razonamiento antes de responder.
-- Tool calling y function calling con formato de bloque tool_call en JSON.
-- Adecuado para flujos de analisis de riesgos, cumplimiento normativo y toma de decisiones (tags declarados: risk-management, compliance, decision-model, technical-report).
-- Capacidad de razonamiento multi-paso mediante cadenas de pensamiento.
+- Generacion de texto y razonamiento en modo thinking, con plantilla ChatML preparada para etiquetas think.
+- Capacidades multimodales de imagen-texto a texto: procesamiento de imagenes y, segun la plantilla Jinja, tambien de video.
+- Soporte de tool calling / function calling mediante etiquetas tool_call y esquema JSON de herramientas.
+- Especializacion declarada en gestion de riesgos, cumplimiento normativo (compliance) y modelos de decision, segun las etiquetas de la model card.
+- Capacidad de conversacion multiturno (tag conversational).
+- Ejecucion local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- No se declara soporte multilingue: unicamente ingles.
 
 ## Casos de uso
 
-- Analisis de documentos regulatorios: el modelo puede extraer clausulas y requisitos de informes tecnicos o normativos en ingles, gracias a su especializacion declarada en compliance y risk-management.
-- Revision de imagenes en auditorias: con mmproj puede procesar capturas, formularios escaneados o fotografias de infraestructuras y generar descripciones estructuradas para informes de cumplimiento.
-- Asistente de evaluacion de riesgos: integrado en una aplicacion interna mediante ChatML y etiquetas think, permite razonar sobre evidencias textuales y visuales antes de emitir una recomendacion.
-- Automatizacion de triaje de incidencias: con function calling puede clasificar incidentes y llamar a herramientas internas (bases de datos, ticketing) definiendo argumentos en JSON.
-- Agente de soporte en pipelines de decision: soporta tool_call encadenados, lo que permite consultar registros y emitir decisiones documentadas en flujos multi-paso.
-- Despliegue local con privacidad de datos: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar en Ollama o LM Studio sin conexion, adecuado para entornos donde no se pueden exponer documentos sensibles a APIs externas.
-- Generacion de informes tecnicos asistida: dado su tag technical-report, puede redactar secciones de sintesis a partir de notas e imagenes de soporte.
+- Evaluacion de riesgos en documentos tecnicos con imagenes: el modelo puede analizar informes tecnicos con diagramas, graficos o capturas de pantalla e identificar elementos de riesgo o incumplimiento, combinando la entrada visual con el razonamiento textual.
+- Revision de cumplimiento normativo asistida: dado un extracto de normativa o una politica empresarial, el modelo puede generar resumenes y comprobar requisitos, apoyandose en su especializacion en compliance y risk management.
+- Toma de decisiones estructurada con function calling: en un pipeline de gestion de riesgos, el modelo puede emitir llamadas a herramientas (por ejemplo, consultar un inventario de riesgo o registrar una decision) mediante el formato tool_call.
+- Analisis de capturas de auditoria o paneles de control: al soportar image-text-to-text, puede interpretar paneles, tablas o capturas de sistemas y extraer hallazgos relevantes para auditoria.
+- Asistente local de cumplimiento en entorno aerogapado: gracias a las cuantizaciones GGUF (Q4_K_M, Q5_K_M, Q6_K) se puede desplegar en estacion de trabajo sin conexion con Ollama o LM Studio, lo que encaja con requisitos de confidencialidad de compliance y riesgos.
+- Soporte a la revision de codigo con foco en riesgo: el corpus de calibracion incluye codigo Python y la plantilla admite tool calling, por lo que puede usarse para revisar fragmentos de codigo y señalar riesgos, con la advertencia de que su idioma principal es el ingles.
+- Generacion de borradores de informes de riesgo encadenados (chain-of-thought): con el modo thinking y el formato ChatML puede estructurar analisis paso a paso antes de emitir conclusiones.
 
 ## Benchmarks y rendimiento
 
-La model card incluida en la informacion proporcionada muestra referencias de benchmarks del modelo base como imagenes (overview_paradigm.png, cmda_framework.png, grc_9b_dual.png, con resultados "9B overall and pillar results"), pero no ofrece cifras numericas en texto.
-
-No se han publicado resultados numericos de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card muestra imagenes de resultados (por ejemplo `grc_9b_dual.png` con resultados globales y por pilar del modelo de 9B), pero los valores concretos no estan disponibles en el texto proporcionado. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia orientativa, cuantizaciones K-Quant de un modelo de ~9B suelen situarse en rangos de 5 a 8 GB segun nivel de cuantizacion, pero el dato no consta en la ficha.
-- GPU recomendadas: no disponible de forma especifica en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en los datos; el uso de Q4_K_M y Q5_K_M y el soporte de llama.cpp/Ollama sugiere ese escenario, pero no hay cifras oficiales.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y endpoints compatibles (tag endpoints_compatible); la cuantizacion se ha realizado con llama.cpp.
+- VRAM estimada para inferencia: no disponible como dato explicito; de forma orientativa, un modelo de 9,41B en Q4_K_M suele situarse en el rango de 5-7 GB de VRAM, en Q5_K_M en torno a 6-8 GB y en Q6_K en torno a 7-9 GB, mas el componente mmproj para vision (estimacion no confirmada por la model card).
+- GPU recomendadas: no disponible en la informacion proporcionada; no se enumeran GPU concretas.
+- Encaje en GPU de consumo: no se afirma explicitamente en la model card; el repo se orienta a ejecucion local con llama.cpp/Ollama/LM Studio, por lo que es plausible en GPU de consumo con cuantizacion Q4_K_M o inferior, pero no hay confirmacion ni modelo recomendado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; plantilla Jinja embebida compatible con `--jinja`.
 - Latencia y throughput estimados: no disponible.
+- Nota sobre el tamano del repo: 22,0 GB totales, lo que incluye todas las cuantizaciones y el mmproj; el usuario debe descargar solo el fichero que necesite.
 
 ## Comparativa con modelos similares
 
-No se dispone de alternativas concretas comparadas en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de comparativas oficiales en la informacion proporcionada. Se comparan a continuacion las caracteristicas conocidas con la variante sin cuantizar del mismo modelo y con su ascendencia declarada.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Shield-Jev-1.0-9B-GGUF | 9,41B | no disponible | other | GGUF estatico (Q6_K, Q5_K_M, Q4_K_M) y repositorio i1-GGUF |
-| ggufvault/Shield-Jev-1.0-9B-i1-GGUF | 9,41B | no disponible | other | GGUF iQuants (IQ4_NL, IQ4_XS, IQ3_M, entre otros) |
-| ant-intl/Shield-Jev-1.0-9B | 9,41B | no disponible | other | Pesos originales en transformers |
-| baselabs/elephant-1 | no disponible | no disponible | no disponible | modelo de linaje upstream |
+| ggufvault/Shield-Jev-1.0-9B-GGUF | ~9,41B | no disponible | other | GGUF cuantizado, ejecucion local |
+| ant-intl/Shield-Jev-1.0-9B | ~9,41B | no disponible | other | Modelo base en HF |
+| baselabs/elephant-1 | no disponible | no disponible | no disponible | Ascendencia declarada |
+
+Otras alternativas de la misma categoria (modelos multimodales de ~9B para ejecucion local) no se han facilitado en la informacion; el resto de datos comparativos se consideran no disponibles.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo declara soporte de ingles (en); su rendimiento en castellano no esta garantizado ni documentado.
-- Licencia: identificada como "other", sin terminos detallados en la informacion disponible; es necesario revisar los terminos de la licencia del modelo base antes de cualquier uso comercial.
-- Alucinaciones: no hay evaluaciones publicadas en la informacion disponible sobre tasas de alucinacion, especialmente en tareas criticas de compliance y riesgos donde los errores tienen impacto regulatorio.
-- Contexto: no se documenta la longitud maxima de contexto; no se deben asumir ventanas largas sin verificar en la ficha del modelo base.
-- Cuantizacion: las versiones K-Quant introducen degradacion frente a los pesos en punto flotante originales; para tareas sensibles se recomienda validar con Q6_K o usar el modelo base.
-- Proyector multimodal: para tareas de vision es imprescindible cargar tambien el archivo mmproj; sin el, las capacidades visuales no estaran disponibles en llama.cpp/Ollama.
-- Uso en produccion: no hay cifras publicadas de latencia, throughput ni rendimiento tras cuantizacion, por lo que las pruebas deben realizarse en el entorno objetivo antes de desplegar.
-- Plantilla de chat: la longitud de la plantilla (7.756 caracteres) exige soporte de Jinja (--jinja en llama.cpp) para que el formato ChatML y las herramientas funcionen correctamente.
+- Solo declara soporte del ingles; no hay informacion sobre otros idiomas, por lo que no es adecuado para castellano u otras lenguas sin validacion previa.
+- Licencia "other": no se especifican los terminos exactos de uso comercial ni las restricciones en la model card proporcionada. Es imprescindible revisar la licencia del modelo base ant-intl/Shield-Jev-1.0-9B antes de cualquier despliegue en produccion.
+- Modelo especializado en riesgo, compliance y decision: su construccion tematica puede implicar sesgos hacia ese dominio y un rendimiento menor en tareas generales fuera de ese ambito.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasa de alucinacion; en tareas de compliance y riesgo las consecuencias de una salida incorrecta son elevadas, por lo que se recomienda supervision humana.
+- La model card no especifica la longitud de contexto, lo que impide planificar correctamente casos de uso con documentos largos.
+- Las cuantizaciones K-Quant introducen perdida de precision; no se publican metricas de degradacion respecto al modelo base.
+- El pipeline image-text-to-text depende de un fichero mmproj para vision; no se describen limitaciones de resolucion ni de numero de imagenes.
+- El estado del repositorio puede no reflejar la version mas reciente del modelo base (creado el 2026-12-20, actualizado el 2026-12-28).
+- No hay informacion sobre sobreajuste, sesgos de genero, raciales u otros; no se dispone de evaluaciones independientes.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Shield-Jev-1.0-9B-GGUF
 - Modelo base: https://huggingface.co/ant-intl/Shield-Jev-1.0-9B
-- Linaje upstream: https://huggingface.co/baselabs/elephant-1
-- Variante i1-GGUF (iQuants): https://huggingface.co/ggufvault/Shield-Jev-1.0-9B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio i1-GGUF (cuantizaciones iMatrix: IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/Shield-Jev-1.0-9B-i1-GGUF
+- Ascendencia declarada: https://huggingface.co/baselabs/elephant-1
+- Perfil del autor ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Imagenes de referencia de arquitectura y resultados en la model card del modelo base: https://huggingface.co/ant-intl/Shield-Jev-1.0-9B/resolve/main/assets/overview_paradigm.png, https://huggingface.co/ant-intl/Shield-Jev-1.0-9B/resolve/main/assets/cmda_framework.png, https://huggingface.co/ant-intl/Shield-Jev-1.0-9B/resolve/main/assets/grc_9b_dual.png

@@ -2,96 +2,98 @@
 
 ## Resumen
 
-PoliWAM-preview-v0 es un modelo de política robótica (world-action model) desarrollado por qj-robots que predice secuencias de acciones de control a partir de observaciones multivista recientes, una instrucción en lenguaje natural y el estado del robot. Se construye sobre el backbone de difusión de vídeo Wan2.2-TI2V-5B, cuyo DiT se reutiliza en el espacio latente de vídeo para anticipar la evolución futura de la escena, mientras una cabeza de acción ligera lee directamente sus características espacio-temporales y regresa comandos continuos.
+PoliWAM-preview-v0 es un modelo de tipo world-action model (WAM) para robótica desarrollado por qj-robots, publicado en Hugging Face como vista previa. Se presenta como un modelo único capaz de controlar un brazo robótico en distintos escenarios (una cocina simulada, un escritorio y una cesta) a partir de instrucciones en texto e imágenes de cámara, sin cambiar de pesos entre tareas.
 
-La versión publicada corresponde al ajuste sobre LIBERO-Goal y emite 16 pasos nativos de control de 7 dimensiones (traslación y rotación del efector final más garra), compatibles con el controlador `OSC_POSE` de LIBERO. El modelo se preentrenó primero sobre el dataset abierto DROID y después se ajustó en LIBERO-Goal, congelando el VAE, el codificador de texto UMT5 y los pesos base del DiT, y entrenando solo LoRA (rank 16, alpha 32) más una cabeza de acción de unos 10,8M de parámetros.
+El modelo parte de Wan-AI/Wan2.2-TI2V-5B-Diffusers y se ha preentrenado con datos de manipulación robótica de DROID y ajustado después en tres tareas de LIBERO (cesta, estudio y cocina). Combina la instrucción, las observaciones de doble vista y el estado del robot para predecir cómo evolucionará la escena y qué acciones ejecutar a continuación, en un bucle de reobservación y ajuste tras cada segmento corto de movimiento.
 
-Es relevante porque demuestra que un modelo de vídeo generativo de gran escala puede convertirse en política de manipulación con un acoplamiento mínimo (0,22% de parámetros entrenables respecto al backbone) y ofrece pesos BF16 completos con interfaz `transformers`, lo que facilita su evaluación y reproducción en entornos de investigación robótica.
+Es relevante como ejemplo de integración de modelos generativos de vídeo (Wan 2.2) en el dominio de la robótica, donde un mismo modelo responde a instrucciones en lenguaje natural y produce comandos de control `OSC_POSE` de LIBERO. El autor reporta una tasa de éxito del 81,33 % (122 de 150 pruebas independientes) en las tres tareas de simulación entrenadas, aunque advierte explícitamente de que el modelo no está destinado a uso directo en dispositivos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT de difusión de vídeo (Wan2.2-TI2V-5B) con cabeza de acción de cross-attention ligera; VAE causal y codificador de texto UMT5 congelados |
-| Parametros totales | no disponible (tamaño del repo: 22,8 GB en BF16) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 9 frames de observación (3 latentes de observación) y 16 frames futuros (4 latentes futuros); instrucción codificada por UMT5 |
-| Tipos de cuantizacion | no disponible (publicado en BF16) |
-| Idiomas soportados | no disponible (instrucciones en lenguaje natural vía UMT5) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (BF16, LoRA ya fusionado) |
+| Arquitectura | `wan_temporal_action` sobre base Wan-AI/Wan2.2-TI2V-5B-Diffusers; detalles internos no disponibles |
+| Parametros totales | No disponible (el autor no publica el recuento verificado; el repo declara 45,7 GB y archivos de modelo de aproximadamente 34,22 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (entrada por ventana de 9 frames a 20 Hz, con imagen `agentview` y `robot0_eye_in_hand`, instrucción y estado de 7 dimensiones; salida de secuencia de 16 pasos de acción) |
+| Tipos de cuantizacion | No disponible; el autor indica conservar la precisión por defecto del modelo |
+| Idiomas soportados | No disponibles (la card muestra documentación en chino e inglés; las instrucciones de tarea se dan en texto) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (librería transformers, pipeline `robotics`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Wan2.2-TI2V-5B, un transformer de difusión (DiT) para generación de vídeo. Las observaciones de cámara de muñeca y externa se concatenan en un lienzo RGB de 512 × 256; los 9 frames más recientes se codifican con el VAE causal de Wan en 3 latentes de observación. La instrucción se codifica con el UMT5 congelado y el estado del robot (8 dimensiones) entra en la cabeza de acción. El bucle de difusión reutiliza el mismo DiT con un scheduler Euler de 4 pasos: solo los latentes futuros, inicializados desde ruido gaussiano, se actualizan, mientras los latentes de observación permanecen fijos. La cabeza de acción (2 capas, ~10,8M de parámetros) fusiona la consulta de acción con el estado actual y aplica cross-attention con sesgo temporal suave sobre los tokens espacio-temporales de la última pasada del DiT, regresando de una vez 16 comandos continuos.
+PoliWAM-preview-v0 se construye sobre Wan-AI/Wan2.2-TI2V-5B-Diffusers, un modelo de generación de vídeo imagen-a-vídeo de 5B parámetros de la familia Wan 2.2 (la arquitectura concreta del wrapper `wan_temporal_action` no está documentada en detalle en la información disponible). El modelo recibe una historia temporal de 9 observaciones a 20 Hz, cada una formada por dos vistas RGB (muñeca y vista global), además de la instrucción textual y un vector de estado de 7 dimensiones (posiciones de articulación en radianes y apertura de pinza en metros), y devuelve una secuencia de 16 comandos `OSC_POSE` de 7 dimensiones cada uno.
 
-El entrenamiento es conjunto con dos pérdidas: una L1 sobre acciones normalizadas válidas y una pérdida de flow matching sobre los latentes futuros ponderada con factor 0,1. Se congela el backbone y se entrenan LoRA (rank 16, alpha 32) sobre las consultas y proyecciones de valor del DiT junto con la cabeza de acción; los gradientes se propagan solo por la última pasada del DiT. El preentrenamiento usa DROID (L1 normalizada de 0,358 a 0,079 y MSE de vídeo de 0,333 a 0,300) y el ajuste posterior sobre LIBERO-Goal reinicializa únicamente la última capa de la cabeza para emitir 7 dimensiones OSC y recalcula las estadísticas de normalización.
+El entrenamiento es en dos fases: preentrenamiento sobre datos robóticos de manipulación de DROID, seguido de ajuste conjunto (fine-tuning conjunto) sobre tres tareas de LIBERO (cesta en el suelo, estantería de estudio y hornilla de cocina). El autor muestra una curva de pérdida del preentrenamiento en DROID, pero no detalla el número de pasos, el volumen de datos ni el uso de RLHF/DPO u otros métodos de alineación. No se describen innovaciones técnicas adicionales más allá del esquema de predicción de cambios de escena y de acciones a partir de la historia visual y la instrucción.
 
 ## Capacidades
 
-- Predicción de acciones robóticas continuas de 7 dimensiones (6 de pose incremental más garra) en bloques de 16 pasos.
-- Condicionamiento por instrucción en lenguaje natural a través de UMT5.
-- Fusión de observaciones multivista (cámara de muñeca y vista externa) con estado propioceptivo del robot.
-- Modelado de dinámica futura en espacio latente de vídeo como señal auxiliar de entrenamiento.
-- Control en bucle cerrado: predice 16 pasos y ejecuta los 8 primeros antes de replanificar con nuevas observaciones.
-- Interfaz `transformers` con `AutoModel` y `AutoProcessor` (requiere `trust_remote_code=True`).
-- No se documentan capacidades de tool calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Interpretación de instrucciones en lenguaje natural referidas a tareas de manipulación robótica (abrir la hornilla y colocar una cafetera, guardar un libro en la estantería, colocar un objeto en la cesta).
+- Predicción de la evolución de la escena a partir de la historia visual y de la instrucción, integrando dos vistas de cámara (`agentview` y `robot0_eye_in_hand`).
+- Generación de secuencias de comandos de control robótico `OSC_POSE` de 7 dimensiones (16 pasos por inferencia).
+- Operación en bucle cerrado: reobservación tras cada tramo corto de movimiento para reajustar la acción.
+- Condicionamiento multimodal (texto, imágenes RGB y estado de articulaciones/pinza).
+- No hay evidencia en la información disponible de tool calling, function calling, razonamiento multi-paso general, visión de propósito general ni capacidades de audio. Tampoco se declara soporte multilingüe formal.
 
 ## Casos de uso
 
-- Manipulación de escritorio en simulación LIBERO: ejecutar tareas como abrir cajones, colocar objetos o accionar el fogón usando las observaciones de las dos cámaras y el estado articular, con la política emitiendo comandos OSC directamente.
-- Investigación en world-action models: servir de base para estudiar cómo las representaciones latentes de vídeo de un DiT facilitan el aprendizaje de políticas con pocos parámetros entrenables.
-- Evaluación comparativa de políticas robóticas: emplear el checkpoint como referencia en benchmarks LIBERO-Goal con el protocolo estándar (10 tareas × 50 estados iniciales, semilla 42, 300 pasos máximos).
-- Ajuste fino a nuevos dominios: reutilizar el LoRA y la cabeza preentrenados en DROID y reinicializar solo la capa final para adaptarse a otro conjunto de acciones o robot, como se hizo para LIBERO.
-- Prototipado de control visuomotor: integrar el modelo en un pipeline de simulación para probar instrucciones en lenguaje natural sobre escenas de cocina antes de transferir a hardware.
-- Estudio de condicionamiento multimodal: analizar la contribución de la supervisión de vídeo (pérdida auxiliar) frente a la supervisión puramente de acciones en tareas de manipulación.
+- Aprendizaje y evaluación de world-action models en robótica: el modelo sirve como referencia reproducible en LIBERO con tres tareas y métricas publicadas (122/150), útil para comparar métodos de condicionamiento visual y textual.
+- Investigación en políticas robóticas guiadas por lenguaje: permite estudiar cómo un mismo conjunto de pesos generaliza entre tareas (cesta, estudio, cocina) y cómo influye la ventana de observación de 9 frames a 20 Hz en la precisión del control.
+- Generación de demonios sintéticas de trayectorias: la salida de 16 comandos `OSC_POSE` puede usarse para generar secuencias de acciones etiquetadas en el simulador y ampliar conjuntos de datos de entrenamiento.
+- Calibración de entornos simulados: al predecir la evolución de la escena además de la acción, permite contrastar la coherencia entre la predicción visual y la ejecución en el simulador.
+- Prototipado de sistemas de doble vista: el esquema `agentview` + muñeca a 20 Hz sirve como plantilla para pipeline de percepción y control en nuevos escenarios simulados.
+- Evaluación de riesgos de generalización: permite medir el degradado entre tareas fáciles (100 % en cesta) y difíciles (56 % en estantería) como referencia para tareas de precisión.
 
 ## Benchmarks y rendimiento
 
-Evaluación en bucle cerrado sobre LIBERO-Goal (10 tareas × 50 estados iniciales oficiales, semilla 42, máximo 300 pasos de control, predicción de 16 pasos ejecutando 8):
+Resultados reportados por el autor en LIBERO, tres tareas entrenadas con 50 estados iniciales independientes cada una:
 
-| Tarea | Éxito |
-|---|---|
-| Abrir el fogón | 49/50 (98%) |
-| Abrir el cajón central del armario | 46/50 (92%) |
-| Poner la botella de vino en la parte superior del armario | 46/50 (92%) |
-| Empujar el plato frente al fogón | 46/50 (92%) |
-| Poner el bol sobre el fogón | 43/50 (86%) |
-| Abrir el cajón superior y meter el bol | 36/50 (72%) |
-| Poner la botella de vino en la estantería | 36/50 (72%) |
-| Poner el bol sobre el plato | 35/50 (70%) |
-| Poner el bol en la parte superior del armario | 23/50 (46%) |
-| Meter el queso crema en el bol | 14/50 (28%) |
-| **Total** | **374/500 (74,8%)** |
+| Tarea | Pruebas independientes | Fase de desarrollo |
+|---|---:|---:|
+| Cesta (colocar objeto) | 50/50 (100 %) | 15/15 (100 %) |
+| Estantería (libro en compartimento trasero) | 28/50 (56 %) | 11/15 (73,33 %) |
+| Cocina (encender hornilla y colocar cafetera) | 44/50 (88 %) | 13/15 (86,67 %) |
+| **Total** | **122/150 (81,33 %)** | **39/45 (86,67 %)** |
 
-Curvas de preentrenamiento en DROID: L1 de acción normalizada de 0,358 a 0,079; MSE de flow de vídeo de 0,333 a 0,300. No se han publicado comparaciones con otros modelos en la información disponible.
+Las 45 pruebas de desarrollo se emplearon para seleccionar el modelo y no se cuentan como pruebas independientes. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 22,8 GB en BF16, lo que implica al menos ese orden de VRAM para cargar los pesos completos; no se dispone de estimaciones oficiales de VRAM para inferencia.
-- GPU recomendadas: no disponible de forma explícita; por tamaño, se necesita una GPU con memoria suficiente para el checkpoint BF16 (por ejemplo, A100 o H100 de 40/80 GB). No se confirma que quepa en GPU de consumo.
-- No se documentan opciones de cuantización ni despliegue alternativo (vLLM, llama.cpp, Ollama, TGI); la vía indicada es `transformers` con `trust_remote_code=True` y el `requirements.txt` del repositorio.
-- Latencia y throughput: no disponibles. El bucle de difusión usa 4 pasos Euler por predicción de 16 acciones.
+- VRAM estimada: el modelo contiene unos 34,22 GB de pesos en su precisión por defecto y el repositorio ocupa 45,7 GB; con pesos en fp16/bf16 haría falta una GPU con memoria igual o superior a los pesos más el estado de activación (no hay cifras publicadas).
+- GPU recomendadas: tarjetas con ≥ 48 GB de memoria (por ejemplo A100 80 GB, H100 80 GB o L40S 48 GB) para cargar los pesos por defecto; no se proporcionan datos específicos del autor.
+- GPU de consumo: previsiblemente no cabe en la mayoría de GPUs consumer (RTX 4090 con 24 GB) si se mantiene la precisión por defecto; se requeriría cuantización, que no está documentada ni validada por el autor.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `AutoModel`/`AutoProcessor`, según el ejemplo del autor. No hay documentación de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos en la información proporcionada para construir una comparativa fiable de parámetros, contexto, rendimiento y licencia. Se indica "no disponible".
+| Modelo | Tipo | Parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PoliWAM-preview-v0 | World-action model sobre Wan 2.2 | No disponible (repo 45,7 GB) | Secuencia de 9 observaciones | 81,33 % (tres tareas) | No disponible | Hugging Face (`qj-robots/PoliWAM-preview-v0`) |
+| Wan-AI/Wan2.2-TI2V-5B-Diffusers | Generación de vídeo imagen-a-vídeo | 5B | No disponible | No aplica | No disponible | Hugging Face |
+| OpenVLA / otros VLA de robótica | Vision-language-action | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
+| pi0 / Octo (referencias robóticas del sector) | Políticas de manipulación | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de comparativas cuantitativas con otros modelo VLA/WAM más allá de la relación con su modelo base.
 
 ## Limitaciones y advertencias
 
-- Es una versión "preview" (v0) y el ajuste publicado está orientado a LIBERO-Goal; no se garantiza generalización a otros entornos o robots.
-- El rendimiento es muy desigual por tarea: del 98% al 28%, con tareas de manipulación fina (queso crema) claramente por debajo de la media.
-- La licencia no está disponible, por lo que el uso comercial no puede asumirse permitido.
-- Los idiomas soportados no están documentados; el condicionamiento lingüístico depende de UMT5 y no se detalla su cobertura.
-- Requiere `trust_remote_code=True` y la instalación del `requirements.txt` del repositorio, lo que implica ejecutar código del autor.
-- Riesgo de alucinación no evaluado en el sentido de generación de texto; en robótica el riesgo equivalente es la predicción de acciones inválidas o inseguras, sin métricas publicadas al respecto.
-- No se documentan sesgos ni evaluaciones de robustez ante cambios de iluminación, oclusiones o variaciones de cámara.
-- El modelo depende del VAE causal y del DiT de Wan2.2; cualquier restricción de uso del modelo base podría afectar a este derivado.
+- Los resultados (81,33 %) se limitan a las tres tareas de simulación sobre las que se ha entrenado; el autor indica que no representan el rendimiento en robots reales ni en tareas nuevas.
+- El modelo produce comandos `OSC_POSE` de LIBERO y el autor advierte de que no deben usarse directamente en hardware real.
+- Licencia no declarada: no se puede confirmar la viabilidad de uso comercial ni las restricciones derivadas del modelo base Wan 2.2.
+- Al ser una vista previa (`preview-v0`), cabe esperar cambios en pesos, código y API (`predict_action`, procesador, dimensiones de salida).
+- Idiomas de las instrucciones no declarados; la card está en chino e inglés.
+- Riesgo de alucinación: al derivar de un modelo de vídeo generativo y predecir la evolución de la escena, las predicciones pueden ser visualmente plausibles pero incorrectas para la ejecución robótica.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código del autor en local; el README pide revisar dependencias y código antes de ejecutar.
+- La precisión y la cuantización no están validadas por el autor, y la memoria necesaria para despliegue es elevada (≈ 34 GB en pesos).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qj-robots/PoliWAM-preview-v0
-- Model card en inglés: https://huggingface.co/qj-robots/PoliWAM-preview-v0/blob/main/README.en.md
+- README en inglés: https://huggingface.co/qj-robots/PoliWAM-preview-v0/blob/main/README.en.md
+- Evaluación detallada (commit): https://huggingface.co/qj-robots/PoliWAM-preview-v0/blob/db7b31669694145379c89928e6e7c307f710989b/README.md
+- Versión LIBERO-Goal antigua: https://huggingface.co/qj-robots/PoliWAM-preview-v0/tree/a17290c0c67ebfb74d65542355c685daddd40e78
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
 - Dataset DROID: https://droid-dataset.github.io/
 - Dataset LIBERO: https://huggingface.co/datasets/yifengzhu-hf/LIBERO-datasets

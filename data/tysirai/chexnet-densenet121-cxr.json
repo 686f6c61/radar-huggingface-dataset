@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/CheXNet-DenseNet121-CXR",
   "created_at": "2026-12-15T11:00:56.000Z",
-  "updated_at": "2026-12-21T15:29:56.000Z",
+  "updated_at": "2026-12-29T12:45:39.000Z",
   "license": "unknown",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 673,
+  "downloads_30d": 805,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

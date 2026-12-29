@@ -1,118 +1,113 @@
 # saturngod/surya-ocr-2.5-shan
 
 ## Resumen
+Surya OCR 2.5 — Shan es un modelo de visión-lenguaje ajustado (fine-tuned) para el reconocimiento óptico de caracteres del idioma shan (tai long, código ISO 639-3 `shn`), escrito en la variante shan del alfabeto birmano. Lo publica el usuario saturngod en Hugging Face como derivado de `datalab-to/surya-ocr-2.5`, un modelo de arquitectura tipo Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con unos 689 millones de parámetros y pesos en bfloat16.
 
-Surya OCR 2.5 — Shan es un ajuste fino del modelo base `datalab-to/surya-ocr-2.5` publicado por el usuario saturngod en Hugging Face, especializado en reconocimiento óptico de caracteres (OCR) del idioma shan (tai long, código ISO 639-3 `shn`), escrito en la variante shan del alfabeto birmano. El modelo resuelve el problema de lectura de texto shan: el modelo base original apenas reconoce este idioma, con un CER del 59 % en validación, mientras que este ajuste alcanza un **0,70 % de CER** en un conjunto de test de 180 imágenes, con un 80,6 % de reconocimiento exacto sin errores.
+El problema que resuelve es concreto: el modelo base apenas reconoce texto en shan, y este ajuste lo lleva a una tasa de error de caracteres (CER) del 0,39% y de palabras (WER) del 5,19% sobre 180 imágenes de prueba no vistas durante el entrenamiento, con acierto exacto en 155 de esas 180 imágenes. Es relevante porque el shan es un idioma de bajos recursos con poca cobertura en herramientas OCR comerciales, y este modelo ofrece una alternativa abierta entrenada sobre datos sintéticos derivados de Wikipedia y Wikibooks en shan.
 
-Técnicamente es un modelo visión-lenguaje de arquitectura tipo Qwen3.5 (`Qwen3_5ForConditionalGeneration`) con unos 689 millones de parámetros (aproximadamente 0,7B) en pesos bfloat16, con un codificador de visión de 12 capas, tamaño de parche 16 y un modelo de lenguaje de 24 capas con atención híbrida (lineal y completa) y dimensión oculta 1024. Se entrenó en tres fases curriculares sobre un único Tesla T4 en Kaggle, a partir de datos sintéticos renderizados con fuentes y aumentados. Es relevante porque el shan es un idioma de bajos recursos digitales y este tipo de modelos especializados cubre un hueco real en la digitalización de documentos birmanos y shan.
+La ficha se centra en su uso como OCR de una sola imagen a texto, en un contexto donde la longitud de contexto del modelo no está documentada en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 visión-lenguaje (`Qwen3_5ForConditionalGeneration`), híbrida de atención lineal y completa |
-| Parámetros totales | 689.356.864 (~0,7B) |
-| Parámetros activos | No disponible (no es MoE) |
+| Arquitectura | Vision-language transformer tipo Qwen3.5 (`Qwen3_5ForConditionalGeneration`); modelo de lenguaje de 24 capas con atención híbrida (lineal y completa), hidden size 1024; encoder de visión de 12 capas, patch size 16 |
+| Parametros totales | 689.356.864 (~0,7B) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en bfloat16) |
-| Idiomas soportados | shan (`shn`), alfabeto birmano variante shan |
-| Licencia | `surya-ocr-license` (otra licencia personalizada, heredada del modelo base) |
-| Formato de pesos | safetensors (`model.safetensors`, 1,4 GB en bfloat16) |
-
-Detalles adicionales de arquitectura:
-
-| Componente | Valor |
-|---|---|
-| Modelo de lenguaje | 24 capas, dimensión oculta 1024 |
-| Codificador de visión | 12 capas, tamaño de parche 16 |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16); cuantizaciones derivadas (GGUF, 8-bit, 4-bit) no documentadas |
+| Idiomas soportados | Shan (`shn`) |
+| Licencia | `surya-ocr-license` (licencia "other"; enlace a `https://huggingface.co/datalab-to/surya-ocr-2.5`) |
+| Formato de pesos | safetensors (`model.safetensors`, 1,4 GB) |
 | Procesador | `Qwen3VLProcessor` |
-| Versión de transformers | 5.17.0 (5.18+ rompe el tokenizador) |
-| Tamaño del repo | 4,1 GB |
-| Longitud máxima objetivo | 1024 tokens |
+| Tamaño del repositorio | 5,5 GB |
+| Biblioteca | transformers (entrenado con `transformers==5.17.0`; se advierte que 5.18+ rompe el tokenizador) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `datalab-to/surya-ocr-2.5`, una arquitectura de visión y lenguaje de estilo Qwen3.5 con un encoder de visión de 12 capas (patch size 16) y un modelo de lenguaje de 24 capas que alterna atención lineal y atención completa, con tamaño oculto de 1024. El ajuste se realizó en una única GPU Tesla T4 en Kaggle, en tres etapas de currículo con datos sintéticos generados a partir de texto shan:
 
-El modelo parte de `datalab-to/surya-ocr-2.5`, un modelo visión-lenguaje de conversión imagen-texto especializado en OCR, sugiriendo que la salida es HTML. Ajustado con un único prompt (`"OCR this block image to HTML."`) que debe mantenerse sin cambios al inferir. El modelo de lenguaje combina capas de atención lineal y atención completa, y el entrenamiento congeló las capas bajas del codificador de visión, entrenando las 12 últimas.
+- Etapa 0: `shan-ocr-v1` (Wikipedia en shan, 194.587 imágenes), pasos 0 a 347.
+- Etapa 1: `shan-ocr-v2` (144.615 imágenes) más un 30% de replay de v1, pasos 347 a 1000.
+- Etapa 2: `shan-ocr-v3` (Wikibooks en shan, 37.611 imágenes) más un 30% de replay de v1 y v2, pasos 1000 a 1659 (de un plan de 1200).
 
-El ajuste fino se realizó sobre un Tesla T4 en Kaggle en tres fases curriculares: fase 0 con el conjunto shan-ocr-v1 (194.587 imágenes sintéticas de Wikipedia shan); fase 1 añadiendo shan-ocr-v2 (144.615 imágenes de Wikipedia shan) con un 30 % de reproducción de v1; y fase 2 añadiendo shan-ocr-v3 (37.611 imágenes de Wikibooks shan) con 30 % de reproducción de v1 y v2. Optimizador AdamW de 8 bits, weight decay 0,01, gradiente máximo 1,0; learning rate de 1e-4 para el modelo de lenguaje y 3e-5 para el codificador de visión, escalado por 0,5 en la fase 1 y por 0,25 en la fase 2; warmup del 10 % de los pasos planificados de la fase y decaimiento coseno hasta el 10 %; batch size 8 × acumulación de gradiente 4 (efectivo 32); semilla 1234. La fase 2 se detuvo en el paso 339 de los 1.200 planeados.
+Hiperparámetros clave: AdamW de 8 bits, weight decay 0,01, max grad norm 1,0, learning rate 1e-4 para el modelo de lenguaje y 3e-5 para el encoder de visión (solo se entrenan las últimas 12 capas de visión), escalado por 0,5 en la etapa 1 y 0,25 en la etapa 2, warmup del 10% de los pasos planificados (máximo 300) y decaimiento coseno hasta el 10% del LR pico, batch efectivo de 32 (8 × 4 de acumulación), longitud máxima de objetivo de 1024 tokens y gradient checkpointing activado. Semilla 1234.
+
+No se menciona en la información disponible el uso de RLHF ni de DPO. No se documenta una innovación técnica adicional más allá del ajuste sobre el modelo base.
 
 ## Capacidades
-
-- OCR de texto shan (variante del alfabeto birmano) renderizado con fuentes tipográficas; salida con formato HTML (por ejemplo, párrafos en `<p>`).
-- Reconocimiento de líneas de texto y bloques de varias líneas.
-- Manejo de tres fuentes tipográficas evaluadas: Padauk, Pyidaungsu 2.5.3 y Noto Sans Myanmar.
-- Funciona mejor en recortes de líneas o párrafos; para páginas completas requiere un paso previo de detección de líneas o bloques (con los modelos de detección o layout de Surya).
-- Decodificación voraz recomendada (`do_sample=False`).
+- Reconocimiento óptico de caracteres (OCR) sobre texto impreso en shan, en variante shan del alfabeto birmano.
+- Generación de texto a partir de imagen (pipeline `image-text-to-text`).
+- Transcripción de líneas individuales y de bloques de varias líneas.
+- Manejo de tres fuentes tipográficas: Padauk, Pyidaungsu 2.5.3 y Noto Sans Myanmar, así como de imágenes limpias y aumentadas.
+- Salida mantenida como texto, con capacidad conversacional según las etiquetas del Hub.
+- No se documentan capacidades de tool calling, function calling, uso como agente, razonamiento multi-paso, matemáticas, visión genérica (más allá del OCR), modo de pensamiento ("thinking"), ni audio.
+- No se documentan capacidades multilingües más allá del shan.
 
 ## Casos de uso
-
-- **Digitalización de documentos shan:** pipelines de OCR para artículos de Wikipedia, Wikibooks y textos impresos en shan, usando el modelo sobre recortes de líneas o párrafos detectados previamente. Adecuado por su CER del 0,08 % en líneas de texto del conjunto de test.
-- **Procesamiento por lotes de archivos shan con GPUs modestas:** el tamaño de ~0,7B parámetros en bfloat16 (1,4 GB de pesos) permite ejecutarlo en hardware como un Tesla T4, como se usó en el entrenamiento.
-- **Extracción de texto estructurado a HTML:** el modelo devuelve HTML nativo, lo que simplifica integrar el texto extraído en pipelines de conversión a formato enriquecido o de etiquetado posterior.
-- **Investigación en idiomas de bajos recursos:** base para validar metodologías de ajuste fino currícular con datos sintéticos sobre el idioma shan y comparar contra el modelo base original.
-- **Conservación de patrimonio lingüístico:** OCR de publicaciones impresas en shan para su digitalización y búsqueda posterior, siempre que las imágenes sean escaneos de calidad y fuentes próximas a las entrenadas.
-- **Aprendizaje de OCR asistido con modelos Surya:** encajar este modelo como motor de reconocimiento dentro del ecosistema Surya, encadenando detección de layout → recorte → reconocimiento con este modelo.
+- Digitalización de libros y folletos en shan: se puede pasar cada página escaneada al modelo para obtener su transcripción y alimentar un corpus textual. En las pruebas con líneas de texto aisladas el CER es del 0,00% y el acierto exacto de 85 sobre 85 líneas.
+- Extracción de contenido de Wikipedia y Wikibooks en shan a partir de capturas: aunque el entrenamiento usó datos de esos proyectos, el modelo actúa sobre imágenes y permite reconstruir texto de páginas renderizadas; conviene posterior revisión por los errores de espaciado.
+- Digitalización de avisos y carteles administrativos: en el conjunto de bloques multilínea el acierto exacto es de 70 sobre 95, con CER del 0,44%, adecuado para un flujo de captura y corrección preliminar.
+- Pipelines de datos para entrenamiento de modelos en idiomas de bajos recursos: permite crear corpora paralelos de imagen y texto con revisión posterior en una muestra para estimar la calidad.
+- Herramientas de accesibilidad o lectura en dispositivos: al ser ~0,7B de parámetros en bfloats (1,4 GB de pesos) se puede servir en una GPU de consumo, lo que abre la opción de OCR local sin servicios en la nube.
+- Análisis archivístico con revisión humana: el modelo lee correctamente el 99,6% de caracteres en imágenes de prueba, pero se debe validar en documentos reales antes de usarlo en producción.
+- Construcción de índices de búsqueda sobre imágenes de texto en shan: transcripción de las imágenes a texto y posterior indexación; la ventana de contexto no está documentada, por lo que el diseño debe limitarse a fragmentos cortos.
 
 ## Benchmarks y rendimiento
 
-Todos los resultados provienen de 180 imágenes de test (60 de cada versión del conjunto: v1, v2 y v3), con líneas y bloques de texto, limpios y aumentados, en tres fuentes. Textos de artículos no usados en entrenamiento.
+Métricas publicadas sobre 180 imágenes de prueba no usadas en entrenamiento (60 por versión de dataset, líneas y bloques, limpias y aumentadas, tres fuentes):
 
 | Modelo | CER ↓ | WER ↓ | Exact match ↑ |
 |---|---|---|---|
-| Versión anterior (fase 1, paso 686) | 2,12 % | 13,50 % | 121 / 180 |
-| **Este modelo (fase 2, paso 1339)** | **0,70 %** | **6,30 %** | **145 / 180** |
+| Versión anterior (etapa 2, paso 1339) | 0,70% | 6,30% | 145 / 180 |
+| **Esta versión (etapa 2, paso 1659)** | **0,39%** | **5,19%** | **155 / 180** |
+| Modelo base (sobre validación) | 59% CER | No disponible | No disponible |
 
-Desglose del modelo actual:
+Desglose por segmento (versión actual):
 
-| Slice | n | CER (anterior) | CER (actual) | WER (actual) | Exact (actual) |
-|---|---|---|---|---|---|
-| Líneas de texto | 85 | 1,18 % | 0,08 % | 1,38 % | 83 |
-| Bloques de texto (multilínea) | 95 | 2,24 % | 0,78 % | 6,98 % | 62 |
-| Imágenes limpias | 91 | 1,35 % | 0,74 % | 6,37 % | 72 |
-| Imágenes aumentadas | 89 | 2,88 % | 0,66 % | 6,24 % | 73 |
-| Fuente Padauk | 60 | 2,43 % | 0,43 % | 6,59 % | 51 |
-| Fuente Pyidaungsu 2.5.3 | 56 | 1,63 % | 0,54 % | 7,54 % | 40 |
-| Fuente Noto Sans Myanmar | 64 | 2,31 % | 1,04 % | 5,02 % | 54 |
-| Dataset shan-ocr-v1 | 60 | 1,53 % | 0,43 % | 4,99 % | 50 |
-| Dataset shan-ocr-v2 | 60 | 2,18 % | 0,62 % | 3,68 % | 53 |
-| Dataset shan-ocr-v3 (Wikibooks) | 60 | 2,59 % | 1,01 % | 10,79 % | 42 |
+| Segmento | n | CER | WER | Exact |
+|---|---|---|---|---|
+| Líneas de texto | 85 | 0,00% | 0,00% | 85 |
+| Bloques multilínea | 95 | 0,44% | 5,90% | 70 |
+| Imágenes limpias | 91 | 0,28% | 5,90% | 78 |
+| Imágenes aumentadas | 89 | 0,51% | 4,52% | 77 |
+| Fuente Padauk | 60 | 0,43% | 7,69% | 52 |
+| Fuente Pyidaungsu 2.5.3 | 56 | 0,28% | 4,91% | 47 |
+| Fuente Noto Sans Myanmar | 64 | 0,47% | 3,40% | 56 |
+| Dataset shan-ocr-v1 | 60 | 0,26% | 3,38% | 53 |
+| Dataset shan-ocr-v2 | 60 | 0,47% | 2,40% | 56 |
+| Dataset shan-ocr-v3 (Wikibooks) | 60 | 0,45% | 10,42% | 46 |
 
-Validación (muestra separada de 150 imágenes): CER 2,30 %, WER 5,62 %, 136 / 150 exactos. La puntuación de validación de la versión anterior (0,55 % CER) no es comparable porque su muestra no incluía imágenes de shan-ocr-v3.
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Otras mediciones del propio entrenamiento: sobre una muestra de 300 imágenes de prueba, CER 0,35%, WER 3,59% y 265 de 300 exactos. Sobre 150 imágenes de validación, CER 0,18%, WER 2,91% y 139 de 150 exactos (versión anterior: 2,30%, 5,62% y 136 de 150). No hay datos de MMLU, HumanEval, GSM8K ni benchmarks generales de visión.
 
 ## Requisitos de hardware
-
-- VRAM estimada: ~1,4 GB de pesos en bfloat16; en la práctica debe contarse con más memoria para activaciones y contexto de hasta 1024 tokens, aunque el modelo cabe holgadamente en tarjetas de gama media.
-- El autor lo entrenó en un único Tesla T4, lo que sugiere que la inferencia es viable en GPUs de gama media con al menos ~8-16 GB de VRAM; no hay datos de latencia ni throughput publicados.
-- Caben en GPUs de consumo (RTX 3060, 4060, 4090) en bfloat16, dado el tamaño de ~0,7B parámetros.
-- Despliegue: `transformers` (versión 5.17.0) con `AutoModelForImageTextToText`, `torch_dtype=torch.bfloat16` y `device_map="auto"` (requiere `accelerate`). No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Precisión: el autor recomienda bfloat16 y decodificación voraz.
+- Pesos en bfloat16 de 1,4 GB; con entorno típico de inferencia se puede ejecutar en GPU con 8 GB de VRAM o menos si se hace batching moderado, aunque no hay medición documentada del pico de memoria.
+- Recomendado para servir en una GPU consumidor como RTX 3060/4060 (≥8 GB), RTX 4070/4080 o superiores; también funciona en GPUs de datacenter (A10, L4, A100, H100) si se necesita concurrencia.
+- Cabe en GPU de consumo con holgura: el modelo completo es ~0,7B parámetros y el repositorio ocupa 5,5 GB.
+- Opciones de despliegue: la model card solo documenta `transformers` (con `device_map="auto"` y `accelerate`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER en shan (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER (shan) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `saturngod/surya-ocr-2.5-shan` | ~0,7B | No disponible | 0,70 % | surya-ocr-license | Hugging Face (95 descargas, 2 likes) |
-| Versión anterior de este ajuste (fase 1, paso 686) | ~0,7B | No disponible | 2,12 % | surya-ocr-license | No disponible como repo separado en la información |
-| `datalab-to/surya-ocr-2.5` (base) | No disponible | No disponible | 59 % (validación) | surya-ocr-license | Hugging Face |
+| Surya OCR 2.5 — Shan (este) | ~689M | No disponible | 0,39% (test) / 0,18% (val) | `surya-ocr-license` | Hugging Face |
+| datalab-to/surya-ocr-2.5 | No disponible (Qwen3.5 VL) | No disponible | 59% CER en validación (muy inferior) | `surya-ocr-license` | Hugging Face |
+| Otros modelos OCR para shan en Hugging Face | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos sobre otros modelos OCR especializados en shan en la información proporcionada.
+No se identifican en la información disponible otros modelos comparables de OCR específicos para shan.
 
 ## Limitaciones y advertencias
-
-- Todo el entrenamiento y la evaluación se hicieron con datos sintéticos renderizados con fuentes y aumentados; los escaneos reales, fotos, escritura manual o fuentes poco habituales deben esperarse con mayores tasas de error.
-- Los bloques multilínea son más difíciles que las líneas individuales: solo 62 de 95 bloques de test se reconocieron exactamente.
-- La fase 2 se detuvo en el paso 339 de los 1.200 planeados; los resultados de validación no son comparables entre fases por cambios en la muestra.
-- Requiere la versión exacta `transformers==5.17.0`: la 5.18+ rompe el tokenizador.
-- El prompt de inferencia debe mantenerse tal cual (`"OCR this block image to HTML."`), ya que se ajustó con ese prompt concreto.
-- La licencia `surya-ocr-license` es personalizada y heredada del modelo base; hay que revisar sus términos antes de uso comercial.
-- Recomendado usar greedy decoding (`do_sample=False`); la salida es HTML y requiere postprocesado para texto plano.
-- No hay información sobre sesgos, contexto máximo ni rendimiento en idiomas distintos del shan.
+- Todos los datos de evaluación proceden de imágenes sintéticas renderizadas por ordenador con tres fuentes; no se ha medido el rendimiento en escaneos y fotografías reales, donde los errores serán mayores.
+- De las 25 imágenes con algún error en el test, 14 presentaban solo un espacio faltante o sobrante con todas las letras correctas; el WER penaliza ese tipo de fallo. En los bloques multilínea el WER es del 5,90% y en el dataset de Wikibooks del 10,42%.
+- La puntuación WER es sensible al espaciado y puede sobreestimar la gravedad de los errores.
+- El modelo base tenía un CER del 59%, por lo que su utilidad práctica depende por completo del ajuste; en idiomas distintos del shan no es fiable.
+- La licencia es `surya-ocr-license` (estándar "other"): debe revisarse el texto de la licencia del modelo base antes de cualquier uso comercial, distribución o servicio alojado.
+- Se requiere `transformers==5.17.0`; versiones 5.18+ rompen el tokenizador, y con `device_map="auto"` es necesario tener `accelerate` instalado.
+- No hay documentación sobre sesgos, tasa de alucinación, longitud de contexto ni capacidades de tool calling, muy relevantes si se piensa integrar en un pipeline automatizado sin supervisión humana.
+- La evaluación se hizo en una única GPU T4 en Kaggle con datos sintéticos, sin validación cruzada en condiciones variadas de ruido y escaneo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/saturngod/surya-ocr-2.5-shan
-- Modelo base: https://huggingface.co/datalab-to/surya-ocr-2.5
-- Licencia: https://huggingface.co/datalab-to/surya-ocr-2.5 (enlace de licencia indicado en la model card)
-- Métricas de validación: `metrics.json` dentro del repositorio del modelo.
+- [Modelo en Hugging Face](https://huggingface.co/saturngod/surya-ocr-2.5-shan)
+- [Modelo base datalab-to/surya-ocr-2.5](https://huggingface.co/datalab-to/surya-ocr-2.5)
+- [Licencia surya-ocr-license (referenciada al modelo base)](https://huggingface.co/datalab-to/surya-ocr-2.5)
+- Repositorios de datos y métricas citados en la model card: `metrics.json` (dentro del repositorio del modelo); no se han encontrado más enlaces en la información proporcionada.

@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Hibou-B-NCT-CRC es un clasificador multclase de imagenes histopatologicas de cancer colorrectal publicado por TysirAI sobre el backbone Hibou-B, un ViT-B/16 fundacional de patologia desarrollado por HistAI (paper de Nechaev et al., arXiv:2406.05074). El modelo resuelve la tarea `medical/classification/multiclass` sobre parches de tejido de NCT-CRC-HE, discriminando entre las nueve clases de tejido del conjunto (tejido adiposo, fondo, debris, linfocitos, moco, musculo liso, epitelio normal, estroma y tumor).
+Hibou-B-NCT-CRC es un clasificador multiclase de tejido histopatológico de colon publicado por TysirAI sobre el encoder fundacional Hibou-B, un Vision Transformer para patología de HistAI (paper arXiv:2406.05074). El modelo toma recortes (parches) RGB de imagen de patología y devuelve logits, probabilidades y etiqueta entre las nueve clases de tejido del conjunto NCT-CRC-HE (tejido adiposo, fondo, mucosidad, músculo liso, estroma normal, células cancerosas, tejido linfático, debridement y tejido asociado a tumores).
 
-Tecnicamente no es un modelo entrenado de cero: combina el encoder Hibou-B congelado (`histai/hibou-b`, commit `7fdc8cce`) con una cabeza lineal de regresion logistica ajustada mediante el recetario `probe/1` de TysirAI sobre los 100.000 parches de NCT-CRC-HE-100K, con `C = 0.1` elegido por balanced accuracy en un holdout del 10 %. Es relevante porque despliega un flujo de evaluacion reproducible (protocolo `histo/crc@v1`, board `2026.2`) con pesos bajo Apache-2.0 y datos de entrenamiento CC-BY-4.0, lo que facilita comparar clasificadores de patologia colorrectal en igualdad de condiciones.
+Técnicamente no es un modelo entrenado de cero: es un probe lineal (regresión logística de scikit-learn sobre características estandarizadas) ajustado sobre el encoder Hibou-B congelado y publicado como grafo `hosted` de la librería `tysirai`. Los pesos del encoder no se copian en el repositorio: el grafo los carga desde `histai/hibou-b` en el commit `7fdc8cce` verificando su SHA-256, y el repositorio de Hibou-B está con acceso restringido en el Hub.
 
-El paquete se distribuye como modelo `hosted` de la libreria `tysirai` con interfaz de entrada `image` y salidas `cls:logits`, `cls:probs` y `cls:label`. El repositorio de Hugging Face ocupa 0,0 GB porque solo aloja la cabeza lineal; el encoder se carga en tiempo de ejecucion desde su propio repositorio con verificacion SHA-256.
+Su relevancia radica en que alcanza un 95,11 % de accuracy y un 93,69 % de balanced accuracy en el conjunto de test CRC-VAL-HE-7K con un coste de entrenamiento mínimo (una GPU AMD Radeon RX 7900 XTX, 100.000 parches), lo que lo convierte en una referencia ligera y reproducible para tareas de clasificación de tejido en investigación patológica. Está marcado explícitamente como uso de investigación, no para diagnóstico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-B/16 (Hibou-B, encoder congelado) + cabeza lineal de regresion logistica multiclase (9 clases) |
-| Parametros totales | no disponible (no se declara el recuento; el encoder ViT-B/16 de referencia ronda los 86 M, dato no confirmado en la informacion disponible) |
+| Arquitectura | Vision Transformer (encoder Hibou-B) con cabeza de clasificación lineal (regresión logística) |
+| Parametros totales | no disponible (el recuento de parámetros de la model card no está verificado; el repo aloja solo la cabeza lineal) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision sobre parches de imagen; no se declara tamano de parche ni resolucion) |
-| Tipos de cuantizacion | no disponible; la model card menciona ejecucion en float16 con autocast y float32 en CPU |
-| Idiomas soportados | no disponible (no aplica a una tarea de clasificacion de imagenes) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento CC-BY-4.0 |
-| Formato de pesos | safetensors (cabeza lineal en el repo; encoder externo `model.safetensors` de `histai/hibou-b`) |
+| Longitud de contexto | no aplica (clasificación de imágenes por parche) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (entrada de imagen, 9 clases de tejido) |
+| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento CC-BY-4.0 |
+| Formato de pesos | safetensors (`model.safetensors`, cabeza lineal; encoder externo en `histai/hibou-b`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de *linear probing* sobre un transformer de vision: el encoder Hibou-B (ViT-B/16) procesa cada parche histopatologico y produce un vector de caracteristicas estandarizado que alimenta una regresion logistica multiclase implementada con scikit-learn. La estandarizacion de caracteristicas esta plegada dentro de la propia cabeza. El encoder permanece congelado durante todo el ajuste; solo se entrena la cabeza lineal.
+El modelo combina un encoder ViT fundacional para patología (Hibou-B, de HistAI) con una cabeza lineal. El entrenamiento consistió en extraer las características `enc:features` del encoder congelado sobre NCT-CRC-HE-100K (100.000 parches, split de train de `tysirai/NCT-CRC-HE-Cls@v1`) y ajustar una regresión logística con estandarización de características integrada en la cabeza. Se exploró la regularización con C ∈ {0,001; 0,01; 0,1; 1; 10}, seleccionando C = 0,1 mediante balanced accuracy sobre un holdout del 10 % (10.000 filas, balanced accuracy 0,9970), con semilla 0, `max_iter` 1000 y batch size 64.
 
-El entrenamiento de la cabeza usa los 100.000 parches de NCT-CRC-HE-100K, con la hiperparametro `C = 0.1` seleccionada por balanced accuracy sobre un holdout del 10 % de ese conjunto. El modelo base Hibou-B fue preentrenado por HistAI sobre laminas histopatologicas no divulgadas (*undisclosed pretraining slides*). No se reporta en la informacion disponible el numero de tokens, la composicion del dataset de preentrenamiento ni si hubo etapas de RLHF o DPO, algo esperable dado que no es un modelo generativo de lenguaje.
-
-Como innovacion practica destacable, el paquete incluye una verificacion de integridad del encoder externo mediante SHA-256 sobre el commit `7fdc8cce365ebfd9e7e60ee6ee9a8d4d59388f3c`, y un conjunto de fidelidad (`fidelity`) que fija tolerancias numericas para las salidas (`cls:logits` atol 0.05, rtol 0; `cls:probs` atol 0.01, rtol 0), lo que permite comprobar reproducibilidad de la inferencia.
+El ajuste se realizó con PyTorch 2.9.1+rocm7.2.1 y Python 3.12.0 sobre una GPU AMD Radeon RX 7900 XTX. No hubo RLHF, DPO ni ajuste del encoder; los datos de preentrenamiento de Hibou-B no se detallan en la ficha (slides no divulgados de HistAI). La receta completa del probe (`probe/1`) está publicada en el repositorio de TysirAI. El grafo incluye criterios de fidelidad numérica frente a la referencia: `cls:logits` con atol 0,05 y `cls:probs` con atol 0,01.
 
 ## Capacidades
 
-- Clasificacion multclase de parches histopatologicos de cancer colorrectal en nueve clases de tejido.
-- Inferencia por lotes: la salida `cls:logits` tiene forma `(B, C)`, con `B` tamano de lote y `C` numero de clases.
-- Salidas opcionales de probabilidad normalizada (`cls:probs`) y etiqueta predicha (`cls:label`, int64).
-- Encapsulamiento en un grafo `tysirai` con slots tipados de entrada (`images`, tipo `image`) y salida, lo que facilita su integracion en pipelines.
-- Ejecucion en GPU o CPU; en CPU debe forzarse `dtype` float32 en el nodo `enc`.
-- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador de vision puro.
+- Clasificación multiclase de parches de histopatología de colon en 9 clases de tejido (NCT-CRC-HE).
+- Salida de logits (`cls:logits`), probabilidades opcionales (`cls:probs`) y etiqueta predicha (`cls:label`, int64).
+- Extracción de características del encoder subyacente Hibou-B para entrenar nuevos probes o modelos aguas abajo.
+- Procesamiento por lotes: entradas de forma (B, 3, H, W) y salidas con dimensión de batch.
+- Integración mediante la librería `tysirai` con carga remota de pesos (`hf://tysirai/Hibou-B-NCT-CRC@v1`).
+- Verificación de integridad del encoder externo mediante SHA-256 en tiempo de carga.
+- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni visión general: es exclusivamente un clasificador de imagen de dominio patológico.
 
 ## Casos de uso
 
-- Clasificacion automatica de parches de tejido en investigacion oncolo­gica: dado un conjunto de parches de una lamina, el modelo devuelve probabilidades por clase de tejido, lo que permite cuantificar la proporcion de tumor, estroma o linfocitos en una muestra sin anotacion manual.
-- Construccion de mapas de tejido sobre laminas completas: aplicando el modelo parche a parche sobre una WSI se obtienen mapas de calor con la clase dominante en cada region, utiles para seleccionar areas de interes (por ejemplo, regiones tumorales) antes de revision manual.
-- Benchmarking reproducible de clasificadores de patologia colorrectal: el protocolo `histo/crc@v1` y el board `2026.2` fijan metricas (accuracy, balanced accuracy, F1 macro) sobre CRC-VAL-HE-7K, de modo que un equipo puede situar su propia variante del encoder o de la cabeza en la misma tabla.
-- Filtrado previo de conjuntos de datos histologicos: el clasificador puede servir para descartar parches de fondo o debris y quedarse solo con parches informativos en fases de curaduria de datos, reduciendo el coste de anotacion.
-- Docencia y validacion de pipelines: al separar explicitamente encoder congelado y cabeza lineal, resulta util como ejemplo de referencia de *feature extraction* + *linear probing* en patologia digital.
-- Integracion en herramientas de soporte a la investigacion traslacional: como API de inferencia dentro de un flujo que ya use la libreria `tysirai`, permite obtener `cls:probs` de forma consistente y verificable numericamente contra el conjunto de fidelidad.
-- Deteccion de desviaciones de dominio en datos de otro centro: comparando la distribucion de probabilidades frente a los valores de referencia del protocolo `histo/crc@v1` se puede detectar deriva de dominio entre laboratorios.
+- Investigación en patología computacional: clasificar miles de parches de NCT-CRC-HE con un modelo ligero (solo cabe una cabeza lineal) para estudios comparativos de representaciones fundacionales.
+- Benchmarking de encoders de patología: usar el probe como referencia reproducible en tablas comparativas de modelos fundacionales sobre el protocolo `histo/crc@v1`.
+- Construcción de mapas de tejido en portaobjetos completos: procesar parches en lote (B, 3, H, W) y recomponer un mapa espacial de las 9 clases de tejido como etapa intermedia en pipelines de análisis de muestras de colon.
+- Filtrado de calidad de datasets: etiquetar automáticamente parches que correspondan a fondo, mucosidad o debridement para depurar colecciones de entrenamiento.
+- Prototipado docente o de validación de métodos: ilustrar el paradigma de linear probing sobre un ViT fundacional con un coste de entrenamiento bajo (una GPU de consumo, 100.000 muestras).
+- Generación de etiquetas débiles para entrenamiento posterior: producir probabilidades/top-k sobre grandes repositorios de parches sin anotar y seleccionar los más fiables para revisión.
+- Integración en servicios de investigación mediante la librería `tysirai` y su interfaz de grafo (entrada `images`, salidas `cls:*`), siempre que se cuente con token de Hugging Face para el encoder con acceso restringido.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) sobre el split de test de CRC-VAL-HE-7K, protocolo `histo/crc@v1`, board `TysirAI histo-crc board 2026.2`, ejecucion `2e340f93f8b5be43`:
+Datos declarados por el autor en la model card (`verified: false`), protocolo `histo/crc@v1`, run `2e340f93f8b5be43` de la tabla `2026.2`:
 
-| Metrica | Valor | Verificado |
+| Dataset | Metrica | Valor |
 |---|---|---|
-| Accuracy | 95,11 | no |
-| Balanced accuracy | 93,69 | no |
-| F1 macro | 93,46 | no |
+| CRC-VAL-HE-7K (test, NCT-CRC-HE-Cls v1) | Accuracy | 95,11 % |
+| CRC-VAL-HE-7K (test) | Balanced accuracy | 93,69 % (intervalo 95 %: 93,0–94,3 %) |
+| CRC-VAL-HE-7K (test) | Macro F1 | 93,46 % |
+| histo/crc@v1 average (tabla 2026.2) | Accuracy / Balanced accuracy / Macro F1 | 95,11 / 93,69 / 93,46 % |
+| Holdout interno del 10 % de NCT-CRC-HE-100K | Balanced accuracy | 0,9970 (selección de C) |
 
-Los mismos valores aparecen promediados para `histo/crc@v1 average` (revision `2026.2`): accuracy 95,11; balanced accuracy 93,69; F1 macro 93,46. La model card redondea en el texto a 0,951 de accuracy, 0,937 de balanced accuracy y 0,935 de F1 macro, e indica un intervalo del 95 % para balanced accuracy de 0,930 a 0,943.
-
-No se han publicado en la informacion disponible resultados comparativos frente a otros modelos sobre el mismo conjunto.
+No se han publicado resultados de benchmarks en la información disponible para las métricas restantes ni comparativas declaradas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explicitamente; al apoyarse en un ViT-B/16 con lote de parches, el consumo dependera del tamano de lote y de la resolucion de entrada, datos que no se declaran. El repositorio ocupa 0,0 GB porque solo contiene la cabeza lineal.
-- GPU recomendadas: no se especifican. La model card indica que el modelo esta pensado para GPU.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por arquitectura ViT-B/16 cabria esperar que funciones en tarjetas de consumo recientes, pero no hay datos publicados que lo respalden.
-- Comportamiento en CPU: la model card advierte que, en CPU, el autocast a float16 fue unas diez veces mas lento que float32 (timm ViT-B/16, torch 2.15) y que los kernels de CPU de precision reducida de torch han provocado fallos por instruccion ilegal en algunas CPU (#403). En CPU debe configurarse el nodo `enc` con `dtype` float32.
-- Opciones de despliegue: cargador de la libreria `tysirai` (`tysirai.load("hf://tysirai/Hibou-B-NCT-CRC@v1")`), con el encoder descargado desde `histai/hibou-b` en el commit fijado. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM para inferencia: no disponible. El tamaño del repo es 0,0 GB porque solo aloja la cabeza lineal; el encoder Hibou-B se descarga aparte y su huella de memoria no está indicada en la ficha (el recuento de parámetros no está verificado y no debe inferirse de los pesos).
+- El entrenamiento del probe se realizó con una AMD Radeon RX 7900 XTX, PyTorch 2.9.1+rocm7.2.1 y Python 3.12.0, con batch size 64 y encoder congelado.
+- GPU recomendadas: no disponibles en la información proporcionada. El ajuste de una regresión logística sobre características de 100.000 parches es ligero, pero la extracción de características requiere ejecutar el encoder, cuyo coste de VRAM no se detalla.
+- Encoder accesible en Hugging Face con acceso restringido: requiere aceptar los términos en el Hub y configurar un token de Hugging Face.
+- Opciones de despliegue: carga mediante la librería `tysirai` (`tysirai.load("hf://tysirai/Hibou-B-NCT-CRC@v1")`); no se indican soportes de vLLM, llama.cpp, Ollama o TGI (no aplicables a un clasificador de imagen).
 - Latencia y throughput: no disponibles.
+- Tolerancias de fidelidad del grafo: `cls:logits` atol 0,05; `cls:probs` atol 0,01.
 
 ## Comparativa con modelos similares
 
-No se han facilitado en la informacion disponible datos comparativos de otros clasificadores de tejido colorrectal (parametros, contexto, rendimiento, licencia) frente a Hibou-B-NCT-CRC. La unica referencia interna es el propio board `TysirAI histo-crc board 2026.2`, que recoge la ejecucion `2e340f93f8b5be43`, sin listar el resto de entradas en los datos disponibles.
-
-| Modelo | Parametros | Contexto | Accuracy (CRC-VAL-HE-7K) | Licencia | Disponibilidad |
+| Modelo | Categoria | Parametros | Metricas declaradas (CRC-VAL-HE-7K) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hibou-B-NCT-CRC (TysirAI) | no disponible | no aplica | 95,11 (no verificado) | Apache-2.0 (pesos y codigo), CC-BY-4.0 (datos) | Hub de Hugging Face, encoder externo con acceso restringido |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| tysirai/Hibou-B-NCT-CRC | Clasificador probe lineal sobre ViT patológico | Cabeza lineal; encoder Hibou-B no contabilizado | Accuracy 95,11 %, balanced accuracy 93,69 %, macro F1 93,46 % | Apache-2.0 | Hugging Face (encoder con acceso restringido) |
+| histai/hibou-b | Encoder fundacional ViT para patología | no disponible en la información proporcionada | No publicado en esta ficha | Apache-2.0 | Hugging Face, acceso restringido |
+| Otras alternativas (p. ej. otros encoders de patología probados sobre NCT-CRC-HE) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de tabla comparativa oficial del autor; la única referencia de comparación es la tabla `tysirai/Histopathology-CRC-Leaderboard-results` (revisión 2026.2), cuyos demás resultados no figuran en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion; la propia model card indica que no es apto para diagnostico clinico.
-- Los resultados de los benchmarks estan declarados por el autor y marcados como no verificados; conviene reproducirlos antes de usarlos como referencia en produccion.
-- Solo clasifica parches de tejido de cancer colorrectal en las nueve clases de NCT-CRC-HE; no es un modelo generalista de imagen ni de texto.
-- No hay informacion sobre sesgos del conjunto de entrenamiento ni sobre el dominio de las laminas de preentrenamiento (no divulgadas), lo que limita la evaluacion de generalizacion a otros centros o tecnicas de tincion.
-- El head se ajusto sobre 100.000 parches con un holdout del 10 %; la eleccion de `C = 0.1` por balanced accuracy en ese holdout implica que el hiperparametro optimiza la metrica balanceada, no accuracy ni F1 macro.
-- El encoder no esta alojado en el repo del modelo: `histai/hibou-b` es un repositorio con acceso restringido, requiere aceptar sus terminos en el Hub y configurar un token de Hugging Face. Sin ese acceso, el modelo no se puede cargar.
-- En CPU hay riesgo de fallo por instruccion ilegal con kernels de precision reducida (#403) y degradacion severa con autocast float16; obligado usar float32.
-- Las tolerancias del conjunto de fidelidad (`cls:logits` atol 0.05; `cls:probs` atol 0.01) permiten pequenas diferencias numericas entre entornos; no asumir igualdad bit a bit.
-- Restricciones de licencia: codigo y pesos Apache-2.0; los datos de entrenamiento (NCT-CRC-HE-Cls v1 y el preentrenamiento de Hibou-B) se declaran CC-BY-4.0 o no divulgados, segun el caso; revisar atribucion si se redistribuyen derivados.
+- Uso exclusivo en investigación: la model card indica explícitamente "Research use only; not for diagnosis". No debe emplearse para decisiones clínicas ni diagnóstico.
+- El repositorio aloja solo la cabeza lineal; el encoder Hibou-B vive en `histai/hibou-b` con acceso restringido (requiere aceptar términos y disponer de token de Hugging Face). Si ese repositorio cambia, se retira o cambia de licencia, el modelo deja de ser operativo.
+- Integridad dependiente del commit: el grafo fija el commit `7fdc8cce365ebfd9e7e60ee6ee9a8d4d59388f3c` y verifica su SHA-256; cualquier discrepancia impedirá la carga.
+- Métricas no verificadas: todos los resultados de la model-index están marcados con `verified: false`.
+- Dominio estrecho: clasificación de 9 clases de tejido de colon a nivel de parche; no generaliza a otras anatomías, otras modalidades ni a nivel de portaobjetos completo sin agregación posterior.
+- Sesgos: no disponibles; los datos de preentrenamiento del encoder no se divulgan (slides no divulgados de HistAI), por lo que no puede evaluarse su representatividad.
+- La cabeza se ajustó con una única semilla (0) y un holdout interno del 10 % para elegir C; la incertidumbre reportada en test es un intervalo del 95 % de 93,0–94,3 % en balanced accuracy, que debe tenerse en cuenta al comparar con otros modelos.
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en clases poco representadas o tejidos ambiguos; el balanced accuracy (93,69 %) es inferior al accuracy (95,11 %), lo que indica desequilibrio entre clases.
+- Licencias: código y pesos Apache-2.0; datos de entrenamiento CC-BY-4.0. La licencia del encoder externo es Apache-2.0 según la ficha, pero su acceso está condicionado a los términos del Hub.
+- No se proporcionan datos de latencia, throughput ni requisitos de VRAM; deben medirse antes de desplegar en producción o entornos con restricciones de memoria.
+- La ficha advierte de que el ejemplo de código es un ejemplo de software y su salida no constituye un diagnóstico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/Hibou-B-NCT-CRC
-- Encoder Hibou-B: https://huggingface.co/histai/hibou-b
-- Pesos del encoder (commit fijado): https://huggingface.co/histai/hibou-b/resolve/7fdc8cce365ebfd9e7e60ee6ee9a8d4d59388f3c/model.safetensors
-- Paper: Nechaev et al., Hibou: A Family of Foundational Vision Transformers for Pathology, arXiv:2406.05074 — https://arxiv.org/abs/2406.05074
-- Codigo original: https://github.com/HistAI/hibou
-- Dataset de resultados del board: https://huggingface.co/datasets/tysirai/Histopathology-CRC-Leaderboard-results/tree/2026.2
-- Dataset de clasificacion NCT-CRC-HE: https://huggingface.co/datasets/tysirai/NCT-CRC-HE-Cls
+- Encoder base: https://huggingface.co/histai/hibou-b
+- Paper Hibou (arXiv:2406.05074): https://arxiv.org/abs/2406.05074
+- Código original Hibou: https://github.com/HistAI/hibou
+- Dataset NCT-CRC-HE (clasificación): https://huggingface.co/datasets/tysirai/NCT-CRC-HE-Cls
+- Tabla de resultados CRC histopatología: https://huggingface.co/datasets/tysirai/Histopathology-CRC-Leaderboard-results/tree/2026.2
+- Receta del probe: https://github.com/tysirai/tysirai/blob/f18ccbf9986c298b134c1101a23945bb045215d2/src/tysirai/packs/histo/recipes/hibou-b-crc-v1.yaml
+- Ejemplos y muestra de imagen: https://github.com/tysirai/examples/blob/samples-v1/samples/histo/colon.png

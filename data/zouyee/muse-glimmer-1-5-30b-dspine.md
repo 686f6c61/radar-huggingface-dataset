@@ -2,53 +2,49 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-DSpine es un modelo borrador (draft model) para decodificacion especulativa, desarrollado por el usuario zouyee, que acelera la inferencia del modelo objetivo `meta-models/Muse-Glimmer-1.5-30B`. No es un modelo generativo autonomo: es un backbone auxiliar de 5 capas con atencion GQA entrenado por destilacion para proponer tokens que el modelo de 30B verifica en paralelo, reduciendo la latencia de generacion sin cambiar la distribucion de salida del modelo objetivo.
+Muse-Glimmer-1.5-30B-DSpine es un modelo borrador (draft model) de decodificacion especulativa que Zouyee ha destilado a partir del modelo objetivo `meta-models/Muse-Glimmer-1.5-30B` (familia Qwen3). No se distribuye como modelo generalista, sino como el componente auxiliar que propone varios tokens en paralelo para que el modelo grande los verifique, reduciendo el numero de pasos de decodificacion autoregresiva.
 
-El modelo implementa la arquitectura DSpine (arXiv:2609.36173) en su variante de borrador block-parallel con causalidad adyacente, y se distribuye como checkpoint MLX con soporte nativo para Metal (`is_dspine=1`) a traves del runtime [dmlx](https://github.com/zouyee/dmlx). Es compatible con el contrato de checkpoints de Tencent DSpine (`dspine_mlx` / `sglang_dspine`).
+La innovacion principal es su arquitectura DSpine de bloque causal adyacente en paralelo: cinco capas GQA con un puente de codigo de `code_size=1024`, `rank=512`, `head_topk=16` y `block_size=8`, entrenado integramente con destilacion on-policy sobre el chat template del modelo objetivo en dos pasadas.
 
-Su relevancia practica es directa para entornos de desarrollo sobre Apple Silicon: ofrece un borrador compacto (repo de 5,6 GB) que puede desplegarse en macOS con MLX para acelerar el modelo de 30B en local. El repo se publico el 26 de diciembre de 2026 con licencia Apache 2.0 y 0 descargas.
+Es relevante ahora porque Apple ha estandarizado su stack de inferencia sobre Metal y MLX, y este checkpoint encaja en el contrato de checkpoint de DSpine (`dspine_mlx` / `sglang_dspine`), lo que permite desplegar decodificacion especulativa en Apple Silicon con aceleracion nativa (`is_dspine=1`) y sin necesidad de GPU NVIDIA. Su licencia Apache 2.0 facilita su integracion en pipelines comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone causal GQA de 5 capas (borrador DSpine block-parallel) |
-| Parametros totales | 2.816.098.048 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE; es un modelo borrador) |
+| Arquitectura | Transformer causal GQA (modelo borrador de 5 capas) con bloque causal adyacente DSpine en paralelo |
+| Parametros totales | 2.816.098.048 (2,8 mil millones segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors/MLX) |
+| Tipos de cuantizacion | no disponible (formato MLX); el repo pesa 11,3 GB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), libreria `mlx` |
-| Modelo objetivo | `meta-models/Muse-Glimmer-1.5-30B` (`target_layer_ids = [1, 13, 25, 37, 49]`) |
-| Capas del borrador | 5 capas causales GQA: `H=6656`, `I=19968`, `nh=32`, `nkv=8`, `hd=128` |
-| Code bridge | `code_size=1024`, `rank=512`, `head_topk=16`, `block_size=8` |
-| Tamano del repo | 5,6 GB |
-| Runtime | dmlx (Metal nativo, `is_dspine=1`); compatible con `dspine_mlx` / `sglang_dspine` |
+| Formato de pesos | safetensors para MLX (libreria `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El borrador consta de 5 capas transformer causales con Grouped Query Attention (32 cabezas de consulta y 8 de clave/valor, dimension de cabeza 128, dimension oculta 6656, intermedia 19968). Se conecta al modelo objetivo mediante un puente de codigos (`code_size=1024`, `rank=512`, `head_topk=16`) que procesa propuestas en bloques de 8 tokens (`block_size=8`). Las activaciones del modelo objetivo se extraen de las capas `[1, 13, 25, 37, 49]` de Muse-Glimmer-1.5-30B.
+El modelo borrador cuenta con 5 capas causales de atencion GQA con `H=6656`, `I=19968`, `nh=32`, `nkv=8` y `hd=128`. Para alinearse con el modelo objetivo, extrae caracteristicas de las capas `[1, 13, 25, 37, 49]` de `meta-models/Muse-Glimmer-1.5-30B` y las inyecta mediante un puente de codigo con espacio latente de 1024 dimensiones, rank 512, top-16 por cabeza y bloques de 8 tokens. Este puente es lo que permite proponer bloques completos de tokens en lugar de uno a uno.
 
-El entrenamiento emplea una destilacion en dos pasadas: la primera con entropia cruzada causal paralela (Pass-1 parallel causal CE) y la segunda con refinamiento teacher-forced exact-sender de ultima escritura (Pass-2 exact-sender teacher-forced last-write refinement CE). No se informa del volumen de tokens, la composicion del dataset ni del uso de RLHF o DPO.
+El entrenamiento es enteramente on-policy: el borrador genera autoregresivamente con el chat template del modelo objetivo, y se aplica una destilacion en dos pasadas. La primera pasada usa cross-entropy causal en paralelo; la segunda refina con cross-entropy con teacher forcing exacto del emisor sobre la ultima escritura (`last-write refinement`). El pipeline de destilacion y el runtime Metal son obra del repositorio `dmlx` del autor, y la arquitectura DSpine se describe en el paper arXiv:2609.36173.
 
 ## Capacidades
 
-- Generacion de borradores para decodificacion especulativa sobre `meta-models/Muse-Glimmer-1.5-30B` con bloques de 8 tokens.
-- Verificacion acelerada mediante inferencia Metal nativa en Apple Silicon a traves de dmlx.
-- Compatibilidad con el contrato de checkpoints DSpine (`dspine_mlx` / `sglang_dspine`), lo que permite su uso en pilas SGLang con backend DSpine.
-- Proposicion paralela de tokens en bloque con causalidad adyacente (block-parallel speculative decoding).
-- No dispone de capacidades propias de generacion de texto libre, razonamiento, codigo ni tool calling: su salida solo tiene sentido dentro del bucle de decodificacion especulativa del modelo objetivo.
-- Soporte multilingue: no disponible (herencia del modelo objetivo, sin datos del borrador).
+- No es un modelo de lenguaje generalista: su funcion es generar borradores de tokens para acelerar la decodificacion del modelo objetivo `Muse-Glimmer-1.5-30B` bajo decodificacion especulativa.
+- Genera bloques paralelos de hasta 8 tokens por paso (`block_size=8`), que el modelo objetivo verifica en una sola pasada.
+- Requiere el modelo objetivo y su chat template; no soporta generacion autonoma util para tareas de texto, codigo o matematicas.
+- Soporte de tool calling y function calling: no disponible (heredado, en su caso, del modelo objetivo, no del borrador).
+- Soporte de agentes y razonamiento multi-paso: no disponible a nivel del borrador.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales: inferencia nativa en Metal para Apple Silicon via MLX (`is_dspine=1`); compatibilidad con el contrato de checkpoint de Tencent DSpine (`dspine_mlx` y `sglang_dspine`).
 
 ## Casos de uso
 
-- **Aceleracion de inferencia local en macOS**: desplegar Muse-Glimmer-1.5-30B en un Mac con Apple Silicon usando dmlx y este borrador para reducir la latencia media por token (la decodificacion especulativa produce varios tokens por paso de verificacion).
-- **Pilas de inferencia SGLang con DSpine**: si el servidor ya usa `sglang_dspine`, este checkpoint se integra directamente en el bucle de generacion como policy draft sin cambios de contrato.
-- **Generacion asistida de codigo interactivo**: en editores o asistentes sobre el modelo objetivo, donde la latencia por token es critica; el borrador amortiza la inferencia del modelo de 30B en cada bloque de 8 tokens candidatos.
-- **Evaluacion de la arquitectura DSpine**: sirve como implementacion de referencia para medir el ratio de aceptacion de tokens (acceptance rate) y el speedup frente a un borrador estandar.
-- **Entornos de desarrollo con presupuesto de memoria reducido**: el borrador ocupa 5,6 GB, de modo que puede convivir en memoria unificada con el modelo objetivo cuantizado.
-- **Investigacion en decodificacion especulativa**: la doble pasada de destilacion (CE paralela y refinement teacher-forced) permite comparar variantes de entrenamiento de borradores con el mismo modelo objetivo y los mismos `target_layer_ids`.
+- Aceleracion de inferencia local en Mac: desplegar el modelo objetivo con este borrador para reducir la latencia por token en equipos con Apple Silicon, aprovechando la integracion nativa con Metal y MLX.
+- Servicio de chat de baja latencia en produccion: integrar el borrador en una pila `sglang_dspine` para servir el modelo objetivo con decodificacion especulativa y mejorar el throughput sin cambiar el modelo servido.
+- Prototipado de aplicaciones sobre el modelo objetivo: validar en local las tareas del modelo base (generacion, chat) con un coste de inferencia mas bajo antes de mover el sistema a GPUs de servidor.
+- Evaluacion de arquitecturas de destilacion: usar el checkpoint como referencia para experimentar con block-parallel speculative decoding y comparar tasas de aceptacion frente a borradores de una sola capa.
+- Investigacion en optimizacion para Apple Silicon: estudiar el comportamiento de `is_dspine=1` y el puente de codigo en MLX para construir variantes de modelos de decodificacion especulativa.
+- Despliegues en entornos con presupuesto de memoria ajustado: sustituir un borrador de mayor tamano por este checkpoint de 2,8 mil millones de parametros cuando el objetivo es reducir la huella de memoria total del sistema de inferencia.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entorno objetivo: Apple Silicon con Metal (runtime dmlx; `is_dspine=1`).
-- Memoria para el borrador: repo de 5,6 GB; los pesos completos en precision nativa requieren en torno a 5-6 GB adicionales a los del modelo objetivo.
-- Modelo objetivo: Muse-Glimmer-1.5-30B; su VRAM/memoria unificada depende de la cuantizacion elegida y no esta documentada en la informacion disponible.
-- GPUs: no se documentan GPUs NVIDIA compatibles; el checkpoint es MLX y esta pensado para Apple Silicon (no es GGUF).
-- Opciones de despliegue: dmlx ([github.com/zouyee/dmlx](https://github.com/zouyee/dmlx)) y SGLang con backend DSpine (`sglang_dspine`) bajo el contrato `dspine_mlx`. vLLM, llama.cpp, Ollama y TGI no aparecen como soportados.
-- Latencia y throughput: no disponibles; dependen del ratio de aceptacion y del modelo objetivo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 11,3 GB en precision de almacenamiento, y la cuantizacion permitira reducir la huella en funcion del formato elegido en MLX.
+- GPU recomendadas: Apple Silicon (serie M) con aceleracion Metal via MLX, segun los tags del modelo. Compatibilidad con GPU NVIDIA a traves de `sglang_dspine`, no verificada en la informacion disponible.
+- Cupo en GPU de consumo: no disponible; el modelo esta disenado principalmente para Apple Silicon, por lo que su ejecucion en GPU de consumo NVIDIA depende de si la pila `dspine_mlx`/`sglang_dspine` la soporta.
+- Opciones de despliegue: MLX (native Metal, `is_dspine=1`) mediante el runtime `dmlx`; `dspine_mlx`; `sglang_dspine`. Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre borradores especulativos comparables en la documentacion encontrada.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-DSpine | Borrador DSpine (destilado) | 2,82 M (metadatos Hub) | no disponible | Apache 2.0 |
-| Muse-Glimmer-1.5-30B | Modelo objetivo | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se han identificado en la informacion proporcionada otros modelos borradores destructibles comparables (modelos DSpine equivalentes o borradores especulativos para la misma familia) con los que establecer una comparacion con datos.
 
 ## Limitaciones y advertencias
 
-- El modelo es un borrador: no puede usarse sin el modelo objetivo y sin un runtime que implemente la decodificacion especulativa DSpine.
-- El pipeline declarado en el Hub es "no disponible"; la integracion depende del contrato de dmlx/DSpine, no de `transformers` estandar.
-- Los metadatos declaran 2,82 mil millones de parametros mientras que el tamano del repo es de 5,6 GB; no se especifica si los pesos estan en bf16, fp16 o cuantizados, lo que hace incierta la estimacion exacta de memoria.
-- No se documentan idiomas soportados, contexto ni degradacion de calidad: la fidelidad respecto a la distribucion del modelo objetivo depende del ratio de aceptacion, no informado.
-- Dependencia de hardware restringida: no hay soporte anunciado para GPUs CUDA; el uso queda ligado a Apple Silicon y Metal.
-- Licencia Apache 2.0 declarada, pero el fichero de licencia y las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B` no se detallan en la informacion disponible.
-- Repo recien publicado (26 de diciembre de 2026) con 0 descargas y 0 likes: sin validacion de la comunidad.
-- La etiqueta `qwen3` aparece en los tags, lo que no se aclara en la model card; no hay confirmacion de que el backbone herede la tokenizacion o el vocabulario de Qwen3.
+- El modelo es un borrador especulativo, no un modelo generalista; su salida no es util si se usa sin el modelo objetivo `Muse-Glimmer-1.5-30B`.
+- No es un modelo instructivo: no se han documentado capacidades de seguimiento de instrucciones, tool calling ni agentes.
+- La longitud de contexto y los idiomas soportados no estan documentados; el comportamiento multilingue y de contexto largo no puede garantizarse a priori.
+- La calidad de la decodificacion especulativa depende de la tasa de aceptacion frente al modelo objetivo; esta no esta publicada, por lo que la ganancia de rendimiento real no puede cuantificarse.
+- El runtime MLX y la arquitectura DSpine estan vinculados a un ecosistema concreto (Apple Silicon y el contrato `dspine_mlx`/`sglang_dspine`); la portabilidad a otras pilas de inferencia no esta garantizada.
+- La licencia Apache 2.0 permite uso comercial sin restricciones conocidas, pero debe verificarse la compatibilidad con la licencia del modelo objetivo `meta-models/Muse-Glimmer-1.5-30B` en el momento de usarlos conjuntamente.
+- El modelo tiene muy pocas descargas y ningun "like" en el Hub, y se publico el 26 de diciembre de 2026; el nivel de validacion por la comunidad es minimo.
+- Riesgo de alucinacion: no disponible como dato del borrador; al delegar la decodificacion en el modelo objetivo, el riesgo de alucinacion se hereda de este.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zouyee/Muse-Glimmer-1.5-30B-DSpine
-- Paper DSpine: https://arxiv.org/abs/2609.36173
-- Runtime dmlx: https://github.com/zouyee/dmlx
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (referenciado en los metadatos)
+- Repositorio de la pipeline de destilacion y runtime Metal: https://github.com/zouyee/dmlx
+- Paper de la arquitectura DSpine: https://arxiv.org/abs/2609.36173
+- Modelo base: `meta-models/Muse-Glimmer-1.5-30B` (referencia en los metadatos del Hub)
+- Pila de inferencia compatible: `dspine_mlx` / `sglang_dspine` (contrato de checkpoint de Tencent DSpine, sin URL concreta en la informacion proporcionada)

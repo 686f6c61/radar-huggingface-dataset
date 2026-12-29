@@ -5,7 +5,7 @@
   "author": "meldynamics",
   "url": "https://huggingface.co/meldynamics/byt5-small-lt-stress-normalizer",
   "created_at": "2026-12-11T00:25:19.000Z",
-  "updated_at": "2026-12-14T13:19:37.000Z",
+  "updated_at": "2026-12-29T12:53:23.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,17 +31,18 @@
     "base_model:google/byt5-small",
     "base_model:finetune:google/byt5-small",
     "license:cc-by-sa-4.0",
+    "model-index",
     "text-generation-inference",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 155,
   "trending_score": 0,
   "parameters": 299637760,
   "parameters_human": "299.6M",
-  "storage_bytes": 2397142992,
-  "storage_human": "2.4 GB",
+  "storage_bytes": 3595714488,
+  "storage_human": "3.6 GB",
   "context_length": null,
   "base_model": "google/byt5-small",
   "formats": [
@@ -55,6 +56,85 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Lithuanian stress",
+      "dataset": "Corpus test split",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 95.42
+    },
+    {
+      "task": "Lithuanian stress",
+      "dataset": "Corpus test split",
+      "metric": "Words with the right stress and spelling, % (automatic labels)",
+      "value": 99.61
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Written numbers from the corpus test split",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 78.65
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Written numbers from the corpus test split",
+      "metric": "Words with the right stress and spelling, % (automatic labels)",
+      "value": 98.67
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: apie amounts (14 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 92.86
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: cc0 sentences (193 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 85.49
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: clock price (511 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 92.37
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: legal pairs (174 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 94.25
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: large quantity (274 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 80.29
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: liepa numbers (197 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 93.4
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: medical numbers (197 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 96.95
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: parliament dates (140 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 75
+    },
+    {
+      "task": "Number reading and stress",
+      "dataset": "Real sentences: surname passages (150 rows)",
+      "metric": "Exact sentence match, % (labels not fully checked by a person)",
+      "value": 94.67
+    }
+  ],
   "sources": []
 }

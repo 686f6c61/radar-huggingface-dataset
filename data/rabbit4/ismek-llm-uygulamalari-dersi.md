@@ -2,92 +2,90 @@
 
 ## Resumen
 
-`rabbit4/ismek-llm-uygulamalari-dersi` es un adaptador LoRA publicado en Hugging Face sobre el modelo base `ytu-ce-cosmos/turkish-gpt2`, un GPT-2 preentrenado en turco. Lo desarrolla el usuario `rabbit4`, que figura como autor del repositorio en el marco del curso "İSMEK LLM Uygulamaları Dersi" (curso de aplicaciones de modelos de lenguaje de İBB İSMEK, en Turquía), tal y como se describe en la model card.
+`rabbit4/ismek-llm-uygulamalari-dersi` es un adaptador LoRA publicado en Hugging Face que adapta el modelo base turco `ytu-ce-cosmos/turkish-gpt2` para generar respuestas a preguntas sobre el contenido de un curso introductorio de aplicaciones de modelos de lenguaje impartido en el programa İSMEK (municipalidad de Estambul). El repositorio no contiene pesos completos de un modelo, sino únicamente los pesos del adaptador LoRA en formato safetensors, por lo que su uso requiere cargar primero el GPT-2 turco y montar el adaptador con la librería PEFT.
 
-El modelo no es un modelo completo, sino un adaptador PEFT de tipo LoRA que debe cargarse junto con el modelo base. Su objetivo declarado es adaptar el GPT-2 turco a una tarea de pregunta-respuesta sobre el contenido del propio curso, evitando reentrenar todos los parámetros del modelo base. El entrenamiento se realizó en Google Colab sobre CPU, con 14 ejemplos de pregunta-respuesta, 10 pasos de entrenamiento y `max_length` de 128, lo que lo sitúa en un contexto claramente formativo y experimental.
+El proyecto es eminentemente didáctico: el adaptador se entrenó durante 10 pasos sobre un conjunto de 14 pares pregunta-respuesta en un entorno Google Colab con CPU, con rango LoRA 8, alpha 16, dropout 0.05 y longitud máxima de 128 tokens. El resultado es un artefacto experimental pensado para ilustrar el flujo completo de fine-tuning eficiente en parámetros, publicación en el Hub y comparación entre modelo base y modelo ajustado, más que un asistente conversacional utilizable en producción.
 
-Su relevancia es limitada más allá del ámbito docente: se trata de un artefacto de demostración didáctica de fine-tuning con PEFT, con un volumen de descargas bajo (65) y sin likes ni benchmarks publicados. Resulta útil como referencia para reproducir un flujo mínimo de LoRA sobre un modelo GPT-2 turco, pero no como modelo listo para producción.
+Su relevancia actual radica en que sirve como ejemplo reproducible de cómo adaptar un modelo de lenguaje pequeño y especializado en turco con recursos mínimos (CPU y un único repositorio de 0,3 GB), y como muestra del ecosistema de adaptadores PEFT que permite distribuir ajustes ligeros sin duplicar pesos base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 (transformer decoder-only causal) con adaptador LoRA; librería `peft`, tarea `CAUSAL_LM` |
-| Parámetros totales | No disponible (el adaptador está sobre el modelo base `ytu-ce-cosmos/turkish-gpt2`; el número de parámetros del base no figura en la información disponible) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como valor oficial del adaptador; entrenamiento con `max_length` de 128 tokens |
-| Tipos de cuantización | No disponible (el repo contiene `safetensors` del adaptador; la model card menciona cálculos teóricos de tamaño para FP32, FP16 e INT8) |
+| Arquitectura | GPT-2 (transformer decoder-only) sobre el modelo base `ytu-ce-cosmos/turkish-gpt2`, con adaptador LoRA |
+| Parametros totales | No disponible (el repositorio contiene solo el adaptador; el tamaño del modelo base no se indica en la información) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 128 tokens de longitud máxima durante el entrenamiento (ventana del modelo base no indicada) |
+| Tipos de cuantizacion | No disponible (el repositorio publica el adaptador en precisión de entrenamiento; la model card menciona cálculos teóricos de tamaños FP32, FP16 e INT8 para el modelo base) |
 | Idiomas soportados | Turco (`tr`) |
 | Licencia | No disponible |
-| Formato de pesos | `safetensors` (adaptador LoRA PEFT) |
-| Configuración LoRA | Rank `r` = 8, `lora_alpha` = 16, `lora_dropout` = 0.05, `target_modules` = `all-linear`, `bias` = `none`, `task_type` = `CAUSAL_LM` |
-| Modelo base | `ytu-ce-cosmos/turkish-gpt2` |
-| Librería | `peft` (con `transformers`) |
-| Tamaño del repositorio | 0.3 GB |
-| Pipeline | `text-generation` |
+| Formato de pesos | Safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El fine-tuning se aplica sobre un GPT-2 clásico (transformer causal con atención completa) preentrenado en turco por el equipo `ytu-ce-cosmos`. El adaptador LoRA se configura con rango 8, alpha 16, dropout 0.05 y todas las capas lineales (`all-linear`) como `target_modules`, usando `causal-modelling` como objetivo. La model card indica además que se compararon los parámetros entrenables usando `c_attn` frente a `all-linear`, aunque no se reportan las cifras concretas.
+El adaptador se aplica sobre `ytu-ce-cosmos/turkish-gpt2`, un modelo GPT-2 preentrenado en turco con arquitectura transformer de decodificación y tarea `CAUSAL_LM`. La adaptación utiliza LoRA (Low-Rank Adaptation) con rango `r=8`, `alpha=16`, `dropout=0.05`, `bias=none` y las capas objetivo declaradas como `all-linear` (la model card también menciona una comparación frente a `c_attn`). El repositorio guarda únicamente los pesos del adaptador en safetensors, gestionados con PEFT y Transformers.
 
-El entrenamiento es extremadamente reducido: 14 ejemplos de pregunta-respuesta, 10 pasos, batch size 4, learning rate 0.001 y longitud máxima de 128 tokens, ejecutado en Google Colab sobre CPU. El dataset son preguntas y respuestas sobre el propio curso (LLM, tokenización, fine-tuning, Hugging Face Hub, Google Colab y requisitos del curso). El formato de prompt empleado en inferencia es `### Selin:\n{pregunta}\n\n###Cevap:\n`, lo que indica que el conjunto de datos sigue ese esquema concreto de rol/consulta y etiqueta de respuesta. No se informa de RLHF, DPO ni de técnicas de decodificación especulativa. No se dispone de datos sobre el número de tokens del corpus base ni de la composición del preentrenamiento de `turkish-gpt2` más allá de lo indicado.
+El entrenamiento se realizó en Google Colab con CPU, 10 pasos, tamaño de lote 4, tasa de aprendizaje 0.001 y secuencia de 128 tokens, sobre un conjunto de 14 pares pregunta-respuesta centrados en conceptos del curso: modelos de lenguaje, tokenizer y tokens, fine-tuning, Hugging Face Hub, Google Colab y requisitos de la formación. El formato de entrenamiento sigue una plantilla de pregunta y respuesta que el autor documenta en la model card para la fase de inferencia. No se especifican número de tokens totales procesados, composición del dataset más allá de los 14 ejemplos ni técnicas de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto causal en turco, sobre prompts estructurados con el formato `### Selin:` / `###Cevap:`.
-- Respuesta a preguntas concretas sobre el temario del curso (LLM, tokenización, fine-tuning, Hugging Face Hub, Google Colab).
-- Adaptación de un modelo base sin reentrenar todos los parámetros, mediante LoRA.
-- Carga ligera con `peft` sobre `transformers` en CPU o GPU.
-- No es un asistente conversacional general; la model card indica explícitamente que su uso es educativo y experimental.
-- No hay evidencia de soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- No se indica soporte multilingüe más allá del turco (`tr`).
+- Generación de texto en turco en formato pregunta-respuesta sobre los temas del curso.
+- Especialización ligera sobre el contenido del curso de LLM de İSMEK (conceptos de tokenización, fine-tuning, Hugging Face, Colab).
+- Inferencia con la plantilla `### Selin:\n{pregunta}\n\n###Cevap:\n` documentada por el autor.
+- Soporte de `pipeline_tag: text-generation` y carga mediante `PeftModel.from_pretrained`.
+- Comparación del adaptador frente al modelo base para evaluar los cambios aportados por el LoRA.
+- Sin capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso (no han sido entrenadas ni documentadas).
+- Multilingüismo limitado al inglés residual del modelo base: el propio adaptador se entrenó solo con datos en turco.
 
 ## Casos de uso
 
-- Reproducción didáctica de un flujo completo de fine-tuning: el adaptador sirve como punto de partida para que estudiantes carguen un modelo GPT-2 en turco, apliquen un adaptador LoRA y comparen las salidas del base frente al adaptador mediante el ejemplo de código de la model card.
-- Comparación de parámetros entrenables: se puede usar el adaptador como referencia de configuración (r=8, alpha=16, `all-linear`) frente a `c_attn` para estudios de coste computacional en entornos académicos, ya que la model card documenta ambas comparaciones.
-- Pruebas de carga y compatibilidad con PEFT y `transformers`: los 0.3 GB del repositorio y el uso de `safetensors` permiten integrarlo en pipelines de validación de adaptadores LoRA en Python sin necesidad de GPU.
-- Ejemplo de despliegue de adaptadores en un Hub interno: el formato de repositorio (adaptador + base_id) permite a un equipo docente alojar versiones de ejercicios de alumnos bajo el mismo patrón, y recuperar el modelo base `ytu-ce-cosmos/turkish-gpt2` de forma centralizada.
-- Demostración de tokenización y generación con `do_sample=False`: el ejemplo de la model card permite construir un cuaderno educativo de inferencia determinista en CPU, útil para enseñar `max_new_tokens`, `pad_token_id` y sesgo de longitud.
-- Valoración de riesgos de sobreajuste con datasets mínimos: el modelo ilustra cómo un LoRA entrenado con 14 ejemplos y 10 pasos produce respuestas a menudo irrelevantes o incoherentes, lo que puede usarse en talleres sobre riesgos de alucinación y sobregeneralización.
+- Demostración docente de fine-tuning con LoRA: el adaptador permite a estudiantes de un curso introductorio mostrar el flujo completo `transformers` + `peft`, cargar el adaptador y comparar salidas frente al modelo base sin necesidad de GPUs. Es el caso de uso principal y directamente documentado.
+- Simulación de un asistente de FAQ del curso: integrar el modelo en un cuaderno o bot demo que responda preguntas como "¿Qué es la tokenización?" sobre los temas tratados en la formación, aceptando que solo responde con fiabilidad al dominio del dataset de 14 ejemplos.
+- Pruebas de formatos de preguntas-respuesta en turco: usar el repositorio como ejemplo reproducible para experimentar con plantillas de prompt como `### Selin:` y validar cómo un fine-tuning mínimo cambia el estilo de respuesta del modelo base.
+- Experimento de evaluación de overfitting: con 14 ejemplos y 10 pasos, el adaptador sirve para observar cómo un modelo sobreajusta rápidamente a un conjunto muy pequeño y cómo cambia la distribución de salida respecto al base.
+- Prototipado de low-rank adapters para otras tareas turcas: usar los hiperparámetros (`r=8`, `alpha=16`, `dropout=0.05`, `lora_target_modules: all-linear`) como plantilla para entrenar adaptadores similares sobre `ytu-ce-cosmos/turkish-gpt2` en un conjunto de datos propio.
+- Reproducibilidad educativa: replicar el cuaderno en Colab en entorno CPU para entender y comparar tamaños teóricos de los parámetros en FP32, FP16 e INT8 antes de pasar a modelos más grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del autor no reporta MMLU, HumanEval, GSM8K ni evaluaciones cuantitativas del adaptador frente al modelo base; únicamente describe cualitativamente la comparación entre base y ajustado.
 
 ## Requisitos de hardware
 
-- El adaptador puede cargarse en CPU, dado que la model card muestra entrenamiento en Google Colab sobre CPU y un ejemplo de inferencia compatible con `device = "cuda" if torch.cuda.is_available() else "cpu"`.
-- VRAM estimada: no disponible explícitamente. La model card menciona cálculos teóricos de tamaño para FP32, FP16 e INT8 del modelo base y el adaptador, pero no se incluyen los valores numéricos. El tamaño del repositorio (0.3 GB) da una idea del peso del adaptador y de los artefactos asociados.
-- GPU recomendadas: no disponibles. El modelo base y el adaptador son lo suficientemente pequeños para ejecutarse en GPUs de gama media; cualquier GPU con soporte CUDA debería ser suficiente para las tareas de demostración.
-- Opciones de despliegue: carga directa con `transformers` y `peft` mediante `PeftModel.from_pretrained`. La model card no documenta vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 0,3 GB y contiene solo el adaptador LoRA, no el modelo base; el requisito real de memoria viene determinado por `ytu-ce-cosmos/turkish-gpt2`, que no se detalla en la información de la model card.
+- El adaptador se entrenó en Google Colab con CPU, por lo que es viable en un portátil convencional.
+- La inferencia en CPU es funcional: el código de ejemplo detecta `cuda` si está disponible y, en su defecto, usa CPU.
+- No se recomienda asumir que requiere GPU para uso experimental; para producción con throughput habría que medir el modelo base, dato no disponible.
+- Opciones de despliegue: Hugging Face `transformers` + `peft` (única combinación documentada explícitamente). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto max. | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `rabbit4/ismek-llm-uygulamalari-dersi` | Adaptador LoRA sobre GPT-2 turco | No disponible (repo 0.3 GB) | `max_length` 128 en entrenamiento | No disponible | Base `ytu-ce-cosmos/turkish-gpt2`; entrenamiento con 14 ejemplos y 10 pasos |
-| `ytu-ce-cosmos/turkish-gpt2` | GPT-2 en turco (modelo base) | No disponible | No disponible | No disponible | Referencia obligatoria para cargar el adaptador |
-| `MuhammetOzturk/Ismek_LLM_Uygulamari_Dersi` | Repositorio de curso (adaptadores separados) | No disponible | No disponible | No disponible | Repositorio compartido del curso İSMEK |
-| `HuggingFaceTB/SmolLM2-135M-Instruct` | Modelo instructivo generalista | 135M parámetros | No disponible | No disponible | Mencionado en la model card para prácticas de chat template; no es un modelo turco específico |
+| `rabbit4/ismek-llm-uygulamalari-dersi` (adaptador LoRA sobre `ytu-ce-cosmos/turkish-gpt2`) | No disponible (solo adaptador; base no indicado) | 128 (entrenamiento) | No disponible (sin benchmarks) | No disponible | Hugging Face, 212 descargas, 1 like |
+| `ytu-ce-cosmos/turkish-gpt2` (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| `HuggingFaceTB/SmolLM2-135M-Instruct` | 135 M | No disponible | No disponible | No disponible | Hugging Face |
+
+La comparativa es cualitativa: los tres modelos comparten propósito educativo o lingüístico en turco (incluyendo SmolLM2 como referencia de chat template usada en el curso), pero no se dispone de números de benchmarks para triangular la comparación.
 
 ## Limitaciones y advertencias
 
-- La model card aclara que el trabajo tiene finalidad educativa y experimental: no es un asistente conversacional general.
-- La calidad esperable es muy baja: 14 ejemplos de entrenamiento y 10 pasos sobre un modelo base no instructivo favorecen respuestas incoherentes o irrelevantes.
-- Riesgo de alucinación alto: la model card advierte de que las respuestas no deben usarse sin verificación.
-- El modelo está adaptado al formato exacto `### Selin:` / `###Cevap:`; otros formatos o prompts conversacionales producen casi con seguridad salidas no significativas.
-- Cobertura lingüística limitada al turco (`tr`). No se indica soporte para castellano ni otros idiomas.
-- La licencia no está disponible: no se puede garantizar el uso comercial ni la redistribución del adaptador ni del modelo base.
-- No hay evidencia de evaluación con benchmarks, ni de RLHF/DPO, ni de un proceso de filtrado de datos.
-- El adaptador requiere cargar el modelo base `ytu-ce-cosmos/turkish-gpt2`; no es un modelo autónomo.
+- El repositorio contiene solo un adaptador LoRA: no es un modelo autónomo y requiere descargar y cargar `ytu-ce-cosmos/turkish-gpt2` antes de su uso.
+- Entrenado con 14 pares pregunta-respuesta y 10 pasos: el modelo solo puede responder a la distribución exacta del curso y esperar coherencia fuera de ella es irreal.
+- La model card lo declara explícitamente como material didáctico y no como asistente conversacional de propósito general.
+- El autor advierte de que el modelo puede no dar respuestas correctas o consistentes y que las salidas no deben usarse sin verificación.
+- El formato de prompt es estricto (`### Selin:` / `###Cevap:`): con plantillas distintas el comportamiento degrada rápidamente.
+- Licencia no disponible: el uso comercial debe considerarse bloqueado hasta que el autor publique una licencia explícita, y la licencia del modelo base `ytu-ce-cosmos/turkish-gpt2` debería revisarse por separado.
+- No hay datos de evaluación ni de sesgo: el adaptador hereda los sesgos del corpus turco de pretraining del modelo base.
+- El idioma efectivo de respuesta es el turco; no se ha entrenado para otros idiomas.
+- El tamaño del modelo base y su ventana real no se detallan en la información, por lo que el contexto máximo real de inferencia debe consultarse en la model card de `ytu-ce-cosmos/turkish-gpt2`.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/rabbit4/ismek-llm-uygulamalari-dersi
-- Modelo base: https://huggingface.co/ytu-ce-cosmos/turkish-gpt2
-- Repositorio compartido del curso İSMEK: https://huggingface.co/MuhammetOzturk/Ismek_LLM_Uygulamari_Dersi
-- Modelo usado en prácticas de chat template: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Documentación de Transformers: https://huggingface.co/docs/transformers
-- Documentación de PEFT: https://huggingface.co/docs/peft
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/rabbit4/ismek-llm-uygulamalari-dersi
+- Modelo base `ytu-ce-cosmos/turkish-gpt2`: https://huggingface.co/ytu-ce-cosmos/turkish-gpt2
+- Repositorio conjunto del curso de İSMEK: https://huggingface.co/MuhammetOzturk/Ismek_LLM_Uygulamari_Dersi
+- `SmolLM2-135M-Instruct` (usado en el curso para ejemplos de chat template): https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Documentación de Hugging Face Transformers: https://huggingface.co/docs/transformers
+- Documentación de Hugging Face PEFT: https://huggingface.co/docs/peft

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Viperfish-Sunlight-1.5B-GGUF es la distribucion en formato GGUF de Viperfish Sunlight 1.5B, un ajuste fino orientado a Swift y SwiftUI derivado de Qwen2.5-Coder-1.5B-Instruct. Lo publica el usuario viperdevAI en Hugging Face y esta pensado para ejecutarse en Ollama, llama.cpp, LM Studio y otras aplicaciones compatibles con GGUF en macOS, Windows y Linux. El modelo base tiene 1.543.714.304 parametros (aproximadamente 1,5 mil millones) y el repositorio GGUF ocupa 2,6 GB.
+Viperfish Sunlight 1.5B (GGUF) es la version cuantizada en formato GGUF de un ajuste fino de Qwen2.5-Coder-1.5B-Instruct orientado a generacion de codigo Swift y SwiftUI. Lo desarrolla viperdevAI y la publica en el Hub de Hugging Face con licencia Apache-2.0. El modelo resuelve la necesidad de disponer de un asistente de codigo especializado en Swift que pueda ejecutarse de forma local en ordenadores personales, incluidos Mac con Apple Silicon, mediante motores compatibles con GGUF como Ollama, llama.cpp o LM Studio.
 
-El modelo resuelve un nicho concreto: generar codigo Swift y SwiftUI en equipos con recursos limitados, incluidos portatiles con Apple silicon o GPUs de gama de entrada. Al estar empaquetado en GGUF, se puede desplegar en local sin infraestructura de servidor y con cuantizaciones de 0,99 GB (Q4_K_M) y 1,65 GB (Q8_0). Su relevancia actual radica en que ofrece un modelo especializado en un lenguaje y framework poco cubiertos por los modelos pequenos genericos.
+Con 1.543.714.304 parametros (aproximadamente 1,5 mil millones) y un repositorio de 2,6 GB, se distribuye en dos cuantizaciones: Q4_K_M (0,99 GB) y Q8_0 (1,65 GB). Es relevante por su enfoque especifico en un nicho poco cubierto, el desarrollo Swift/SwiftUI, y por su proceso de conversión particular: parte de los pesos MLX en 4 bits del modelo original, los expande a 16 bits y los vuelve a cuantizar en GGUF, lo que introduce una perdida adicional de precision frente a la version MLX.
 
-El proceso de produccion de estos ficheros GGUF es relevante para interpretar su calidad: la version publicada originalmente es un build MLX de 4 bits, y los GGUF se obtuvieron expandiendo esos pesos de 4 bits a 16 bits y volviendo a cuantizar. Por tanto, Q8_0 no puede superar al release MLX original y Q4_K_M pierde algo mas de precision.
+La informacion disponible indica que el modelo esta orientado a generacion de texto y codigo conversacional, con soporte documentado para ejecucion directa en Ollama y otras aplicaciones GGUF en Mac, Windows y Linux.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (no se detalla mas en la informacion disponible) |
-| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (0,99 GB), Q8_0 (1,65 GB); origen en build MLX 4-bit |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-1.5B-Instruct; no se detallan capas ni dimensiones) |
+| Parametros totales | 1.543.714.304 (aprox. 1,5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base; el build MLX en 4 bits es el origen de la conversion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Qwen2.5-Coder-1.5B-Instruct, por lo que hereda la arquitectura transformer decoder-only de la familia Qwen2.5-Coder y su proceso de instruccion. Sobre esa base se realizo un ajuste adicional centrado en Swift y SwiftUI. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El modelo es un ajuste fino de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1,5 mil millones de parametros del equipo Qwen. Viperfish Sunlight adapta ese modelo base hacia tareas de generacion de codigo Swift y SwiftUI, tal como reflejan las etiquetas del repositorio (swift, swiftui, code). No se publican en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset de ajuste fino ni si se emplearon metodos como RLHF o DPO.
 
-El detalle tecnico mas relevante es la cadena de conversion de formatos. El release original es un build MLX cuantizado a 4 bits; los ficheros GGUF se generaron expandiendo esos pesos de 4 bits a 16 bits y volviendolos a cuantizar a Q4_K_M y Q8_0. Esto implica una perdida acumulada de precision frente al modelo original, de modo que Q8_0 es el fichero mas fiel disponible en GGUF, aunque sigue por debajo del release MLX.
+La innovacion tecnica mas destacable de esta publicacion es el proceso de conversion a GGUF: el modelo liberado originalmente es un build MLX en 4 bits, y los archivos GGUF se generaron expandiendo esos pesos de 4 bits a 16 bits y volviendolos a cuantizar. Como consecuencia, el propio autor advierte que Q8_0 no puede superar al release MLX y que Q4_K_M pierde algo mas de calidad. El pipeline es de generacion de texto (text-generation) y conversacional.
 
 ## Capacidades
 
-- Generacion de texto y conversacion en ingles (pipeline text-generation, tag conversational).
-- Generacion de codigo Swift y SwiftUI, con especialidad declarada en este dominio.
-- Codigo general heredado de Qwen2.5-Coder-1.5B-Instruct.
-- Soporte de instrucciones (fine-tune de un modelo Instruct).
-- Ejecucion local en Ollama, llama.cpp y LM Studio.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-
-No consta en la informacion disponible soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de codigo en Swift y SwiftUI, nicho principal del ajuste fino.
+- Generacion de texto y respuestas conversacionales en ingles.
+- Uso como asistente de programacion en tareas de codigo de un solo turno y multiturno.
+- Ejecucion local en Ollama, llama.cpp, LM Studio y otras aplicaciones compatibles con GGUF.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible en el Hub).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles documentado.
+- Capacidades de vision o audio: no disponibles.
+- Modo de razonamiento explicito (etiquetas think): no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de vistas SwiftUI en local: el modelo esta ajustado especificamente a SwiftUI, por lo que es adecuado para producir structs, previews y modificadores en un equipo de desarrollo con Mac, sin enviar codigo a servicios en la nube.
-- Autocompletado de codigo Swift en el editor: con 0,99 GB en Q4_K_M, puede mantenerse cargado en memoria junto al IDE y ofrecer sugerencias de bajo coste en portatiles con Apple silicon.
-- Asistentes de desarrollo integrados en aplicaciones macOS: el tag swift y la disponibilidad en GGUF permiten incrustar el modelo en apps Swift mediante librerias GGUF, sin dependencia de red.
-- Prototipado rapido de interfaces: para generar esqueletos de pantallas y jerarquias de vistas SwiftUI antes de refinar a mano, un modelo de 1,5B es suficiente y rapido en consumo.
-- Educacion y aprendizaje de SwiftUI: permite a estudiantes practicar en local y comparar codigo generado frente a documentacion oficial, con la cautela de revisar siempre las APIs propuestas.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye dos cuantizaciones con distintos tamanos, lo que sirve para medir en propio hardware el equilibrio entre calidad y consumo de memoria con el benchmark viperfish-bench.
+- Autocompletado y generacion de vistas en SwiftUI: el modelo se usa dentro de editores o asistentes locales para generar estructuras de vistas, modifiers y componentes SwiftUI en proyectos Xcode, aprovechando su ajuste especifico en este framework.
+- Prototipado rapido de apps para macOS, iOS, watchOS y visionOS: permite crear bosquejos de pantallas y logicas de interfaz desde una descripcion en lenguaje natural en un portatil con Apple Silicon, sin depender de servicios en la nube.
+- Asistencia en tareas de CI para proyectos Swift: integrado via Ollama o llama.cpp en scripts que generan o corrigen fragmentos de codigo Swift y verifican su compilacion, util como primer filtro antes de la revision humana.
+- Formacion y aprendizaje de SwiftUI: al ser un modelo de 1,5B ejecutable en equipos modestos, sirve para entornos educativos donde se quiere un asistente offline que explique APIs y genere ejemplos de codigo.
+- Migracion y refactorizacion de codigo UIKit a SwiftUI: pese a sus limitaciones, puede proponer equivalentes declarativos de patrones imperativos, que el desarrollador revisa y compila.
+- Despliegue offline en entornos con restricciones de red o privacidad: empresas que no pueden enviar codigo a APIs externas pueden ejecutar el modelo en local con cuantizacion Q4_K_M (0,99 GB) en portatiles o estaciones de trabajo.
+- Evaluacion de modelos pequenos de codigo: como base reproducible en experimentos de investigacion sobre ajuste fino de modelos de 1,5B en lenguajes poco representados, junto con el banco viperfish-bench del autor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al benchmark propio viperfish-bench de 60 tareas SwiftUI, con decodificacion greedy y puntuacion segun si el codigo compila (type-check). No hay resultados publicados de MMLU, GSM8K ni otros benchmarks generales en la informacion disponible.
+El autor publica resultados sobre viperfish-bench, un conjunto de 60 tareas SwiftUI evaluadas por compilacion (type-check) con decodificacion greedy. Los datos disponibles comparan el build MLX con el modelo base y una verificacion parcial del build Q4_K_M en Ollama:
 
-| Modelo | Tareas superadas | Detalle |
-|---|---|---|
-| Viperfish Sunlight 1.5B Q4_K_M (Ollama) | 11 de 20 | Subconjunto de 20 de las 60 tareas |
-| Viperfish Sunlight 1.5B MLX | 12 de 20 | Mismo subconjunto de 20 tareas |
-| Qwen2.5-Coder-1.5B-Instruct (base) | 10 de 20 | Mismo subconjunto de 20 tareas |
-| Viperfish Sunlight 1.5B MLX (completo) | 31 de 60 | Run completo de las 60 tareas |
-| Qwen2.5-Coder-1.5B-Instruct (base, completo) | 16 de 60 | Run completo de las 60 tareas |
+| Evaluacion | Base (Qwen2.5-Coder-1.5B) | Viperfish Sunlight MLX | Viperfish Sunlight Q4_K_M (GGUF) |
+|---|---|---|---|
+| viperfish-bench completo (60 tareas SwiftUI) | 16/60 | 31/60 | No disponible (solo se ejecuto sobre MLX) |
+| Subconjunto de 20 tareas SwiftUI (Ollama, greedy) | 10/20 | 12/20 | 11/20 |
+| HumanEval (Python) | 67,7% | 56,1% | No disponible |
 
-Ademas, en Python el ajuste empeoro respecto al modelo base: HumanEval 56,1% frente a 67,7%, medido sobre el build MLX.
+Nota: HumanEval se midio sobre el build MLX, no sobre el GGUF. No hay resultados de MMLU ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria para inferencia: aproximadamente 1 GB con Q4_K_M y 1,7 GB con Q8_0, mas el coste de la ventana de contexto y la sobrecarga del runtime GGUF.
-- Cabe sin problema en GPUs de consumo: cualquier GPU con 4 GB o mas de VRAM, incluidas GTX 1650, RTX 3060 y superiores. Tambien corre en CPU.
-- En Apple silicon funciona en Mac con memoria unificada; para el mejor rendimiento en esos equipos el autor recomienda el release MLX, no el GGUF.
-- Opciones de despliegue: Ollama (`ollama run hf.co/viperdevAI/Viperfish-Sunlight-1.5B-GGUF:Q4_K_M`), llama.cpp, LM Studio y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponible; no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: Q4_K_M ocupa 0,99 GB en disco y Q8_0 ocupa 1,65 GB; el requisito de memoria en ejecucion sera del orden de esos tamanos mas la cache KV, que depende del contexto configurado (longitud de contexto no disponible).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente por tamano; modelos como RTX 3060, RTX 4060 o superiores lo ejecutan con holgura. En entornos de servidor, A100 o H100 son innecesarias para este tamano y resultan sobredimensionadas.
+- Caben en GPU de consumo: si, en practicamente cualquier GPU consumer reciente (RTX 20xx en adelante, integradas con suficiente memoria compartida) y en Apple Silicon mediante Metal o MLX.
+- Opciones de despliegue: Ollama (`ollama run hf.co/viperdevAI/Viperfish-Sunlight-1.5B-GGUF:Q4_K_M`), llama.cpp, LM Studio y otras aplicaciones compatibles con GGUF; en Apple Silicon existe ademas la version MLX del modelo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SwiftUI (viperfish-bench) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Viperfish-Sunlight-1.5B-GGUF | 1,5B | no disponible | 11/20 en Q4_K_M | Apache-2.0 | GGUF en Hugging Face, Ollama |
-| Viperfish-Sunlight-1.5B (MLX) | 1,5B | no disponible | 12/20 en subconjunto, 31/60 completo | Apache-2.0 | MLX en Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | 10/20 en subconjunto, 16/60 completo | Apache-2.0 | Pesos originales en Hugging Face |
+| Viperfish Sunlight 1.5B (GGUF) | 1,5B | No disponible | 31/60 en viperfish-bench (MLX); 11/20 en subconjunto Q4_K_M | Apache-2.0 | Hugging Face (GGUF y MLX) |
+| Qwen2.5-Coder-1.5B-Instruct (modelo base) | 1,5B | No disponible en la informacion | 16/60 en viperfish-bench; HumanEval 67,7% | Apache-2.0 | Hugging Face, muy extendido |
+| Viperfish Twilight 4B (GGUF) | 4B | No disponible | No disponible | No disponible en la informacion | Hugging Face (mencionado por el autor como alternativa mayor) |
 
-El modelo base es la referencia natural; el ajuste mejora sustancialmente en SwiftUI (31/60 frente a 16/60 en el run completo) a costa de degradar Python (HumanEval 56,1% frente a 67,7%). No hay datos de otros modelos comparables en la informacion disponible.
+La comparativa muestra el compromiso tipico del ajuste fino: mejora sustancial en tareas SwiftUI (31/60 frente a 16/60 del base en MLX) a costa de degradar Python (HumanEval 56,1% frente a 67,7%). La cuantizacion GGUF Q4_K_M anade una pequena perdida adicional (11/20 frente a 12/20 en el subconjunto de 20 tareas).
 
 ## Limitaciones y advertencias
 
-- El ajuste empeora el rendimiento en Python frente al modelo base (HumanEval 56,1% frente a 67,7%): no es recomendable como modelo generalista de codigo.
-- Al ser un modelo de 1,5B, comete errores e inventa APIs; es obligatorio compilar y revisar el codigo generado antes de usarlo en produccion.
-- A veces omite la ultima etiqueta de bloque de codigo (code fence) en las respuestas.
-- Los GGUF derivan de un build MLX 4-bit expandido a 16 bits y recuantizado, por lo que la calidad maxima es inferior al release MLX; Q4_K_M pierde algo mas que Q8_0.
-- Idioma: solo ingles declarado; el soporte de otros idiomas no esta garantizado.
-- La longitud de contexto no esta documentada, lo que dificulta planificar tareas de contexto largo.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; el credito del modelo base corresponde al equipo de Qwen.
+- Regresion en Python: HumanEval cae de 67,7% (base) a 56,1% (MLX), por lo que no es recomendable como asistente general de Python.
+- Perdida por la conversion: los pesos GGUF se obtuvieron expandiendo el build MLX de 4 bits a 16 bits y recuantizando; Q8_0 no puede igualar al MLX y Q4_K_M pierde calidad adicional.
+- Errores de modelo pequeno: con 1,5B de parametros comete errores e inventa APIs; el autor recomienda compilar y revisar todo el codigo generado.
+- Formato de salida: a veces omite el bloque de codigo final (code fence).
+- Idioma: solo se documenta ingles; no hay soporte multilingue declarado, en particular para castellano.
+- Alucinaciones: riesgo inherente en modelos de este tamano, especialmente en APIs de SwiftUI poco frecuentes.
+- Licencia: Apache-2.0 permite uso comercial, pero el credito del modelo base corresponde al equipo Qwen; conviene conservar las atribuciones.
+- Contexto: la longitud de contexto no esta publicada en la informacion disponible, lo que dificulta planificar usos con ventanas largas.
+- Evaluacion del GGUF incompleta: solo se verifico Q4_K_M en 20 de las 60 tareas de viperfish-bench; no hay datos completos del build GGUF.
+- Sesgos conocidos: no se documentan en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B-GGUF
-- Modelo original (MLX): https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Repository en Hugging Face: https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B-GGUF
+- Modelo base Viperfish Sunlight 1.5B (MLX): https://huggingface.co/viperdevAI/Viperfish-Sunlight-1.5B
+- Alternativa mayor Viperfish Twilight 4B GGUF: https://huggingface.co/viperdevAI/Viperfish-Twilight-4B-GGUF
+- Modelo original Qwen2.5-Coder-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
 - Benchmark viperfish-bench: https://github.com/viperdevAI/viperfish-bench

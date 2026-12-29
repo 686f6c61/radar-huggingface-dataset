@@ -2,80 +2,96 @@
 
 ## Resumen
 
-Egypt RAG Arabic LLM es un modelo de generacion de texto en arabe obtenido mediante un ajuste fino con LoRA (posteriormente fusionado) de un modelo base de la familia Qwen2, desarrollado por GanatullahKhaled en colaboracion con la Facultad de Arqueologia de la Universidad de El Cairo. Su proposito es actuar como generador dentro de un chatbot RAG (retrieval-augmented generation) que responde preguntas en arabe sobre patrimonio, artefactos y artesanias tradicionales del antiguo Egipto.
+Egypt RAG Arabic LLM (merged) es un modelo de lenguaje en arabe obtenido mediante ajuste fino con QLoRA sobre Qwen/Qwen2.5-1.5B-Instruct, publicado por GanatullahKhaled. Su proposito es actuar como generador en un chatbot RAG (retrieval-augmented generation) que responde preguntas en arabe sobre patrimonio del antiguo Egipto, artefactos y artesanias tradicionales. El modelo esta disenado para responder a partir del contexto recuperado que se le inyecta en el prompt (ChromaDB con embeddings de intfloat/multilingual-e5-base), no de conocimiento memorizado.
 
-El modelo esta disenado para responder a partir del contexto recuperado que se le inyecta en el prompt (base vectorial ChromaDB con embeddings `intfloat/multilingual-e5-base`), y no de conocimiento memorizado propio. Es un caso de uso muy acotado de ajuste fino de bajo rango sobre un transformer decoder-only, orientado a despliegue local en CPU con Transformers en float32 y con integracion opcional de verificacion de alucinaciones via Groq y entrada de voz con Whisper.
+La relevancia del modelo es acotada: se trata de un adaptador LoRA fusionado (merged) de 1.5B parametros, orientado a un dominio muy concreto y ejecutable en CPU con Transformers en float32. No es un modelo de proposito general, sino un componente de un pipeline RAG concreto documentado en un repositorio de GitHub. Su interes para desarrolladores reside en el ejemplo completo de pipeline (retrieval, prompting, verificacion opcional de alucinaciones con Groq, entrada de voz con Whisper, despliegue con Docker) mas que en el rendimiento aislado del modelo.
 
-Su relevancia es limitada pero ilustrativa: muestra un patron de adaptacion dominio-especifica (arqueologia egipcia en arabe) con LoRA sobre un base pequeno y de licencia restrictiva, publicado con cero descargas y sin evaluacion publicada, lo que lo convierte en un artefacto de investigacion o demo mas que en un modelo listo para produccion.
+La informacion disponible no incluye resultados de benchmarks ni datos de evaluacion formal de calidad de respuesta o groundedness.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2, ajuste fino LoRA fusionado) |
-| Parametros totales | No disponible (el autor no publica el recuento; el repo pesa 3,1 GB, dato no verificable como tamano de pesos) |
+| Arquitectura | Transformer (familia Qwen2), modelo base Qwen/Qwen2.5-1.5B-Instruct ajustado con QLoRA y fusionado |
+| Parametros totales | 1.5B (segun modelo base Qwen2.5-1.5B-Instruct) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; la model card solo menciona ejecucion en float32 en CPU |
-| Idiomas soportados | Arabe (`ar`) |
-| Licencia | `other` (sujeta a los terminos del modelo base) |
-| Formato de pesos | Safetensors (libreria `transformers`) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Entrenamiento en QLoRA 4-bit NF4 con doble cuantizacion y computo bf16; inferencia documentada en float32 |
+| Idiomas soportados | Arabe (ar) |
+| Licencia | other (los pesos derivan de Qwen2.5-1.5B-Instruct, Apache 2.0; sus terminos siguen aplicando) |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Otros datos tecnicos: tamano del repositorio 3.1 GB; pipeline text-generation; compatibilidad con text-generation-inference y endpoints.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer decoder-only de la familia Qwen2 y ha sido ajustado mediante LoRA, cuyas adaptaciones se han fusionado en los pesos finales (merged). No se especifica el checkpoint base exacto, ni el numero de tokens de entrenamiento, ni la composicion del dataset arabe utilizado, ni si hubo etapas de RLHF o DPO. La model card tampoco detalla hiperparametros de LoRA (rango, alpha, modulos objetivo) ni la estrategia de prompting durante el ajuste.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct y se ajusta con QLoRA en configuracion 4-bit NF4 con doble cuantizacion y computo en bf16. La configuracion LoRA empleada es r=16, lora_alpha=32, lora_dropout=0.05, con modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Los adaptadores se fusionan (merged) en un unico conjunto de pesos publicados.
 
-La integracion en el pipeline RAG es la innovacion practica del proyecto: las respuestas se anclan al contexto recuperado de una base de conocimiento sobre patrimonio egipcio, con verificacion opcional de alucinaciones delegada a Groq y entrada de voz mediante Whisper. El repositorio incluye despliegue Docker. No se documentan tecnicas avanzadas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El conjunto de entrenamiento consta de 1.053 pares pregunta-respuesta en arabe repartidos en ocho categorias de patrimonio (949 de entrenamiento y 104 de validacion). Se entreno durante 3 epocas con tamano de lote efectivo de 16, tasa de aprendizaje 2e-4 con planificador coseno, sobre una NVIDIA T4. La perdida final de entrenamiento fue 1.664 y la de validacion 1.647. La base de conocimiento del chatbot se construye a partir de 41 documentos fuente en arabe en 8 categorias (428 fragmentos unicos), embebidos con intfloat/multilingual-e5-base en ChromaDB.
+
+No se menciona el uso de RLHF, DPO, decodificacion especulativa ni mecanismos de atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe, orientada a preguntas y respuestas.
-- Respuesta condicionada al contexto recuperado (RAG) sobre patrimonio, artefactos y artesanias del antiguo Egipto.
-- Integracion con embeddings multilingues (`intfloat/multilingual-e5-base`) y ChromaDB para la recuperacion.
-- Verificacion opcional de alucinaciones mediante una API externa (Groq) en el pipeline.
-- Entrada de voz opcional con Whisper en la aplicacion de referencia.
-- Despliegue local en CPU con Hugging Face Transformers (float32).
-- No se documenta soporte explicito de tool calling, function calling ni razonamiento agente multi-paso.
+- Generacion de texto en arabe, orientada a respuestas sobre patrimonio del antiguo Egipto.
+- Responde a partir de contexto recuperado inyectado en el prompt (patron RAG), no de conocimiento memorizado.
+- Conversacion en un solo turno o multi-turno segun el pipeline del chatbot que lo envuelve (no detallado en la informacion).
+- Integracion con un pipeline completo que incluye recuperacion con ChromaDB + intfloat/multilingual-e5-base, verificacion opcional de alucinaciones con Groq y entrada de voz con Whisper.
+- Ejecucion local en CPU mediante Hugging Face Transformers en float32.
+- Compatibilidad con text-generation-inference y endpoints.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles en la informacion.
+- Capacidades multilingues: documentado solo arabe (ar).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Chatbot de museo o exposicion: responder a visitantes en arabe sobre piezas y periodos del antiguo Egipto usando el catalogo como base de recuperacion, de modo que cada respuesta se ancle a fichas verificadas del corpus.
-- Apoyo a investigacion arqueologica: consultas en arabe sobre tipologias de artefactos y tecnicas de artesania, delegando la precision al corpus curado por la Facultad de Arqueologia.
-- Demo educativa de RAG en arabe: proyecto didactico para mostrar el flujo completo (embeddings E5, ChromaDB, generador LoRA, verificacion de alucinaciones) sin coste de GPU.
-- Prototipo de guia turistica digital: linea de preguntas frecuentes en arabe sobre patrimonio egipcio con despliegue local en CPU y empaquetado Docker.
-- Pruebas de evaluacion de alucinacion: el pipeline con verificacion Groq permite generar y detectar respuestas no soportadas por el contexto, util como banco de pruebas en investigacion RAG.
-- Asistente multilingue con voz: combinado con Whisper para consultas habladas en arabe en entornos con recursos limitados de GPU.
+- Chatbot de patrimonio egipcio antiguo: el modelo se usa como generador en un pipeline RAG que recupera fragmentos de 41 documentos en arabe (428 fragmentos) y le inyecta el contexto; responde preguntas sobre artefactos y artesanias tradicionales.
+- Asistente para museos y centros culturales en arabe: integrado con la base de conocimiento de ChromaDB, permite consultas en lenguaje natural sobre piezas y tecnicas artesanales, con verificacion opcional de alucinaciones mediante Groq.
+- Busqueda conversacional sobre documentacion en arabe: la combinacion de embeddings multilingues (intfloat/multilingual-e5-base) y el generador ajustado permite recuperar y resumir informacion de un corpus documental propio.
+- Prototipo educativo de RAG: el repositorio documenta un pipeline completo (retrieval, prompting, Whisper, Docker), util como referencia didactica para montar un chatbot RAG en otro dominio cambiando la base de conocimiento.
+- Entrada por voz en arabe: con Whisper como frontend de transcripcion, el modelo responde a consultas habladas en un entorno local.
+- Despliegue local sin GPU: el modelo, de 1.5B parametros, es ejecutable en CPU con Transformers en float32, adecuado para entornos con recursos limitados donde la latencia no es critica.
+- Despliegue como endpoint compatible con Hugging Face Inference Endpoints y text-generation-inference para pruebas de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que el modelo no ha sido evaluado con metricas publicadas y que la inferencia en CPU tarda minutos por respuesta.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Unicos datos numericos de entrenamiento: perdida final de entrenamiento 1.664 y de validacion 1.647.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; la model card no publica el recuento de parametros y advierte de que no debe inferirse el tamano de los pesos a partir de los metadatos.
-- GPU recomendadas: no disponibles. El flujo documentado es ejecucion en CPU con Transformers en float32.
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras consumer GPU; el repo pesa 3,1 GB, lo que sugiere un despliegue modesto en memoria, pero el dato no es concluyente.
-- Opciones de despliegue: Hugging Face Transformers (float32) y Docker segun el repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la model card reporta minutos por respuesta en CPU; no hay cifras de throughput en GPU.
+- VRAM estimada para inferencia: no disponible. El autor documenta ejecucion local en CPU con Transformers en float32.
+- GPU recomendadas: no disponibles. El entrenamiento se realizo sobre NVIDIA T4.
+- Encaje en GPU de consumo: no documentado. El modelo base tiene 1.5B parametros; el repositorio ocupa 3.1 GB.
+- Opciones de despliegue: Hugging Face Transformers (documentado), text-generation-inference y endpoints compatibles. El repositorio incluye Docker.
+- Latencia y throughput: el autor indica que la inferencia en CPU es lenta (minutos por respuesta). No hay cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados (benchmarks, contexto, parametros) en la informacion proporcionada. La model card no identifica modelos alternativos ni resultados frente a ellos. A modo orientativo, cualquier comparacion con otros modelos ajustados para RAG en arabe requeriria datos no disponibles en esta ficha.
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Egypt RAG Arabic LLM (este) | 1.5B (base Qwen2.5-1.5B-Instruct) | no disponible | Patrimonio antiguo Egipto en arabe, RAG | other (hereda terminos Apache 2.0 del base) | Hugging Face, 247 descargas |
+| Qwen/Qwen2.5-1.5B-Instruct | 1.5B | no disponible en la informacion | Generacion general, multilingue | Apache 2.0 | Hugging Face |
+| No disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de rendimiento comparativo ni de un tercer modelo comparable evaluado.
 
 ## Limitaciones y advertencias
 
-- La inferencia en CPU es lenta (minutos por respuesta segun el autor).
-- La calidad depende de la base de conocimiento recuperada; preguntas fuera del corpus pueden producir respuestas no soportadas.
-- Sin evaluacion publicada con metricas: no hay evidencia cuantitativa de rendimiento ni de tasa de alucinacion.
-- Licencia `other` y restricciones heredadas del modelo base: antes de redistribuir o usar comercialmente hay que revisar los terminos del checkpoint base Qwen2.
-- El checkpoint base exacto no se identifica, lo que dificulta auditar el linaje y la licencia aplicable.
-- Alcance lingüistico limitado al arabe (`ar`); no se documenta soporte de otros idiomas.
-- Publicacion con 0 descargas y sin historial de uso, lo que refuerza que se trata de un artefacto experimental.
-- No se documenta soporte de tool calling ni despliegue optimizado, lo que limita su uso en pipelines de produccion.
+- La inferencia en CPU es lenta (minutos por respuesta), lo que la hace poco adecuada para aplicaciones interactivas en produccion sin GPU.
+- La calidad de las respuestas depende de la base de conocimiento recuperada; preguntas fuera del corpus pueden generar respuestas no respaldadas.
+- La calidad de la recuperacion y el anclaje (groundedness) de las respuestas no estan evaluados formalmente.
+- El corpus de entrenamiento es muy pequeno (1.053 pares), lo que limita la generalizacion mas alla del dominio de patrimonio egipcio.
+- Sesgos conocidos: no disponibles en la informacion.
+- Riesgo de alucinacion: el propio autor advierte de respuestas no respaldadas fuera del corpus; el pipeline incluye una verificacion opcional de alucinaciones con Groq.
+- Soporte de idioma: solo arabe, segun la metadata.
+- Licencia: marcada como "other"; los pesos derivan de Qwen2.5-1.5B-Instruct, bajo Apache 2.0, cuyos terminos siguen aplicando. Conviene revisar los terminos antes de un uso comercial.
+- No es un modelo de proposito general; debe usarse como generador dentro de un pipeline RAG.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GanatullahKhaled/egypt-rag-arabic-llm
 - Repositorio GitHub del chatbot: https://github.com/ganatullahkhaled/egypt-rag-chatbot
-- Modelo de embeddings utilizado: https://huggingface.co/intfloat/multilingual-e5-base
-- No se han encontrado mas enlaces relevantes (papers, blogs o demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

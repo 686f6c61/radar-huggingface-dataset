@@ -2,93 +2,116 @@
 
 ## Resumen
 
-MSSE-100M-Arabic-6 es un modelo de generacion de texto en arabe de la familia MSSE (Multi-scale Sparse Expert), desarrollado desde cero por Abdul Mateen (cuenta de Hugging Face Mateenkhan1122). Se trata de un modelo base preentrenado de tipo causal con arquitectura de mezcla de expertos dispersa (MoE), con 98.550.272 parametros totales y unos 61 millones activos por token.
+MSSE-100M-Arabic-6 es un modelo de generacion de texto en arabe de la familia MSSE (Multi-scale Sparse Expert), desarrollado desde cero por Abdul Mateen. Se trata de un modelo base preentrenado de tipo causal con arquitectura Mixture-of-Experts (MoE) dispersa de aproximadamente 98,55 millones de parametros totales, de los que unos 61 millones se activan por token.
 
-El modelo combina attention local con ventana deslizante de 4096 tokens en la mayoria de capas y attention global en las capas 3, 7 y 11, junto con 6 expertos enrutados por capa (top-2 por token) mas un experto compartido siempre activo. Fue entrenado con 625 millones de tokens sobre el dataset MSSE-Dataset-Arabic, con una longitud de secuencia de 2048 tokens y una perdida reportada aproximada de 2 a 3.
+El modelo combina atencion multi-escala (capas locales con ventana deslizante de 4096 tokens y capas globales en las posiciones 3, 7 y 11) con expertos enrutados por token: cada capa tiene un experto compartido siempre activo y seis expertos enrutados de los que se seleccionan los dos mejores. Se entreno con 625 millones de tokens objetivo y una longitud de secuencia de 2048 tokens, con un vocabulario de 48.000 tokens.
 
-Su relevancia es principalmente de investigacion y educativa: es un modelo pequeno, abierto (CC-BY-4.0) y entrenado desde cero que sirve como punto de partida para experimentacion con arquitecturas MoE, fine-tuning y estudio de eficiencia computacional en lenguas arabe y, por extension de la familia, urdu.
+Es relevante como pieza de investigacion sobre MoE de escala reducida en arabe: permite estudiar enrutamiento, balanceo de carga y eficiencia computacional en modelos pequenos que caben en GPU de consumo. Al ser un modelo base sin ajuste por instrucciones ni alineamiento de seguridad, su uso principal es experimental, educativo y como punto de partida para fine-tuning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con MoE disperso (Multi-scale Sparse Expert), GQA y attention local/global |
+| Arquitectura | Transformer causal MoE dispersa con atencion multi-escala (GQA) |
 | Parametros totales | 98.550.272 |
 | Parametros activos | ~61 millones por token |
 | Longitud de contexto | 2048 tokens entrenados; maximo configurado 8192 (no entrenado mas alla de 2048) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en FP16) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16 safetensors) |
 | Idiomas soportados | Arabe (ar) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors (FP16) |
+| Vocabulario | 48.000 tokens |
+| Capas | 12, hidden size 512 |
+| Cabezas de atencion | 8 cabezas de consulta, 2 cabezas clave-valor (GQA) |
+| Expertos por capa | 1 compartido + 6 enrutados (top-2 por token) |
+| Tokenizer | MSSE-Tokenizer |
+
+Desglose de parametros por componente:
+
+| Componente | Parametros |
+|---|---|
+| Expertos (todas las capas) | 66.060.288 |
+| Embedding de tokens (atado) | 24.576.000 |
+| Atencion | 7.864.320 |
+| Routers | 36.864 |
+| Normalizacion | 12.800 |
+| Total | 98.550.272 |
 
 ## Arquitectura y entrenamiento
 
-El modelo tiene 12 capas con tamano oculto 512, attention con 8 cabezas de query y 2 de key-value (grouped-query attention). La attention es multi-escala: las capas locales usan ventana deslizante de 4096 tokens y las capas 3, 7 y 11 usan attention global. Cada capa incluye un experto compartido siempre activo y 6 expertos enrutados, de los que se seleccionan los top-2 por token; el bloque experto es SwiGLU con tamano intermedio 512. El router usa una perdida auxiliar de balanceo de carga con coeficiente 0,01. Otras caracteristicas: RMSNorm pre-norm, embeddings posicionales rotatorios (theta 500.000), embeddings de entrada y salida vinculados (tied) y capas lineales sin sesgo.
+El modelo es un transformer causal de 12 capas y dimension oculta 512. La atencion usa grouped-query attention con 8 cabezas de consulta y 2 de clave-valor, con atencion local de ventana deslizante de 4096 tokens en la mayoria de capas y atencion global en las capas 3, 7 y 11 (indexadas desde 0). Dado que las secuencias de entrenamiento fueron de 2048 tokens, la ventana de 4096 no se exploto plenamente durante el preentrenamiento. Cada capa incorpora un bloque MoE con un experto compartido siempre activo y seis expertos enrutados con SwiGLU de tamano intermedio 512, seleccionando top-2 por token; el router emplea una perdida auxiliar de balanceo de carga con coeficiente 0,01. Se usan RMSNorm en pre-norm, embeddings posicionales rotatorios con theta 500.000, embeddings de entrada y salida atados y capas lineales sin sesgo.
 
-El desglose de parametros es: expertos 66.060.288, embedding vinculado 24.576.000, attention 7.864.320, routers 36.864 y normalizacion 12.800. El vocabulario es de 48.000 tokens, gestionado por el MSSE-Tokenizer propio. El entrenamiento se realizo con AdamW (betas 0,9 y 0,95), learning rate pico de 6e-4 con warmup de 200 pasos y decaimiento coseno al 10 %, weight decay 0,1, clipping de gradiente 1,0, precision mixta (bfloat16 o float16) y semilla de inicializacion 1234. Se planificaron unas 4.769 iteraciones con 131.072 tokens por paso (objetivo de 625 millones de tokens). Los datos provienen de MSSE-Dataset-Arabic: se une el texto de cada registro (campos como instruccion y respuesta) con saltos de linea, se tokeniza con `</s>` como fin de documento y se empaqueta en secuencias de longitud fija. No hay etapa de instruction tuning ni alineamiento de seguridad.
+El entrenamiento empleo AdamW con betas (0,9, 0,95), tasa de aprendizaje maxima de 6e-4, calentamiento de 200 pasos y decaimiento coseno hasta el 10 % del maximo, weight decay de 0,1 y recorte de gradiente de 1,0. Se procesaron 131.072 tokens por paso del optimizador durante aproximadamente 4.769 pasos en precision mixta (bfloat16 o float16), con semilla de inicializacion 1234 compartida por toda la familia. Los datos provienen del dataset MSSE-Dataset-Arabic: el texto se extrae de cada registro uniendo campos como instruccion y respuesta con saltos de linea, se tokeniza cada documento anadiendole el token de fin de secuencia y se empaqueta en secuencias de longitud fija. No hubo etapa de ajuste por instrucciones ni de alineamiento de seguridad.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en arabe.
-- Modelo base preentrenado: no esta instruido para seguir instrucciones.
-- Razonamiento y conocimiento limitados por el tamano y los datos (625 millones de tokens).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni de razonamiento multi-paso.
-- Capacidad multilingue no disponible: solo se declara arabe.
-- No se documenta vision, audio ni modo de razonamiento explicito (etiquetas think no mencionadas).
+- Generacion de texto autoregresiva en arabe sobre un modelo base preentrenado.
+- Modelado de lenguaje causal con prediccion del siguiente token.
+- Enrutamiento MoE con expertos compartidos y top-2, disenado para eficiencia con menor computo por token que el total de parametros sugiere.
+- Atencion multi-escala con ventana deslizante y capas globales intercaladas.
+- No dispone de ajuste por instrucciones ni de alineamiento de seguridad, por lo que no sigue instrucciones de forma fiable.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin capacidades de vision, audio, razonamiento explicito o modo de pensamiento.
+- Capacidad multilingue limitada al arabe; el autor advierte de resultados debiles fuera de ese idioma.
 
 ## Casos de uso
 
-- Investigacion experimental sobre MoE pequenos: permite comparar variantes de enrutado, numero de expertos o perdidas auxiliares con un modelo entrenado desde cero y totalmente reproducible.
-- Educacion y docencia: util como ejemplo practico de implementacion de un transformer MoE en PyTorch, con codigo de inferencia propio (`model.py`) y checkpoint abierto.
-- Punto de partida para fine-tuning en arabe: al ser un modelo base con licencia CC-BY-4.0, se puede adaptar con datos propios para tareas como clasificacion o generacion de texto especifico.
-- Generacion de texto sintetico en arabe para aumentacion de datos o pruebas de pipelines, asumiendo revision humana por la calidad variable.
-- Prototipado de pipelines de inferencia en CPU o GPU consumer: el tamano reducido (0,2 GB en FP16) facilita pruebas de tokenizacion, decodificacion y cuantizacion.
-- Estudio de eficiencia de attention multi-escala: su combinacion de ventana deslizante y capas globales sirve para medir costes y calidad frente a attention completa.
-- Evaluacion de tokenizadores arabe: el MSSE-Tokenizer de 48.000 tokens puede analizarse frente a tokenizadores multilingues en corpus arabes.
+- Investigacion sobre MoE de escala reducida: el modelo permite estudiar el comportamiento de routers, el balanceo de carga y la contribucion de los expertos compartidos en un modelo de 98,55 millones de parametros facil de inspeccionar y reproducir.
+- Educacion y experimentacion: su tamano reducido y su codigo propio (model.py) lo hacen adecuado para cursos de arquitecturas transformadoras y MoE donde se quiera ejecutar en local.
+- Punto de partida para fine-tuning en arabe: al ser un modelo base preentrenado con licencia CC-BY-4.0, puede adaptarse a tareas especificas de dominio mediante entrenamiento supervisado adicional.
+- Generacion de texto exploratoria en arabe: prototipado de continuaciones textuales para evaluar la calidad del tokenizador MSSE-Tokenizer y del preentrenamiento.
+- Comparativas de familias de modelos: permite contrastar el rendimiento de la familia MSSE-100M (variantes en arabe y urdu) para analizar diferencias entre categorias linguisticas del mismo presupuesto de entrenamiento.
+- Investigacion sobre atencion multi-escala: las capas locales con ventana de 4096 y las globales en posiciones 3, 7 y 11 ofrecen un caso de estudio para medir el impacto de disenos de contexto hibridos en modelos pequenos.
+- Experimentos de cuantizacion y despliegue: el modelo puede servir como banco de pruebas para medir latencia y memoria en GPU de consumo con distintas precisiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una perdida aproximada de 2 a 3 durante el entrenamiento; la propia model card indica que la perdida por si sola no muestra la utilidad o exactitud de la salida.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta una perdida aproximada de 2 a 3 durante el entrenamiento, sin datos de MMLU, HumanEval, GSM8K ni evaluaciones comparativas. La model card indica que la perdida por si sola no refleja la utilidad o precision de las salidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 0,4-0,6 GB (98,5 millones de parametros a 2 bytes por parametro, mas overhead de activaciones y key-value cache).
-- Cabe holgadamente en cualquier GPU consumer, incluidas GTX 1660, RTX 3060, RTX 4090 y GPUs integradas modernas, asi como en CPU.
-- GPUs recomendadas: no se requiere GPU de datacenter (A100, H100) para inferencia; cualquier GPU con mas de 2 GB de VRAM es suficiente.
-- Opciones de despliegue: no se documenta integracion con vLLM, llama.cpp, Ollama o TGI porque el modelo usa codigo propio (`model.py`) y no es compatible con `AutoModelForCausalLM`. La inferencia debe hacerse cargando el `state_dict` con safetensors y PyTorch.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16: en torno a 0,2 GB para pesos (98,55 millones de parametros), mas memoria para activaciones y contexto.
+- En cuantizacion a 8 bits o 4 bits, la huella de pesos se reduce teoricamente a ~0,1 GB y ~0,05 GB respectivamente, aunque no se publican checkpoints cuantizados.
+- Cabe con holgura en cualquier GPU de consumo (por ejemplo RTX 3060, RTX 4090) e incluso en CPU, dado su tamano de 98,55 millones de parametros.
+- No requiere GPU de centro de datos (A100, H100) para inferencia.
+- Opciones de despliegue: el modelo usa codigo propio (model.py) y no es compatible con AutoModelForCausalLM; el ejemplo oficial usa torch, safetensors, tokenizers y huggingface_hub. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- El repositorio del modelo ocupa 0,2 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| MSSE-100M-Arabic-6 | 98,5 M totales (~61 M activos) | 2048 entrenados (8192 configurado) | CC-BY-4.0 | MoE propio, solo arabe, sin benchmarks publicados |
-| MSSE-100M-Urdu-1 a Urdu-8 | 98,5 M totales (misma familia) | 2048 entrenados | CC-BY-4.0 | Misma arquitectura, entrenados para urdu |
-| Otras alternativas de la misma categoria | No disponible | No disponible | No disponible | No se proporcionan modelos comparables en la informacion |
+| Modelo | Parametros activos | Contexto | Idioma | Licencia | Compatibilidad con ecosistema |
+|---|---|---|---|---|---|
+| MSSE-100M-Arabic-6 | ~61 M (98,55 M totales) | 2048 entrenados (8192 configurado) | Arabe | CC-BY-4.0 | Codigo propio (no AutoModelForCausalLM) |
+| MSSE-100M-Urdu-1 a Urdu-8 | No disponible | No disponible | Urdu | No disponible | Codigo propio de la misma familia |
+| Otras alternativas publicas de ~100 M en arabe | No disponible | No disponible | Arabe | No disponible | No disponible |
+
+Los modelos comparables mas directos son las variantes MSSE-100M-Urdu de la misma familia, con 625 millones de tokens objetivo y la misma semilla de inicializacion (1234). No se dispone en la informacion proporcionada de benchmarks ni de especificaciones detalladas de esos modelos, por lo que no se puede establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo base pequeno entrenado con 625 millones de tokens: puede producir texto falso, repetitivo o incoherente.
-- No sigue instrucciones al no tener instruction tuning ni alineamiento de seguridad.
-- Puede reflejar sesgos, errores o contenido ofensivo presente en los datos de entrenamiento.
-- Entrenado para una sola categoria (arabe): se esperan resultados debiles fuera del arabe.
-- La longitud de contexto efectiva es de 2048 tokens; el maximo configurado de 8192 no fue entrenado, por lo que el rendimiento mas alla de 2048 no esta garantizado.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; las peticiones de uso responsable de la model card no anaden condiciones legales.
-- No apto para decisiones medicas, legales, financieras o de seguridad ni para usos donde un error pueda causar dano.
-- No es compatible con `AutoModelForCausalLM`; requiere cargar el codigo propio y el `state_dict` manualmente.
-- Calidad sin cuantificar: no hay benchmarks publicados que permitan estimar precision en tareas reales.
+- Modelo base pequeno (98,55 millones de parametros totales, ~61 millones activos): puede producir texto falso, repetitivo o incoherente.
+- No ha pasado por ajuste por instrucciones ni alineamiento de seguridad; es probable que no siga instrucciones.
+- Riesgo de alucinacion elevado, consistente con su escala y volumen de entrenamiento (625 millones de tokens).
+- Puede reflejar sesgos, errores o contenido ofensivo presentes en los datos de entrenamiento.
+- Entrenado exclusivamente en arabe; se esperan resultados debiles en otros idiomas, incluido el castellano.
+- La ventana declarada de 8192 tokens no se entreno mas alla de 2048, por lo que el comportamiento en contextos largos es incierto.
+- El uso esta fuera de alcance en decisiones medicas, legales, financieras o de seguridad y en cualquier aplicacion donde un error pueda causar dano.
+- La licencia CC-BY-4.0 permite uso comercial con atribucion, pero el autor emite recomendaciones de uso responsable que no anaden condiciones a la licencia.
+- La model card incluye avisos eticos (no usar el modelo para ataques, malware, fraude, acoso, invasion de privacidad o desinformacion) y recomienda revision humana de las salidas.
+- El nombre del repositorio menciona "urdu" pero el contenido y los metadatos indican arabe; conviene verificar los artefactos antes de integrarlos.
+- No es cargable mediante AutoModelForCausalLM; requiere el codigo model.py del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mateenkhan1122/alif-urdu-06-100m
-- Tokenizador MSSE-Tokenizer: https://huggingface.co/mateenkhan1122/MSSE-Tokenizer
-- Dataset MSSE-Dataset-Arabic: https://huggingface.co/datasets/mateenkhan1122/MSSE-Dataset-Arabic
-- MSSE-100M-Urdu-1: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-1
-- MSSE-100M-Urdu-2: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-2
-- MSSE-100M-Urdu-3: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-3
-- MSSE-100M-Urdu-4: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-4
-- MSSE-100M-Urdu-5: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-5
-- MSSE-100M-Urdu-6: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-6
-- MSSE-100M-Urdu-7: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-7
-- MSSE-100M-Urdu-8: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-8
+- Hugging Face: https://huggingface.co/Mateenkhan1122/alif-urdu-06-100m
+- Tokenizer MSSE: https://huggingface.co/mateenkhan1122/MSSE-Tokenizer
+- Dataset MSSE-Dataset-Arabic (referencia en la model card): https://huggingface.co/datasets/mateenkhan1122/MSSE-Dataset-Arabic
+- Variante MSSE-100M-Urdu-1: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-1
+- Variante MSSE-100M-Urdu-2: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-2
+- Variante MSSE-100M-Urdu-3: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-3
+- Variante MSSE-100M-Urdu-4: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-4
+- Variante MSSE-100M-Urdu-5: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-5
+- Variante MSSE-100M-Urdu-6: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-6
+- Variante MSSE-100M-Urdu-7: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-7
+- Variante MSSE-100M-Urdu-8: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-8 (enlace truncado en la model card)

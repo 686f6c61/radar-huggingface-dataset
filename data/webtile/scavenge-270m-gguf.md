@@ -2,104 +2,107 @@
 
 ## Resumen
 
-`webtile/scavenge-270m-GGUF` es la coleccion de cuantizaciones en formato GGUF del modelo de embeddings `webtile/scavenge-270m`, un encoder de 271 millones de parametros especializado en recuperacion de codigo (code retrieval) y extraccion de caracteristicas. Lo desarrolla el usuario `webtile` como derivado modificado de `google/embeddinggemma-2`, y se distribuye bajo licencia Apache 2.0.
+`webtile/scavenge-270m-GGUF` es la coleccion de cuantizaciones GGUF del modelo de embeddings `webtile/scavenge-270m`, un encoder de 271 millones de parametros especializado en recuperacion de codigo (code retrieval) y extraccion de caracteristicas, derivado de `google/embeddinggemma-2`. Lo publica el usuario `webtile` bajo licencia Apache 2.0 y esta pensado para ejecutarse en `llama.cpp`, Ollama o LM Studio sin necesidad de Python.
 
-El modelo emplea la arquitectura `gemma-embedding2` y produce embeddings de 768 dimensiones con soporte Matryoshka Representation Learning (MRL), lo que permite truncar el vector a 512, 256 o 128 dimensiones segun el compromiso entre calidad y coste de almacenamiento. Su ventana de contexto es de 8.192 tokens, adecuada para indexar ficheros de codigo completos en una sola pasada.
+El modelo resuelve el problema de indexar y recuperar fragmentos de codigo mediante similitud semantica: genera embeddings de 768 dimensiones con soporte Matryoshka (MRL) truncables a 512, 256 y 128 dimensiones, con una ventana de contexto de 8.192 tokens que permite embeber ficheros de codigo completos en una sola pasada bidireccional. Frente al checkpoint original, esta variante GGUF reduce el peso a 296 MiB en Q8_0 (o 173 MiB en Q4_K_M) manteniendo una similitud coseno de 0,99970 respecto al FP32 de PyTorch.
 
-La relevancia de esta publicacion es practica: ofrece conversiones GGUF verificadas numericamente contra el checkpoint original en float32, con cinco niveles de cuantizacion que van de 558 MB (BF16) a 182 MB (Q4_K_M), lo que permite desplegar un buscador semantico de codigo en CPU o en GPU de consumo sin dependencias de Python mediante `llama.cpp`, Ollama o LM Studio.
+Su relevancia actual radica en que permite montar un indice de recuperacion de codigo local con latencia baja y sin GPU dedicada, algo util para asistentes de codigo autohospedados, busqueda interna en repositorios y pipelines de RAG sobre documentacion tecnica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `gemma-embedding2` (encoder transformer bidireccional para embeddings) |
-| Parametros totales | 271.002.648 (~271 M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Encoder tipo transformer bidireccional (`gemma-embedding2` en llama.cpp), derivado de `google/embeddinggemma-2` |
+| Parametros totales | 271.002.648 (271M) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Dimension de embedding | 768 (MRL: 768, 512, 256, 128) |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 1,5 GB con los cinco ficheros) |
-| Modelo base | `webtile/scavenge-270m`, derivado de `google/embeddinggemma-2` |
+| Formato de pesos | GGUF (convertido con llama.cpp b13335) |
+| Dimension de embedding | 768 (MRL: 768, 512, 256, 128) |
+| Tamano del repositorio | 3,0 GB |
+| Pipeline | `feature-extraction` |
+| Descargas / likes | 1.614 descargas / 0 likes |
+| Fecha de creacion / actualizacion | 2026-12-15 / 2026-12-28 |
+
+Tabla de cuantizaciones publicada por el autor:
+
+| Fichero | Cuantizacion | Tamano | Coseno medio vs PyTorch FP32 | Coseno corto / 2.554 tokens | Notas |
+|---|---|---:|---:|---:|---|
+| `scavenge-270m-BF16.gguf` | BF16 | 532 MiB | 0,99998 | 0,99998 / 0,99998 | Referencia sin perdida; evitar F16 en EmbeddingGemma 2 |
+| `scavenge-270m-Q8_0.gguf` | Q8_0 | 296 MiB | 0,99970 | 0,99972 / 0,99959 | Recomendada |
+| `scavenge-270m-Q6_K.gguf` | Q6_K | 234 MiB | 0,99750 | 0,99759 / 0,99717 | Equilibrio calidad/tamano |
+| `scavenge-270m-Q5_K_M.gguf` | Q5_K_M | 203 MiB | 0,99456 | 0,99505 / 0,99257 | Opcion para escritorio/portatil |
+| `scavenge-270m-Q4_K_M.gguf` | Q4_K_M | 173 MiB | 0,98325 | 0,98478 / 0,97714 | Descarga de un solo fichero mas pequena |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia `gemma-embedding2` con 271 millones de parametros y atencion bidireccional, orientado a `feature-extraction` y no a generacion autoregresiva. La salida es un vector de 768 dimensiones entrenado con Matryoshka Representation Learning, de modo que las dimensiones iniciales del vector son informativas por si mismas y permiten truncar a 512, 256 o 128 sin reentrenar.
+El modelo base es un encoder bidireccional de 271M de parametros con arquitectura `gemma-embedding2`, identificado por el autor como derivado modificado de `google/embeddinggemma-2`. Produce representaciones de 768 dimensiones con soporte Matryoshka Representation Learning (MRL), de modo que el vector puede truncarse a 512, 256 o 128 dimensiones segun el compromiso entre coste de almacenamiento y calidad de recuperacion. La ventana de contexto es de 8.192 tokens y el procesamiento es bidireccional sobre el codigo de entrada, lo que permite embeber un fichero completo en un unico micro-batch si se configura `-b 8192 -ub 8192`.
 
-Las conversiones GGUF se generaron con `llama.cpp` build `b13335` y se validaron frente al checkpoint PyTorch en float32 mediante `llama-server --embeddings`, comparando similitud coseno media sobre consultas cortas de codigo y un fichero de 856 tokens. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada y se remiten a la model card del modelo base.
+La model card de esta variante no detalla el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO; esa informacion remite a la ficha del modelo base `webtile/scavenge-270m`, que no se ha proporcionado. La unica informacion tecnica verificable de esta conversion es el proceso de cuantizacion con llama.cpp b13335 y la validacion frente al checkpoint float32 de PyTorch mediante `llama-server --embeddings`, con evaluacion sobre consultas cortas de codigo y un fichero de 2.554 tokens. La revision del modelo base es la v2.
 
 ## Capacidades
 
-- Generacion de embeddings de texto y codigo para busqueda semantica y recuperacion (code retrieval).
-- Extraccion de caracteristicas (`feature-extraction`) con pooling bidireccional sobre la secuencia completa.
-- Embeddings Matryoshka truncables a 768, 512, 256 y 128 dimensiones.
-- Procesamiento de ficheros de codigo de hasta 8.192 tokens en una unica micro-batch bidireccional (con `-b 8192 -ub 8192` en `llama.cpp`).
-- Convencion de prefijos de prompt diferenciada para consulta (`task: code retrieval | query: ...`) y documento (`title: none | text: ...`).
-- Servidor compatible con la API `/v1/embeddings` de OpenAI a traves de `llama-server`, con tag `endpoints_compatible`.
-- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni modo thinking.
+- Generacion de embeddings de texto y codigo para extraccion de caracteristicas (`feature-extraction`).
+- Recuperacion de codigo (code retrieval) mediante similitud semantica entre consulta y fragmento.
+- Embeddings con truncado Matryoshka a 768, 512, 256 y 128 dimensiones sin reentrenamiento.
+- Ventana de contexto de 8.192 tokens, suficiente para ficheros de codigo completos en una pasada bidireccional.
+- Prompts con prefijos diferenciados: `task: code retrieval | query: <consulta>` para consultas y `title: none | text: <codigo>` para documentos.
+- Servidor compatible con la API `/v1/embeddings` de estilo OpenAI en `llama-server`.
+- Exportacion directa a entornos sin Python: `llama.cpp` (b11454+), Ollama y LM Studio.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Busqueda semantica de codigo en un repositorio: indexar cada fichero o funcion con el prefijo de documento y las consultas en lenguaje natural con el prefijo de query; el modelo devuelve vectores comparables por similitud coseno, y el truncado MRL a 256 o 128 dimensiones reduce el coste del indice vectorial sin reindexar.
-- Asistente de autocompletado de rutas y APIs: dada una descripcion funcional ("parse unix timestamp into RFC3339 string in Go"), recuperar las funciones candidatas del codebase antes de pasarlas a un LLM generador, reduciendo el contexto inyectado.
-- Deduplicacion y agrupacion de fragmentos de codigo: calcular embeddings de 8.192 tokens por fichero y agrupar por similitud para detectar copias o refactors casi identicos entre modulos.
-- RAG sobre documentacion tecnica y codigo combinados: usar los dos prefijos de prompt para mezclar consultas en lenguaje natural con fragmentos de codigo en el mismo indice y recuperar ambos tipos de evidencia.
-- Filtrado previo en pipelines de CI/CD: comparar el embedding de un diff contra el indice del repositorio para localizar los modulos afectados y decidir que tests ejecutar.
-- Despliegue en portatil o equipo sin GPU: con la cuantizacion Q4_K_M (182 MB) o Q5_K_M (213 MB) el modelo corre en CPU via `llama.cpp` u Ollama, con calidad coseno frente a FP32 de 0,984 y 0,995 respectivamente.
-- Servicio de embeddings en produccion: `llama-server` expone `/v1/embeddings` compatible con OpenAI, de modo que se puede sustituir un endpoint de embeddings sin cambiar el codigo cliente.
+- Busqueda semantica dentro de un repositorio: indexar ficheros y funciones con Q8_0 y consultar por lenguaje natural o por descripcion de tarea; los 8.192 tokens de contexto permiten indexar ficheros completos sin trocear en exceso.
+- Asistente de codigo autohospedado: como capa de recuperacion previa a un LLM generador, devolviendo los fragmentos relevantes del proyecto con prefijos `query:` y `text:` para alimentar el contexto del generador.
+- Deteccion de codigo duplicado o casi duplicado: comparar embeddings truncados a 256 o 128 dimensiones entre ficheros para localizar clones semantica y sintacticamente parecidos.
+- Documentacion tecnica y RAG sobre manuales: embeber fragmentos de guias y referencias de API con el formato de documento para responder preguntas sobre una base interna.
+- Soporte a revisiones de codigo: recuperar implementaciones existentes de una misma funcionalidad en el repositorio para que el revisor compare patrones y convenciones.
+- Deduplicacion y clasificacion de issues o tickets tecnicos: embeber descripciones de incidencias y agrupar por similitud coseno para enrutarlas al equipo adecuado.
+- Despliegue en portatiles o entornos sin GPU: con Q4_K_M (173 MiB) o Q5_K_M (203 MiB) es viable embeber lotes pequenos en CPU para herramientas de desarrollador locales.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de recuperacion (MTEB, CoIR u otros). Lo unico disponible son las metricas de fidelidad de cuantizacion frente al checkpoint PyTorch en float32:
+La model card de esta variante GGUF solo publica metricas de fidelidad de la cuantizacion (similitud coseno frente al checkpoint FP32 de PyTorch), reflejadas en la tabla de especificaciones: de 0,99998 en BF16 hasta 0,98325 en Q4_K_M en la media, y de 0,99998 a 0,97714 en el caso de 2.554 tokens.
 
-| Fichero | Cuantizacion | Tamano | Similitud coseno media vs PyTorch FP32 |
-|---|---|---:|---:|
-| `scavenge-270m-BF16.gguf` | BF16 | 558 MB | 0,99999 |
-| `scavenge-270m-Q8_0.gguf` | Q8_0 | 310 MB | 0,99972 |
-| `scavenge-270m-Q6_K.gguf` | Q6_K | 246 MB | 0,99777 |
-| `scavenge-270m-Q5_K_M.gguf` | Q5_K_M | 213 MB | 0,99481 |
-| `scavenge-270m-Q4_K_M.gguf` | Q4_K_M | 182 MB | 0,98446 |
-
-No se han publicado resultados de benchmarks de tarea en la informacion disponible. La model card remite a `webtile/scavenge-270m` para las puntuaciones completas.
+No se han publicado resultados de benchmarks en la informacion disponible (no hay puntuaciones de tareas como MMLU, HumanEval, GSM8K ni metricas especificas de code retrieval tipo MTEB, que la model card remite al modelo base `webtile/scavenge-270m`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,2 GB y 0,6 GB segun cuantizacion (Q4_K_M 182 MB, Q8_0 310 MB, BF16 558 MB), mas el overhead de la ventana de 8.192 tokens.
-- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con memoria unificada.
-- Funciona en CPU sin GPU: es el escenario principal de las cuantizaciones Q4_K_M y Q5_K_M.
-- Opciones de despliegue: `llama.cpp` (build `b11454+` para `llama-server`; las conversiones se generaron con `b13335`), Ollama (requiere una version cuyo `llama.cpp` incluya `gemma-embedding2`), LM Studio, y cualquier runtime que acepte GGUF con la arquitectura `gemma-embedding2`.
-- Comando de referencia: `llama-server -hf webtile/scavenge-270m-GGUF:Q8_0 --embeddings -c 8192 -b 8192 -ub 8192`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/consumo para inferencia (estimado a partir del tamano de los ficheros): Q4_K_M ~173 MiB de pesos, Q5_K_M ~203 MiB, Q6_K ~234 MiB, Q8_0 ~296 MiB, BF16 ~532 MiB; hay que anadir la memoria del contexto de hasta 8.192 tokens y los buffers de `llama-server`.
+- GPU recomendadas: al ser un modelo de 271M en formato GGUF, funciona en cualquier GPU compatible con llama.cpp; para cargas de indexacion masivas son adecuadas A100, H100 y L40S, aunque no se publican latencias ni throughput para esas tarjetas.
+- Cabe en GPU de consumo: si, en cualquier RTX de gama media o superior (por ejemplo RTX 3060, RTX 4060, RTX 4090), y tambien en CPU moderada con cuantizaciones Q4_K_M o Q5_K_M.
+- Opciones de despliegue: `llama.cpp` (b11454+ para el servidor; la conversion se hizo con b13335), Ollama (requiere una version cuyo llama.cpp incluya `gemma-embedding2`) y LM Studio. En `llama-server` conviene lanzar `-hf webtile/scavenge-270m-GGUF:Q8_0 --embeddings -c 8192 -b 8192 -ub 8192` para embeber ficheros largos en un solo lote.
+- Latencia y throughput: no disponible; el autor no publica medidas de rendimiento, solo fidelidad de embeddings.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Formato GGUF |
-|---|---:|---:|---|---|---|
-| `webtile/scavenge-270m-GGUF` | 271 M | 8.192 | 768 (MRL 768/512/256/128) | Apache 2.0 | Si |
-| `google/embeddinggemma-2` (modelo de origen) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| `webtile/scavenge-270m` (base PyTorch) | 271 M | 8.192 | 768 (MRL 768/512/256/128) | Apache 2.0 | No (safetensors/PyTorch) |
+No se dispone de datos de benchmarks del modelo base `webtile/scavenge-270m` ni de alternativas evaluadas en la misma informacion, por lo que la comparacion cuantitativa de rendimiento no esta disponible. A continuacion se comparan solo caracteristicas estructurales verificables.
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada; las cifras de `google/embeddinggemma-2` no aparecen en el material consultado.
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Formato de pesos |
+|---|---|---|---|---|---|
+| `webtile/scavenge-270m-GGUF` (Q8_0) | 271M | 8.192 | 768 (MRL 768/512/256/128) | Apache 2.0 | GGUF |
+| `webtile/scavenge-270m` (base, FP32 PyTorch) | 271M | 8.192 | 768 (MRL 768/512/256/128) | Apache 2.0 | PyTorch |
+| `google/embeddinggemma-2` (origen declarado) | No disponible en esta informacion | No disponible en esta informacion | No disponible en esta informacion | No disponible en esta informacion | No disponible en esta informacion |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no un generador: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- No se han publicado benchmarks de recuperacion en la informacion disponible, por lo que la calidad en tareas reales de code retrieval no esta cuantificada aqui.
-- La cuantizacion Q4_K_M baja la similitud coseno media a 0,98446 frente a FP32; para indices sensibles a la precision conviene Q8_0 (0,99972) o superior.
-- La model card advierte explicitamente de evitar la cuantizacion F16 en `EmbeddingGemma 2`; usar BF16 como referencia sin perdida.
-- Los prefijos de prompt (`task: code retrieval | query:` y `title: none | text:`) son parte del contrato del modelo; usarlos de forma distinta degrada la recuperacion.
-- Para ficheros largos hay que pasar `-b 8192 -ub 8192` en `llama.cpp`; con valores por defecto el fichero no se embebe en una unica micro-batch bidireccional.
-- Ollama solo funciona en versiones cuyo `llama.cpp` incluya la arquitectura `gemma-embedding2`; en versiones antiguas la carga falla.
-- Los idiomas soportados no estan declarados en los metadatos del repo; no se puede asumir cobertura multilingue.
-- Al ser un derivado modificado de `google/embeddinggemma-2`, pueden aplicar avisos adicionales del `NOTICE` del modelo original; revisar `LICENSE` y `NOTICE` antes de uso comercial.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad ni evidencia de uso en produccion.
+- Es un modelo exclusivamente de embeddings: no genera texto ni admite tool calling, agentes o razonamiento; no debe emplearse como sustituto de un LLM en tareas generativas.
+- Las metricas publicadas miden fidelidad frente a FP32, no calidad de recuperacion; no hay evidencia publicada de su rendimiento en tareas de code retrieval frente a alternativas.
+- El uso de Q4_K_M degrada la similitud coseno media a 0,98325 (y a 0,97714 en el caso de 2.554 tokens); para indices grandes o recuperacion sensible conviene Q8_0 o Q6_K.
+- El autor advierte de evitar F16 en EmbeddingGemma 2; la referencia segura es BF16.
+- Los prefijos de prompt (`task: code retrieval | query:` y `title: none | text:`) son obligatorios para replicar el comportamiento esperado; su omision puede degradar la calidad de los vectores.
+- La cuantizacion solo se ha validado en llama.cpp b13335 con `llama-server --embeddings`; en Ollama depende de que la version incluya `gemma-embedding2`, por lo que versiones antiguas fallaran.
+- No se declara lista de idiomas soportados; el entrenamiento documentado en esta ficha se orienta a codigo y consultas, no se puede asumir calidad multilingue en texto natural.
+- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado modificado de `google/embeddinggemma-2` deben conservarse `LICENSE` y `NOTICE` y las atribuciones correspondientes.
+- No hay datos publicados sobre sesgos, tasa de alucinacion (aplicable solo de forma indirecta a falsos positivos en la recuperacion) ni comportamiento en contextos cercanos a 8.192 tokens fuera del caso de prueba citado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/webtile/scavenge-270m-GGUF
-- Modelo base: https://huggingface.co/webtile/scavenge-270m
-- Modelo de origen: https://huggingface.co/google/embeddinggemma-2
-- `llama.cpp`: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
+- Repositorio Hugging Face de la version cuantizada: https://huggingface.co/webtile/scavenge-270m-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/webtile/scavenge-270m
+- Modelo de origen declarado: https://huggingface.co/google/embeddinggemma-2
+- Descarga directa via Ollama: `ollama pull hf.co/webtile/scavenge-270m-GGUF:Q8_0`
+- Descarga directa via llama.cpp: `llama-server -hf webtile/scavenge-270m-GGUF:Q8_0 --embeddings -c 8192 -b 8192 -ub 8192`

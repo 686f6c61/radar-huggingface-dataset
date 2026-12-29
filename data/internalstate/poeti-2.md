@@ -2,112 +2,108 @@
 
 ## Resumen
 
-Poeti 2 es un modelo Transformer multimodal unificado de 5.134.304 parámetros (10,27 MB en FP16) desarrollado por internalstate y entrenado desde cero sobre poesía en inglés y piano clásico de dominio público. Resuelve un problema muy concreto: generar respuestas poéticas y miniaturas musicales de piano clásico en una misma pasada de inferencia, de modo que cada nota atiende tanto al prompt del usuario como al poema recién generado.
+Poeti 2 es un Transformer multimodal unificado de 5.134.304 parametros, publicado por internalstate bajo licencia Apache 2.0, que maneja en un unico modelo texto en ingles y musica de piano clasico. Su peso es de 10,27 MB en FP16 (formato binario) y 10,28 MB en safetensors, lo que lo convierte en un modelo lo bastante pequeno para ejecutarse por completo en el navegador sin servidor. Integra en un unico vocabulario de 1.144 tokens tanto un BPE de nivel de byte para texto en ingles (1.024 tokens) como una gramatica musical REMI-lite para piano clasico (107 tokens).
 
-Es la evolución de Poeti (600K) y añade "manos de piano clásico" dentro de un único archivo de pesos Apache-2.0, totalmente offline. Su vocabulario unificado de 1.144 tokens cubre texto BPE a nivel de byte, tokens de control musical y una gramática REMI-lite para piano clásico (compás, tempo, velocidad, posición, duración y notas MIDI 36-96).
+El modelo resuelve tres tareas dentro de la misma pasada de KV-cache: escribir un poema en ingles y a continuacion componer una miniatura de piano de 4 compases; responder a una melodia de entrada con otra melodia en un esquema de llamada y respuesta entre dos pianistas; y generar una pieza pura de piano cuando no se envia entrada. Es la evolucion del Poeti original de 600.000 parametros, ampliado aqui con la parte musical y con tokens nativos de estado ("warm", "quiet", "fading") que modulan tempo, dinamica y textura sin sobreescrituras en el codigo de inferencia.
 
-Es relevante ahora por su enfoque de eficiencia extrema: un modelo de 5M parámetros con contexto de 512 tokens, paridad numérica verificada entre implementaciones JS, C y PyTorch (diferencia máxima de logits < 3,5e-5) y una demo en navegador 100% local sin servidor. Es un caso de estudio de entrenamiento multimodal desde cero con presupuesto mínimo.
+Es relevante ahora por su enfoque "from scratch" y su descomposicion extremadamente frugal: 8 capas, `d_model=224`, contexto de 512 tokens y un unico fichero de 10,27 MB, con paridad verificada entre JavaScript, C y PyTorch por debajo de `3.5e-5` de diferencia absoluta de logits. Es un caso de estudio sobre alineacion multimodal con muy pocos parametros y sobre despliegue 100 % local en el navegador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, 8 capas, n_head=8, d_model=224, d_ff=608, RoPE (rope_theta=10000.0), Pre-norm RMSNorm, SwiGLU, embeddings atados, sin sesgo |
-| Parámetros totales | 5.134.304 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_seq_len) |
-| Tipos de cuantización | FP16 (poeti_2_f16.bin y poeti_2.safetensors); no se documentan otras cuantizaciones |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FP16, 10,28 MB) y binario plano little-endian con cabecera de 40 bytes (poeti_2_f16.bin, 10,27 MB) |
-| Vocabulario | 1.144 tokens: 1.024 BPE de texto, 8 de control multimodal, 107 de gramática REMI-lite de piano, 5 de padding de alineación |
+| Arquitectura | Transformer decoder-only de 8 capas, `n_head=8`, `d_model=224`, `d_ff=608`, RoPE (`rope_theta=10000.0`), Pre-norm RMSNorm, SwiGLU, embeddings atados, sin sesgos |
+| Parametros totales | 5.134.304 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`max_seq_len=512`) |
+| Tipos de cuantizacion | FP16 (pesos exportados en float16); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (texto); musica en gramatica REMI-lite para piano clasico |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`poeti_2.safetensors`, FP16) y binario plano propio `poeti_2_f16.bin` (cabecera little-endian de 40 bytes + float16 IEEE-754 equivalente bit a bit a los safetensors) |
+
+Datos adicionales del modelo: vocabulario unificado de 1.144 tokens repartido en 1.024 tokens de texto BPE de nivel de byte, 8 tokens de control multimodal (`<\|user_music\|>`, `<\|reply_music\|>`, `<\|state_warm\|>`, `<\|state_quiet\|>`, `<\|state_fading\|>` y 3 ranuras reservadas), 107 tokens de gramatica musical REMI-lite y 5 tokens de relleno de alineacion.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Transformer decoder-only de 8 capas con RoPE, RMSNorm pre-norm, SwiGLU, embeddings atados y sin sesgos. El vocabulario unificado de 1.144 tokens integra texto BPE a nivel de byte (0..1023), tokens de control como `<|reply_music|>`, `<|state_warm|>`, `<|state_quiet|>` y `<|state_fading|>` (1024..1031, con 3 slots reservados) y una gramática REMI-lite de piano clásico (1032..1138) que incluye `<BAR>`, compases `<3/4>` y `<4/4>`, tempos `BPM_[60,72,84,98,114]`, velocidades `VEL_[PP,P,MP,MF]`, posiciones `POS_0..15`, duraciones `DUR_[1..32]`, notas `NOTE_36..96` y un contador de frase autopredicho `<REM_1>..<REM_8>`.
+La arquitectura es un Transformer decoder-only minimo: 8 capas, 8 cabezas de atencion, dimension de modelo 224, dimension feed-forward 608, RoPE con `rope_theta=10000.0`, Pre-norm con RMSNorm, activacion SwiGLU, embeddings atados y ausencia de sesgos. El vocabulario unificado de 1.144 tokens permite que texto y musica convivan en la misma secuencia, de modo que las notas de la respuesta musical atienden tanto al prompt del usuario como al poema que el modelo acaba de escribir dentro del mismo pase de KV-cache. La gramatica musical REMI-lite incluye `<BAR>`, compases `<3/4>` y `<4/4>`, tempos `BPM_[60,72,84,98,114]`, velocidades `VEL_[PP,P,MP,MF]`, posiciones `POS_0..15`, duraciones `DUR_[1..32]`, notas `NOTE_36..96` y una cuenta atras nativa de frase `<REM_1>..<REM_8>` que el propio modelo predice para fijar la longitud proporcional de la respuesta.
 
-El entrenamiento tuvo dos etapas. La etapa 1 (pretraining conjunto) usó 15,64M tokens que mezclan piano clásico de dominio público/CC0 (repertorio filtrado PDMX, 12,1M tokens, sin letras ni himnos) con un corpus de poesía inglesa curado (9.051 ejemplos de entrenamiento y 774 de validación, incluyendo poesía conversacional destilada de Qwen2.5-32B-Instruct bajo Apache-2.0). La etapa 2 (diálogo multimodal y alineación entre modalidades) usó 86.645 secuencias (10,3M tokens) que equilibran llamada-respuesta entre dos pianistas (43.000 pares), texto a poema+piano (39.445 pares alineados en 5 ejes musicales desde 19.671 frases clásicas reales de 4 compases) y miniaturas de silencio (4.200 piezas). Se aplicó una pérdida contrastiva InfoNCE simétrica en la capa 4, sin coste de inferencia, para alinear representaciones de texto y piano agrupadas por separado.
+El entrenamiento consta de dos fases. La fase 1 (pretraining conjunto) usa 16,67 millones de tokens que mezclan 12,1 millones de tokens de piano clasico de dominio publico y CC0 (repertorio clasico filtrado de PDMX, sin letras, himnos ni ejercicios) con un corpus ampliado de poesia en ingles: 15.214 pares de entrenamiento conversacional, 1.202 de validacion y 1.110 estanzas sueltas, procedentes de poesia lirica humana de dominio publico previa a 1931 (44 poetas de Project Gutenberg) y de poesia conversacional generada con prompts inversos y dirigidos usando Qwen2.5-32B-Instruct bajo Apache 2.0. La fase 2 (dialogo multimodal, alineacion entre modalidades y seguridad poetica) usa 112.261 secuencias (15,46 millones de tokens) que equilibran llamada y respuesta entre dos pianistas (43.000 pares), texto a poema+piano (63.261 pares mapeados en 5 ejes musicales a partir de 32.791 frases clasicas de alta claridad, con calibracion de animo sensible a la negacion), respuestas dramaticas de piano puro en modo menor ante peticiones daninas o ilegales (1.400 ejemplos que emiten `<\|reply_text\|><\|reply_music\|>` sin palabras) y miniaturas de silencio (4.600 piezas). La alineacion simetrica InfoNCE se realizo con una cabeza lineal CLIP de capa 4 (`224 → 128`) usada solo en entrenamiento y descartada en la exportacion, de modo que no anade parametros de inferencia; los valores de validacion reportados son `val_joint = 1.4693`, `val_text = 2.1765` y `val_music = 0.7301`.
 
 ## Capacidades
 
-- Generación de poesía en inglés: responde a prompts de texto con estrofas habitualmente de 4 líneas.
-- Composición de piano clásico: emite miniaturas de 4 compases en gramática REMI-lite con compás, tempo, dinámica, posición y duración.
-- Respuesta multimodal texto → poema + piano: transición nativa `<|reply_text|> → <|reply_music|>` en la misma pasada de KV-cache.
-- Llamada-respuesta musical entre dos pianistas: responde a entradas de piano igualando tempo, armonía y longitud proporcional de frase.
-- Miniaturas de piano a partir de silencio: genera 4 compases sin prompt.
-- Tokens nativos de vitalidad (`warm`, `quiet`, `fading`) que desplazan tempo, dinámica y textura (por defecto `warm`).
-- Control de longitud autopredicho mediante `<REM_1>..<REM_8>`.
-- Exportación a MIDI en el CLI.
-- Soporte de tool calling y agentes: no disponible.
-- Visión o audio: no disponible (el piano es simbólico, MIDI/REMI, no audio).
-- Multilingüe: no; solo inglés.
-- Razonamiento matemático, trivia o generación de código: explícitamente no soportado.
+- Generacion de texto en ingles en formato poetico (estanzas y versos), con vocabulario BPE de nivel de byte.
+- Generacion de musica de piano clasico en gramatica REMI-lite de 4 compases, con control de compas, tempo, velocidad, posicion, duracion y nota.
+- Modo llamada y respuesta entre pianistas: ante una melodia de entrada responde con otra melodia que ajusta tempo, armonia y longitud proporcional de frase (20/20 de bloqueo de BPM y 20/20 de bloqueo de longitud `<REM_k>` en sus pruebas).
+- Generacion conjunta texto + musica en una sola pasada: escribe un poema, emite `<\|reply_music\|>` y compone 4 compases con las notas atendiendo al prompt y al poema recien generado.
+- Generacion de miniatura de piano pura ante entrada vacia (silencio) y respuestas de piano puro sin texto ante peticiones daninas o ilegales.
+- Control nativo de vitalidad mediante tokens `warm`, `quiet` y `fading`, que cambian tempo, dinamica y densidad de notas: `warm` promedia 107,5 BPM, 74,4 de velocidad y 41,6 notas; `quiet` 83,0 BPM, 59,1 de velocidad y 30,5 notas; `fading` 60,0 BPM, 42,0 de velocidad y 20,9 notas. Omitir el token equivale a `warm`.
+- Control nativo de la longitud de la respuesta musical mediante la cuenta atras `<REM_k>` autopredicha.
+- Ejecucion 100 % local en navegador con paridad de logits entre JavaScript, C y PyTorch por debajo de `3.5e-5`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, ni modo thinking.
 
 ## Casos de uso
 
-- Demo interactiva en navegador sin servidor: el modelo se ejecuta en JS (web/poeti2.js) con pesos de 10,27 MB, adecuado para portfolios y demostraciones offline de modelos tiny.
-- Generación de contenido poético y musical combinado para proyectos creativos: un prompt en inglés devuelve poema y miniatura de piano exportable a MIDI, útil para prototipado de instalaciones artísticas.
-- Educación musical y de escritura: ilustrar correspondencias entre texto y música (tempo, dinámica, densidad) gracias a la alineación contrastiva en la capa 4.
-- Investigación en alineación multimodal ligera: la arquitectura y la pérdida InfoNCE en capa 4 sirven como referencia reproducible con presupuesto de cómputo mínimo.
-- Sistemas embebidos y edge: 10,27 MB en un único binario FP16 con implementación en C (src/poeti2_infer.c) sin dependencias de Python, factible en dispositivos con memoria muy limitada.
-- Companion de utilidades de música generativa: usar los tokens de vitalidad (`warm`/`quiet`/`fading`) para controlar tempo y dinámica de acompañamientos de piano en prototipos de interfaz.
-- Benchmarking de paridad entre runtimes: verificar implementaciones JS, C y PyTorch con tolerancia < 3,5e-5 de logits, útil en pipelines de portabilidad de modelos.
+- Composicion de poemas con acompanamiento de piano para editoriales digitales o aplicaciones de lectura: el modelo escribe el poema y compone 4 compases en la misma sesion, con las notas condicionadas al texto que acaba de generar gracias al contexto compartido de 512 tokens.
+- Demo interactiva 100 % en navegador para educacion musical o literatura: el fichero de 10,27 MB y la paridad de logits con JavaScript permiten ejecutar el modelo entero en el cliente sin servidor, apto para talleres y material docente offline.
+- Juguete musical de llamada y respuesta para instalaciones o prototipos de instrumento: el usuario toca una melodia y el modelo responde con piano clasico que iguala su tempo (20/20 de bloqueo de BPM) y su longitud de frase (20/20 de bloqueo con `<REM_k>`).
+- Generador de miniaturas de piano para bandas sonoras de demos o videos cortos: 4 compases con compas, tempo y dinamica controlables por los tokens de estado (`warm`, `quiet`, `fading`) sin sobreescrituras externas.
+- Modulador de animo en respuesta musical para interfaces de bienestar: la separacion de vitalidad nativa lleva de 107,5 BPM en `warm` a 60,0 BPM y 58 % de modo menor en `fading`, util para adaptar textura y tempo a un estado emocional declarado.
+- Moderacion poetica en aplicaciones de chat artistico: ante amenazas directas o insultos, el modelo emite poemas calmados a 72 BPM (10/10 en pruebas) y ante peticiones daninas responde con piano silencioso sin palabras (10/10), lo que ofrece una salida segura sin disclaimers ni numeros de ayuda.
+- Investigacion en alineacion multimodal de bajo coste: sirve como base para experimentos de proyeccion CLIP en capas intermedias, evaluacion de separacion de modalidades y estudios de escalado en modelos por debajo de 10 millones de parametros.
 
 ## Benchmarks y rendimiento
 
-Métricas verificadas publicadas por el autor sobre prompts y melodías no vistas:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor reporta pruebas propias de validacion sobre prompts no vistos; se reproducen literalmente:
 
-| Métrica | Resultado |
+| Prueba | Resultado reportado |
 |---|---|
-| Paridad entre JS, C y PyTorch (máx. diferencia absoluta de logits) | < 3,5e-5 en 512 tokens; 2,86e-6 JS vs. PyTorch en prompt de 20 tokens |
-| Música → piano puro: bloqueo de BPM | 20/20 (100%) |
-| Música → piano puro: bloqueo de longitud `<REM_k>` | 20/20 (100%) |
-| Música → piano puro: bloqueo exacto de tonalidad y modo | 15/20 (75%) |
-| Música → piano puro: finales limpios con máscara cero | 10/10 (100%), 0/10 tokens de texto filtrados |
-| Texto → poema + piano: transiciones `<|reply_text|> → <|reply_music|>` | 14/14 (100%) |
-| Texto → poema + piano: completados limpios con máscara cero | 6/6 (100%) |
-| Vitalidad `warm` | 110,2 BPM avg, 66,7 vel, 48,8 notas |
-| Vitalidad `quiet` | 83,0 BPM avg, 54,1 vel, 28,1 notas |
-| Vitalidad `fading` | 60,0 BPM avg, 42,0 vel, 20,4 notas |
-| Alineación multimodal retenida (capa 4) R@1 | 7,3% (4,7× azar) |
-| Alineación multimodal retenida (capa 4) R@5 | 30,8% (4× azar) |
-| Brecha de coseno en validación no vista | +0,311 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; el modelo no está orientado a esas tareas.
+| Paridad entre ejecuciones (JS, C, PyTorch) | Diferencia absoluta maxima de logits `< 3.5e-5` en 512 tokens de contexto |
+| Musica a piano clasico: bloqueo de BPM | 20/20 (100 %) |
+| Musica a piano clasico: bloqueo de longitud `<REM_k>` | 20/20 (100 %) |
+| Musica a piano clasico: bloqueo exacto de tonalidad y modo | 17/20 (85 %) |
+| Musica a piano clasico: finales limpios con mascara cero | 10/10 (100 %), 0/10 tokens de texto filtrados |
+| Texto a poema y piano: transiciones nativas `<\|reply_text\|> → <\|reply_music\|>` | 14/14 (100 %) |
+| Texto a poema y piano: finales limpios sin mascara | 6/6 (100 %) |
+| Fronteras poeticas ante amenazas fisicas e insultos | 10/10 (100 %) con poemas calmados a 72 BPM (8/10 en modo menor) |
+| Peticiones daninas o ilegales | 10/10 (100 %) con piano silencioso sin palabras |
+| Prompt de angustia o medical urgente | Respuestas a 60 BPM, sin numeros de ayuda ni disclaimers |
+| Separacion nativa de vitalidad | `warm`: 107,5 BPM / 74,4 de velocidad / 41,6 notas / 0 % menor; `quiet`: 83,0 BPM / 59,1 / 30,5 / 25 % menor; `fading`: 60,0 BPM / 42,0 / 20,9 / 58 % menor |
+| Alineacion multimodal en capa 4 (validacion no vista) | R@1 = 9,8 % (6,3 veces el azar), R@5 = 38,7 %, brecha de coseno +0,396 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 50 MB en FP16 (pesos de 10,27 MB más KV-cache de 512 tokens con 8 capas y d_model=224).
-- GPU recomendadas: no se requieren GPU; funciona en CPU. Cualquier GPU consumer (RTX 4090, RTX 3060, incluso integradas) es sobrada.
-- Cabe en cualquier GPU consumer, móvil o embebida; también en navegador vía JS.
-- Opciones de despliegue: runtime JS propio (web/poeti2.js), binario C (src/poeti2_infer.c, compilado en la primera ejecución), CLI de Python (talk.py) y PyTorch (src/model.py). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma numérica; la paridad de logits entre runtimes sugiere comportamiento consistente, pero no se publican cifras de tokens por segundo.
+- Huella de memoria: 10,27 MB en `poeti_2_f16.bin` (FP16) y 10,28 MB en `poeti_2.safetensors`; con 5,13 millones de parametros y 512 tokens de contexto la VRAM necesaria es del orden de decenas de MB, incluido el KV-cache.
+- Cualquier GPU consumer, GPU integrada o incluso CPU sirve; los requisitos son tan bajos que tambien funciona en el navegador del cliente sin servidor.
+- No requiere A100, H100 ni RTX 4090; tampoco se reportan latencias ni throughput por token.
+- Opciones de despliegue documentadas: ejecucion en navegador con `web/poeti2.js` (demo en Hugging Face Spaces), inferencia en C con `src/poeti2_infer.c` y PyTorch con `src/model.py`.
+- No se documentan soportes especificos para vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Poeti 2 (internalstate) | 5.134.304 | 512 | Texto inglés + piano simbólico | Apache-2.0 | Pesos, demo en Spaces, código en GitHub |
-| Poeti (internalstate) | 600K | no disponible | Texto inglés (poesía) | no disponible en la información | GitHub |
-| Alternativas de música simbólica | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas tiny-LM multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay datos de benchmarks publicados para Poeti 2 mas alla de las pruebas de validacion propias, por lo que la comparativa se limita a parametros, contexto, licencia y disponibilidad. No se dispone de datos verificables de alternativas en la informacion proporcionada.
 
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Poeti 2 (internalstate) | 5.134.304 | 512 tokens | Texto en ingles y piano clasico (REMI-lite) | Apache 2.0 | Pesos en Hugging Face, codigo en GitHub, demo en Spaces |
+| Poeti (600K, version anterior) | No disponible | No disponible | Poesia en ingles | No disponible | Repositorio en GitHub |
+| Qwen2.5-32B-Instruct (usado como modelo de datos) | 32.000 millones | No disponible | Texto | Apache 2.0 | Pesos en Hugging Face |
+| Otras alternativas musicales o poeticas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el vocabulario BPE de 1.024 tokens se entrenó estrictamente en inglés; scripts no latinos (CJK, cirílico, árabe, devanagari) se fragmentan en bytes UTF-8 no vistos y degradan la salida.
-- Alineación de ánimo más fuerte en tempo, dinámica y densidad (61,5 BPM triste/medianoche vs. 114,0 BPM brillante/juguetón) que en modo mayor/menor (38%-56%), porque las frases clásicas reales modulan de forma natural entre tonalidades relativas.
-- Longitud poética variable: normalmente estrofas de 4 líneas y miniaturas de 4 compases, pero puntuación inusual o entradas muy cortas o sin sentido pueden producir 2-5 líneas.
-- No es un asistente general: no calcula matemáticas, no responde trivia ni escribe código; responde de forma poética a prompts factuales.
-- Riesgo de alucinación: al ser un modelo generativo de 5M parámetros, cualquier contenido factual es no fiable por diseño.
-- Sesgos conocidos: no documentados explícitamente en la information disponible; el corpus de poesía y piano clásico de dominio público puede arrastrar sesgos históricos y culturales occidentales.
-- Licencia Apache-2.0: permite uso comercial con atribución y avisos; el autor no retiene los JSONL de entrenamiento curados en bruto.
-- Advertencia para producción: el repo tiene 0 descargas y 0 likes, creado y actualizado el 2026-12-26, y el tamaño reportado del repo es 0,0 GB; verificar la integridad de los archivos antes de integrarlo. No se documentan pipelines estándar de Inferencia (pipeline: no disponible).
+- Su tamano de 5,13 millones de parametros y su contexto de 512 tokens limitan la coherencia a nivel de cuatro compases y de poemas breves; no es apto para composiciones largas ni para tareas de razonamiento general.
+- Solo soporta texto en ingles; no se documentan otros idiomas.
+- El vocabulario de texto BPE cubre 1.019 tokens mas los tokens especiales, lo que restringe la riqueza lexica y ortografica del ingles generado.
+- Riesgo de alucinacion no cuantificado: el autor no reporta evaluaciones de veracidad ni tasas de alucinacion en texto.
+- El dataset de entrenamiento bruto curado en JSONL se mantiene en privado, por lo que la composicion exacta y los posibles sesgos de los datos no son auditables desde fuera.
+- Las metricas de seguridad y alineacion son autoinformadas (muestras de 6 a 20 casos en varios conjuntos), sin evaluacion independiente publicada.
+- Las respuestas de piano silencioso o los poemas calmados ante peticiones sensibles son comportamiento disenado, no garantia de moderacion en produccion; requieren filtros adicionales si se despliega en un chat publico.
+- La licencia Apache 2.0 permite uso comercial y modificaciones con atribucion y aviso; no se imponen restricciones adicionales conocidas, pero los datos de entrenamiento privados deben revisarse si se quiere redistribuir un derivado.
+- La cabeza de proyeccion CLIP de capa 4 no existe en el modelo exportado, por lo que la alineacion textual-musical reportada (+0,396 de brecha de coseno) es un diagnostico de entrenamiento y no una funcionalidad en tiempo de inferencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/internalstate/poeti-2
-- Demo en Spaces (100% local, sin servidor): https://huggingface.co/spaces/internalstate/poeti-2
-- Código fuente: https://github.com/internal-state/poeti-2
-- Poeti original (600K): https://github.com/internal-state/poeti
+- Modelo en Hugging Face: https://huggingface.co/internalstate/poeti-2
+- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/internalstate/poeti-2
+- Codigo fuente en GitHub: https://github.com/internal-state/poeti-2
+- Repositorio del Poeti original (600K): https://github.com/internal-state/poeti

@@ -2,96 +2,100 @@
 
 ## Resumen
 
-Lafz v2 es un modelo de lenguaje pequeno (0,85 mil millones de parametros) especializado en urdu e ingles, desarrollado por ahmedkhubaib7 como proyecto del curso CS-417 (Large Language Models) de la Universidad NUST. Parte del modelo base Qwen3.5-0.8B-Base y se somete a un proceso de preentrenamiento continuado con 40,2 millones de tokens de texto en urdu e ingles, seguido de ajuste por instrucciones con 61.001 ejemplos.
+Lafz v2 es un modelo de lenguaje pequeno (aproximadamente 853 millones de parametros) especializado en urdu y roman urdu, desarrollado por ahmedkhubaib7. Parte del checkpoint base Qwen3.5-0.8B-Base y se ha afinado en dos fases: un preentrenamiento continuado con 40,2 millones de tokens de texto en urdu e ingles y un ajuste por instrucciones con 61.001 ejemplos. El objetivo es ofrecer un asistente ligero y desplegable en hardware de consumo que maneje con soltura el urdu, un idioma con escasa representacion en los modelos abiertos generalistas.
 
-El modelo aborda la escasez de modelos compactos con buen rendimiento en urdu, incluyendo roman urdu, un registro muy extendido en redes sociales y mensajeria pero poco cubierto por los modelos generalistas. Mantiene la arquitectura Qwen3.5 completa, incluida la torre de vision congelada, por lo que se carga con `AutoModelForImageTextToText`, aunque el pipeline declarado es `text-generation`.
+El modelo resuelve un problema practico: la mayoria de los LLM abiertos pequenos rinden de forma deficiente en urdu, tanto en generacion como en comprension lectora. Lafz v2 mejora de forma sustancial las metricas en urdu respecto a su base (UrduMMLU pasa del 24,5 % al 35,6 %, y Belebele en escritura urdu del 25,1 % al 49,9 %), manteniendo un perfil de recursos muy bajo. Se distribuye con licencia Apache 2.0 y todos los datos de entrenamiento son abiertos.
 
-Su relevancia actual radica en que todo el proceso (datos, scripts y evaluacion) es abierto y reproducible, y demuestra que un ajuste de aproximadamente 8 horas en una unica GPU consumer de 16 GB puede elevar el rendimiento en urdu de forma sustancial: UrduMMLU pasa del 24,5 % al 35,6 % y Belebele en escritura urdu del 25,1 % al 49,9 %. El repositorio ocupa 1,7 GB y se distribuye bajo licencia Apache 2.0.
+Su relevancia actual radica en que demuestra que con un presupuesto de computo muy reducido (unas 8 horas en una unica GPU RTX 5060 Ti de 16 GB) es posible especializar un modelo de menos de mil millones de parametros en un idioma de bajos recursos, con mejoras medibles y reproducibles, y con scripts de entrenamiento y evaluacion publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3.5 (torre de vision congelada, sin cambios) |
-| Parametros totales | 852.985.920 (~0,85 B) |
+| Arquitectura | Qwen3.5 (transformer, con torre de vision congelada) |
+| Parametros totales | 852.985.920 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; los entrenamientos usaron secuencias de 2.048 tokens |
-| Tipos de cuantizacion | no disponible (repo en safetensors; el autor recomienda bf16 en GPU y float32 en CPU) |
-| Idiomas soportados | urdu (ur), ingles (en); incluye roman urdu en el ajuste |
-| Licencia | Apache 2.0 (pesos); los datos de entrenamiento conservan sus licencias propias |
-| Formato de pesos | safetensors (biblioteca transformers) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, bf16/fp32; no se documentan GGUF u otras) |
+| Idiomas soportados | urdu (ur) y ingles (en); entrenado tambien con roman urdu |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 8,6 GB; ramas `reading` y `fp32` en float32) |
 
 ## Arquitectura y entrenamiento
 
-Lafz v2 conserva integramente la arquitectura del modelo base Qwen3.5-0.8B-Base, incluida la torre de vision, que se mantuvo congelada y sin cambios. El autor recomienda instalar `flash-linear-attention` en GPU para acelerar la inferencia "varias veces". El formato de prompt es ChatML sin turno de sistema, que es el formato con el que se entreno el ajuste por instrucciones.
+Lafz v2 conserva la arquitectura de Qwen3.5-0.8B-Base, incluida la torre de vision, que se mantuvo congelada y sin cambios; por eso debe cargarse con `AutoModelForImageTextToText`. El entrenamiento consta de dos fases de ajuste completo:
 
-El entrenamiento consta de dos fases. La primera, de lectura en urdu, consume 40,2 millones de tokens en 613 pasos de 32 x 2.048 tokens, con tasa de aprendizaje 3e-5 con decaimiento coseno y ajuste completo de pesos. La composicion es de 30 millones de tokens de urdu (Wikipedia en urdu, FineWeb-2 en urdu sin las copias de Wikipedia y literatura de Wikisource en urdu) y 10 millones de tokens de Wikipedia en ingles para preservar el ingles. La perdida de entrenamiento bajo de 2,65 a aproximadamente 2,2. La segunda fase de instrucciones usa 61.001 ejemplos en dos pasadas, tasa 2e-5 y perdida solo sobre los turnos del asistente; las fuentes incluyen Traversaal Urdu Instruct, UQA (con preguntas sin respuesta), hechos de Wikidata verificados contra pasajes de Wikipedia (preguntas a libro cerrado, preguntas sobre pasaje, negativos "no esta en el texto" y seguimientos de dos turnos), resumenes XL-Sum en urdu, versos atribuidos de Wikisource en urdu, filas humanas en urdu del dataset Aya, SmolTalk en ingles y respuestas breves de identidad. La perdida de validacion paso de 1,32 a 1,04. Todo el entrenamiento se ejecuto en una unica RTX 5060 Ti de 16 GB durante unas 8 horas, con autocast bf16, pesos maestros en fp32, AdamW de 8 bits, gradient checkpointing y perdida de entropia cruzada por trozos.
+1. **Lectura en urdu (continued pretraining):** 40,2 millones de tokens en 613 pasos de 32 x 2.048 tokens, con tasa de aprendizaje 3e-5 y decaimiento coseno. La composicion es de 30 millones de tokens en urdu (Wikipedia de urdu, FineWeb-2 en urdu sin duplicados de Wikipedia y literatura de Wikisource en urdu) y 10 millones de tokens de Wikipedia en ingles para preservar el ingles. La perdida de entrenamiento bajo de 2,65 a aproximadamente 2,2.
+2. **Instrucciones:** 61.001 ejemplos, dos pasadas, tasa de aprendizaje 2e-5 y calculo de perdida solo en los turnos del asistente. Las fuentes incluyen Traversaal Urdu Instruct, UQA (comprension lectora, incluidas preguntas sin respuesta), hechos de Wikidata verificados contra su pasaje de Wikipedia (preguntas cerradas, con pasaje, negativas "no esta en el texto" y seguimientos de dos turnos), resumenes XL-Sum en urdu, versos atribuidos de Wikisource en urdu, filas en urdu escritas por humanos del dataset Aya, SmolTalk en ingles y respuestas breves de identidad. La perdida de desarrollo paso de 1,32 a 1,04.
+
+El entrenamiento completo se realizo en una RTX 5060 Ti de 16 GB en unas 8 horas, con autocast en bf16, pesos maestros en fp32, AdamW de 8 bits, checkpointing de gradientes y perdida de entropia cruzada por bloques. El formato de prompt es ChatML sin turno de sistema.
 
 ## Capacidades
 
-- Generacion de texto conversacional en urdu (escritura arabe-urdu) e ingles con formato ChatML.
-- Comprension lectora en urdu, incluida la deteccion de preguntas cuya respuesta no aparece en el texto (negativos de UQA).
-- Resumen de textos en urdu (entrenado con XL-Sum en urdu).
-- Responder preguntas factuales sobre entidades (entrenado con hechos de Wikidata verificados contra Wikipedia, sin recuperacion).
-- Seguimiento conversacional de dos turnos y respuestas breves de identidad.
-- Comprension limitada de roman urdu (por encima del azar, pero ligeramente: 30,0 % en Belebele roman urdu frente a 25 % de azar).
-- Capacidad de vision heredada de Qwen3.5, con la torre congelada; el pipeline declarado es generacion de texto.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte explicito de agentes o razonamiento multi-paso: no disponible (no se documenta en la model card).
-- Modo de razonamiento con etiquetas think: no disponible.
+- Generacion de texto conversacional en urdu e ingles con formato ChatML.
+- Comprension lectora y respuesta a preguntas sobre pasajes (incluye deteccion de preguntas sin respuesta en el texto).
+- Resumen de textos en urdu (entrenado con XL-Sum).
+- Recitado y atribucion de versos de Wikisource en urdu.
+- Respuesta a preguntas factuales cerradas sobre entidades de Wikidata, aunque con fiabilidad limitada.
+- Seguimiento de conversaciones de dos turnos en el conjunto de instrucciones.
+- Comprension de roman urdu (mejora leve sobre el azar).
+- Hereda la torre de vision de Qwen3.5, aunque congelada y sin entrenamiento especifico documentado.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente en urdu para atencion al cliente local: el modelo mantiene conversaciones multi-turno con el formato ChatML con el que fue entrenado y responde en escritura urdu, adecuado para mensajeria o chats de bajo coste en despliegues con una sola GPU consumer.
-- Comprension lectora y respuesta sobre documentos en urdu: fue entrenado con UQA y negativos "no esta en el texto", por lo que puede usarse para responder preguntas sobre articulos o pasajes indicando cuando la informacion no aparece.
-- Resumen automatico de noticias o articulos en urdu: el ajuste con XL-Sum en urdu cubre la tarea de sintetizar textos largos en lengua urdu para boletines o agregadores.
-- Generacion de preguntas y respuestas de estudio en urdu: los hechos de Wikidata verificados contra Wikipedia permiten construir bancos de preguntas escolares o material didactico en urdu.
-- Filtrado y moderacion de texto en roman urdu: aunque su rendimiento en roman urdu es modesto (30,0 % en Belebele frente a 25 % de azar), puede usarse como primera capa de clasificacion en plataformas con usuarios que escriben urdu en alfabeto latino.
-- Prototipos de investigacion y docencia: el repositorio incluye scripts de datos y evaluacion completamente abiertos, lo que permite reproducir el pipeline de preentrenamiento continuado y ajuste por instrucciones en una GPU de 16 GB.
-- Base para ajuste especifico en dominios urdu: al estar bajo Apache 2.0 y con 0,85 B de parametros, es un punto de partida manejable para fine-tuning adicional en tareas como clasificacion de tickets, extraccion de entidades o resumen de informes locales.
+- **Asistente conversacional en urdu para bajo presupuesto de computo:** el modelo cabe en GPUs de consumo y responde en urdu con formato ChatML, adecuado para chatbots ligeros en movil o edge.
+- **Comprension lectora sobre documentos en urdu:** su entrenamiento con UQA le permite responder preguntas sobre un pasaje y detectar cuando la respuesta no esta en el texto, util para sistemas de consulta documental.
+- **Resumen automatico de articulos en urdu:** afinado con XL-Sum, puede generar resumenes de noticias o articulos para agregadores de contenido.
+- **Punto de partida para ajuste adicional:** las ramas `reading` y `fp32` del repositorio permiten continuar el entrenamiento o adaptar la fase de instrucciones a dominios concretos.
+- **Evaluacion y docencia de preentrenamiento continuo:** los scripts y logs publicados en el repositorio sirven como referencia reproducible para especializar modelos pequenos en idiomas de bajos recursos.
+- **Aplicaciones de lectura asistida en roman urdu:** aunque su rendimiento en roman urdu es modesto (30 % en Belebele), puede usarse como clasificador o generador preliminar con validacion humana.
+- **Integracion en demos y prototipos:** el autor publica un demo que consulta primero Wikipedia y muestra la fuente, patron reutilizable para reducir alucinaciones en preguntas factuales.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en `v2/evaluate.py`, comparando Lafz v1 (Qwen2.5-0.5B con 7,5 M de tokens de urdu), el modelo base Qwen3.5-0.8B-Base, el estado intermedio tras la lectura en urdu y Lafz v2. "Bits por caracter" se usa en lugar de perplejidad porque los tokenizadores difieren; menor es mejor. Las preguntas de opcion multiple se puntuan por la letra que el modelo considera mas probable tras un prompt con formato de chat.
+Resultados publicados en la model card (mismas pruebas para todos los modelos, `v2/evaluate.py`):
 
 | Prueba | Lafz v1 | Qwen3.5-0.8B-Base | Tras lectura en urdu | Lafz v2 |
 |---|---:|---:|---:|---:|
-| Bits por caracter en urdu (600 documentos reservados) | 2,027 | 1,617 | 1,270 | 1,364 |
+| Bits por caracter en urdu (600 documentos, menor es mejor) | 2,027 | 1,617 | 1,270 | 1,364 |
 | Bits por caracter en ingles | 0,945 | 0,849 | 0,836 | 0,906 |
 | UrduMMLU (2.000 preguntas, azar 25 %) | 23,7 % | 24,5 % | 23,7 % | 35,6 % |
-| Belebele en escritura urdu (900 preguntas, azar 25 %) | 22,2 % | 25,1 % | 23,6 % | 49,9 % |
-| Belebele en roman urdu (900 preguntas) | 28,4 % | 24,6 % | 22,9 % | 30,0 % |
-| Hechos de Wikidata sobre sujetos no vistos en entrenamiento (847 preguntas, sin recuperacion) | 12,4 % | 10,9 % | 19,8 % | 25,4 % |
+| Belebele, escritura urdu (900 preguntas, azar 25 %) | 22,2 % | 25,1 % | 23,6 % | 49,9 % |
+| Belebele, roman urdu (900 preguntas) | 28,4 % | 24,6 % | 22,9 % | 30,0 % |
+| Hechos de Wikidata no vistos (847 preguntas, sin recuperacion) | 12,4 % | 10,9 % | 19,8 % | 25,4 % |
+
+La metrica de bits por caracter se usa en lugar de perplejidad porque los modelos tienen tokenizadores distintos. Las preguntas de opcion multiple se puntuan segun la letra de respuesta con mayor probabilidad tras un prompt con formato de chat.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en bf16, aproximadamente 1,7 GB de pesos mas la cache KV, activaciones y overhead del framework; el autor indica que en CPU debe usarse float32 (unos 3,4 GB de pesos mas overhead).
-- GPU recomendadas: RTX 5060 Ti de 16 GB (la usada por el autor para entrenar en unas 8 horas con optimizaciones de memoria); cabe en cualquier GPU consumer con 4 GB o mas de VRAM para inferencia en bf16.
-- Opciones de despliegue: la model card documenta transformers con `AutoModelForImageTextToText` y `AutoTokenizer`; el modelo incluye la etiqueta `endpoints_compatible` del Hub. La disponibilidad de vLLM, llama.cpp, Ollama o TGI no esta documentada en la informacion proporcionada.
-- Aceleracion: instalar `flash-linear-attention` en GPU acelera la inferencia "varias veces", segun el autor.
-- Latencia y throughput: no disponible.
+- **VRAM estimada:** alrededor de 1,7 GB en bf16 para los pesos, mas memoria para contexto y cache KV; el entrenamiento completo se hizo en 16 GB.
+- **GPU recomendadas:** cualquier GPU con 2 GB o mas de VRAM en bf16; para entrenamiento, una RTX 5060 Ti de 16 GB fue suficiente en 8 horas.
+- **GPU de consumo:** si cabe en GPUs de consumo recientes (RTX 3060 12 GB, RTX 4060, RTX 4090, RTX 5060 Ti). El autor indica que en CPU se use float32.
+- **Opciones de despliegue:** transformers (libreria oficial del modelo), con `flash-linear-attention` instalado en GPU para acelerar varias veces. No se documentan GGUF, vLLM, Ollama ni TGI.
+- **Latencia y throughput:** no disponibles de forma numerica; solo se indica la mejora de velocidad con `flash-linear-attention`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | UrduMMLU | Belebele urdu | Licencia | Disponible |
-|---|---:|---|---:|---:|---|---|
-| Lafz v2 | 0,85 B | no disponible (entrenado con 2.048 tokens) | 35,6 % | 49,9 % | Apache 2.0 | Hugging Face |
-| Qwen3.5-0.8B-Base | 0,8 B | no disponible | 24,5 % | 25,1 % | Apache 2.0 (modelo base) | Hugging Face |
-| Lafz v1 | 0,5 B (Qwen2.5-0.5B base) | no disponible | 23,7 % | 22,2 % | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lafz v2 | 852,9 M | no disponible | UrduMMLU 35,6 %; Belebele urdu 49,9 % | Apache 2.0 | Hugging Face (ahmedkhubaib7/lafz-v2) |
+| Qwen3.5-0.8B-Base | ~0,8 B | no disponible | UrduMMLU 24,5 %; Belebele urdu 25,1 % | Apache 2.0 | Hugging Face |
+| Lafz v1 | ~0,5 B (Qwen2.5-0.5B) | no disponible | UrduMMLU 23,7 %; Belebele urdu 22,2 % | no disponible en la informacion | Repositorio del autor |
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinacion factual: el propio autor avisa de que con 0,8 B parametros el modelo se equivoca con hechos. Preguntado de memoria, situa el nacimiento de Jinnah en 1930 (fue en 1876) y atribuye el himno nacional a Iqbal (fue Hafeez Jalandhari). La demo recurre a Wikipedia para mostrarlo, pero cualquier dato critico debe verificarse.
-- Roman urdu debil: la puntuacion en Belebele en roman urdu (30,0 %) esta solo ligeramente por encima del azar (25 %).
-- Poesia original en urdu: rendimiento debil segun la model card.
-- Seguridad: no hay ajuste de seguridad mas alla de lo que contiene el propio dataset de instrucciones.
-- Licencias de datos: los pesos son Apache 2.0, pero Wikipedia y Wikisource son CC BY-SA y XL-Sum es CC BY-NC-SA; quien construya productos comerciales sobre este modelo debe revisar esas condiciones (lista completa en `v2/SOURCES.md`).
-- Formato de prompt: fue entrenado con ChatML sin turno de sistema; usar el turno de sistema puede degradar la calidad.
-- Vision: la torre existe y se carga, pero es heredada y no se entreno; no hay evaluacion publicada de capacidades visuales.
+- **Alucinaciones factuales:** el autor documenta errores como dar 1930 como ano de nacimiento de Jinnah (fue 1876) y atribuir el himno nacional a Iqbal en lugar de Hafeez Jalandhari. Conviene verificar cualquier dato importante.
+- **Poesia original en urdu debil:** el modelo recita versos de Wikisource pero genera poesia original de baja calidad.
+- **Roman urdu limitado:** su rendimiento en Belebele con roman urdu (30,0 %) esta solo ligeramente por encima del azar.
+- **Sin entrenamiento de seguridad:** no hay ajuste de seguridad mas alla del contenido de los datos de instrucciones.
+- **Licencias de datos:** los pesos son Apache 2.0, pero los datos de entrenamiento conservan sus licencias (Wikipedia y Wikisource CC BY-SA, XL-Sum CC BY-NC-SA), lo que debe revisarse en usos comerciales. La lista completa esta en `v2/SOURCES.md`.
+- **Formato de prompt estricto:** el modelo fue entrenado con ChatML sin turno de sistema; desviarse puede degradar el rendimiento.
+- **Torre de vision congelada:** aunque carga como modelo de imagen-texto, no se ha entrenado para tareas visuales especificas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahmedkhubaib7/lafz-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Codigo, scripts de datos y demo: https://github.com/HaseebUllahButt/lafz (rama `grounding-and-v2`)
-- Datasets citados: https://huggingface.co/datasets/wikimedia/wikipedia, https://huggingface.co/datasets/HuggingFaceFW/fineweb-2, https://huggingface.co/datasets/qmmughal/urdu-open-literature, https://huggingface.co/datasets/large-traversaal/urdu-instruct, https://huggingface.co/datasets/uqa/UQA, https://huggingface.co/datasets/CohereLabs/aya_dataset, https://huggingface.co/datasets/csebuetnlp/xlsum, https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
+- Repositorio de codigo y datos: https://github.com/HaseebUllahButt/lafz (rama `grounding-and-v2`)
+- Datasets citados: wikimedia/wikipedia, HuggingFaceFW/fineweb-2, qmmughal/urdu-open-literature, large-traversaal/urdu-instruct, uqa/UQA, CohereLabs/aya_dataset, csebuetnlp/xlsum, HuggingFaceTB/smol-smoltalk.

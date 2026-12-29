@@ -2,92 +2,100 @@
 
 ## Resumen
 
-`meldynamics/byt5-small-lt-stress-normalizer` es un modelo de normalización y acentuación del lituano desarrollado por meldynamics, un ajuste fino de `google/byt5-small` (299.637.760 parámetros) orientado a la generación de texto acentuado a partir de texto escrito lituano. El modelo añade marcas de acento (grave, agudo y tilde como caracteres combinados) y expande números a palabras con la flexión de caso y género correcta, pensando en pipelines de síntesis de voz (TTS) en lituano.
+byt5-small-lt-stress-normalizer es un modelo de generacion de texto especializado en la normalizacion de acentos y estrés del lituano, desarrollado por meldynamics. Se trata de un ajuste fino (fine-tune) de google/byt5-small, un transformer encoder-decoder byte-level de 299,6 millones de parametros, orientado a resolver un problema muy concreto: anadir marcas de acento y estrés a texto lituano plano para su uso en sistemas de sintesis de voz (TTS) y normalizacion de texto.
 
-La relevancia del proyecto es acotada y el propio autor la delimita: se presenta explícitamente como un proyecto de sandbox y no como un normalizador listo para producción. La razón es estructural: la normalización de texto requiere interpretar contexto (si `2` se lee como `du`, `dvi`, `dviem` o `antras`; si `5 val.` es una hora o una duración; cómo expandir abreviaturas, fechas o códigos), tarea propia de modelos de lenguaje grandes. El enfoque del autor es delegar esa interpretación a un agente LLM y usar este modelo únicamente para la asignación de acentos.
+El modelo no es un asistente generalista: su unico cometido es transformar texto lituano sin acentuacion en su forma acentuada correcta, ademas de realizar normalizacion inversa de texto (conversion de numeros escritos a su lectura con estrés). Es relevante porque el lituano es un idioma con escasos recursos para este tipo de tarea, y un modelo dedicado de tamano pequeno (3,6 GB en el repositorio) permite despliegues locales economicos.
 
-El modelo es byte-level (hereda el tokenizador de ByT5), espera una frase por entrada de hasta unos 2.000 bytes UTF-8 y conserva los acentos ya presentes en la entrada. Los datos de entrenamiento provienen de `meldynamics/lt-stress-normalization-corpus` y `meldynamics/lt-stressed-corpus`.
+El autor lo describe explicitamente como un proyecto de sandbox y no como un normalizador listo para produccion. Las metricas publicadas corresponden a concordancia con etiquetas automaticas del corpus, no a precision verificada por humanos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (T5), tokenización byte-level (ByT5) |
-| Parametros totales | 299.637.760 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el autor indica que espera una frase por entrada de hasta ~2.000 bytes UTF-8 |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | lituano (lt) |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Transformer encoder-decoder (ByT5, byte-level T5) |
+| Parametros totales | 299.637.760 (~300 M) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion GGUF no declarada) |
+| Idiomas soportados | Lituano (lt) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/byt5-small`, un T5 encoder-decoder que opera sobre bytes UTF-8 en lugar de tokens subword, lo que elimina el vocabulario fijo y permite manejar cualquier secuencia de bytes, incluidos los caracteres combinados de acentuación. El ajuste fino se realizó sobre el corpus `meldynamics/lt-stress-normalization-corpus`, con el corpus fuente `meldynamics/lt-stressed-corpus`.
+El modelo parte de google/byt5-small, una variante de T5 que opera directamente sobre bytes UTF-8 en lugar de tokens subword. Esta caracteristica es especialmente adecuada para el lituano, ya que el vocabulario de bytes cubre sin fragmentaciones inesperadas los caracteres diacriticos lituanos (ą, ę, į, ų, č, š, ž y las marcas de acento). Al ser un modelo encoder-decoder, la tarea se formula como texto a texto: se introduce la frase sin acentos y se obtiene la frase acentuada.
 
-El autor advierte de que las puntuaciones publicadas son "agreement with automatic corpus stress, not verified accuracy": es decir, coincidencia con el estrés anotado automáticamente en el corpus, no precisión verificada por humanos. Además, los mapeos numéricos del corpus de entrenamiento no han pasado una auditoría humana completa de publicación, y esta versión se entrenó con cinco conjuntos candidatos revisados de pasajes reales, dos de los cuales fueron revisados solo por un asistente LLM y no por una persona. No se indican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El ajuste fino se realizo sobre dos datasets del mismo autor: meldynamics/lt-stress-normalization-corpus y meldynamics/lt-stressed-corpus. Segun la model card, parte de los datos de entrenamiento son pasajes y frases reales ajenos al corpus, revisados por un asistente LLM (algunos solo por muestreo), y 1.897 frases fueron escritas directamente por dicho asistente. No se documentan datos sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Normalización de texto escrito lituano a texto hablado acentuado: inserción de marcas de acento (grave, agudo, tilde) como caracteres combinados (U+0300, U+0301, U+0303).
-- Expansión de números a palabras con flexión de caso y género (por ejemplo, `6 pagrindines` → `šešiàs pagrindinès`; `2-ą dieną` → `añtrą diẽną`).
-- Expansión de numerales grandes y formatos con separador de miles (`8507` → `aštuonì tū́kstančiai penkì šimtaĩ septynì`; `49 979` → `kẽturiasdešimt devýnis tū́kstančius devýnis šimtùs septýniasdešimt devýnerius`).
-- Expansión de porcentajes y abreviaturas simples (`5 proc.` → `penkì pròcentus`).
-- Conservación del estrés ya presente en la entrada; si la entrada ya es texto hablado, solo añade acentos.
-- No dispone de tool calling, function calling, modo de razonamiento ni capacidades multimodales: es un modelo text2text de un solo paso.
-- No es un modelo de agentes ni de razonamiento multi-paso; el autor propone explícitamente una arquitectura de agente (skill `lt-text-normalizer`) que delega la interpretación contextual a un LLM y usa este modelo solo para acentuar.
+- Normalizacion de estrés y acentuacion en lituano: anade marcas de acento a palabras lituanas sin acentuar.
+- Normalizacion inversa de texto (ITN): convierte numeros escritos en su lectura oral con estrés (cantidades, fechas, precios, numeros grandes, numeros medicos).
+- Generacion de texto a texto con ByT5 byte-level, lo que le permite procesar cualquier cadena de bytes lituanos sin errores de tokenizacion.
+- Orientado a pipelines de TTS: prepara texto lituano para sintesis de voz con pronunciacion correcta.
+- Procesamiento de frases legales, parlamentarias, medicas y de nombres propios (segun los conjuntos de evaluacion publicados).
+- No dispone de tool calling, function calling, capacidades de agente, vision ni audio.
+- No soporta otros idiomas distintos del lituano.
 
 ## Casos de uso
 
-- Acentuación de texto para TTS en lituano: el modelo recibe frases escritas y devuelve la misma frase con marcas de acento, que pueden alimentar directamente un motor de síntesis de voz que requiera estrés léxico. Es el caso de uso principal declarado por el autor.
-- Expansión de números en guiones o textos narrados: en la preparación de locuciones (noticias, audiolibros, avisos), el modelo convierte cifras como `940`, `49 979` o `7 %` en palabras flexionadas, evitando que el TTS lea dígitos de forma incorrecta.
-- Preprocesado de textos administrativos o legales para lectura asistida: frases con fechas, porcentajes y numerales pueden normalizarse antes de pasar a un lector de pantalla o a un sistema de voz.
-- Integración en pipelines de datos para entrenamiento de TTS: el modelo puede etiquetar automáticamente corpus lituanos con estrés léxico, aunque con la advertencia de que las etiquetas no están auditadas por humanos.
-- Evaluación comparativa de modelos pequeños en tareas de normalización: sirve como referencia para medir hasta dónde llega un modelo dedicado de 300M parámetros frente a un LLM general en una tarea de interpretación contextual.
-- Componente de un flujo agente: combinado con la skill `lt-text-normalizer` (un LLM normaliza la interpretación de cifras y abreviaturas y este modelo añade el estrés), se puede construir un normalizador completo para lituano.
-- Pruebas de robustez de tokenización byte-level: al operar sobre bytes, es útil para experimentos sobre manejo de caracteres combinados y normalización Unicode (el autor desaconseja NFC en texto acentuado porque fusiona marcas en letras precompuestas raras en los datos de entrenamiento).
+- Sintesis de voz (TTS) en lituano: el modelo acentua el texto plano antes de enviarlo al motor TTS, permitiendo que el sintetizador coloque el estrés en la silaba correcta y mejore la inteligibilidad. Apto por su especializacion y su bajo coste de despliegue.
+- Normalizacion de contenido editorial para lectura: conversion de articulos, noticias o libros electronicos lituanos sin acentos a la forma acentuada antes de su publicacion en formatos accesibles o para lectores de pantalla.
+- Preprocesado de expedientes legales: la evaluacion sobre pares legales (94,25 % de coincidencia exacta en frases reales) indica que el modelo puede usarse como ayuda en la preparacion de textos legales lituanos para su lectura en voz alta, con revision humana posterior.
+- Lectura de documentos parlamentarios y fechas: el modelo convierte fechas y cifras en su lectura oral lituana con estrés, util en sistemas de archivo o de accesibilidad para actas parlamentarias.
+- Normalizacion de cantidades y precios en comercio electronico: conversion de importes escritos ("apie" amounts, precios de relojes) a su lectura hablada, para asistentes de voz o catalogos leidos.
+- Preparacion de contenido medico para lectura: la evaluacion sobre numeros medicos (96,95 % de coincidencia exacta) sugiere utilidad como paso previo en la conversion de registros medicos a voz, siempre con supervision humana.
+- Investigacion sobre modelos byte-level especializados: por su tamano reducido y su foco en una tarea concreta, sirve como referencia para estudiar fine-tuning de ByT5 en idiomas con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor incluye una tabla cualitativa de ejemplos en el conjunto de test reservado comparando salida del modelo con la referencia del corpus, con casos que coinciden y casos que difieren (por ejemplo, `septynių̃ pròcentų` frente a `septynì pròcentai`, o `ketverì` frente a `keturì`). No hay métricas agregadas (BLEU, exact match, accuracy) publicadas en la información proporcionada.
+Datos declarados por el autor (concordancia con etiquetas automaticas del corpus; ninguna cifra verificada por humanos):
+
+| Tarea / conjunto | Filas | Coincidencia exacta por frase (%) | Precision por palabra con estrés y ortografia correctos (%) |
+|---|---|---|---|
+| Corpus test split | No disponible | 95,42 | 99,61 |
+| Numeros escritos (itn_eval) | No disponible | 78,65 | 98,67 |
+| Frases reales: apie amounts | 14 | 92,86 | No disponible |
+| Frases reales: cc0 sentences | 193 | 85,49 | No disponible |
+| Frases reales: clock price | 511 | 92,37 | No disponible |
+| Frases reales: legal pairs | 174 | 94,25 | No disponible |
+| Frases reales: large quantity | 274 | 80,29 | No disponible |
+| Frases reales: liepa numbers | 197 | 93,40 | No disponible |
+| Frases reales: medical numbers | 197 | 96,95 | No disponible |
+| Frases reales: parliament dates | 140 | 75,00 | No disponible |
+| Frases reales: surname passages | 150 | 94,67 | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 299.637.760 parámetros, en fp32 serían aproximadamente 1,2 GB de pesos; en fp16/bf16, unos 0,6 GB, más el overhead de activaciones y del tokenizador byte-level (las secuencias son más largas que con tokenización subword).
-- GPU recomendadas: no disponible. Por tamaño, el modelo cabe en cualquier GPU consumer con al menos 4 GB de VRAM en fp16, aunque no hay datos oficiales de latencia.
-- Cabe en GPU consumer: sí, por el tamaño de parámetros (299M), siempre que se disponga de memoria suficiente para las secuencias byte-level; no se especifican modelos concretos.
-- Opciones de despliegue: `transformers` (ejemplo de uso con `AutoTokenizer` y `T5ForConditionalGeneration` en la model card), `text-generation-inference` (etiqueta `text-generation-inference` y `endpoints_compatible` en los metadatos del Hub). No se mencionan vLLM, llama.cpp, Ollama ni TGI con configuración específica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: alrededor de 1,2-2,5 GB en punto flotante de 16 bits segun el tamano de los pesos (299,6 M de parametros) y el overhead de activaciones; menor con cuantizacion en 8 o 4 bits.
+- GPU recomendadas: cualquiera con al menos 4 GB de VRAM resulta suficiente; modelos como GTX 1660, RTX 3060, RTX 4090, A100 o H100 pueden ejecutarlo sin problemas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas.
+- Opciones de despliegue: transformers (libreria declarada), Text Generation Inference (tags de inference endpoints compatibles); llama.cpp u Ollama no estan verificados para este modelo, ya que no se distribuyen pesos GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| meldynamics/byt5-small-lt-stress-normalizer | 299.637.760 | no disponible (~2.000 bytes por frase según el autor) | Normalización y acentuación de lituano | cc-by-sa-4.0 | Hugging Face |
-| google/byt5-small (modelo base) | ~300M | no disponible | Text2text multilingüe genérico | Apache 2.0 (según el modelo base) | Hugging Face |
-| LLM general con skill `lt-text-normalizer` | no disponible | no disponible | Normalización contextual de lituano | no disponible | GitHub / skills.sh |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| byt5-small-lt-stress-normalizer | 299,6 M | No disponible | Estrés y normalizacion lituana | CC-BY-SA-4.0 |
+| google/byt5-small (base) | 299,6 M | No disponible | T5 multilingue byte-level generico | Apache 2.0 (modelo base) |
+| Otros modelos lituanos de TTS/acentuacion | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con el modelo base es directa: este ajuste hereda la arquitectura y el tamaño de `google/byt5-small` y especializa su salida en lituano acentuado. Frente a un LLM general, el autor señala que la interpretación contextual (casos de numerales, abreviaturas, fechas) queda fuera del alcance estructural de un modelo estrecho de 300M parámetros, por lo que la comparativa de rendimiento no es favorable en esos casos. No se dispone de datos de benchmarks para establecer una comparación cuantitativa con alternativas.
+No hay modelos comparables directamente documentados en la informacion proporcionada; el autor no publica comparativa frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Proyecto de sandbox declarado por el autor: no es un normalizador de producción y sus límites son estructurales.
-- Las puntuaciones son coincidencia con el estrés automático del corpus, no precisión verificada por humanos.
-- Los mapeos numéricos del corpus de entrenamiento no han pasado una auditoría humana completa de publicación.
-- Dos de los cinco conjuntos candidatos revisados de pasajes reales fueron revisados solo por un asistente LLM, no por una persona.
-- Errores documentados en los ejemplos: selección incorrecta de caso (`septynì pròcentai` frente a `septynių̃ pròcentų`), uso de numeral cardinal en lugar de colectivo (`keturì` frente a `ketverì`) y caso dativo incorrecto en numerales (`devýnis šimtùs kẽturiasdešimt` frente a `devyníems šimtáms kẽturiasdešimčiai`).
-- Solo cubre lituano; no hay soporte multilingüe.
-- Espera una frase por entrada, hasta unos 2.000 bytes UTF-8; entradas más largas o con varias frases no están contempladas.
-- El estrés en la entrada debe expresarse como caracteres combinados (U+0300, U+0301, U+0303); no se recomienda normalización NFC del texto acentuado porque fusiona marcas en letras precompuestas raras en los datos de entrenamiento.
-- Licencia cc-by-sa-4.0: permite uso comercial con atribución y obliga a compartir derivados bajo la misma licencia; conviene revisar las implicaciones de la cláusula share-alike en productos propietarios.
-- Riesgo de alucinación en la expansión de numerales y abreviaturas cuando el contexto no está representado en los datos de entrenamiento; el autor recomienda delegar esa interpretación a un LLM.
+- Proyecto de sandbox: el autor advierte explicitamente de que no es un normalizador listo para produccion.
+- Metricas no verificadas: todas las puntuaciones corresponden a concordancia con etiquetas automaticas, no a precision revisada por humanos. Los mapeos numericos del corpus de entrenamiento no han pasado una auditoria completa de publicacion.
+- Datos de entrenamiento parcialmente sinteticos: parte de las frases fueron generadas o revisadas por un asistente LLM (1.897 escritas por el propio LLM) y muchas no fueron comprobadas por personas. Existe riesgo de sesgo y de propagacion de errores.
+- Riesgo de alucinacion y de acentuacion incorrecta: en numeros complejos, fechas parlamentarias (75 % de coincidencia) y cantidades grandes (80,29 %), la tasa de fallo exacto por frase es apreciable.
+- Cobertura limitada a un idioma: solo lituano; no debe emplearse en otros idiomas.
+- Restriccion de licencia: CC-BY-SA-4.0 exige atribucion y compartir derivados bajo la misma licencia; puede ser un obstaculo para su integracion en productos propietarios.
+- Contexto y cuantizaciones no documentados: se desconoce la longitud maxima de contexto soportada con fiabilidad y no hay pesos cuantizados publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/meldynamics/byt5-small-lt-stress-normalizer
-- Dataset de entrenamiento: https://huggingface.co/datasets/meldynamics/lt-stress-normalization-corpus
-- Corpus fuente: https://huggingface.co/datasets/meldynamics/lt-stressed-corpus
-- Skill de agente `lt-text-normalizer`: https://github.com/MELDYNAMICS/lt-text-normalizer
-- Ficha en skills.sh: https://skills.sh/MELDYNAMICS/lt-text-normalizer/lt-text-normalizer
-- Ficha en Skills Directory: https://www.skillsdirectory.com/skills/meldynamics-lt-text-normalizer
 - Modelo base: https://huggingface.co/google/byt5-small
+- Corpus de normalizacion de estrés lituano: https://huggingface.co/datasets/meldynamics/lt-stress-normalization-corpus
+- Corpus acentuado lituano: https://huggingface.co/datasets/meldynamics/lt-stressed-corpus

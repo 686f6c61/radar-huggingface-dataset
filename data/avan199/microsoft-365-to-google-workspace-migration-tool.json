@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "avan199/Microsoft-365-to-Google-Workspace-Migration-Tool",
+  "slug": "avan199-microsoft-365-to-google-workspace-migration-tool",
+  "author": "avan199",
+  "url": "https://huggingface.co/avan199/Microsoft-365-to-Google-Workspace-Migration-Tool",
+  "created_at": "2026-12-29T18:30:15.000Z",
+  "updated_at": "2026-12-29T18:40:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "microsoft365",
+    "googleworkspace",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

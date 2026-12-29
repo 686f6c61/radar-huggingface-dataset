@@ -2,121 +2,117 @@
 
 ## Resumen
 
-BiNN-OCR es un pipeline de OCR y parsing de documentos desarrollado por starkprateek1 que convierte PDF, escaneos e imagenes de paginas en Markdown, LaTeX o JSON. La propuesta diferencial es su huella: tres redes neuronales con 22,6 millones de pesos en total, el 96 % de ellos de 1 bit, empaquetados en 3,85 MB. El motor esta escrito en C++20 con kernels AVX2 y no requiere ni Python ni GPU, por lo que puede ejecutarse en CPU.
+BiNN-OCR es un sistema de análisis de documentos (OCR y parsing de estructura) desarrollado por starkprateek1 y publicado en Hugging Face en diciembre de 2026. No es un modelo único de extremo a extremo, sino un pipeline de cuatro redes neuronales binarias (mayoritariamente de 1 bit) más dos ficheros auxiliares de léxico y estadísticas de escritura, con un total de 25,3 millones de pesos y un peso en disco de 4,98 MB. El motor está escrito en C++20 con kernels AVX2 y no depende ni de Python ni de GPU: todo el procesamiento se ejecuta en CPU.
 
-El sistema no es un modelo end-to-end, sino una pipeline compuesta por tres redes: `best.binn` (1,49 MB) para lineas de texto en 13 idiomas con CNN + RetNet y decodificacion CTC; `math_1bit.binn` (2,17 MB) para convertir imagenes de formulas a LaTeX con CNN + Transformer; y `pagenet_multi_1bit.binn` (0,19 MB), una U-Net de layout de pagina con 8 mascaras. Los PDF digitales se leen de su capa de texto, mientras que tablas, graficos y formulas nativos se reconstruyen mediante reglas geometricas.
+El problema que resuelve es la extracción de contenido estructurado de PDF, escaneos e imágenes de página: devuelve texto en 13 idiomas (inglés y 12 lenguas de India), tablas, gráficos reconstruidos por reglas geométricas y fórmulas en LaTeX, en salida Markdown, LaTeX o JSON. Su relevancia inmediata radica en la combinación de tamaño y portabilidad: un pipeline de parsing de documentos que cabe en menos de 5 MB y se despliega en una CPU moderna sin acelerador, algo poco común frente a los enfoques de VLM de varios miles de millones de parámetros.
 
-Su relevancia actual radica en que demuestra que tareas de parsing documental de calidad razonable pueden ejecutarse en hardware muy limitado (CPU, sin dependencias Python) y con una licencia MIT permisiva, ademas de cubrir 13 idiomas con foco en lenguas indicas, donde reporta un 97,5 % de exactitud media de caracteres frente al 93,2 % de Tesseract 5.
+La distribucion de componentes es: un reconocedor de líneas de texto de 1,49 MB (CNN + RetNet con CTC), un modelo de fórmula a LaTeX de 2,17 MB (CNN + Transformer), una U-Net de layout de página con 8 máscaras de 0,19 MB y un modelo de rejilla de tabla de 0,47 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de tres redes: CNN + RetNet (CTC) para texto, CNN + Transformer para formulas, U-Net para layout |
-| Parametros totales | 22,6 millones (96 % de 1 bit) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen a texto, no autoregresivo de contexto largo) |
-| Tipos de cuantizacion | Pesos binarios de 1 bit (96 %); formato propietario `.binn` |
-| Idiomas soportados | 13: en, hi, mr, sa, bn, as, gu, pa, or, ta, te, kn, ml |
-| Licencia | MIT |
-| Formato de pesos | `.binn` (contenedor propietario con checksum, solo legible por el motor C++20) |
-
-Tamanos de los ficheros que componen el pipeline:
-
-| Fichero | Tarea | Tamano |
-|---|---|---|
-| `best.binn` | Lineas de texto, 13 idiomas (CNN + RetNet, CTC) | 1,49 MB |
-| `math_1bit.binn` | Imagen de formula a LaTeX (CNN + Transformer) | 2,17 MB |
-| `pagenet_multi_1bit.binn` | Layout de pagina, 8 mascaras (U-Net) | 0,19 MB |
-| `en_lexicon.txt` | Lista de palabras en ingles para el decodificador | 0,33 MB |
+| Arquitectura | Pipeline de cuatro redes: CNN + RetNet (CTC) para líneas de texto; CNN + Transformer para fórmulas a LaTeX; U-Net para layout de página (8 máscaras); Transformer para rejilla de tabla; más reglas geométricas para tablas, gráficos y fórmulas nativas del PDF |
+| Parametros totales | 25,3 millones en el conjunto de las cuatro redes (96 % de los pesos en 1 bit); tamano total en disco 4,98 MB |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de imagen a texto; procesa líneas y páginas, no secuencias largas de texto) |
+| Tipos de cuantizacion | Pesos binarios de 1 bit (96 %) en contenedores propietarios `.binn`; el resto en precisión reducida; no se publican conversiones a GGUF ni safetensors |
+| Idiomas soportados | 13: en, hi, mr, sa, bn, as, gu, pa, or, ta, te, kn, ml (inglés y escrituras de India) |
+| Licencia | MIT (cubre código y pesos) |
+| Formato de pesos | `.binn` (contenedor con suma de comprobación, legible solo por el motor propio) y `.bin`; no se ofrecen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una pipeline modular de tres redes independientes en lugar de un modelo unico. La red de texto combina una CNN con un bloque RetNet y usa CTC como objetivo de decodificacion, lo que permite reconocer lineas sin alineacion previa. La red de formulas es una CNN seguida de Transformer que mapea la imagen a tokens LaTeX. La red de layout es una U-Net que segmenta la pagina en 8 mascaras. Los pesos son mayoritariamente binarios (1 bit), lo que reduce el almacenamiento a unos 3,85 MB y permite inferencia en CPU con kernels AVX2.
+El sistema está formado por cuatro redes independientes que cubren tareas distintas. El reconocedor de líneas usa una CNN seguida de bloques RetNet con pérdida CTC y decodificación apoyada en un léxico de inglés (`en_lexicon.txt`, 0,33 MB) y en estadísticas de caracteres de escrituras de India (`indic_letters.bin`, 0,66 MB). El modelo de fórmulas combina CNN y Transformer y convierte una imagen de fórmula en su representación LaTeX. La U-Net de layout segmenta la página en ocho máscaras y el Transformer de tablas infiere la rejilla a partir de las palabras detectadas. A esto se suman reglas deterministas: los PDF nativos se leen de su capa de texto, las tablas se localizan por geometría y los gráficos y las fórmulas de origen digital se reconstruyen por reglas; las redes solo intervienen sobre escaneos, fotografías y figuras.
 
-Los datos de entrenamiento incluyen lineas impresas y escaneadas generadas a partir de fuentes tipograficas, el split `train` de Mozhi (dataset de OCR indico), escritura manuscrita de IAM y Bentham, y los datasets UniMER, LaTeX_OCR, latex-formulas y DocLayNet para formulas y layout. No se detalla el numero total de tokens ni de muestras en la informacion disponible, ni si se empleo RLHF o DPO (no aplicable en un modelo de reconocimiento). Las reglas geometricas de la pipeline se ajustaron sobre la mitad de las paginas de ParseBench-2 y sobre un split de desarrollo de olmOCR-bench.
+El punto diferenciador es la cuantización a 1 bit: el 96 % de los 25,3 millones de pesos es binario, lo que reduce el paquete completo a 4,98 MB y permite ejecutarlo con kernels AVX2 en C++20 sin Python ni GPU. Los datos de entrenamiento declarados incluyen líneas impresas y escaneadas generadas a partir de fuentes tipográficas, el split `train` de Mozhi, manuscritos IAM y Bentham, UniMER, recibos SROIE (solo la partición de entrenamiento), PubTables-1M y FinTabNet.c para las rejillas de tabla, LaTeX_OCR, latex-formulas y DocLayNet. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO, por lo que estos datos deben considerarse no disponibles.
 
 ## Capacidades
 
-- Reconocimiento de lineas de texto impreso y escaneado en 13 idiomas (ingles y 12 lenguas indicas: hindi, marati, sanscrito, bengali, assames, guyarati, punyabi, oriya, tamil, telugu, kannada y malayalam).
-- Conversion de imagenes de formulas matematicas a LaTeX.
-- Segmentacion de layout de pagina mediante U-Net con 8 mascaras.
-- Reconstruccion de tablas y graficos nativos (PDF digital) mediante reglas geometricas.
-- Salida en Markdown, LaTeX y JSON.
-- Lectura directa de la capa de texto de PDF digitales.
-- Ejecucion en CPU sin Python ni GPU mediante servidor local (`binnocr-server`) con interfaz web.
-- Soporte parcial de escritura manuscrita (IAM y Bentham en entrenamiento).
-- No dispone de tool calling, function calling, modo agente ni razonamiento multi-paso; no es un LLM generativo.
+- Extracción de texto en 13 idiomas (inglés y 12 escrituras de India: hindi, maratí, sánscrito, bengalí, asamés, guyaratí, panyabí, odia, tamil, télugu, canarés y malabar).
+- Conversión de páginas a Markdown, LaTeX o JSON, con detección de layout y orden de lectura.
+- Reconocimiento de tablas: detección por reglas geométricas y reconstrucción de la rejilla por red neuronal, orientado a tablas impresas.
+- Conversión de fórmulas a LaTeX en imágenes de fórmulas escaneadas o fotografiadas.
+- Reconstrucción de gráficos de barras y líneas mediante medición geométrica del dibujo (no aplica a líneas, diagramas de sectores ni diagramas de puntos que sean imágenes).
+- Lectura directa de la capa de texto de PDF digitales, sin pasar por OCR.
+- Ejecución en CPU sin Python, mediante un servidor HTTP con interfaz web integrada (`binnocr-server`).
+- No se documenta soporte de tool calling, function calling, uso como agente ni modo de razonamiento; el pipeline es de extracción, no un modelo generativo conversacional.
 
 ## Casos de uso
 
-- Digitalizacion masiva de libros en lenguas indicas: la pipeline reconoce texto en 12 escrituras indicas con un 97,5 % de exactitud media de caracteres en palabras de libros indios, lo que la hace adecuada para escanear volumenes historicos sin GPU.
-- Pipeline de ingestión documental para RAG en un servidor modesto: la conversion a Markdown y JSON con deteccion de layout permite preparar corpus de PDF para indexacion en un entorno sin NVIDIA, ejecutando el motor C++20 sobre el CPU del propio servidor.
-- Extraccion de formulas academico-tecnicas a LaTeX desde escaneos de articulos: la red `math_1bit.binn` convierte recortes de formulas a codigo LaTeX, integrable en flujos de publicacion cientifica (cobertura del 76,7 % en arXiv math de olmOCR-bench).
-- Procesado de facturas y formularios: la segmentacion de layout y el campo de forms (74,3 en ParseBench-2) permiten localizar y extraer campos estructurados de documentos administrativos con OCR regulado en CPU.
-- Reconstruccion de tablas en informes financieros digitales: en PDF nativos las tablas se reconstruyen por reglas geometricas con salida JSON, aportando una puntuacion de tablas de 75,2 en olmOCR-bench y 60,1 en ParseBench-2.
-- Procesado de graficos de barras y lineas en PDF digital: la pipeline mide barras y lineas desde el propio dibujo (52,6 en charts de ParseBench-2 en la evaluacion global reportada), util para extraer series de informes anuales.
-- Distribucion en entornos con restricciones: al ocupar 3,85 MB y no necesitar Python ni GPU, puede incrustarse en herramientas de escritorio, contenedores ligeros o dispositivos de borde para OCR documental puntual.
+- Digitalización masiva de libros en lenguas de India: el reconocedor de líneas obtiene una precisión media de caracteres del 98,4 % en seis escrituras (frente al 93,2 % de Tesseract 5 según la model card), lo que lo hace adecuado para corpus de bibliotecas y archivos.
+- Extracción de tablas financieras en PDF: PubTables-1M y FinTabNet.c son parte del entrenamiento del modelo de rejilla; el pipeline devuelve las tablas en Markdown o JSON para su ingesta en bases de datos o hojas de cálculo.
+- Conversión de artículos científicos a LaTeX: el componente de fórmulas (2,17 MB) convierte recortes de ecuaciones a LaTeX, y en ParseBench-2 el subconjunto de gráficos obtiene 63,5 y el de formato 84,0, lo que permite reconstruir documentos técnicos.
+- Procesamiento de recibos y formularios: el modelo está entrenado con SROIE (recibos) y obtiene 74,2 en la categoría de formularios de ParseBench-2; puede ejecutarse en un servidor pequeño para digitalizar justificantes de gasto.
+- Canalización en entornos sin GPU: al pesar 4,98 MB y compilarse en C++20 con AVX2, puede embeberse en contenedores mínimos, dispositivos de borde o sistemas de escritorio donde no se puede desplegar un VLM de varios gigabytes.
+- Indexación de archivos documentales para búsqueda: la salida JSON con layout permite alimentar un buscador o un sistema RAG sin depender de servicios en la nube, manteniendo los datos en la máquina local.
+- Lectura de PDF nativos con estructura: los PDF digitales se resuelven por su capa de texto y las reglas geométricas, con un lote de 4.317 casos de ParseBench-2 a 70,9 de puntuación global.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado global |
-|---|---|
-| ParseBench-2 (v2.19, parse-bench 2.4.0, 4.317 casos) | 67,6 |
-| olmOCR-bench (olmocr 0.4.27, 1.403 PDF) | 69,5 (69,5 reevaluado en PDF no usados para ajuste; 71,2 en split de desarrollo) |
-| Mozhi (palabras de libros indios, exactitud media de caracteres de seis escrituras) | 97,5 % (Tesseract 5: 93,2 %) |
+Resultados publicados en la model card:
 
-Desglose en ParseBench-2:
+| Benchmark | Conjunto | Resultado global |
+|---|---|---|
+| ParseBench-2 (v2.19, parse-bench 2.4.0) | 4.317 casos | 70,9 |
+| olmOCR-bench (olmocr 0.4.27) | 1.403 PDF | 70,4 |
+| Mozhi (palabras de libros indios) | media de seis escrituras | 98,4 % de precisión de caracteres (Tesseract 5: 93,2 %) |
 
-| ParseBench-2 | Text | Formatting | Tables | Charts | Layout | Forms |
+Detalle de ParseBench-2:
+
+| Sistema | Texto | Formato | Tablas | Gráficos | Layout | Formularios |
 |---|---|---|---|---|---|---|
-| BiNN-OCR | 62,9 | 83,4 | 60,1 | 52,6 | 72,3 | 74,3 |
+| BiNN-OCR | 64,1 | 84,0 | 66,5 | 63,5 | 72,8 | 74,2 |
 
-Desglose en olmOCR-bench:
+Detalle de olmOCR-bench:
 
-| olmOCR-bench | arXiv math | Headers | Tiny text | Multi-column | Old scans | Old scans math | Tables | Baseline |
+| Sistema | arXiv math | Encabezados | Texto diminuto | Multicolumna | Escaneos antiguos | Math en escaneos antiguos | Tablas | Línea base |
 |---|---|---|---|---|---|---|---|---|
-| BiNN-OCR | 76,7 | 91,8 | 79,0 | 71,5 | 22,2 | 40,2 | 75,2 | 99,7 |
+| BiNN-OCR | 76,8 | 91,7 | 80,3 | 71,6 | 24,5 | 40,2 | 78,2 | 99,7 |
+
+No se han publicado resultados comparativos con modelos concretos de referencia en la información disponible, salvo el dato de Tesseract 5 en Mozhi y la inclusión de puntuaciones de línea base en olmOCR-bench.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el motor esta disenado para CPU con kernels AVX2. Uso de memoria RAM no especificado en la informacion disponible.
-- GPU recomendadas: no disponible; el autor indica que no necesita GPU.
-- Compatibilidad con GPU de consumo: no aplica, no requiere GPU.
-- Opciones de despliegue: servidor incluido `binnocr-server` (C++20) con interfaz web en `http://127.0.0.1:8080`; build via CMake. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.binn` es propietario.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 0 MB. El sistema está diseñado para CPU; la inferencia se ejecuta con kernels AVX2 y no requiere acelerador gráfico.
+- GPU recomendadas: no disponibles ni necesarias. El motor `binnocr-server` está orientado a CPU.
+- Cabe en cualquier equipo de escritorio o servidor con CPU x86-64 compatible con AVX2; el paquete completo de pesos ocupa 4,98 MB y el repositorio de Hugging Face informa de 0,0 GB.
+- Opciones de despliegue: compilación con CMake del repositorio `prateekstark/BiNN-OCR` (C++20) y servidor HTTP con interfaz web en `http://127.0.0.1:8080`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.binn` solo lo lee el motor propio.
+- Latencia y throughput: no disponible; la model card no publica tiempos de inferencia ni métricas de rendimiento.
+- Dependencias: no requiere Python ni GPU; los modelos ya vienen incluidos en el repositorio del motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Naturaleza | Tamano | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| BiNN-OCR | Pipeline OCR/parsing en CPU (C++20, 1-bit) | 3,85 MB (22,6 M parametros) | no aplica | MIT | 13 idiomas; 67,6 ParseBench-2; 69,5 olmOCR-bench |
-| Tesseract 5 | OCR clasico de CPU | no disponible | no aplica | Apache-2.0 | 93,2 % de exactitud en Mozhi frente a 97,5 % de BiNN-OCR |
-| olmOCR (mencionado como benchmark) | Modelo de parsing basado en LLM | no disponible | no disponible | no disponible | Solo se dispone de su benchmark como referencia, no de comparativa directa de rendimiento |
-| Modelos VLM de documentos de gran tamano | VLM end-to-end | cientos de millones a miles de millones | varias k | no disponible | No se aportan datos comparativos en la informacion disponible |
+| Sistema | Tamano | Ejecución | Idiomas | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| BiNN-OCR | 4,98 MB, 25,3 M pesos (96 % a 1 bit) | CPU (C++20, AVX2) | 13 (en + 12 de India) | Pipeline de cuatro redes + reglas | MIT | Hugging Face y GitHub |
+| Tesseract 5 | No disponible | CPU | Múltiples (no detallado aquí) | Motor OCR clásico | Apache 2.0 | Repositorio público |
+| VLM genéricos de OCR/parsing (p. ej. enfoques tipo olmOCR) | Órdenes de magnitud mayores (miles de millones de parámetros) | GPU | No disponible | Modelo de extremo a extremo | Variable | No disponible |
+| DocLayNet como referencia de datos | No aplica (dataset) | No aplica | No aplica | Anotación de layout | No disponible | Hugging Face |
 
-No se han publicado en la informacion disponible comparativas directas con alternativas de la misma categoria aparte de la referencia a Tesseract 5 en el benchmark Mozhi.
+Los únicos datos comparativos directos en la información disponible son frente a Tesseract 5 en Mozhi: 98,4 % frente a 93,2 % de precisión media de caracteres. Hay que tener en cuenta que BiNN-OCR es un pipeline con reglas y ha sido evaluado con sus propios scripts, por lo que la comparación no es completamente equivalente en condiciones.
 
 ## Limitaciones y advertencias
 
-- La escritura manuscrita es mayoritariamente ilegible en el modelo, y mas de la mitad de las formulas de libros escaneados antiguos contienen algun error (22,2 en old scans y 40,2 en old scans math en olmOCR-bench).
-- La red no lee graficos: las barras y lineas se miden del dibujo, pero diagramas de dispersion, tartas y graficos de lineas que son imagenes no se leen.
-- Las escrituras fuera de los 13 idiomas indicados no se reconocen desde imagen.
-- Es una pipeline, no un modelo end-to-end; los PDF digitales dependen de su capa de texto y las tablas/graficos/formulas nativos de reglas geometricas.
-- Las reglas se ajustaron sobre la mitad de ParseBench-2 y un split de desarrollo de olmOCR-bench, lo que supone riesgo de sobreajuste de las heuristica; en PDF no usados para ajuste el resultado cae de 71,2 a 69,5 en su propia reimplementacion del scorer.
-- El formato de pesos `.binn` es propietario y solo lo lee este motor, lo que limita su integracion con el ecosistema Python/PyTorch/TensorFlow y con herramientas de despliegue habituales.
-- Licencia MIT sobre codigo y pesos, pero varios datasets de entrenamiento (IAM, Bentham, LaTeX_OCR, DocLayNet, entre otros) no declaran licencia en su pagina: revisar sus terminos antes de uso comercial.
-- El repositorio de Hugging Face tiene tamano 0,0 GB y 0 descargas, lo que sugiere pocos ficheros o vacio: los pesos reales se indican en el repositorio de GitHub del autor.
-- No se documentan sesgos linguisticos, de genero ni culturales especificos en la informacion disponible.
+- La escritura manual es mayoritariamente ilegible: la model card indica que no se lee la mayor parte de la caligrafía.
+- Más de la mitad de las fórmulas en libros escaneados antiguos contienen algún error de reconocimiento; los resultados de olmOCR-bench en escaneos antiguos (24,5) y en fórmulas de escaneos antiguos (40,2) son bajos.
+- Los gráficos no se leen por red: barras y líneas se miden geométricamente, pero diagramas de líneas, sectores y puntos que sean imágenes no se interpretan.
+- Las letras de marcas de agua inclinadas pueden acabar incorporadas al texto extraído.
+- Las escrituras fuera de las 13 lenguas declaradas no se leen desde imágenes.
+- El formato `.binn` es propietario del motor: los pesos no se pueden cargar en librerías estándar sin pasar por el código del repositorio.
+- Aunque la licencia MIT cubre código y pesos, varios conjuntos de datos de entrenamiento (por ejemplo, Mozhi, SROIE y otros) no declaran licencia en sus páginas; la model card advierte de revisar sus términos antes de un uso comercial.
+- No se publican número de tokens de entrenamiento, composición exacta del dataset ni detalles de ajuste fino (RLHF/DPO), lo que dificulta evaluar sesgos y robustez.
+- No se documenta uso como modelo generativo conversacional, tool calling ni agentes: es un pipeline de extracción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/starkprateek1/BiNN-OCR
-- Repositorio GitHub: https://github.com/prateekstark/BiNN-OCR
-- Dataset ParseBench-2: https://huggingface.co/datasets/llamaindex/ParseBench-2
-- Dataset olmOCR-bench: https://huggingface.co/datasets/allenai/olmOCR-bench
-- Dataset Mozhi (Indic-Mozhi-OCR): https://huggingface.co/datasets/darknight054/indic-mozhi-ocr
-- Dataset UniMER: https://huggingface.co/datasets/alephpi/UniMER-Train
-- Dataset LaTeX_OCR: https://huggingface.co/datasets/linxy/LaTeX_OCR
-- Dataset latex-formulas: https://huggingface.co/datasets/OleehyO/latex-formulas
-- Dataset DocLayNet v1.2: https://huggingface.co/datasets/docling-project/DocLayNet-v1.2
+- Repositorio de código y benchmarks: https://github.com/prateekstark/BiNN-OCR
+- ParseBench-2 (dataset): https://huggingface.co/datasets/llamaindex/ParseBench-2
+- olmOCR-bench (dataset): https://huggingface.co/datasets/allenai/olmOCR-bench
+- Mozhi (dataset): https://huggingface.co/datasets/darknight054/indic-mozhi-ocr
+- UniMER (dataset): https://huggingface.co/datasets/alephpi/UniMER-Train
+- SROIE (dataset): https://rrc.cvc.uab.es/?ch=13
+- LaTeX_OCR (dataset): https://huggingface.co/datasets/linxy/LaTeX_OCR
+- latex-formulas (dataset): https://huggingface.co/datasets/OleehyO/latex-formulas
+- DocLayNet (dataset): https://huggingface.co/datasets/docling-project/DocLayNet-v1.2

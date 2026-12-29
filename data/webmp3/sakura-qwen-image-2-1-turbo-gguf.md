@@ -2,90 +2,86 @@
 
 ## Resumen
 
-Sakura-Qwen-Image-2.1-Turbo-GGUF es una cuantización comunitaria del modelo de generación de imágenes Qwen/Qwen-Image-2.1-Turbo, publicada por el usuario webmp3 en Hugging Face. Se trata de un modelo de difusión de tipo DiT (Diffusion Transformer) de aproximadamente 7.115 millones de parámetros (7B), destilado para funcionar en 8 pasos de muestreo, y distribuido en formato GGUF para su uso en stable-diffusion.cpp y ComfyUI. No está desarrollado ni respaldado por Alibaba/Qwen; es un trabajo independiente de cuantización del modelo base oficial.
+Sakura-Qwen-Image-2.1-Turbo-GGUF es una cuantizacion comunitaria en formato GGUF del modelo de generacion de imagenes Qwen/Qwen-Image-2.1-Turbo, publicado por el usuario webmp3. Se trata de una destilacion de 8 pasos de un modelo DiT (Diffusion Transformer) de 7B de parametros, reempaquetada en tres niveles de cuantizacion (Q8_0, Q5_K_M y Q4_K_M) para su uso en stable-diffusion.cpp y ComfyUI.
 
-El modelo resuelve el problema de ejecutar un generador de imágenes de alta calidad en hardware de consumo, ofreciendo tres niveles de cuantización (Q8_0, Q5_K_M y Q4_K_M) que reducen el peso del modelo de difusión desde 7,07 GiB hasta 3,77 GiB. Requiere además un codificador de texto externo (Qwen3-VL 8B en int8, 8,71 GiB) y un VAE (0,63 GiB), ambos del repositorio oficial de Comfy-Org.
+El modelo resuelve el problema de ejecutar un generador text-to-image de 7B de parametros en hardware con VRAM limitada, reduciendo el peso del modelo desde aproximadamente 7,07 GiB (Q8_0) hasta 3,77 GiB (Q4_K_M), lo que permite inferencia en GPUs de gama consumer. El repositorio incluye 9 imagenes de ejemplo generadas con prompts detallados y metadatos completos del pipeline de ejecucion.
 
-Es relevante ahora porque la destilación a 8 pasos y el formato GGUF permiten generar imágenes de 1024x1024 en aproximadamente 70 segundos en una GPU integrada (Radeon 8060S) con un pico de 17,6 GiB de memoria de GPU en uso, lo que democratiza el acceso a un modelo de imagen de la familia Qwen en equipos sin GPUs de datacenter. La licencia es estrictamente no comercial (Qwen Research License Agreement).
+Es relevante ahora porque Qwen-Image-2.1-Turbo es un modelo destilado de pocos pasos (8 pasos, CFG 1.0) que reduce drasticamente el coste computacional frente a modelos de difusion clasicos de 20-50 pasos, y esta cuantizacion comunitaria facilita su despliegue local. El modelo base tiene 7.115.124.736 parametros segun los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer), destilado a 8 pasos |
-| Parametros totales | 7.115.124.736 (7B) |
+| Arquitectura | DiT (Diffusion Transformer) |
+| Parametros totales | 7.115.124.736 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (7,07 GiB), Q5_K_M (4,60 GiB), Q4_K_M (3,77 GiB) |
-| Idiomas soportados | no disponible (modelo text-to-image; los prompts de ejemplo están en inglés) |
-| Licencia | qwen-research (Qwen Research License Agreement), solo uso no comercial |
-| Formato de pesos | GGUF (modelo de difusión); el codificador de texto y el VAE se distribuyen en safetensors |
+| Tipos de cuantizacion | Q8_0, Q5_K_M, Q4_K_M |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-research (uso no comercial) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen-Image-2.1-Turbo es un Diffusion Transformer (DiT) de 7B de parámetros destilado para generar imágenes en 8 pasos de muestreo, lo que reduce drásticamente el coste computacional frente a los modelos de difusión tradicionales de 20-50 pasos. La cuantización comunitaria de webmp3 preserva la arquitectura y los pesos en formato GGUF, con tres niveles de precisión que permiten ajustar el equilibrio entre calidad y requisitos de memoria.
+El modelo base es Qwen/Qwen-Image-2.1-Turbo, un Diffusion Transformer (DiT) de 7B de parametros destilado para generar imagenes en 8 pasos con CFG 1.0 y sigmas Turbo oficiales. La cuantizacion comunitaria mantiene la arquitectura DiT intacta y solo reduce la precision de los pesos a traves de los formatos GGUF Q8_0, Q5_K_M y Q4_K_M.
 
-No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens o imágenes utilizadas, ni sobre si hubo fases de RLHF o DPO en la información proporcionada. La model card indica que el modelo base es una versión "Turbo" destilada, y que la cuantización es un trabajo independiente no endorsado por Qwen. El pipeline de inferencia requiere el codificador de texto oficial Qwen3-VL 8B en int8 (conversión rotacional) y el VAE oficial qwen_image_2.1_vae_bf16, ambos alojados en el repositorio Comfy-Org/Qwen-Image-2.1.
+El pipeline completo requiere tres componentes: el modelo de imagen (este repositorio), un text encoder oficial de Comfy-Org (`qwen3vl_8b_int8_convrot.safetensors`, 8,71 GiB, tipo `qwen_image`) y un VAE (`qwen_image_2.1_vae_bf16.safetensors`, 0,63 GiB). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. El autor indica que las imagenes de ejemplo se generaron con Q8_0 y el text encoder int8 oficial en stable-diffusion.cpp (Vulkan, Radeon 8060S), a 1024x1024, 8 pasos, CFG 1.0, sampler `euler`.
 
 ## Capacidades
 
-- Generación de texto a imagen (text-to-image) de alta calidad a 1024x1024 píxeles.
-- Generación en 8 pasos de muestreo con CFG 1.0 y sampler euler, gracias a la destilación del modelo Turbo.
-- Soporte de prompts detallados y descriptivos, incluyendo escenas complejas, iluminación, estilo artístico y composición (los ejemplos incluyen fantasía, anime, fotografía, ukiyo-e y macro).
-- Capacidad de renderizar texto dentro de la imagen (el ejemplo del póster "EMBER CROWN" incluye título y tagline legibles).
-- Compatibilidad con stable-diffusion.cpp (sd-cli / sd-server) y ComfyUI mediante el nodo Unet Loader (GGUF).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros modos especiales, al ser un modelo puramente generativo de imágenes.
-- Capacidades multilingües: no disponibles en la información proporcionada; los prompts de ejemplo están en inglés.
+- Generacion de imagenes text-to-image a partir de prompts en lenguaje natural, con soporte para prompts largos y detallados (los ejemplos incluyen descripciones de mas de 40 palabras).
+- Generacion de arte conceptual, ilustracion, fotografia realista, estilos artisticos (ukiyo-e, poster de pelicula, key visual de anime) y escenas complejas con multiples elementos.
+- Ejecucion en 8 pasos de difusion con CFG 1.0, lo que reduce el coste computacional frente a modelos de 20-50 pasos.
+- Integracion con stable-diffusion.cpp (via `sd-cli` / `sd-server`, opcion `--diffusion-model`) y con ComfyUI (nodo Unet Loader GGUF).
+- Compatibilidad con cuantizaciones de 8, 5 y 4 bits para adaptarse a distintos presupuestos de VRAM.
+- No se dispone de informacion sobre soporte de tool calling, agentes, modo thinking, vision de entrada o audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generación de concept art para videojuegos y cine: el modelo produce escenas épicas y detalladas (ciudades flotantes, mechas, dragones) en 8 pasos, adecuado para iterar rápidamente sobre ideas visuales en estaciones de trabajo con GPUs de consumo.
-- Creación de key visuals para anime y manga: los ejemplos muestran capacidad para estilos pictóricos y escenas nocturnas con iluminación cálida, útil para estudios pequeños que necesitan material promocional sin depender de servicios en la nube.
-- Diseño de carteles y pósters con texto integrado: la capacidad de renderizar títulos legibles permite generar maquetas de carteles de películas o eventos, aunque requiere revisión humana para garantizar la fidelidad tipográfica.
-- Ilustración editorial y de libros: estilos como ukiyo-e o grabados permiten generar ilustraciones coherentes con briefs artísticos específicos, con la ventaja de ejecución local y sin coste por imagen.
-- Fotografía conceptual y mockups: los ejemplos de retrato de pescador o leopardo de las nieves demuestran capacidad fotorrealista con profundidad de campo, útil para maquetas publicitarias o bancos de imágenes internos.
-- Prototipado rápido en ComfyUI: al integrarse como nodo Unet Loader (GGUF), permite construir flujos de trabajo con control de seeds, estilos y postprocesado, adecuado para equipos que ya usan ComfyUI en producción creativa.
-- Experimentación académica con modelos de difusión cuantizados: el formato GGUF y las tres precisiones permiten estudiar el impacto de la cuantización en la calidad de imagen en hardware limitado, siempre bajo licencia de investigación.
+- Generacion de arte conceptual para videojuegos y cine: el modelo produce escenas detalladas (ciudades flotantes, mechas, paisajes) en 8 pasos, adecuado para iteracion rapida de conceptos con prompts descriptivos.
+- Ilustracion editorial y de libros: los ejemplos muestran capacidad para estilos artisticos especificos (ukiyo-e, poster de fantasia de los anos 80) con control por prompt, util para portadas y material grafico.
+- Prototipado de assets en estudios pequenos: la cuantizacion Q4_K_M (3,77 GiB) permite ejecutar el modelo en GPUs consumer, facilitando la generacion local sin depender de servicios en la nube.
+- Generacion de fondos y key visuals para proyectos de anime o manga: los ejemplos incluyen key visuals de pelicula de anime con iluminacion y composicion complejas.
+- Fotografia sintetica para maquetas y moodboards: el modelo genera retratos y escenas fotograficas realistas (retrato de pescador, leopardo de las nieves) utiles para referencias visuales.
+- Integracion en pipelines de ComfyUI para flujos de trabajo con post-procesado: el modelo se carga con el nodo Unet Loader GGUF y puede encadenarse con otros nodos de ComfyUI para upscaling, inpainting o control de estilo.
+- Despliegue en servidor local con stable-diffusion.cpp: `sd-server` permite exponer el modelo como servicio HTTP para aplicaciones internas con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta datos de rendimiento de inferencia en su hardware de prueba: aproximadamente 70 segundos por imagen de 1024x1024 (incluyendo carga del modelo), 8 pasos, CFG 1.0, sampler euler, con un pico de 17,6 GiB de memoria de GPU en uso (Radeon 8060S, Vulkan, Windows). No se proporcionan métricas como FID, CLIP score ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta un tiempo de aproximadamente 70 segundos por imagen (1024x1024, 8 pasos, CFG 1.0, Q8_0, Radeon 8060S con Vulkan), incluyendo la carga del modelo, con un pico de 17,6 GiB de memoria GPU en uso (contador de Windows para toda la GPU, con 1,6 GiB ya en uso antes de la ejecucion).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pico medido por el autor es de 17,6 GiB de memoria de GPU en uso (incluyendo 1,6 GiB previos al run), con el modelo Q8_0 (7,07 GiB) más el codificador de texto int8 (8,71 GiB) y el VAE (0,63 GiB).
-- GPU recomendadas: el autor probó con una Radeon 8060S (GPU integrada, Vulkan). Para mayor velocidad se recomiendan GPUs dedicadas con al menos 16-24 GiB de VRAM (RTX 4090, RTX 3090, A100, H100), aunque no se aportan datos de latencia en estas.
-- ¿Cabe en GPU de consumo? Sí, con las cuantizaciones Q5_K_M (4,60 GiB) o Q4_K_M (3,77 GiB) el modelo de difusión es más ligero, pero el codificador de texto int8 (8,71 GiB) sigue siendo el componente dominante en memoria; en total se necesita alrededor de 14-18 GiB de VRAM para el pipeline completo.
-- Opciones de despliegue: stable-diffusion.cpp (sd-cli / sd-server, build Vulkan probado con commit 228c707) y ComfyUI con nodo Unet Loader (GGUF) que soporte Qwen-Image 2.1.
-- Latencia y throughput: aproximadamente 70 segundos por imagen de 1024x1024 en Radeon 8060S con Q8_0, 8 pasos; no se dispone de datos para otras GPUs.
+- VRAM estimada para inferencia: el autor reporta un pico de 17,6 GiB de memoria GPU en uso con Q8_0 (7,07 GiB) mas el text encoder int8 (8,71 GiB) y el VAE (0,63 GiB) en una Radeon 8060S. Con Q4_K_M (3,77 GiB) el requisito de VRAM se reduce proporcionalmente, aunque no se proporcionan cifras exactas para las cuantizaciones menores.
+- GPU recomendadas: el autor uso una Radeon 8060S (GPU integrada) con Vulkan. No se proporcionan recomendaciones especificas para A100, H100 o RTX 4090.
+- Cabe en consumer GPU: si, segun el autor, con Q8_0 en una Radeon 8060S (17,6 GiB de pico). Con Q4_K_M (3,77 GiB) mas text encoder (8,71 GiB) el total ronda los 13 GiB, lo que cabe en GPUs consumer de 16 GB o mas.
+- Opciones de despliegue: stable-diffusion.cpp (`sd-cli` / `sd-server`, commit `228c707` con Vulkan) y ComfyUI (con nodo ComfyUI-GGUF que soporte Qwen-Image 2.1).
+- Latencia y throughput estimados: aproximadamente 70 segundos por imagen a 1024x1024 con 8 pasos y Q8_0 en Radeon 8060S, incluyendo carga del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sakura-Qwen-Image-2.1-Turbo-GGUF | 7B (DiT) | no disponible | GGUF | qwen-research (no comercial) | Hugging Face (webmp3) |
-| Qwen/Qwen-Image-2.1-Turbo (base) | 7B (DiT) | no disponible | safetensors | qwen-research | Hugging Face (Qwen) |
-| Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF | 7B (DiT) | no disponible | GGUF | qwen-research | Hugging Face (webmp3) |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría (generación de imágenes con DiT de ~7B y destilación a pocos pasos) en la información proporcionada. La comparativa se limita a las variantes del mismo modelo base y su versión sin censura, que incluye codificadores de texto abliterated en 8bit y 4bit.
+| Sakura-Qwen-Image-2.1-Turbo-GGUF | 7,1B (DiT) | no disponible | 8 pasos, CFG 1.0; ~70 s/imagen en Radeon 8060S | qwen-research (no comercial) | Hugging Face, GGUF |
+| Qwen/Qwen-Image-2.1-Turbo (base) | 7,1B (DiT) | no disponible | 8 pasos, CFG 1.0 | qwen-research | Hugging Face, safetensors |
+| Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF | 7,1B (DiT) | no disponible | 8 pasos, CFG 1.0 | qwen-research | Hugging Face, GGUF (text encoders abliterados) |
+| Otros modelos text-to-image comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente no comercial: la Qwen Research License Agreement prohíbe el uso comercial del modelo y de sus cuantizaciones; cualquier despliegue en producción con fines lucrativos requiere una licencia aparte de Qwen.
-- No es un modelo oficial: la cuantización es un trabajo independiente de webmp3, no endorsado por Alibaba/Qwen, por lo que no hay garantías de soporte ni de fidelidad absoluta respecto al modelo base.
-- Dependencia de componentes externos: requiere el codificador de texto Qwen3-VL 8B int8 y el VAE oficial de Comfy-Org, que no están incluidos en el repositorio y deben descargarse por separado.
-- Riesgo de alucinación visual: como todo modelo generativo de imágenes, puede producir detalles inconsistentes, texto mal renderizado o anatomías incorrectas, especialmente en prompts complejos o con texto largo.
-- Limitaciones de idioma: no se documentan idiomas soportados; los ejemplos y prompts de la model card están en inglés, y no hay evidencia de rendimiento en castellano u otros idiomas.
-- Requisitos de memoria elevados: aunque el modelo de difusión es ligero en Q4_K_M (3,77 GiB), el codificador de texto int8 (8,71 GiB) eleva el consumo total a ~14-18 GiB de VRAM, lo que puede excluir a GPUs de gama baja.
-- Sin benchmarks publicados: no hay métricas objetivas de calidad (FID, CLIP score) que permitan comparar rigurosamente con alternativas.
-- Advertencia de contenido: la variante Uncensored del mismo autor incluye codificadores de texto abliterated, lo que puede generar contenido sin filtros; la versión estándar no documenta filtros de seguridad explícitos.
+- Licencia qwen-research: uso exclusivamente no comercial. Cualquier uso comercial requiere licencia adicional de Alibaba/Qwen.
+- El modelo es una cuantizacion comunitaria independiente, no oficial de Alibaba/Qwen; el autor no esta afiliado ni respaldado por el fabricante.
+- Riesgo de alucinacion visual: como todo modelo generativo, puede producir artefactos, incoherencias anatomicas o textos mal renderizados en las imagenes (el ejemplo del poster incluye texto, que puede degradarse).
+- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni limitaciones de contexto en la informacion proporcionada.
+- El pipeline requiere el text encoder oficial de Comfy-Org (`qwen3vl_8b_int8_convrot.safetensors`) que no esta incluido en este repositorio, anadiendo 8,71 GiB adicionales al despliegue.
+- Requiere versiones recientes de stable-diffusion.cpp (commit `228c707` o posterior) o de ComfyUI con soporte nativo para Qwen-Image 2.1 y un nodo ComfyUI-GGUF compatible.
+- El tamano del repositorio es de 17,3 GB, lo que implica una descarga considerable si se quieren todas las cuantizaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/webmp3/Sakura-Qwen-Image-2.1-Turbo-GGUF
+- Hugging Face: https://huggingface.co/webmp3/Sakura-Qwen-Image-2.1-Turbo-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Variante Uncensored: https://huggingface.co/webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF
-- Codificador de texto oficial (Comfy-Org): https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors
-- VAE oficial (Comfy-Org): https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors
-- stable-diffusion.cpp (releases): https://github.com/leejet/stable-diffusion.cpp/releases
-- Repositorio Comfy-Org Qwen-Image-2.1: https://huggingface.co/Comfy-Org/Qwen-Image-2.1
+- Variante uncensored: https://huggingface.co/webmp3/Sakura-Qwen-Image-2.1-Turbo-Uncensored-GGUF
+- Text encoder oficial: https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors
+- VAE oficial: https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors
+- stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp/releases

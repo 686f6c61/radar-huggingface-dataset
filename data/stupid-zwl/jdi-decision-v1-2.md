@@ -2,101 +2,102 @@
 
 ## Resumen
 
-JDI-Decision-V1 es un sistema multimodal de decisión desarrollado por JD Industrials (京东工业), la división industrial del gigante chino JD.com. Se presenta como una evolución del modelo JDI-Decision-V0.9, que según la model card disponible está basado en Qwen3.8-27B con adaptaciones de la arquitectura de decisión D3. El modelo no genera texto libre: produce elecciones estructuradas y probabilidades asociadas a cada opción, tanto para entradas de texto como de imagen. Internamente combina un codificador visual, un componente OCR congelado (PaddleOCR v5 de Baidu), un backbone de decisión y una cabeza de lectura en FP32.
+JDI-Decision-V1 es un sistema multimodal de toma de decisiones desarrollado por JD Industrials (京东工业) y publicado en Hugging Face bajo la cuenta `stupid-zwl`. Se construye sobre Qwen3.8-27B con adaptaciones de arquitectura de decisión D3 y produce elecciones estructuradas con probabilidades asociadas, tanto sobre texto como sobre imagenes. Internamente combina un encoder de vision, un componente OCR congelado basado en PaddleOCR v5 de Baidu, un backbone de decision y una cabeza de lectura en FP32.
 
-El modelo resuelve un problema concreto: tomar decisiones clasificatorias sobre estados multimodal (preguntas con opciones y criterios), devolviendo la opción seleccionada junto con su probabilidad. Es relevante en el contexto de sistemas de inspección, verificación documental o control de calidad industrial, donde se necesita una salida estructurada y auditable en lugar de texto generativo. El repositorio de Hugging Face bajo el identificador `stupid-zwl/JDI-Decision-V1` contiene en realidad la V0.9; la V1 oficial se ha trasladado a la organización `JoyIndustrial/JDI-Decision-V1`, según indica la propia model card.
+El modelo pesa 26.085.330.160 parametros (aproximadamente 26,1 mil millones) y el repositorio ocupa 52,2 GB en formato PyTorch con safetensors. A diferencia de un LLM generativo convencional, el sistema devuelve respuestas estructuradas con probabilidades por opcion, lo que lo hace adecuado para tareas de clasificacion, seleccion entre alternativas y decision automatizada con trazabilidad numerica.
 
-El modelo cuenta con 26.085.330.160 parámetros (aproximadamente 26,1 mil millones) según los pesos en safetensors, y el repositorio ocupa 52,2 GB. La licencia es CC BY-NC 4.0, lo que restringe el uso a fines no comerciales salvo autorización expresa. No se dispone de información pública sobre la longitud de contexto, los idiomas soportados ni el pipeline de inferencia estándar.
+Su relevancia actual radica en la combinacion de vision, OCR y decision en un solo pipeline evaluado de extremo a extremo. El autor reporta una puntuacion publica de 79,7313 en Decision Index Vision (12.210 de 12.210 peticiones exitosas en 11 benchmarks) y una latencia media por peticion de 326,0 ms en dos nodos H200. La licencia CC BY-NC 4.0 restringe el uso comercial sin autorizacion separada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con backbone de decisión D3 sobre base Qwen3.8-27B (codificador visual + OCR PaddleOCR v5 congelado + backbone de decisión + cabeza de lectura FP32) |
-| Parámetros totales | 26.085.330.160 (~26,1 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY-NC 4.0 (uso no comercial con atribución; uso comercial requiere permiso separado) |
-| Formato de pesos | safetensors (librería pytorch, con custom_code) |
+| Arquitectura | Transformer multimodal con adaptaciones D3, encoder de vision, OCR congelado (PaddleOCR v5) y cabeza de lectura FP32; clase `qwen3_5` en el Hub |
+| Parametros totales | 26.085.330.160 (~26,1 mil millones) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | No disponibles |
+| Licencia | CC BY-NC 4.0 (pesos sobre los que JD Industrials tiene derechos de licencia); uso comercial requiere permiso separado |
+| Formato de pesos | Safetensors, PyTorch, con `trust_remote_code` y codigo personalizado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita en la model card combina varias ramas que se ejecutan de forma concurrente en una misma GPU. El flujo de inferencia decodifica la imagen, la convierte a RGB y la redimensiona hasta un límite de píxeles antes de pasar por dos ramas internas paralelas: un codificador visual que extrae características de la imagen y un componente OCR congelado (PaddleOCR v5 de Baidu) que reconoce el texto presente. La transcripción OCR se incorpora al estado mediante `state.image_text_transcription` junto con el estado original, de modo que el texto reconoce complementa pero no sustituye la información visual. El backbone de decisión procesa las características visuales junto con el texto, las preguntas y las opciones, y una cabeza de lectura en FP32 genera la respuesta estructurada y las probabilidades por opción.
+La arquitectura sigue un flujo de inferencia en dos ramas paralelas sobre una sola GPU por peticion. Las imagenes se decodifican, se convierten a RGB y se redimensionan respetando un limite de pixeles. A continuacion, el encoder de vision extrae caracteristicas y, en paralelo, un componente PaddleOCR v5 congelado reconoce el texto de la imagen. Las transcripciones se inyectan en el estado como `state.image_text_transcription`, complementando la informacion visual en lugar de sustituirla. El backbone de decision procesa conjuntamente caracteristicas visuales, texto, preguntas y opciones, y una capa de lectura en FP32 genera la respuesta estructurada junto con las probabilidades de cada opcion.
 
-No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card remite a un documento `REPRODUCE.md` para los detalles de la arquitectura base y del runtime de decisión, pero ese contenido no forma parte de la información proporcionada. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. La característica técnica destacable es la integración de un OCR congelado de terceros (PaddleOCR v5) dentro del pipeline, con verificación SHA256 de los archivos en el script de instalación, y la reutilización de características visuales únicamente dentro de cada petición.
+Segun la model card, el modelo parte de Qwen3.8-27B con adaptaciones de arquitectura de decision D3. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni si hubo etapas de ajuste especificas para la decision. Los pesos de OCR conservan las condiciones de licencia de su distribucion original y se verifican por SHA256 desde el alojamiento oficial de Paddle. La evaluacion publica se realizo con dos nodos H200, un replicado completo del sistema por GPU y una peticion simultanea por GPU.
 
 ## Capacidades
 
-- Toma de decisiones estructuradas: devuelve una opción seleccionada y su probabilidad a partir de un conjunto de criterios definidos por el usuario.
-- Procesamiento multimodal: acepta imágenes y texto en la misma petición.
-- Reconocimiento de texto en imágenes mediante PaddleOCR v5 integrado en el pipeline.
-- Salida con probabilidades por opción, útil para umbrales de confianza y revisión humana.
-- Soporte de preguntas con criterios tipados (por ejemplo, `type: choice` con opciones A/B y descripciones).
-- Ejecución por petición en una sola GPU, con aislamiento de características visuales entre peticiones.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio ni generación de texto libre.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Decision estructurada multimodal: devuelve opciones seleccionadas y sus probabilidades tanto sobre texto como sobre imagenes.
+- Reconocimiento de texto en imagenes mediante PaddleOCR v5 integrado, con transcripcion expuesta en el estado de la peticion.
+- Comprension visual combinada con razonamiento sobre la pregunta y las alternativas planteadas.
+- Entrada en formato de preguntas con tipo `choice`, instrucciones y criterios enumerados.
+- Reutilizacion de caracteristicas visuales dentro de la misma peticion para evitar recalcular el encoder.
+- Carga via `AutoModel.from_pretrained(..., trust_remote_code=True)` con el componente OCR incluido.
+- Dos puntos de entrada documentados: `ocr_inference.ComboEngine` (sistema completo) e `inference.D3Engine` (backbone de decision sin OCR).
+- Soporte de ejecucion en GPU CUDA con Python 3.12 mediante el entorno `ocr_inference`.
+- No se documentan en la informacion disponible capacidades de tool calling, uso de agentes, generacion abierta de texto, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Inspección visual en entornos industriales: el modelo puede recibir una imagen de una pieza o etiqueta y una pregunta con opciones (por ejemplo, "¿el sello es correcto? A: sí, B: no") y devolver la decisión con probabilidad, aprovechando la rama OCR para leer números de serie o códigos impresos.
-- Verificación documental: con la transcripción OCR integrada, puede clasificar documentos escaneados según criterios predefinidos (tipo de documento, presencia de campos obligatorios) devolviendo una opción estructurada en lugar de texto libre.
-- Control de calidad en líneas de producción: la latencia reportada (mediana de 282,4 ms, P90 de 604,2 ms en dos H200) permite integrarlo en bucles de inspección casi en tiempo real, siempre que se valide en el hardware objetivo.
-- Señalización y cartelería: el ejemplo de la model card ("¿qué dice el cartel? A: STOP, B: GO") ilustra el uso para lectura y clasificación de rótulos en entornos logísticos o de almacén.
-- Enrutamiento de decisiones con umbral de confianza: al devolver probabilidades por opción, puede emplearse como primer filtro automático y derivar a revisión humana los casos con probabilidad baja.
-- Evaluación comparativa de sistemas de decisión: el paquete incluye un punto de entrada (`ocr_inference.ComboEngine`) y artefactos de evaluación pública, lo que permite reproducir el suite y comparar configuraciones en investigación.
-- Clasificación de estados multimodal en investigación: útil para estudiar arquitecturas de decisión que combinan visión, OCR y un backbone lingüístico, dado que el modelo expone un motor interno (`inference.D3Engine`) separado del pipeline completo.
+- Inspeccion automatizada de etiquetas y senalizacion industrial: el sistema puede recibir una fotografia de una senal o etiqueta y devolver la opcion correcta con su probabilidad, apoyandose en el OCR congelado para el texto y en el encoder de vision para el contexto visual.
+- Verificacion de pedidos y documentos en plataformas B2B: combinando transcripcion OCR y lectura visual, el modelo puede elegir entre alternativas del tipo "producto conforme" frente a "producto no conforme" con una probabilidad auditable.
+- Clasificacion de incidencias de calidad: el pipeline devuelve probabilidades por categoria, lo que permite fijar umbrales de confianza y derivar automaticamente a revision humana los casos dudosos.
+- Control de accesos y lectura de documentos en puntos de consumo: con latencias medianas de 263,4 ms y p90 de 583,0 ms por peticion en H200, encaja en flujos interactivos donde se necesita respuesta inmediata.
+- Triage y enrutamiento de solicitudes: las probabilidades de cada opcion permiten enrutar tickets o solicitudes de forma automatica y registrar la confianza de cada decision.
+- Evaluacion de cumplimiento de politicas internas: el modelo puede comparar texto e imagen contra criterios definidos y seleccionar la alternativa que corresponde, con salida estructurada facil de auditar.
+- Investigacion sobre metaevaluacion de decisiones: los datos publicos de evaluacion incluyen transcripciones OCR, respuestas, probabilidades, hashes y tiempos, y sirven para reproducir y analizar el comportamiento del sistema.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una puntuación autodeclarada en el "Decision Index Vision public suite" de 79,3601, con 12.210/12.210 peticiones exitosas en 11 benchmarks. Se trata de una puntuación pública autodeclarada, no de un rango confirmado en un leaderboard ni de la puntuación "Full". La evaluación privada y la validación oficial de latencia en RTX PRO 6000 están pendientes según el autor. La ejecución se realizó en dos workers H200, cada uno con una réplica completa del sistema y una petición a la vez.
-
-| Métrica de latencia | Valor |
+| Metrica | Valor |
 |---|---|
-| Media | 345,5 ms |
-| P50 | 282,4 ms |
-| P80 | 426,8 ms |
-| P90 | 604,2 ms |
+| Decision Index Vision (suite publica) | 79,7313 (autoinformado, no es rango confirmado) |
+| Peticiones exitosas | 12.210 / 12.210 en 11 benchmarks |
+| Latencia media | 326,0 ms |
+| Latencia P50 | 263,4 ms |
+| Latencia P80 | 401,1 ms |
+| Latencia P90 | 583,0 ms |
 
-La latencia incluye decodificación, OCR, codificación visual y el forward de decisión; excluye carga, hashing de integridad y ejecuciones de profiler. No se publican resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible, por lo que no se incluyen comparaciones numéricas con otros modelos.
+Las latencias incluyen la decodificacion de imagen, el OCR, el encoding de vision y el pase forward de decision; excluyen carga de pesos, hashing de integridad y ejecuciones de perfilado. Las mediciones se hicieron con dos workers H200, una peticion simultanea por GPU. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks generales de texto en la informacion disponible. La evaluacion privada y la validacion oficial de latencia en RTX PRO 6000 estan pendientes segun el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 26,1 mil millones de parámetros en FP32, el peso de los pesos rondaría los 104 GB; el repositorio de 52,2 GB sugiere pesos en BF16/FP16 (aproximadamente 52 GB), lo que exigiría al menos una GPU de 80 GB para inferencia sin cuantización.
-- GPU recomendadas: la evaluación se realizó en H200. El autor menciona una validación oficial pendiente en RTX PRO 6000.
-- ¿Cabe en GPU de consumo? No hay datos que lo confirmen; con ~52 GB en BF16 no cabría en una RTX 4090 (24 GB) sin cuantización, y no se documentan cuantizaciones disponibles.
-- Opciones de despliegue: el paquete incluye scripts propios (`ocr_inference/setup.sh`, `ComboEngine`, `inference.D3Engine`) con Python 3.12 y CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: media de 345,5 ms y P50 de 282,4 ms por petición en H200, con una petición concurrente por GPU en la configuración evaluada. No se reporta throughput agregado.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 26,1 mil millones de pesos en FP16 se situarian en torno a los 52 GB solo para pesos, sin contar encoder de vision, PaddleOCR y buffers de activacion.
+- GPU recomendadas: H200 es la unica opcion utilizada en la evaluacion reportada; la RTX PRO 6000 tiene validacion oficial pendiente.
+- Cabe en GPU de consumo: no disponible. El tamano del repositorio (52,2 GB) y la ausencia de variantes cuantizadas documentadas hacen improbable su ejecucion en GPUs de consumo sin cuantizacion adicional.
+- Opciones de despliegue: `ocr_inference.ComboEngine` y `inference.D3Engine` con Python 3.12 y CUDA; `AutoModel.from_pretrained` con `trust_remote_code=True`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: media de 326,0 ms y p90 de 583,0 ms por peticion en H200 con una peticion concurrente por GPU.
+- Nota de ejecucion: cada peticion se ejecuta integramente en una sola GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JDI-Decision-V1 (V0.9 en este repo) | ~26,1 B | no disponible | Decisión multimodal (visión + OCR + backbone) | CC BY-NC 4.0 | Hugging Face (repo `stupid-zwl`, V1 oficial en `JoyIndustrial`) |
-| Qwen3.8-27B (base declarada) | ~27 B (según nombre) | no disponible | LLM generativo | no disponible en esta información | no disponible en esta información |
-| PaddleOCR v5 (componente) | no disponible | no aplica | OCR | licencia upstream de Paddle | Hugging Face / Paddle |
+| JDI-Decision-V1 | ~26,1 mil millones | No disponible | Multimodal de decision con OCR integrado | CC BY-NC 4.0 | Hugging Face, 70 descargas, 12 likes |
+| Qwen3.8-27B (base) | No disponible | No disponible | LLM generativo base | No disponible | No disponible en la informacion |
+| PaddleOCR v5 | No disponible | No disponible | Reconocimiento de texto en imagen | Condiciones upstream de Paddle | Distribucion oficial de Paddle |
 
-No se dispone de información suficiente para comparar rendimiento numérico con alternativas de la misma categoría. La comparación con Qwen3.8-27B es estructural (es la base declarada), no de rendimiento. No se identifican en la información proporcionada otros sistemas de decisión multimodal directamente comparables.
+No se dispone de datos publicados suficientes para comparar JDI-Decision-V1 con otros modelos de decision multimodal de tamano equivalente en parametros, contexto, benchmarks o licencia. La informacion disponible solo permite identificarlo como una adaptacion del backbone Qwen3.8-27B y confirmar que el componente OCR proviene de PaddleOCR v5.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC 4.0: el uso comercial requiere autorización separada de JD Industrials; la atribución es obligatoria. Los componentes de terceros (PaddleOCR, cabeceras de Paddle) mantienen sus propias licencias.
-- El repositorio `stupid-zwl/JDI-Decision-V1` contiene la V0.9, no la V1; la V1 oficial está en `JoyIndustrial/JDI-Decision-V1`. Verificar el identificador antes de descargar.
-- La puntuación de 79,3601 es autodeclarada y corresponde al suite público de visión; no es un rango de leaderboard ni la puntuación completa. La evaluación privada y la validación de latencia en RTX PRO 6000 están pendientes.
-- No se documentan sesgos conocidos, pero al integrar un OCR de terceros y un backbone lingüístico hereda los sesgos de ambos componentes; no hay información sobre evaluación de sesgos.
-- Riesgo de alucinación en la selección de opciones: al devolver probabilidades, conviene aplicar umbrales de confianza y revisión humana en decisiones críticas.
-- No se especifican la longitud de contexto ni los idiomas soportados, lo que limita la planificación de despliegues multilingües o con entradas largas.
-- El modelo no genera texto libre; no es adecuado para tareas generativas, de resumen o de conversación abierta.
-- La latencia reportada se midió en H200 con una petición concurrente por GPU; el rendimiento en otros hardware o con mayor concurrencia no está validado.
-- Requiere Python 3.12 y GPU CUDA; el script de instalación descarga archivos OCR de servidores de Paddle y verifica SHA256, lo que introduce una dependencia de red y de integridad en el despliegue.
-- El texto de transcripción OCR se excluye del export público de resultados de evaluación, lo que limita la auditoría completa de las salidas.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial sin autorizacion separada de JD Industrials; la atribucion es obligatoria. Los componentes de terceros (OCR de Paddle, cabeceras de compilacion) mantienen sus propias condiciones.
+- La puntuacion de 79,7313 en Decision Index Vision es autoinformada y corresponde a la suite publica; la evaluacion privada esta pendiente y no es un rango de leaderboard confirmado.
+- La validacion oficial de latencia en RTX PRO 6000 esta pendiente; los datos de rendimiento provienen exclusivamente de H200.
+- No se documentan idiomas soportados ni longitud de contexto, lo que impide evaluar su cobertura multilingue o el manejo de entradas largas.
+- Riesgo de alucinacion y comportamiento ante entradas fuera de distribucion no cuantificados en la informacion disponible.
+- El sistema depende de un OCR congelado; errores en la transcripcion pueden propagarse a la decision final, aunque el texto OCR complementa y no sustituye a la informacion visual.
+- Requiere codigo personalizado y `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio y verificar hashes SHA256 de los archivos OCR descargados.
+- `inference.D3Engine` no incluye el procesamiento OCR completo del sistema; usar el punto de entrada incorrecto cambia el comportamiento respecto a la evaluacion publicada.
+- No se ofrecen pesos cuantizados ni alternativas ligeras, lo que dificulta el despliegue en infraestructura modesta.
 
 ## Enlaces
 
-- Repositorio Hugging Face (V0.9): https://huggingface.co/stupid-zwl/JDI-Decision-V1
-- V1 oficial en JoyIndustrial: https://huggingface.co/JoyIndustrial/JDI-Decision-V1
-- Dataset de resultados de evaluación: https://huggingface.co/datasets/stupid-zwl/JDI-Decision-V0.9/tree/main/runs/vision-paddle-v5
-- Guía de reproducción (referenciada en la model card): REPRODUCE.md (ruta relativa dentro del repositorio)
+- Modelo en Hugging Face: https://huggingface.co/stupid-zwl/JDI-Decision-V1
+- Repositorio de resultados de evaluacion: https://huggingface.co/datasets/stupid-zwl/JDI-Decision-V1/tree/427820d71f624baac1c747e9b484a75a8f744ba6/runs/vision-paddle-v5
+- Organizacion JD Industrials: https://www.jingdongindustrials.com/
 - Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
-- PaddleOCR (componente de terceros): no se proporciona URL específica en la información disponible
+- Guia de reproduccion: `REPRODUCE.md` dentro del repositorio
+- Fuentes y hashes de OCR: `ocr_inference/ocr_sources.json` dentro del repositorio

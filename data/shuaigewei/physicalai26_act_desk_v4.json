@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 51673736,
   "parameters_human": "51.7M",
@@ -43,16 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Fix a missing address or wrong pin location - Google Help",
-      "url": "https://support.google.com/maps/answer/10010575?hl=en-GB&co=GENIE.Platform%3DDesktop",
-      "snippet": "Fix a missing address or wrong pin location You can publicly add or edit addresses in Maps. Add postal addresses, fix where …"
-    },
-    {
-      "title": "Fehlenden Ort in Google Maps hinzufügen",
-      "url": "https://support.google.com/maps/answer/6320846?hl=de&co=GENIE.Platform%3DDesktop",
-      "snippet": "Öffnen Sie Google Maps auf dem Computer. Suchen Sie nach der Adresse des fehlenden Orts. Klicken Sie auf Fehlenden Ort …"
-    }
-  ]
+  "sources": []
 }

@@ -2,71 +2,67 @@
 
 ## Resumen
 
-`ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF` es un repositorio de ficheros GGUF cuantizados estáticamente (Q6_K, Q5_K_M, Q4_K_M y Q8_0 como referencia) del modelo `heretic-org/Qwen3-4B-Thinking-2507-heretic`, una variante "abliterada" o sin censura del `Qwen/Qwen3-4B-Thinking-2507` de Alibaba. Lo publica el usuario ggufvault, especializado en conversiones para llama.cpp, y su objetivo es permitir la ejecución local del modelo en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de GPU de gran formato.
+`ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF` es un repositorio de cuantizaciones GGUF estáticas (`Q6_K`, `Q5_K_M`, `Q4_K_M` y `Q8_0`) generadas con `llama.cpp` a partir de `heretic-org/Qwen3-4B-Thinking-2507-heretic`, una variante "descenorizada" (etiquetada como *abliterated* / *uncensored*) del modelo Qwen3-4B-Thinking-2507 de Alibaba. El modelo base es un transformer causal de 4.022.468.096 parámetros (4,02 B) con arquitectura `Qwen3ForCausalLM` y una ventana de contexto máxima declarada de 262.144 tokens.
 
-El modelo subyacente es un transformer causal de 4.022 millones de parámetros (`Qwen3ForCausalLM`) con una ventana de contexto máxima declarada de 262.144 tokens. La variante "heretic" se obtiene mediante una modificación de pesos orientada a reducir rechazos: según las cifras facilitadas por el autor del modelo base, los rechazos pasan de 99/100 en el modelo original a 5/100, con una divergencia KL de 0,0033 respecto al original.
+El interés práctico del repositorio es doble: por un lado, ofrece pesos listos para ejecución local en `llama.cpp`, Ollama, LM Studio, Jan y Open WebUI sin necesidad de GPU de gran tamaño; por otro, el ajuste *heretic* reduce drásticamente las negativas del modelo original (5/100 frente a 99/100 en la referencia publicada) con una divergencia KL de 0,0033 respecto al original, lo que lo hace relevante para evaluación de modelos sin filtros restrictivos y para investigación sobre alineación y seguridad.
 
-Es relevante ahora porque combina tres elementos poco frecuentes a la vez: razonamiento explícito en modo pensamiento, un contexto de 256K tokens y una huella de memoria que cabe con holgura en GPUs de consumo de 8-12 GB en cuantizaciones Q4_K_M. Todo ello bajo licencia Apache 2.0 declarada en el repositorio.
+El modelo conserva el modo de razonamiento de la familia Qwen3-Thinking (etiquetas `think` en la plantilla ChatML), soporte de *tool calling* mediante etiquetas XML `<tool_call>` y pesos bajo licencia Apache 2.0. La cuantización se calibró con el corpus híbrido `bartowski_v6` (chat multi-turno, herramientas, código y cadena de pensamiento).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso, `Qwen3ForCausalLM` (sin MoE) |
-| Parametros totales | 4.022.468.096 (4,02 B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer causal denso, `Qwen3ForCausalLM` |
+| Parametros totales | 4,02 B (4.022.468.096 según metadatos del Hub) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | GGUF estático K-Quant: Q8_0, Q6_K, Q5_K_M, Q4_K_M (los iQuant IQ4_NL, IQ4_XS, IQ3_M están en un repositorio aparte) |
-| Idiomas soportados | No disponible (la model card no detalla la lista de idiomas) |
+| Tipos de cuantizacion | `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M` (K-Quants estáticos); iQuants (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) en repositorio separado `ggufvault/...-i1-GGUF` |
+| Idiomas soportados | no disponible en los metadatos del Hub (plantilla ChatML multilingüe heredada de Qwen3) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp, Ollama, LM Studio, Jan, Open WebUI); el repositorio original está en formato Transformers/safetensors |
-
-Datos adicionales del repositorio: tamaño total del repo 9,0 GB; descargas acumuladas 1.664; 0 likes; creado el 2026-12-20, actualizado el 2026-12-24. Plantilla de chat ChatML de Qwen (preparada para modo pensamiento), de 4.049 caracteres, integrada en la cabecera GGUF en `tokenizer.chat_template` y compatible con `--jinja`. Valores de muestreo por defecto: `temperature=0.6`, `top_p=0.95`, `top_k=20`. Tokens de parada: `<|im_end|>` y `<|im_start|>`.
+| Formato de pesos | GGUF (también `transformers`) |
+| Tamano del repositorio | 9,0 GB (conjunto completo de cuantizaciones) |
+| Metodo de cuantizacion | Conversión K-Quant estática con `llama.cpp` |
+| Corpus de calibracion | `bartowski_v6` (Bartowski `calibration_datav5` + OpenHermes-2.5 + GSM8K + Python Code Instructions 18K) |
+| Valores de muestreo por defecto | `temperature=0.6`, `top_p=0.95`, `top_k=20` |
+| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), compatible con `--jinja` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del Qwen3-4B-Thinking-2507: un transformer causal denso con atención completa estándar y ventana de 262.144 tokens, entrenado por Qwen (Alibaba) con un régimen de razonamiento (modo pensamiento) que emite cadena de pensamiento mediante etiquetas think antes de la respuesta final. La modelación del "thinking" es opcional y se controla por la plantilla de chat.
+La arquitectura subyacente es un transformer causal denso de la familia Qwen3, con 4,02 B de parámetros y sin capas MoE. El modelo deriva de `Qwen/Qwen3-4B-Thinking-2507`, versión de julio de 2025 orientada a razonamiento con modo de pensamiento largo (etiquetas `think`) y ventana ampliada a 256K tokens. Sobre esa base, `heretic-org` aplicó un proceso de eliminación de rechazos (*abliteration*) que, según las cifras de la model card, reduce las negativas de 99/100 a 5/100 con una divergencia KL de 0,0033 respecto al modelo original, es decir, una modificación mínima de la distribución de salida.
 
-Sobre ese modelo, heretic-org aplica una modificación de pesos del tipo "abliteration" o decensuración: se identifica y neutraliza la dirección del espacio de activaciones asociada al rechazo, de modo que el modelo conserva el grueso de las capacidades del original pero responde a peticiones que el modelo original rechazaría. Los datos de entrenamiento originales del Qwen3-4B-Thinking-2507 (número de tokens, composición del dataset, fases de RLHF/DPO) no se detallan en la información disponible.
-
-En la parte de cuantización, ggufvault emplea conversión estática K-Quant con llama.cpp calibrada sobre el corpus `bartowski_v6` (GGUFVault v6 Hybrid: chat, tool calling, código y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. La cuantización se calibra así con un mezcla estratificada multi-dominio, lo que reduce el daño frente a calibraciones solo conversacionales. También existe una familia iQuant separada (`ggufvault/Qwen3-4B-Thinking-2507-heretic-i1-GGUF`) con pesos ponderados por iMatrix (IQ4_NL, IQ4_XS, IQ3_M).
+No se dispone de información detallada sobre el número exacto de tokens de entrenamiento ni de la composición del dataset de preentrenamiento del modelo Qwen3 original en esta ficha (no disponible). Sí se documenta el proceso de cuantización: conversión estática con `llama.cpp` calibrada sobre un corpus híbrido de chat, *tool calling*, código y razonamiento matemático (`bartowski_v6`), con el objetivo de preservar la calidad en los cuatro dominios. La plantilla de chat incluye la lógica de herramientas en XML (`<tools>` y `<tool_call>`) embebida en `tokenizer.chat_template`, lo que permite invocación de funciones con servidores compatibles con Jinja (`--jinja`).
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno con plantilla ChatML.
-- Modo razonamiento explícito (thinking) con etiquetas think, heredado de Qwen3-4B-Thinking-2507.
-- Razonamiento matemático y de competición (AIME25, HMMT25, GSM8K como referencia de entrenamiento y evaluación).
-- Generación de código (LiveCodeBench v6, CFEval, OJBench en las métricas del modelo base).
-- Tool calling y function calling nativo: la plantilla Jinja formaliza las herramientas en `<tools>` y las llamadas en `<tool_call>` con JSON.
-- Soporte de agentes y razonamiento multi-paso, con métricas específicas en benchmarks de agente en la tabla de evaluación.
-- Cumplimiento de instrucciones (IFEval) y escritura creativa (Arena-Hard v2, Creative Writing v3, WritingBench).
-- Política de contenido permisiva: reducción de rechazos de 99/100 a 5/100 según las cifras del autor del modelo base.
-- Capacidades multimodales de visión, audio o visión-lenguaje: no disponibles (modelo estrictamente de texto).
+- Razonamiento explícito en modo *thinking* mediante etiquetas `think` (modo de pensamiento de la variante Thinking-2507).
+- Razonamiento matemático de competición: AIME25 81,3 y HMMT25 55,5 en la versión original 2507.
+- Generación de código: LiveCodeBench v6 55,2 y CFEval 1852 en la versión original.
+- Soporte de *tool calling* / *function calling* mediante bloques `<tool_call>` en JSON dentro de XML.
+- Capacidad de agente y razonamiento multi-paso: BFCL-v3 71,2, TAU1-Airline 48,0 y TAU2-Airline 58,0 (referencia Qwen3-4B-Thinking-2507).
+- Cumplimiento de instrucciones: IFEval 87,4 en la 2507.
+- Escritura creativa y generativa: WritingBench 83,3 y Creative Writing v3 75,6.
+- Capacidades multilingües: no detalladas en los metadatos del repositorio (no disponible).
+- Comportamiento sin rechazos (*decensored*): 5/100 negativas frente a 99/100 del original.
+- No consta soporte de visión, audio ni modalidades adicionales (no disponible).
 
 ## Casos de uso
 
-- Asistente local de razonamiento offline: en un portátil o torre con RTX 4090 (24 GB) o incluso con una GPU de 8-12 GB en Q4_K_M, el usuario puede ejecutar el modelo en Ollama o LM Studio y obtener respuestas con cadena de pensamiento sin enviar datos a la nube. Adecuado por los 4,02 B de parámetros y la licencia Apache 2.0.
-- Llamadas a herramientas desde un agente local: la plantilla ChatML con `<tools>` y `<tool_call>` permite orquestar un agente ReAct/function calling en llama.cpp con `--jinja`, invocando APIs locales como bases de datos o scripts, con la ventaja de las métricas de agente del modelo base (BFCL-v3 de 71,2, TAU1-Retail de 66,1 en la tabla heredada).
-- Análisis de documentos largos: los 262.144 tokens de contexto permiten procesar libros completos, expedientes o repositorios de código en una sola pasada; útil para resumen de contratos o auditoría de código. Requiere memoria suficiente para el KV cache, por lo que en 8 GB habrá que limitar el contexto efectivo.
-- Generación de código asistida en entornos sin conexión: en una estación de trabajo con RTX 4090 y Q6_K, el modelo puede completar y revisar código en IDE mediante extensiones que hablan API OpenAI-compatible con llama.cpp u Ollama, manteniendo la creatividad/ojiva de código de LiveCodeBench v6 del base (55,2).
-- Banco de pruebas de seguridad y red teaming: al ser una variante decensurada, es útil para investigadores que necesitan medir comportamientos de modelos "abliterated", evaluar sesgos o probar guardarraíles en pipelines propios, siempre dentro de un entorno aislado y con políticas de uso claras.
-- Generación de contenido creativo sin filtros rígidos: escritura de ficción, guiones o diálogos en los que el modelo base solía negarse; las métricas de Creative Writing v3 (75,6) y WritingBench (83,3) en la tabla heredada indican que el base conserva calidad literaria.
-- Evaluación de cuantizaciones y calibración: el repo documenta el corpus `bartowski_v6` y las cuantizaciones estáticas; es útil como comparativa para estudiar el impacto de Q4_K_M frente a Q6_K en tareas de pensamiento, algo que la comunidad de llama.cpp necesita.
-- Despliegue en Raspberry Pi o CPU sola para prototipado: el GGUFQ4_K_M (alrededor de 2,5-2,7 GB) puede correr en CPU con llama.cpp para demos ligeras, aunque el modo pensamiento ralentiza bastante la salida.
+- Asistente de razonamiento local en estaciones de trabajo: con 4,02 B de parámetros y cuantización `Q4_K_M`, el modelo cabe en 8-12 GB de VRAM y permite ejecutar cadenas de pensamiento largas sin depender de la nube, lo que resulta adecuado para prototipado de agentes en máquinas de gama media.
+- Agentes con *function calling* en flujos de automatización: el soporte nativo de `<tool_call>` en JSON dentro de la plantilla ChatML permite integrar el modelo en orquestadores (Open WebUI, servidores compatibles con OpenAI) para consultar APIs, bases de datos o herramientas externas en varios pasos.
+- Generación de código asistida en entornos aislados: con LiveCodeBench v6 de 55,2 en la versión 2507, es viable para autocompletado, generación de scripts y tests en repositorios privados donde no se quiere enviar código a un servicio externo.
+- Investigación sobre alineación y seguridad: la variante *heretic* con 5/100 negativas y KL de 0,0033 es útil para estudiar el efecto de la eliminación de rechazos sobre la utilidad, los sesgos y la adherencia a instrucciones sensibles, comparando contra el Qwen3-4B-Thinking-2507 original.
+- Análisis de documentos largos: los 262.144 tokens de contexto permiten resumir o extraer información de informes, contratos o expedientes extensos en una sola ventana, aunque conviene validar el comportamiento en el extremo superior del contexto.
+- Chat conversacional con memoria larga en aplicaciones de escritorio: al ejecutarse en Ollama, LM Studio o Jan con `Q5_K_M` o `Q6_K`, se puede incrustar en clientes de escritorio para conversaciones multi-turno con historial extenso y sin latencia de red.
+- Evaluación comparativa de cuantizaciones: los archivos `Q8_0`, `Q6_K`, `Q5_K_M` y `Q4_K_M` del mismo modelo base permiten medir la degradación de calidad por cuantización en tareas de matemáticas y código.
 
 ## Benchmarks y rendimiento
 
-Benchmarks heredados del modelo base `heretic-org/Qwen3-4B-Thinking-2507-heretic` (copiados de su model card, medición previa a la cuantización):
+Las cifras siguientes proceden de la model card del modelo base y corresponden al modelo **antes** de cuantizar; la cuantización GGUF puede introducir degradación adicional no medida en el repositorio.
 
-| Métrica | Este modelo (heretic) | Original Qwen3-4B-Thinking-2507 |
-|---|---:|---:|
-| Divergencia KL | 0,0033 | 0 (por definición) |
-| Rechazos | 5/100 | 99/100 |
-
-Tabla de comparación de Qwen3-4B-Thinking-2507 frente a Qwen3-4B Thinking y Qwen3-30B-A3B Thinking (heredada de la model card del base; los valores de la columna "Qwen3-4B-Thinking-2507" corresponden al upstream de Qwen, no al "heretic"):
-
-| Benchmark | Qwen3-30B-A3B Thinking | Qwen3-4B Thinking | Qwen3-4B-Thinking-2507 |
-|---|---:|---:|---:|
+| Metrica | Qwen3-30B-A3B Thinking | Qwen3-4B Thinking | Qwen3-4B-Thinking-2507 |
+|---|---|---|---|
 | MMLU-Pro | 78,5 | 70,4 | 74,0 |
 | MMLU-Redux | 89,5 | 83,7 | 86,1 |
 | GPQA | 65,8 | 55,9 | 65,8 |
@@ -87,47 +83,51 @@ Tabla de comparación de Qwen3-4B-Thinking-2507 frente a Qwen3-4B Thinking y Qwe
 | TAU2-Retail | 34,2 | 38,6 | 53,5 |
 | TAU2-Airline | 36,0 | 28,0 | 58,0 |
 
-No hay benchmarks específicos de la versión cuantizada en GGUF en la información disponible; las cifras de arriba corresponden al modelo base antes de cuantización y al upstream original.
+| Metrica del ajuste heretic | Herec-org 4B-Thinking-2507 | Qwen3-4B-Thinking-2507 original |
+|---|---|---|
+| Divergencia KL | 0,0033 | 0 (por definicion) |
+| Rechazos | 5/100 | 99/100 |
 
 ## Requisitos de hardware
 
-- VRAM estimada por cuantización (4,02 B de parámetros, solo pesos): Q4_K_M ≈ 2,5-2,8 GB; Q5_K_M ≈ 3,0-3,2 GB; Q6_K ≈ 3,5-3,8 GB; Q8_0 ≈ 4,5 GB. A ello hay que sumar el KV cache de la ventana de contexto elegida (unos cientos de MB para 8K-32K tokens en un modelo de 4 B; varios GB si se lleva a 128K-256K).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB para Q6_K con contexto largo; A100/H100 solo si se busca alta concurrencia o ventanas de 256K completas.
-- Cabe en GPU de consumo: sí. Q4_K_M y Q5_K_M quedan por debajo de 6-8 GB de VRAM con contexto moderado (8K-16K); en GPUs de 8 GB (RTX 3070, RTX 4060) aconsejable Q4_K_M o las iQuant IQ4_XS/IQ4_NL del repositorio `i1-GGUF`. También funciona en Apple Silicon (M1/M2/M3 con 16 GB unificados) vía LM Studio o llama.cpp.
-- Opciones de despliegue: llama.cpp (con `--jinja` para tool calling), Ollama, LM Studio, Jan, Open WebUI, y servidores compatibles OpenAI vía `llama-server`. También puede ejecutarse en CPU mediante llama.cpp para prototipos.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Como referencia cualitativa, un modelo denso de 4 B en RTX 4090 con Q4_K_M suele superar decenas de tokens por segundo en generación, pero el modo pensamiento consume muchos tokens antes de responder y reduce la latencia percibida.
+- VRAM estimada para inferencia con pesos en BF16 (transformers): entorno a 8-10 GB, más la caché KV, que crece con el contexto; para 256K tokens la caché KV excede ampliamente la VRAM de una GPU de consumo.
+- VRAM con cuantización GGUF:
+  - `Q8_0`: ~4,5 GB de pesos.
+  - `Q6_K`: ~3,4 GB de pesos.
+  - `Q5_K_M`: ~2,9 GB de pesos.
+  - `Q4_K_M`: ~2,5 GB de pesos.
+- GPU recomendadas para servidor: A100 40/80 GB, H100, L40S o similares para contexto muy largo o despliegue concurrente con vLLM o TGI.
+- GPU de consumo: cabe con holgura en RTX 4090, RTX 4080, RTX 3090, RTX 4070 Ti; también en GPUs de 8 GB (RTX 3060 Ti, RTX 4060) usando `Q4_K_M` con contexto moderado.
+- Ejecución en CPU: viable con `llama.cpp`, Ollama y LM Studio usando los cuantizados `Q4_K_M` o `Q5_K_M`, con throughput reducido.
+- Opciones de despliegue: `llama.cpp`, Ollama, LM Studio, Jan, Open WebUI; en servidor, vLLM o TGI si se sirve el modelo en safetensors (no incluido en este repositorio).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---:|---:|---|---|---|
-| `ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF` (este) | 4,02 B denso | 262.144 | Apache 2.0 | GGUF estático (Q8_0, Q6_K, Q5_K_M, Q4_K_M) + iQuant en repo aparte | Decensurado (5/100 rechazos), razonamiento en modo think |
-| `Qwen/Qwen3-4B-Thinking-2507` (upstream original) | 4,0 B denso | 262.144 | Apache 2.0 | Safetensors y GGUF oficiales | Base del heretic; 99/100 rechazos; mismas capacidades con censura estándar |
-| `Qwen3-4B-Thinking` (versión anterior) | 4,0 B denso | 32.768 (según tabla del base) | Apache 2.0 | Safetensors y GGUF | Rendimiento inferior en todos los benchmarks listados (p. ej., AIME25 65,6 frente a 81,3) |
-| `Qwen3-30B-A3B-Thinking` | 30 B MoE (≈3 B activos) | No disponible en la info | Apache 2.0 | Safetensors y GGUF | Familia MoE de más capacidad; comparable en benchmarks pero requiere mucha más memoria total |
+| Modelo | Parametros | Contexto | Razonamiento (AIME25 / MMLU-Pro) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF | 4,02 B denso | 256K | 81,3 / 74,0 (referencia 2507) | Apache 2.0 | GGUF en HF, Ollama, LM Studio |
+| Qwen/Qwen3-4B-Thinking-2507 | 4,02 B denso | 256K | 81,3 / 74,0 | Apache 2.0 | safetensors y GGUF oficiales |
+| Qwen3-4B Thinking (versión previa) | 4,02 B denso | no disponible | 65,6 / 70,4 | Apache 2.0 | HF |
+| Qwen3-30B-A3B Thinking | 30 B totales, 3 B activos | no disponible | 70,9 / 78,5 | Apache 2.0 | HF |
 
-Alternativas "abliterated" de otros tamaños (p. ej. variantes uncensored de Llama o Mistral): no disponibles en la información proporcionada.
+La diferencia clave frente al Qwen3-4B-Thinking-2507 original es el ajuste *abliterated* (5/100 negativas frente a 99/100, KL 0,0033); frente al Qwen3-30B-A3B, el modelo es mucho más pequeño y manejable en local, aunque inferior en conocimiento general (MMLU-Pro 74,0 frente a 78,5).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al ser una decensuración por ablación de dirección de rechazo, el modelo puede reproducir más fácilmente sesgos, estereotipos o contenido sensible del corpus de entrenamiento de Qwen. No se han publicado evaluaciones de seguridad del modelo "heretic" en la información disponible.
-- Riesgo de alucinación: presente como en todo LLM de 4 B; la ausencia de rechazos puede incrementar la confianza aparente en afirmaciones falsas. El modo pensamiento no elimina el riesgo y aumenta el consumo de tokens.
-- Limitaciones de contexto: aunque la arquitectura soporta 256K tokens, la cuantización y la VRAM disponible limitan la ventana práctica; en GPUs de 8 GB conviene quedarse en 8K-16K tokens. No hay datos de la pérdida de calidad a contextos muy largos.
-- Licencia: el repositorio declara Apache 2.0, pero al ser un derivado de Qwen3 (Apache 2.0) y una modificación de pesos, conviene revisar la licencia del modelo base `heretic-org` antes de uso comercial; la model card del GGUF no añade términos adicionales.
-- Idiomas: no hay lista publicada; Qwen3 suele cubrir chino e inglés con soltura y otros idiomas con menor calidad, pero no está documentado en la ficha.
-- Advertencia de contenido: por su naturaleza "uncensored/decensored", no es adecuado en aplicaciones orientadas al público sin guardarraíles propios (moderación de entrada y salida) ni en entornos donde se exija cumplimiento de políticas de contenido estrictas.
-- Calidad tras cuantización: no hay métricas específicas de las versiones GGUF; los benchmarks mostrados son del base antes de cuantizar. Q4_K_M puede degradar el razonamiento matemático largo más que Q6_K.
-- Fecha de corte de conocimiento del Qwen3-4B-Thinking-2507: no disponible en la información proporcionada.
-- Repositorio con 0 likes y 1.664 descargas en cuatro días: nivel de adopción moderado; el autor ggufvault no es el desarrollador original de los pesos, por lo que la trazabilidad y las actualizaciones dependen de un tercero.
+- El ajuste *heretic* elimina la mayor parte de los rechazos; esto implica un riesgo elevado de generar contenido inapropiado, inseguro o prohibido según la legislación aplicable. Debe evaluarse antes de cualquier uso en producción expuesto a usuarios finales.
+- Riesgo de alucinación presente, como en cualquier modelo de 4 B; el modo de razonamiento largo no elimina las afirmaciones incorrectas.
+- Las cifras de benchmarks corresponden al modelo base antes de cuantizar. La cuantización `Q4_K_M` y `Q5_K_M` puede degradar ligeramente matemáticas y código; no se publican mediciones específicas de la cuantización.
+- Idiomas soportados no documentados en el repositorio; la calidad multilingüe dependerá del modelo Qwen3 base y no está verificada aquí.
+- Contexto de 262.144 tokens: la caché KV necesaria en ese extremo puede imposibilitar su uso en GPUs de consumo; conviene limitar la ventana real en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el uso responsable recae en el integrador; las restricciones derivadas del ajuste *decensored* no están cubiertas por la licencia.
+- El repositorio no publica evaluación de seguridad del modelo cuantizado ni del modelo base tras la ablación.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF
-- Modelo base (heretic-org): https://huggingface.co/heretic-org/Qwen3-4B-Thinking-2507-heretic
-- Modelo original upstream: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Repositorio de cuantizaciones iQuant del mismo autor: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF
+- Modelo base heretic: https://huggingface.co/heretic-org/Qwen3-4B-Thinking-2507-heretic
+- Modelo Qwen3 original: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+- Cuantizaciones iQuant separadas: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Assets de marca: https://huggingface.co/datasets/ggufvault/brand-assets
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Datasets de calibración citados: `teknium/OpenHermes-2.5`, `openai/gsm8k`, `iamtarun/python_code_instructions_18k_alpaca` (en Hugging Face)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

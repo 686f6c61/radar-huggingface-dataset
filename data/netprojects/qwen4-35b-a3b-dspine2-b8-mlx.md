@@ -2,108 +2,111 @@
 
 ## Resumen
 
-Este repositorio contiene el drafter DSpine2 para el modelo Qwen4-35B-A3B, convertido al formato MLX para su uso en Apple Silicon. DSpine2 es una técnica de decodificación especulativa desarrollada por Tencent que propone 7 tokens por paso y deja que el modelo objetivo (Qwen4-35B-A3B) los verifique en una sola pasada, manteniendo una salida greedy idéntica a la decodificación estándar. El paquete lo publica netprojects (Paris Michalas) como adaptación comunitaria, no afiliada a Tencent ni a Alibaba/Qwen.
+`netprojects/Qwen4-35B-A3B-DSpine2-b8-MLX` es un modelo borrador (drafter) para decodificacion especulativa sin perdida, empaquetado en formato MLX para Apple Silicon. Lo publica el usuario netprojects (Paris Michalas, NetProjects) a partir de los pesos bf16 del drafter oficial de Tencent, `tencent/Qwen4-35B-A3B-DSpine2-b8`, publicados el 25 de diciembre de 2026. No es un modelo generativo autonomo: se ejecuta junto a un modelo objetivo Qwen4-35B-A3B (por ejemplo, `mlx-community/Qwen4-35B-A3B-4bit`) usando el paquete `dspine2-mlx`.
 
-La relevancia de este lanzamiento es práctica: permite acelerar la inferencia de un modelo MoE de 35B parámetros totales (A3B indica aproximadamente 3B parámetros activos) en Macs con chip Apple Silicon, con incrementos medidos de hasta 2,1x en edición de código, 1,7x en matemáticas y 1,5x en prompts largos de 26K tokens, sin alterar la salida greedy. La versión 0.2 incorpora el drafter publicado por Tencent el 25 de diciembre de 2026, con un diseño más ligero que reporta 4,24 tokens aceptados por verificación de media, frente a 3,05 de DFlash2.
+El problema que resuelve es la latencia de decodificacion autoregresiva en Mac. DSpine2 propone 7 tokens por paso y el modelo objetivo los verifica todos en una sola pasada, de modo que el resultado greedy es identico al de la decodificacion estandar. El autor reporta hasta 2,1x de velocidad en edicion de codigo y ganancias menores en matematicas (1,7x), generacion de codigo (1,5x) y prompts largos (1,4-1,5x), con una media de 1,3x en 20 prompts cortos. Tencent reporta 4,24 tokens aceptados por verificacion de media frente a 3,05 de DFlash2.
 
-El repositorio pesa 2,3 GB y contiene los pesos bf16 originales de Tencent en `model.safetensors` (1,1 GB), que la librería `dspine2-mlx` convierte a 4 bits durante la carga. Los metadatos del Hub reportan 561.003.636 parámetros de pesos completos, coherente con el tamaño de un drafter ligero y no con el modelo objetivo completo.
+Es relevante porque es una de las pocas implementaciones de decodificacion especulativa especificamente optimizadas para el backend MLX, con el codigo ya integrado en el repositorio oficial de Tencent (PR #30 del 26 de diciembre de 2026) y con un servidor compatible con la API de OpenAI para despliegue local.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificación especulativa DSpine2 (propone 7 tokens por paso) para modelo objetivo MoE Qwen4-35B-A3B |
-| Parámetros totales | 561.003.636 (pesos del drafter según metadatos del Hub) |
-| Parámetros activos | no disponible (el modelo objetivo es A3B, ~3B activos; el drafter no es MoE) |
-| Longitud de contexto | no disponible (depende del modelo objetivo Qwen4-35B-A3B; se han probado prompts de 26K tokens) |
-| Tipos de cuantización | bf16 (pesos originales) y 4-bit (conversión en carga por `dspine2-mlx`) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (layout MLX) |
+| Arquitectura | Drafter de decodificacion especulativa (modelo auxiliar de prediccion de tokens) para un modelo objetivo Qwen4-35B-A3B; el model card no detalla la arquitectura interna del drafter |
+| Parametros totales | 561.003.636 (segundo los metadatos del Hub para los pesos del drafter) |
+| Parametros activos | No disponible (el modelo objetivo Qwen4-35B-A3B es MoE con 3B activos, pero este repositorio solo contiene el drafter) |
+| Longitud de contexto | No disponible (limitada por el modelo objetivo; el model card incluye pruebas con prompts de 12K y 26K tokens) |
+| Tipos de cuantizacion | Solo MLX: bf16 (pesos sin cambios) y 4-bit aplicado al cargar por `dspine2-mlx` en las proyecciones grandes; flag `--bits 0` o `--draft-bits 0` para mantener bf16 |
+| Idiomas soportados | No disponible en los metadatos ni en el model card |
+| Licencia | Apache-2.0 (Copyright (C) 2026 Tencent para DSpine2) |
+| Formato de pesos | safetensors (`model.safetensors`, 1,1 GB), layout cargable directamente por MLX; tamano total del repo 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-DSpine2 es un drafter de decodificación especulativa: un modelo auxiliar pequeño que propone varios tokens candidatos por paso de generación, los cuales el modelo objetivo verifica en una única pasada de forward. La versión 0.2 corresponde al drafter que Tencent publicó el 25 de diciembre de 2026, con un diseño más ligero que la versión 0.1. Según la model card, Tencent reporta 4,24 tokens aceptados por verificación de media para este drafter, frente a 3,05 para DFlash2. El drafter propone bloques de 7 tokens y el modelo objetivo Qwen4-35B-A3B los comprueba todos a la vez.
+El repositorio contiene exclusivamente el modelo borrador de la tecnica DSpine2 de Tencent. El funcionamiento descrito es el de decodificacion especulativa: el drafter propone 7 tokens candidatos y el modelo objetivo Qwen4-35B-A3B los verifica en una sola pasada hacia delante, aceptando el prefijo coincidente con su propia distribucion greedy. La version 0.2 del drafter (25 de diciembre de 2026) emplea un diseno mas ligero que la version 0.1 y alcanza, segun Tencent, 4,24 tokens aceptados por verificacion de media. Ademas, soporta un modo de copia directa (`--copy-rows`) que propone directamente texto repetido del prompt, util en tareas de edicion de codigo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO al drafter. La model card indica que los borradores generados por esta implementación MLX coincidieron con la implementación de referencia de Tencent en 60 de 62 casos reales, y que los dos restantes solo difieren después del punto en que Qwen4 deja de aceptar el borrador. La fidelidad de la salida greedy se verificó en 20 de 20 prompts cortos: la salida con DSpine2 fue idéntica a la decodificación estándar.
+No se proporcionan detalles sobre los datos de entrenamiento del drafter (numero de tokens, composicion, proceso de destilacion o ajuste). En cuanto a fidelidad, el autor reporta que los borradores coinciden con la implementacion de referencia de Tencent en 60 de 62 casos reales; los otros dos difieren unicamente despues del punto en que el modelo objetivo deja de aceptar el borrador. Con el drafter nuevo, la salida greedy fue identica a la decodificacion estandar en 20 de 20 prompts cortos.
 
 ## Capacidades
 
-- Decodificación especulativa sin pérdida: mantiene salida greedy idéntica a la decodificación estándar del modelo objetivo.
-- Aceleración de generación en Apple Silicon mediante MLX, con ganancias variables según el tipo de tarea.
-- Integración con cualquier build MLX estándar de Qwen/Qwen4-35B-A3B en bf16 o cualquier bit width que cargue oMLX 0.8.7.
-- Soporte de copia directa de filas del prompt (`--copy-rows 7`) para tareas de edición de código donde la respuesta repite texto del prompt.
-- Servidor con API compatible con OpenAI en `http://127.0.0.1:8811/v1` (nombre de modelo `qwen4-dspine2`).
-- Modo de generación por línea de comandos con comparación contra decodificación estándar (`--baseline`).
-- Capacidades heredadas del modelo objetivo Qwen4-35B-A3B (generación de texto, razonamiento, código, matemáticas, tool calling): no detalladas en la información disponible.
-- Capacidades multilingües: no disponible.
+- Decodificacion especulativa sin perdida: acelera la generacion de un modelo Qwen4-35B-A3B con salida greedy identica a la decodificacion estandar.
+- Propuesta de 7 tokens por paso con verificacion en una sola pasada del modelo objetivo.
+- Modo de copia directa de texto del prompt (`--copy-rows N`) para tareas de edicion de codigo y reescritura.
+- Servidor con API compatible con OpenAI (`dspine2-serve`, endpoint `http://127.0.0.1:8811/v1`, nombre de modelo `qwen4-dspine2`).
+- Funciona con cualquier build MLX estandar de Qwen/Qwen4-35B-A3B, en bf16 o en cualquier anchura de bits que cargue oMLX 0.8.7.
+- No tiene capacidades generativas propias: no es un modelo instruct, no hace tool calling, agentes ni razonamiento de forma autonoma. Esas capacidades dependen del modelo objetivo.
 
 ## Casos de uso
 
-- Edición de código asistida en Mac: con `--copy-rows 7`, el drafter propone directamente fragmentos repetidos del prompt, lo que acelera tareas de edición de varios ficheros (medido 279 tok/s frente a 135 tok/s en un caso de 8 ficheros, 2,1x).
-- Generación de código en local para desarrolladores con Apple Silicon: el modelo objetivo Qwen4-35B-A3B con DSpine2 alcanza 209 tok/s en escritura de código (1,5x sobre 136 tok/s), adecuado para asistentes de programación interactivos en un MacBook Pro M5 Max.
-- Razonamiento matemático local: 227 tok/s frente a 136 tok/s (1,7x) en tareas de matemáticas, útil para resolución de problemas paso a paso sin depender de la nube.
-- Procesamiento de prompts largos: con prompts de 26K tokens se midió 169 tok/s frente a 113 tok/s (1,5x), lo que permite resumir o analizar documentos extensos en local.
-- Servidor local compatible con OpenAI: el comando `dspine2-serve` expone una API en `127.0.0.1:8811/v1` que se puede conectar a clientes existentes (por ejemplo, herramientas que hablan el protocolo de OpenAI) para prototipado de aplicaciones.
-- Evaluación comparativa de técnicas de decodificación especulativa: el flag `--baseline` permite medir en la misma máquina la diferencia entre decodificación estándar y DSpine2 sobre el mismo prompt.
-- Investigación en decodificación especulativa: el repositorio permite reproducir los resultados de fidelidad frente a la implementación de referencia de Tencent y comparar DSpine2 con DFlash2 en prompts cortos y largos.
+- Edicion de codigo asistida en local: con `--copy-rows 7`, el drafter propone directamente fragmentos repetidos del prompt; el autor mide 279 tok/s frente a 135 tok/s en una edicion de 8 ficheros (2,1x) sobre un MacBook Pro M5 Max.
+- Generacion de codigo en un IDE o CLI sobre Mac: 209 tok/s frente a 136 tok/s (1,5x) en tareas de escritura de codigo, adecuado para completado interactivo y generacion de funciones.
+- Razonamiento matematico local: 227 tok/s frente a 136 tok/s (1,7x) en prompts de matematicas, util para pipelines de resolucion de problemas por lotes en estaciones de trabajo Apple Silicon.
+- Procesamiento de prompts largos: 169 tok/s con prompts de 26K tokens y 165 tok/s con 12K, lo que facilita resumen y analisis de documentos extensos sin salir del Mac.
+- Servicio local compatible con OpenAI: `dspine2-serve` expone `qwen4-dspine2` en un endpoint OpenAI, integrable en aplicaciones existentes o en herramientas de agentes como backend local.
+- Evaluacion y benchmarking de tecnicas de decodificacion especulativa: el flag `--baseline` permite comparar directamente la salida y el throughput con decodificacion plana en el mismo prompt.
+- Despliegue de alto rendimiento en portatiles Apple Silicon sin GPU dedicada: al combinarse con un build cuantizado a 4 bits del modelo objetivo, todo el stack cabe en un Mac de 128 GB y alcanza velocidades superiores a 270 tok/s en tareas de codigo.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card (MacBook Pro M5 Max, 128 GB, Qwen4 LayerFit 4-bit, drafter 4-bit, thinking off, oMLX 0.8.7, mlx 0.32.5, medidos el 18 y 19 de diciembre de 2026 con el drafter v0.1):
+Mediciones del autor en un MacBook Pro M5 Max (128 GB), con el build LayerFit 4-bit de Qwen4, drafter en 4 bits, thinking desactivado, oMLX 0.8.7 sin kernels compilados opcionales y mlx 0.32.5. Una sola peticion, decodificacion greedy:
 
-| Tarea (una petición, greedy) | Qwen4 estándar | Con DSpine2 | Aceleración |
+| Tarea (1 peticion, greedy) | Qwen4 plano | Con DSpine2 | Aceleracion |
 |---|---|---|---|
-| Edición de código (8 ficheros, con copia de prompt) | 135 tok/s | 279 tok/s | 2,1x |
-| Matemáticas | 136 tok/s | 227 tok/s | 1,7x |
-| Escritura de código | 136 tok/s | 209 tok/s | 1,5x |
+| Edicion de codigo (8 ficheros, con copia de prompt) | 135 tok/s | 279 tok/s | 2,1x |
+| Matematicas | 136 tok/s | 227 tok/s | 1,7x |
+| Escritura de codigo | 136 tok/s | 209 tok/s | 1,5x |
 | Respuesta a prompt de 26K tokens | 113 tok/s | 169 tok/s | 1,5x |
 | Respuesta a prompt de 12K tokens | 115 tok/s | 165 tok/s | 1,4x |
 | Media de 20 prompts cortos | 136 tok/s | 173 tok/s | 1,3x |
 
-La model card indica además que, en una ejecución consecutiva sobre los 20 prompts cortos, el drafter v0.2 fue aproximadamente un 10% más rápido que el v0.1. También señala que el chat abierto y las reescrituras cortas rinden ligeramente por debajo de la velocidad estándar (129 y 109 tok/s respectivamente), y que los motores DFlash2 son más rápidos en prompts cortos de chat a fecha de la model card.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Nota: estas cifras se midieron con el primer drafter (version 0.1); el drafter nuevo fue aproximadamente un 10% mas rapido en una ejecucion consecutiva sobre los 20 prompts cortos. En chat abierto y reescrituras cortas el rendimiento queda ligeramente por debajo de la decodificacion plana (129 y 109 tok/s). No hay datos de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible; el drafter no se evalua con esas metricas porque no genera respuestas propias.
 
 ## Requisitos de hardware
 
-- Hardware mínimo: Mac con Apple Silicon y macOS 15 o superior; Python 3.11, 3.12 o 3.13.
-- VRAM/memoria unificada: no disponible de forma explícita; las mediciones se hicieron en un MacBook Pro M5 Max con 128 GB. El repositorio del drafter ocupa 2,3 GB y el fichero de pesos 1,1 GB; el modelo objetivo Qwen4-35B-A3B en 4 bits debe caber además en memoria unificada.
-- GPU recomendadas: Apple Silicon (M5 Max en las mediciones). No se mencionan GPU NVIDIA (A100, H100, RTX 4090) porque la librería es específica de MLX.
-- Cabe en GPU de consumo: sí, en Macs Apple Silicon con memoria suficiente para el modelo objetivo; no se especifica el mínimo exacto.
-- Opciones de despliegue: `dspine2-serve` y `dspine2-generate` del paquete `dspine2-mlx` (v0.2.0), que instala oMLX 0.8.7 y sirve una API compatible con OpenAI; también se puede usar el drafter con builds MLX estándar de Qwen4-35B-A3B.
-- Latencia y throughput: 279 tok/s en edición de código, 227 tok/s en matemáticas, 209 tok/s en escritura de código, 169 tok/s con prompt de 26K tokens, 173 tok/s de media en 20 prompts cortos (valores con drafter v0.1; el v0.2 es ~10% más rápido en prompts cortos).
+- Requiere un Mac con Apple Silicon y macOS 15 o superior; Python 3.11, 3.12 o 3.13.
+- Memoria: el drafter ocupa 1,1 GB en bf16; a 4 bits la huella es sensiblemente menor. El consumo total depende del modelo objetivo Qwen4-35B-A3B, normalmente en 4 bits para caber en equipos de 32-128 GB.
+- Las mediciones del autor se hicieron en un MacBook Pro M5 Max (128 GB); no se publican resultados en chips M1-M4 ni en configuraciones de 16 o 32 GB.
+- Opciones de despliegue: paquete `dspine2-mlx` (v0.2.1 o superior), con `dspine2-serve` (API OpenAI) y `dspine2-generate` (CLI con modo `--baseline`); soporte MLX tambien en el repositorio oficial Tencent/DSpine (`dspine_mlx/README.md`).
+- Requiere oMLX 0.8.7 y mlx 0.32.5 en las mediciones del autor.
+- Latencia y throughput segun la tabla de benchmarks anterior (109-279 tok/s segun tarea).
+- No es compatible con vLLM, llama.cpp, TGI ni Ollama: el formato y la libreria son exclusivamente MLX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| netprojects/Qwen4-35B-A3B-DSpine2-b8-MLX (este) | 561.003.636 (drafter) | no disponible | 1,3x–2,1x sobre decodificación estándar según tarea | Apache-2.0 | Hugging Face, 405 descargas |
-| netprojects/Qwen3.8-27B-DSpine-b16-MLX (DSpine para Qwen3.8-27B) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| DFlash2 (motor de decodificación especulativa citado en la model card) | no disponible | no disponible | 3,05 tokens aceptados por verificación de media frente a 4,24 de DSpine2 v0.2; más rápido en prompts cortos de chat | no disponible | no disponible en la información proporcionada |
+| Modelo | Tipo | Tamano pesos | Licencia | Aceleracion reportada |
+|---|---|---|---|---|
+| DSpine2 drafter v0.2 (`netprojects/Qwen4-35B-A3B-DSpine2-b8-MLX`, este) | Drafter especulativo MLX para Qwen4-35B-A3B | 561M parametros (1,1 GB bf16) | Apache-2.0 | Hasta 2,1x; 4,24 tokens aceptados por verificacion (Tencent) |
+| DFlash2 | Tecnica de drafter previa para Qwen4-35B-A3B | No disponible | No disponible | 3,05 tokens aceptados por verificacion; el autor indica que sus motores son mas rapidos en prompts cortos de chat |
+| DSpine para Qwen3.8-27B (`netprojects/Qwen3.8-27B-DSpine-b16-MLX`) | Drafter especulativo MLX para Qwen3.8-27B | No disponible | Apache-2.0 | No disponible |
+| DSpine2 drafter v0.1 (revision `v0.1` de este mismo repo) | Drafter especulativo MLX para Qwen4-35B-A3B | No disponible | Apache-2.0 | Ganancias de la tabla de benchmarks (1,3x-2,1x); el drafter v0.2 es aproximadamente un 10% mas rapido |
 
-La model card menciona DFlash2 como alternativa de la misma categoría (decodificación especulativa) y DSpine para Qwen3.8-27B como trabajo relacionado del mismo autor. No se dispone de datos suficientes para comparar con otros drafters de la misma categoría.
+No hay datos publicados sobre competidores directos del mismo tamano en ecosistema MLX mas alla de DFlash2 y del propio DSpine para Qwen3.8-27B.
 
 ## Limitaciones y advertencias
 
-- El drafter debe ejecutarse junto con un modelo objetivo Qwen4-35B-A3B; por sí solo no genera texto.
-- Las ganancias de velocidad dependen de la tarea: en chat abierto y reescrituras cortas la velocidad es ligeramente inferior a la decodificación estándar (129 y 109 tok/s), y los motores DFlash2 son más rápidos en prompts cortos de chat.
-- Las mediciones publicadas se obtuvieron con el drafter v0.1; el v0.2 solo tiene una comparación parcial (~10% más rápido en 20 prompts cortos).
-- La fidelidad frente a la implementación de Tencent se verificó en 60 de 62 casos; los dos restantes difieren tras el punto en que Qwen4 deja de aceptar el borrador.
-- Requiere Apple Silicon y macOS 15 o superior; no es utilizable en GPU NVIDIA ni en otros sistemas sin adaptación.
-- Las versiones 0.1 y 0.2 del drafter tienen el mismo nombre pero diseños distintos, y cada una necesita su versión correspondiente de `dspine2-mlx`; mezclarlas puede causar errores.
-- La información disponible no detalla sesgos, riesgo de alucinación ni cobertura de idiomas del modelo objetivo; deben evaluarse a nivel de Qwen4-35B-A3B.
-- Licencia Apache-2.0 permite uso comercial, pero el proyecto no está afiliado a Tencent ni a Alibaba/Qwen; el código DSpine2 es de Tencent (Copyright 2026) y se debe respetar su LICENSE y NOTICE.
-- Los pesos del drafter se convierten a 4 bits durante la carga por defecto; usar `--bits 0` o `--draft-bits 0` mantiene bf16, con mayor consumo de memoria.
+- No es un modelo generativo: necesita un modelo objetivo Qwen4-35B-A3B; por si solo no produce respuestas.
+- El resultado es identico solo en modo greedy; con muestreo (temperatura > 0) las garantias de fidelidad exacta no aplican segun la informacion disponible.
+- En chat abierto y reescrituras cortas el rendimiento es ligeramente inferior a la decodificacion plana (129 y 109 tok/s); DFlash2 es mas rapido en prompts cortos de chat segun el autor.
+- Incompatible con drafter v0.1 salvo que se instale la version correspondiente de `dspine2-mlx` y se descargue la revision `v0.1` del repositorio.
+- Disponible unicamente para Apple Silicon con MLX; no funciona en CUDA, ROCm ni CPU x86 con los paquetes convencionales.
+- Los datos de idiomas no estan disponibles; el rendimiento multilingue depende del modelo objetivo.
+- Sesgos y riesgo de alucinacion: no hay datos especificos del drafter; hereda los del modelo objetivo Qwen4-35B-A3B y, al ser sin perdida en modo greedy, no los amplifica.
+- Licencia Apache-2.0 permite uso comercial; el autor indica que no esta afiliado a Tencent ni a Alibaba/Qwen. Consultar `LICENSE` y `NOTICE` del repositorio.
+- Las cifras de rendimiento proceden de un unico equipo (M5 Max, 128 GB) y un unico conjunto de 20 prompts cortos; no son extrapolables a otros chips o tamanos de memoria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/netprojects/Qwen4-35B-A3B-DSpine2-b8-MLX
-- Modelo base: https://huggingface.co/tencent/Qwen4-35B-A3B-DSpine2-b8
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build LayerFit 4-bit usado en las mediciones: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
-- Repositorio del motor MLX: https://github.com/internet-projects/dspine2-mlx
-- Repositorio DSpine de Tencent: https://github.com/Tencent/DSpine
-- Pull requests MLX upstream: https://github.com/Tencent/DSpine/pull/3 y https://github.com/Tencent/DSpine/pull/21
-- Trabajo relacionado DSpine para Qwen3.8-27B: https://github.com/internet-projects/dspine-hybrid-mlx y https://huggingface.co/netprojects/Qwen3.8-27B-DSpine-b16-MLX
-- Sitio del autor: https://netprojects.com
+- Modelo base (drafter oficial Tencent): https://huggingface.co/tencent/Qwen4-35B-A3B-DSpine2-b8
+- Modelo objetivo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Build MLX 4 bits del objetivo: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- Build LayerFit 4 bits usado en las mediciones: https://huggingface.co/netprojects/Qwen4-35B-A3B-LayerFit-MLX-4bit
+- Paquete `dspine2-mlx`: https://github.com/internet-projects/dspine2-mlx
+- Repositorio oficial Tencent/DSpine: https://github.com/Tencent/DSpine
+- Guia MLX de Tencent: https://github.com/Tencent/DSpine/blob/main/dspine_mlx/README.md
+- PR #30 de Tencent/DSpine (DSpine2 para Qwen4-35B-A3B en MLX): https://github.com/Tencent/DSpine/pull/30
+- PR #3 de Tencent/DSpine: https://github.com/Tencent/DSpine/pull/3
+- PR #21 de Tencent/DSpine: https://github.com/Tencent/DSpine/pull/21
+- DSpine para Qwen3.8-27B en MLX (codigo): https://github.com/internet-projects/dspine-hybrid-mlx
+- DSpine para Qwen3.8-27B en MLX (pesos): https://huggingface.co/netprojects/Qwen3.8-27B-DSpine-b16-MLX
+- NetProjects: https://netprojects.com

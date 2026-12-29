@@ -5,7 +5,7 @@
   "author": "nitpicky-app",
   "url": "https://huggingface.co/nitpicky-app/nitpicky-grammar-open",
   "created_at": "2026-12-27T21:42:22.000Z",
-  "updated_at": "2026-12-27T21:42:39.000Z",
+  "updated_at": "2026-12-29T03:06:26.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "nitpicky-app/grammar-open",
+  "renamed_at": "2026-12-29T15:07:02.554Z",
   "benchmarks": [],
   "sources": []
 }

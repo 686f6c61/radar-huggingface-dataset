@@ -2,77 +2,87 @@
 
 ## Resumen
 
-`zain9981/cohere-transcribe-2.0-nano-onnx` es una conversion no oficial a ONNX de `CohereLabs/cohere-transcribe-2.0-nano`, un modelo de reconocimiento automatico del habla (ASR) de CohereLabs publicado bajo licencia Apache-2.0. El autor de la conversion, `zain9981`, no esta afiliado a Cohere y el repositorio no cuenta con respaldo de la compania original. Resuelve la necesidad de ejecutar el modelo de transcripcion en entornos de inferencia ligeros —CPU, dispositivos embebidos o runtimes ONNX Runtime— y no solo en los frameworks de Python del modelo base.
+`zain9981/cohere-transcribe-2.0-nano-onnx` es una conversión a ONNX del modelo de reconocimiento automático del habla `CohereLabs/cohere-transcribe-2.0-nano` (Apache-2.0), publicada por el usuario `zain9981`. Se trata de una variante de terceros, no oficial de Cohere, orientada a la inferencia ligera del modelo base con cuantización weight-only (encoder en 8 bits, decoder en 4 bits). El repositorio ocupa aproximadamente 0,5 GB e incluye los pesos en formato ONNX, además de archivos complementarios como el prompt en `nano_config.json` (configurado para árabe), el vocabulario y los filtros mel en texto plano.
 
-La conversion separa la arquitectura en un codificador y un decodificador con cache de clave/valor, y aplica cuantizacion weight-only: 8 bits en el codificador y 4 bits en el decodificador. El vocabulario y los filtros mel se exportan como ficheros planos, y la configuracion del prompt en `nano_config.json` esta preparada para arabe (`ar`), el unico idioma declarado en las etiquetas del repositorio. El tamano total del repo es de 0,5 GB, lo que sugiere que el modelo original es de escala pequena ("nano"), aunque sus parametros exactos no se detallan.
+El modelo resuelve transcripción de voz a texto, con foco en árabe (idioma declarado en la model card: `ar`) y un componente adicional para el alineamiento temporal de letras en recitación coránica (`mfa/`, basado en `Quran-Lab/mfa-quran-hafs`). Es relevante porque permite ejecutar un modelo de ASR de forma más eficiente en entornos sin soporte nativo del framework original, usando el formato ONNX y cuantización de pesos para reducir huella de memoria.
 
-La ficha se redacta con los datos disponibles a fecha de 26 de diciembre de 2026. El repositorio registra 0 descargas y 0 likes, lo que indica que es un artefacto recien creado y sin validacion comunitaria; debe tratarse como experimental hasta que se verifique contra el modelo base.
+No se dispone de datos sobre tamaño de parámetros, longitud de contexto ni detalles de entrenamiento del modelo base en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder para ASR (transformer con cache KV); exportada a ONNX |
+| Arquitectura | Arquitectura del modelo base no detallada; conversión a ONNX con encoder y decoder separados con caché de clave/valor |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Weight-only: 8 bits en encoder, 4 bits en decoder |
-| Idiomas soportados | Arabe (`ar`) segun etiquetas y prompt de `nano_config.json` |
+| Tipos de cuantizacion | Cuantización weight-only: encoder 8-bit, decoder 4-bit |
+| Idiomas soportados | Árabe (`ar`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (vocabulario y filtros mel como ficheros planos) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, `CohereLabs/cohere-transcribe-2.0-nano`, es un sistema ASR de tipo encoder-decoder; la conversion a ONNX mantiene esa estructura en dos grafos: un codificador que procesa las caracteristicas acusticas (filtros mel exportados como fichero plano) y un decodificador autoregresivo con cache de clave/valor. La cuantizacion es exclusivamente de pesos (weight-only), no de activaciones: el codificador baja a 8 bits y el decodificador a 4 bits, lo que reduce el tamano de descarga y la memoria ocupada durante la inferencia a costa de una posible perdida de precision en la transcripcion.
+La información disponible indica que el modelo base es `CohereLabs/cohere-transcribe-2.0-nano`, pero no se documenta su arquitectura interna (tipo de transformer, número de capas, dimensiones, etc.). La versión publicada aquí se ha exportado a ONNX en dos componentes: un encoder y un decoder que utiliza caché de clave/valor, lo que habilita la generación autoregresiva eficiente durante la transcripción.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de ajuste. La model card de esta conversion no detalla innovaciones tecnicas adicionales mas alla del empaquetado ONNX, la cuantizacion y la exportacion de vocabulario y filtros mel como ficheros separados. El prompt por defecto apunta a transcripcion en arabe.
+Los únicos cambios respecto al original son la exportación a ONNX y la cuantización weight-only (8 bits en el encoder y 4 bits en el decoder). El prompt incluido en `nano_config.json` está configurado para árabe, y el vocabulario y los filtros mel se han escrito como ficheros de texto plano para facilitar su carga fuera del framework original. No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineamiento (RLHF, DPO).
+
+Se incluye además un subdirectorio `mfa/` con archivos compactos derivados de `Quran-Lab/mfa-quran-hafs` (Apache-2.0), que proporcionan el modelo acústico, diccionario y reglas convertidos para alineamiento fonético de recitación coránica. Esta conversión tampoco está respaldada oficialmente por Cohere ni por Quran-Lab.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (pipeline `automatic-speech-recognition`) orientado al idioma arabe.
-- Transcodificacion a texto desde audio mediante un codificador acustico con filtros mel prerregistrados.
-- Decodificacion autoregresiva con cache de clave/valor, adecuada para ejecucion secuencial en runtimes ONNX.
-- Ejecucion portable via ONNX Runtime (CPU, GPU o aceleradores compatibles con ONNX) sin dependencias del stack original de entrenamiento.
-- No se documentan capacidades de tool calling, function calling, razonamiento multietapa, agentes ni vision/audio adicional.
-- No consta soporte multilingue mas alla del arabe en las etiquetas del repositorio.
+- Reconocimiento automático del habla (speech-to-text) en árabe, mediante pipeline `automatic-speech-recognition`.
+- Transcripción de audio con un encoder y decoder separados, listo para inferencia con runtime ONNX.
+- Soporte de caché de clave/valor en el decoder, lo que permite transcripciones secuenciales sin reprocesar el contexto completo en cada paso.
+- Alineamiento temporal de letras orientado a recitación coránica mediante la carpeta `mfa/` (basada en `mfa-quran-hafs`).
+- No se documenta soporte de tool calling, capacidades de agentes, visión, audio generativo ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripcion de audio en arabe en entornos sin GPU: el paquete ONNX de 0,5 GB se puede cargar con ONNX Runtime en CPU y procesar grabaciones cortas o medianas, util para aplicaciones de escritorio, kioscos o servidores de bajo coste.
-- Servicio de subtitulado en pipelines locales: al estar exportado como encoder y decoder separados, cada uno puede residir en un proceso o sesion ONNX independiente, lo que facilita el ajuste de hilos y memoria.
-- Prototipado en navegador o entornos multiplataforma: la salida ONNX permite integrar transcripcion mediante runtimes WASM o moviles compatibles, evitando conversiones adicionales sobre el modelo base.
-- Evaluacion calidad/tamano: la cuantizacion 8/4 bits permite medir el impacto en WER del modelo "nano" respecto al original en flujos de benchmarking internos.
-- Traduccion asistida a partir de transcripciones: si el proyecto trabaja con contenido arabe, el texto generado puede alimentar un modelo posterior de traduccion o resumen en un pipeline de procesamiento offline.
-- Indexacion de archivos de audio en redes corporativas aisladas: el artefacto autosuficiente (0,5 GB, sin dependencias de Cohere) encaja en entornos air-gapped que requieren licencia Apache-2.0 permisiva.
+- Transcripción de audio en árabe en entornos sin GPU dedicada: el modelo, cuantizado a 8/4 bits y exportado a ONNX, puede ejecutarse en CPU o en GPUs modestas, lo que facilita la transcripción on-premise de grabaciones de baja latencia crítica.
+- Integración en aplicaciones web o móviles mediante runtime ONNX: el formato compacto y los ficheros de vocabulario y filtros mel en texto plano permiten incluir el modelo en binarios o contenedores ligeros sin dependencias del framework de origen.
+- Procesado de recitación coránica: la carpeta `mfa/` permite obtener marcas temporales a nivel de letra, útil para aplicaciones educativas de memorización y verificación de recitación.
+- Transcripción por lotes de llamadas o entrevistas en árabe: el decoder con caché de clave/valor reduce el coste de generación en transcripciones largas segmentadas.
+- Sistemas de subtitulado o accesibilidad en árabe: combinando el modelo de ASR con el alineamiento temporal, es posible generar subtítulos sincronizados.
+- Preprocesado para pipelines de búsqueda o análisis: transcripción de archivos de audio de archivo para alimentar motores de búsqueda o sistemas de análisis de contenido.
+- Prototipado en investigación de ASR en árabe: el formato ONNX simplifica el despliegue en experimentos de evaluación comparada con otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con un repo de 0,5 GB en pesos ONNX cuantizados (encoder 8 bits, decoder 4 bits), la huella en memoria suele estar en el rango de centenas de MB a ~1 GB, segun overhead de ONNX Runtime y tamano del cache KV; dato exacto no disponible.
-- GPU recomendadas: no disponible para GPU especificas; por su tamano cabe en cualquier GPU consumer (RTX 3060 o superiores) y tambien en CPU.
-- Cabe en consumer GPU: si, previsiblemente, al ser un modelo de escala "nano" con cuantizacion intensiva.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), ONNX Runtime Mobile, ONNX Runtime Web/WASM; otros entornos como vLLM, llama.cpp o Ollama no aplican a formato ONNX sin conversiones adicionales.
-- Latencia y throughput: no disponible; deben medirse caso por caso con ONNX Runtime, ya que dependen del proveedor de ejecucion y de la longitud del audio.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,5 GB en formato ONNX cuantizado (encoder 8 bits, decoder 4 bits), lo que sugiere una huella de memoria relativamente pequeña, aunque no se especifica el pico de VRAM en inferencia.
+- GPU recomendadas: no disponibles; al ser un modelo pequeño y cuantizado, es probable que quepa en GPUs de consumo (p. ej. RTX 30/40 series), si bien no se aportan medidas concretas.
+- Ejecución en CPU: viable por el formato ONNX y la cuantización, aunque no se han publicado cifras de latencia.
+- Opciones de despliegue: runtime de ONNX (ONNX Runtime) y frameworks compatibles con ficheros ONNX. No se documenta integración específica con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con modelos concretos: faltan parametros totales, contexto y benchmarks del modelo base y de esta conversion. Los datos de la alternative mas directa, `CohereLabs/cohere-transcribe-2.0-nano`, no se han incluido en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `zain9981/cohere-transcribe-2.0-nano-onnx` | no disponible | no disponible | no disponible | Apache-2.0 | ONNX cuantizado en HF |
+| `CohereLabs/cohere-transcribe-2.0-nano` (base) | no disponible | no disponible | no disponible | Apache-2.0 | Pesos oficiales en HF |
+| `Quran-Lab/mfa-quran-hafs` (alineamiento) | no disponible | no disponible | no disponible | Apache-2.0 | HF |
+| Modelos ASR genéricos en ONNX (p. ej. Whisper ONNX) | no disponible en esta ficha | no disponible | no disponible | variable | HF |
+
+No se dispone de datos comparativos de rendimiento ni de parámetros en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: el autor indica explicitamente que no esta hecha ni respaldada por Cohere; no hay garantia de fidelidad respecto al modelo original.
-- Repositorio sin traccion: 0 descargas y 0 likes, creado el 26-12-2026, por lo que carece de validacion comunitaria.
-- Cuantizacion agresiva: 4 bits en el decodificador puede degradar la precision de la transcripcion; no se aporta evaluacion de WER frente al modelo base.
-- Cobertura linguistica limitada: solo se declara arabe (`ar`); transcripciones en otros idiomas o con mezcla de idiomas pueden ser incorrectas.
-- No se detalla longitud maxima de audio ni estrategia de chunking, lo que limita el uso con audios largos sin preprocesado propio.
-- Riesgo de alucinacion textual en ASR (inserciones o repeticiones en pasajes con ruido o silencio) no documentado para esta conversion.
-- Licencia Apache-2.0 permisiva, incluido uso comercial; no obstante, el autor no ofrece garantia de aptitud para produccion.
-- Dependencia de versiones especificas de ONNX Runtime y de los ficheros de vocabulario y filtros mel incluidos, que deben respetarse tal cual para no introducir discrepancias.
+- Modelo de terceros: la conversión no está creada ni respaldada por Cohere; conviene validar su calidad frente al modelo base oficial.
+- Idioma único: la model card declara únicamente árabe (`ar`); no se garantiza buen rendimiento en otros idiomas.
+- Cuantización agresiva: 4 bits en el decoder pueden degradar la precisión de la transcripción respecto al modelo original; no hay benchmarks que cuantifiquen esa pérdida.
+- Sin datos de benchmarks, tamaño de parámetros ni latencia medidos, por lo que las afirmaciones de eficiencia son inferidas del formato y la cuantización, no documentadas.
+- El prompt en `nano_config.json` está fijado para árabe; usarlo con otro idioma requeriría ajustes no documentados.
+- La carpeta `mfa/` es una conversión compacta de `mfa-quran-hafs`; tampoco está respaldada por Quran-Lab.
+- Licencia Apache-2.0: permite uso comercial con atribución y cumplimiento de los términos; conviene revisar el aviso de licencia del modelo base.
+- Riesgo de alucinación y errores de transcripción propio de los sistemas ASR, especialmente con audio ruidoso o acentos no representados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zain9981/cohere-transcribe-2.0-nano-onnx
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Modelo de alineamiento para recitación coránica: https://huggingface.co/Quran-Lab/mfa-quran-hafs

@@ -66,27 +66,27 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Math word problems, reasoning on",
+      "task": "Math word problems",
       "dataset": "GSM8K",
-      "metric": "Accuracy (%)",
+      "metric": "Accuracy (%), reasoning on",
       "value": 87.9
     },
     {
-      "task": "Math word problems, reasoning on",
+      "task": "Math word problems",
       "dataset": "GSM8K",
-      "metric": "Mean output tokens per question",
+      "metric": "Mean output tokens per question, reasoning on",
       "value": 650
     },
     {
-      "task": "Math word problems, reasoning off",
+      "task": "Math word problems",
       "dataset": "GSM8K",
-      "metric": "Accuracy (%)",
+      "metric": "Accuracy (%), reasoning off",
       "value": 62.1
     },
     {
-      "task": "Math word problems, reasoning off",
+      "task": "Math word problems",
       "dataset": "GSM8K",
-      "metric": "Mean output tokens per question",
+      "metric": "Mean output tokens per question, reasoning off",
       "value": 105
     }
   ],

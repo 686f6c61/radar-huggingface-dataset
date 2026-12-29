@@ -59,6 +59,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Amharic)",
+      "metric": "Overall (Amharic)",
+      "value": 53.94
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Amharic)",
+      "metric": "Text Edit Distance",
+      "value": 0.057
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Amharic)",
+      "metric": "Reading Order Edit",
+      "value": 0.008
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Amharic)",
+      "metric": "Table TEDS",
+      "value": 13.63
+    }
+  ],
   "sources": []
 }

@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Virchow v1 es un modelo codificador (encoder) de tipo ViT-H/14 con SwiGLU publicado por TysirAI en el Hub de Hugging Face, empaquetado como nodo `hosted` de su librería `tysirai`. No es un modelo nuevo entrenado por TysirAI: es un grafo que carga los pesos originales de `paige-ai/Virchow`, el modelo fundacional de patología computacional presentado por Vorontsov et al. en *Nature Medicine* (2024), fijado al commit `19eebc84`, y expone una interfaz sencilla de entrada (`images`) y salida (`features`).
+Virchow es un codificador de visión (encoder) para patología computacional desarrollado originalmente por Paige (paige-ai) y republicado aquí bajo el identificador `tysirai/Virchow` (v1) por TysirAI como modelo alojado ("hosted") para la tarea `medical/histopathology/embedding`. Está basado en el paper de Vorontsov et al., "A foundation model for clinical-grade computational pathology and rare cancers detection" (Nature Medicine, 2024), y se corresponde con la arquitectura ViT-H/14 con SwiGLU de 632 millones de parámetros descrita en esa publicación.
 
-El modelo resuelve el problema de obtener embeddings de parches histopatológicos H&E de forma reproducible: transforma una imagen de parche de 224 x 224 en un vector de 2560 dimensiones (class token concatenado con la media de los patch tokens). Sobre esa salida se puede entrenar una sonda lineal (receta `probe/1` del autor) para tareas de clasificación o detección de cáncer.
+El modelo no genera texto ni clasifica por sí mismo: es un extractor de características de parches H&E (hematoxilina-eosina) de 224 x 224 píxeles. TysirAI lo publica como grafo ejecutable con una interfaz de entrada `images` (tipo imagen) y salida `features` (tensor `Tensor(B, F)`), donde el vector resultante son los 2560 valores formados por la concatenación del token de clase y la media de los tokens de parche.
 
-Es relevante porque, aunque los pesos son los mismos que los de `paige-ai/Virchow`, el envoltorio fija una versión concreta por SHA-256, documenta el preprocesado exacto (redimensionado bicúbico y recorte central a 224, normalización con media y desviación típica de ImageNet) y reporta un test de fidelidad frente a la implementación de `timm` con `hf-hub`. El repositorio tiene un tamaño de 0,0 GB porque no copia los pesos: estos se descargan del repositorio original, que está restringido (*gated*).
+Es relevante porque los codificadores fundacionales de patología permiten construir clasificadores clínicos y pipelines de análisis de imagen mediante probing lineal sobre embeddings precalculados, sin necesidad de reentrenar encoders específicos. La publicación es una capa de interoperabilidad: los pesos no se copian, se cargan desde `paige-ai/Virchow` en un commit fijo con verificación SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-H/14 con SwiGLU (Vision Transformer) |
+| Arquitectura | ViT-H/14 con SwiGLU (vision transformer) |
 | Parametros totales | 632 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión por parche; entrada fija de 224 x 224 px) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de imagen, sin procesamiento de texto) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento no revelados |
-| Formato de pesos | safetensors (`model.safetensors` en `paige-ai/Virchow`, commit `19eebc84`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (encoder de imagen con ventana fija de parche de 224 x 224 píxeles) |
+| Tipos de cuantizacion | no disponible (los pesos se cargan en float32; inferencia recomendada bajo `torch.autocast` en float16) |
+| Idiomas soportados | no disponible (modelo de visión, apenas guidado por lenguaje natural) |
+| Licencia | Apache-2.0 (código y pesos) |
+| Formato de pesos | safetensors (archivo `model.safetensors` de `paige-ai/Virchow`, cargado como peso externo con verificación SHA-256) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer grande con parche de 14 x 14 (ViT-H/14) y bloque de alimentación hacia delante con activación SwiGLU, con 632 millones de parámetros. La salida `features` se construye concatenando el class token con la media de los patch tokens, lo que da un vector de 2560 valores por imagen. La entrada esperada son parches H&E redimensionados en bicúbico y recortados en el centro a 224 x 224, normalizados con la media y la desviación típica de ImageNet según las transformaciones `timm` del README original.
+La información disponible describe un ViT-H/14 con bloques SwiGLU y 632 millones de parámetros, usado como encoder de parches de histopatología H&E. El preprocesado especificado es: redimensionado bicúbico, recorte central (center crop) a 224, y normalización con la media y desviación estándar de ImageNet, siguiendo las transformaciones de `timm` del README original. La salida `features` tiene 2560 valores (token de clase concatenado con la media de los tokens de parche), y la model card indica que una sonda lineal (receta `probe/1`) añade la cabeza de clasificación.
 
-TysirAI no publica detalles propios de entrenamiento: los datos de entrenamiento figuran como *undisclosed* tanto en la model card como en el bloque de licencias. La model card cita como origen el artículo de Vorontsov et al. (*Nature Medicine*, 2024) sobre un modelo fundacional para patología computacional de grado clínico y detección de cánceres raros, pero no se detallan el número de tokens ni la composición del dataset, ni si hubo etapas de ajuste con RLHF o DPO (no aplicables de forma directa a un encoder de imágenes).
-
-Una innovación práctica del empaquetado es el control de fidelidad: el nodo carga los pesos externos verificando su SHA-256 y ofrece la opción de ejecutar el encoder bajo `torch.autocast` en float16 (manteniendo los pesos en float32). En 8 parches sintéticos de 224 x 224, las features coinciden con la implementación original (`timm hf-hub:paige-ai/Virchow`) con una diferencia de 0,0 en float32 y 1,1e-02 en float16, con una tolerancia de 0,05 para los productos en float16 en otros dispositivos.
+El pipeline de inferencia recomendado ejecuta el encoder con `torch.autocast` en float16 mientras los pesos permanecen en float32 (siguiendo la recomendación del README de H-optimus-0); es posible desactivar el autocast fijando el `dtype` del nodo `enc` a float32. La composición del dataset de entrenamiento está declarada como "undisclosed" (no divulgada) en la model card. En cuanto a datos de entrenamiento cuantificados, composición del corpus, tokens de imagen, o si hubo RLHF/DPO, no hay datos disponibles en la información proporcionada; se remite al paper de Nature Medicine 2024 citado como referencia.
 
 ## Capacidades
 
-- Extracción de embeddings de parches histopatológicos H&E: entrada de imagen, salida `Tensor(B, F)` de 2560 dimensiones por parche.
-- Clasificación aguas abajo mediante sonda lineal (receta `probe/1`) sobre los embeddings extraídos.
-- Soporte de procesamiento por lotes (dimensión de batch B en la salida).
-- Ejecución en GPU con autocast en float16 y ruta alternativa en float32 (recomendada en CPU).
-- Integración programática mediante la librería `tysirai` (`tysirai.load("hf://tysirai/Virchow@v1")`).
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multimodalidad texto-imagen.
+- Extracción de características de imágenes de parches histopatológicos H&E, con salida `Tensor(B, F)` de 2560 dimensiones por imagen.
+- Generación de embeddings utilizables como entrada de sondas lineales (linear probing) y clasificadores clínicos.
+- Procesamiento por lotes (`B` en `Tensor(B, F)`), con entrada `images` de tipo imagen.
+- Ejecución bajo `torch.autocast` en float16 sobre GPU, con pesos en float32.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni soporte conversacional.
+- Capacidades multilingües: no disponibles; es un modelo de visión.
+- Modo thinking, visión general fuera de patología, audio: no disponibles. El entrenamiento específico indicado apunta a patología histológica.
 
 ## Casos de uso
 
-- Clasificación de tejido en pipelines de patología digital: se extraen embeddings de parches H&E con el encoder y se entrena una sonda lineal (receta `probe/1`) para distinguir tejido tumoral de sano en un flujo de análisis de biopsias.
-- Detección de cánceres raros como fase de cribado: el modelo original se presenta para detección de cánceres raros; usar los embeddings de 2560 dimensiones como representación de parche permite entrenar clasificadores específicos con pocas muestras etiquetadas.
-- Indexación y búsqueda por similitud de imágenes histológicas: al producir vectores comparables por parche, se puede construir un índice vectorial para recuperar casos morfológicamente parecidos en un archivo de casos.
-- Preprocesado para modelos de visión-lenguaje en patología: los embeddings pueden servir de entrada a cabeceras o adaptadores que generen informes descriptivos a partir de parches.
-- Control de calidad y agrupamiento no supervisado: agrupar parches por similitud de embedding para detectar artefactos de tinción, duplicados o regiones atípicas en un lote de portaobjetos.
-- Investigación reproducible en benchmarks de patología: el envoltorio fija commit y SHA-256 de los pesos y documenta el preprocesado, lo que facilita replicar resultados de evaluación entre laboratorios.
-- Integración en servidores de inferencia con GPU: el grafo se ejecuta bajo autocast en float16 con pesos en float32, adecuado para lotes de parches en un servicio interno de extracción de características.
+- Investigación en patología computacional: usar `features` como entrada de una sonda lineal para entrenar clasificadores de tipo de tejido, tumor o subtipo histológico sobre un conjunto etiquetado. El vector de 2560 dimensiones fija la interfaz y permite comparar entre datasets.
+- Detección de cánceres raros en pipelines de laboratorio: el modelo procede del paper "A foundation model for clinical-grade computational pathology and rare cancers detection" (Nature Medicine, 2024), orientado precisamente a la extracción de señales para casos poco representados; las características se pasan a una sonda lineal específica del centro.
+- Preprocesado de datasets WSI (whole slide images): dividir la imagen completa en parches H&E de 224 x 224, extraer embeddings por lotes y almacenar la matriz de características para recuperación o similitud entre parches y casos.
+- Aprendizaje activo y búsqueda de casos: indexar embeddings de miles de parches y usar la similitud vectorial para localizar parches morfológicamente parecidos a una referencia, útil en revisión de cohortes de patología.
+- Benchmarking de encoders fundacionales de histología: aprovechar la fidelidad documentada (diferencias de 0.0e+00 en float32 y 1.1e-02 en float16 en 8 parches sintéticos de 224 x 224) como referencia para comparar implementaciones de `timm`, ONNX o pipelines propios.
+- Integración en un sistema de gestión de laboratorio con API: desplegar el grafo (interfaz `images` → `features`) sobre GPU y exponer un endpoint que devuelva los embeddings de cada parche a un servicio de clasificación con sonda propia.
+- Investigación académica reproducible: los pesos se cargan desde `paige-ai/Virchow` en el commit `19eebc84` con verificación SHA-256, lo que permite reproducir resultados fijando la versión del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de fidelidad numérica frente a la implementación de referencia (diferencia de 0,0 en float32 y 1,1e-02 en float16 sobre 8 parches sintéticos, tolerancia 0,05), no resultados de tareas como AUC en conjuntos de patología.
+No se han publicado resultados de benchmarks en la informacion disponible. La única medida numérica de la ficha es la fidelidad del grafo frente a la implementación `timm` original:
+
+| Prueba | Tolerancia | Diferencia observada |
+|---|---|---|
+| `features` en float32 | — | 0.0e+00 |
+| `features` en float16 | — | 1.1e-02 |
+| Fidelidad (8 parches sintéticos 224 x 224) | atol 0.05, rtol 0 | — |
+
+No hay MMLU, HumanEval, GSM8K ni métricas de patología en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 632 millones de parámetros en float32 los pesos ocupan aproximadamente 2,5 GB, y bajo autocast en float16 se añade el coste de las activaciones, por lo que se recomienda una GPU con al menos 4-8 GB de VRAM para lotes pequeños.
-- GPU recomendadas: el autor indica que el modelo está pensado para GPU; no especifica modelos concretos (A100, H100, RTX 4090, etc.).
-- GPU de consumo: no se confirma compatibilidad explícita, pero por tamaño de pesos es viable en tarjetas de consumo con suficiente VRAM; no hay datos del autor al respecto.
-- CPU: funciona, pero el autor advierte que con autocast en float16 resultó unas diez veces más lento que en float32 (medido con `timm` ViT-B/16 y torch 2.15) y que los kernels de precisión reducida de torch han provocado instrucciones ilegales en algunas CPU (incidencia #403). En CPU debe fijarse el `dtype` del nodo `enc` a float32.
-- Opciones de despliegue: la librería `tysirai` es la vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder de visión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la ficha; con 632 millones de parámetros en float32, los pesos ocupan aproximadamente 2,5 GB, más los activos de la ventana de 224 x 224; no hay cifra oficial publicada.
+- GPU recomendadas: la ficha indica que el modelo "está pensado para una GPU"; no especifica modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible.
+- Cabe en consumer GPU: no disponible de forma explícita; la model card no enumera GPUs de consumo concretas.
+- Opciones de despliegue: el grafo `tysirai` con carga de pesos externos desde `paige-ai/Virchow` (requiere aceptar los términos del repositorio en el Hub y configurar un token de Hugging Face, ya que está gated), y la referencia `timm` con `hf-hub:paige-ai/Virchow`. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas.
+- Latencia y throughput estimados: no disponibles. Único dato de rendimiento: en CPU, la autocast en float16 fue aproximadamente diez veces más lenta que float32 (medido con `timm ViT-B/16`, torch 2.15) y algunos kernels de precisión reducida en CPU han provocado "illegal instruction" en ciertas CPUs (issue #403 de PyTorch); en CPU se recomienda fijar `dtype` a float32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/Virchow v1 | 632 M (ViT-H/14 con SwiGLU) | Parche 224 x 224, salida de 2560 dimensiones | Sin benchmarks publicados; fidelidad 0,0 (float32) y 1,1e-02 (float16) frente al original | Apache-2.0 (código y pesos); datos no revelados | Hub de Hugging Face, pesos externos en `paige-ai/Virchow` (repositorio restringido) |
-| paige-ai/Virchow | 632 M | Parche 224 x 224 | Resultados del artículo de *Nature Medicine* 2024 (no incluidos en esta ficha) | Apache-2.0 | Repositorio restringido en el Hub; requiere aceptar términos y token |
-| H-optimus-0 | No disponible en la información proporcionada | No disponible | No disponible | No disponible | Mencionado en la model card como referencia de recomendaciones de autocast |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia de la familia, la propia ficha cita las siguientes alternativas; la tabla recoge solo lo mencionado en el material:
 
-No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento con otras alternativas de patología computacional.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tysirai/Virchow (grafo hosted) | 632 M (ViT-H/14 SwiGLU) | no disponible | Apache-2.0 (código y pesos); datos de entrenamiento "undisclosed" | Hub TysirAI; pesos cargados desde `paige-ai/Virchow` (gated) |
+| paige-ai/Virchow (original) | 632 M | no disponible | Apache-2.0 | Hugging Face, repositorio gated; commit `19eebc84` |
+| H-optimus-0 (mencionado solo por la recomendación de autocast, no comparado) | no disponible | no disponible | no disponible | no disponible |
+
+Rendimiento comparado: no disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: la model card indica explícitamente "Research use only; not for diagnosis". No debe emplearse para diagnóstico clínico.
-- Los datos de entrenamiento no se han revelado, por lo que no se pueden evaluar sesgos de composición del dataset ni sesgos por tipo de tejido, tinción o población.
-- Riesgo de alucinación no aplicable en el sentido de generación de texto, pero sí existe riesgo de falsos positivos o negativos en clasificadores entrenados sobre los embeddings, que dependen de la calidad del conjunto de ajuste.
-- La salida es un vector de características, no una predicción clínica: requiere una sonda o cabecera entrenada para cada tarea.
-- Responsabilidad de la licencia: el código y los pesos son Apache-2.0, pero el repositorio de pesos original `paige-ai/Virchow` está restringido, de modo que el uso exige aceptar sus términos en el Hub y disponer de un token de Hugging Face.
-- Dependencia de hardware: en CPU, ejecutar con autocast en float16 puede ser unas diez veces más lento y ha provocado instrucciones ilegales en algunas CPU; debe usarse float32.
-- La fidelidad se validó sobre 8 parches sintéticos, no sobre un conjunto clínico amplio; en otros dispositivos la tolerancia en float16 se relaja a 0,05.
-- El paquete tiene tamaño de repositorio 0,0 GB: no autónomo, depende de la descarga y verificación de los pesos externos en tiempo de ejecución.
+- Destinado únicamente a investigación; la model card advierte explícitamente "research use only; not for diagnosis". El ejemplo de la documentación es software de muestra y su salida no constituye un diagnóstico.
+- Sesgos conocidos: no disponibles en la información proporcionada; el dataset de entrenamiento está declarado como "undisclosed", por lo que no se puede auditar su composición ni sus sesgos demográficos o de tipo de tejido.
+- Riesgo de alucinación: no aplica como en un modelo generativo, pero los embeddings no son interpretables por sí mismos y una sonda lineal mal calibrada puede producir predicciones erróneas; el modelo no está validado para uso clínico fuera de la publicación original.
+- Limitaciones de entrada: solo acepta parches H&E redimensionados con bicúbico y center crop a 224, normalizados con media y desviación estándar de ImageNet; otras tinciones o resoluciones no están soportadas en la ficha.
+- Restricciones de licencia: código y pesos Apache-2.0, pero los datos de entrenamiento están declarados como "undisclosed", lo que puede afectar a políticas de uso comercial si se exigen garantías de titularidad de los datos. El repositorio de pesos está gated y requiere aceptar sus términos en el Hub.
+- Caveat de despliegue: la ejecución en float16 con autocast puede fallar en CPU (kernels de precisión reducida con "illegal instruction", issue #403 de PyTorch) y es más lenta que float32 en ese entorno; conviene usar GPU o fijar `dtype: float32` en CPU.
+- Caveat de reproducibilidad: los pesos no se copian en el repositorio de TysirAI, se cargan externamente por commit fijado (`19eebc84`) con verificación SHA-256; un cambio o retirada del repositorio gated rompería la ejecución. La fidelidad documentada solo se ha comprobado en 8 parches sintéticos y con una tolerancia de 0.05 en float16 en otros dispositivos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/Virchow
-- Modelo original: https://huggingface.co/paige-ai/Virchow
+- Hugging Face (grafo hosted): https://huggingface.co/tysirai/Virchow
+- Hugging Face (modelo original): https://huggingface.co/paige-ai/Virchow
 - Pesos originales (commit fijado): https://huggingface.co/paige-ai/Virchow/resolve/19eebc84ae33e79f1b2d866e6ff90ae50e522f9a/model.safetensors
-- Artículo: Vorontsov et al., "A foundation model for clinical-grade computational pathology and rare cancers detection", Nature Medicine, 2024 (sin enlace directo en la información disponible)
+- Paper: Vorontsov et al., "A foundation model for clinical-grade computational pathology and rare cancers detection", Nature Medicine 2024
+- Ejemplo de imagen de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/histo/colon.png
+- Origen y licencia del ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Issue de PyTorch citada (#403): no disponible en la información proporcionada

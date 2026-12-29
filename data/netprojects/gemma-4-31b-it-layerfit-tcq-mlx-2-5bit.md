@@ -2,121 +2,113 @@
 
 ## Resumen
 
-Esta ficha describe una cuantizacion de 2,5 bits del modelo Gemma 4 31B de Google DeepMind, publicada por el usuario netprojects con el nombre `gemma-4-31B-it-LayerFit-TCQ-MLX-2.5bit`. Se trata de un modelo denso de 31.000 millones de parametros (31B) que procesa texto e imagenes y genera texto, orientado a razonamiento, programacion y conversacion multimodal. La build emplea un formato propio denominado LayerFit TCQ (trellis-coded quantization), un esquema de cuantizacion con codebook enrejado y decodificador incluido en el propio repositorio, pensado para ejecutarse en Apple Silicon mediante la libreria MLX y MLX-VLM.
+Este repositorio contiene una cuantizacion de 2,5 bits del modelo multimodal `google/gemma-4-31B-it` de Google DeepMind, publicada por el usuario `netprojects` bajo el esquema LayerFit TCQ y empaquetada en formato MLX para Macs con Apple Silicon. Gemma 4 31B es un modelo denso de 31 000 millones de parametros que acepta texto e imagen como entrada y devuelve texto, orientado a generacion de texto, programacion y razonamiento. Esta build reduce el peso descargable a 11,1 GB (10,0 GB para el modelo de texto) frente a los 16,6 GB de la variante de 4 bits del mismo esquema.
 
-El problema que resuelve es el de ejecutar un modelo de 31B en equipos con memoria unificada limitada: el repositorio ocupa 11,2 GB (11,1 GB de descarga) frente a los 14,1 GB de la variante LayerFit de 2,5 bits sin TCQ, y frente al peso en BF16 del modelo original. Segun la model card, la cuantizacion mantiene el 89,7 % de coincidencia en el siguiente token sobre las propias respuestas del modelo BF16 y obtiene 195/200 en GSM8K con decodificacion greedy, con un pico de memoria medido de 13,3 GB en las pruebas del autor.
+La tecnica LayerFit TCQ aplica cuantizacion con codificacion de trellis (trellis-coded quantization) agrupando los pesos de cada capa del modelo de lenguaje, a 2,5 bits por peso, y despues ajusta las escalas contra las respuestas del modelo original. El decodificador (`gemma_trellis.py`) se incluye en el repositorio y se carga en MLX-VLM con `trust_remote_code=True`; las capas de embedding y la cabeza de salida se mantienen en 4 bits y la torre de vision permanece en bfloat16.
 
-Su relevancia actual es doble: por un lado, demuestra un metodo de compresion agresiva (2,5 bits por peso) con decodificador propio en GPU; por otro, es un ejemplo de build experimental con muy poca adopcion (2 descargas, 0 likes en el momento de la consulta) y que exige `--trust-remote-code`, lo que obliga a evaluar con cautela su uso en produccion.
+Es relevante porque demuestra que se puede ejecutar un modelo multimodal de 31B en memoria unificada de Apple Silicon con un consumo pico medido de 11,7 GB (prompt de 64 tokens), a costa de una perdida de fidelidad medible frente al modelo en BF16. El repositorio incluye comparativas de fidelidad (KL y coincidencia del siguiente token) y resultados en GSM8K a 200 preguntas, lo que permite trazar el compromiso tamano-calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (Gemma 4, texto + vision) |
-| Parametros totales | 31B (modelo base `google/gemma-4-31B-it`) |
+| Arquitectura | Transformer denso multimodal (Gemma 4) con cuantizacion LayerFit TCQ (trellis-coded quantization); decodificador propio `gemma_trellis.py` |
+| Parametros totales | 31B segun la model card (recuento no verificado por el autor del repository) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona pruebas con prompts de 4.096 tokens) |
-| Tipos de cuantizacion | 2,5 bits por peso en las capas de lenguaje (LayerFit TCQ, trellis-coded quantization); embeddings y cabeza de salida en 3 bits; torre de vision en bfloat16 |
-| Idiomas soportados | No disponible (la model card no detalla la lista de idiomas) |
-| Licencia | Apache 2.0 (segun el campo `license` del repo y la model card, con enlace a la licencia de Gemma 4) |
-| Formato de pesos | MLX safetensors con codigo personalizado (`gemma_trellis.py`), libreria `mlx` / `mlx-vlm` |
-| Tamano del repositorio | 11,2 GB |
-| Pipeline | image-text-to-text |
-| Requiere `trust_remote_code` | Si |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 2,5 bits por peso en capas del modelo de lenguaje; 4 bits en embeddings y cabeza de salida; bfloat16 en la torre de vision |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (licencia de Gemma 4 aplicada a esta build) |
+| Formato de pesos | safetensors (libreria MLX); descarga total 11,1 GB, modelo de texto 10,0 GB (9,3 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 31B, un transformer denso de 31.000 millones de parametros desarrollado por Google DeepMind, con capacidad multimodal de entrada (texto e imagen) y salida de texto. La model card indica que esta pensado para generacion de texto, programacion y razonamiento, y remite a la model card original para el modo de razonamiento (etiquetas think), los ajustes de muestreo y los benchmarks publicados.
+Gemma 4 31B es un modelo denso de 31B parametros desarrollado por Google DeepMind. Esta build parte de la revision `842da379` de los pesos originales de Google. La cuantizacion LayerFit TCQ codifica fuera de linea los pesos de cada capa del modelo de lenguaje de forma conjunta a lo largo de un trellis, a 2,5 bits por peso, y posteriormente ajusta (`fine-tunes`) las escalas contra las respuestas generadas por el modelo original. Los textos de muestra empleados en ese ajuste comienzan con el token de inicio del modelo, que cuenta con peso extra al redondear los pesos de clave y valor de la atencion. El decodificador desempaqueta los pesos en la GPU dentro de la propia multiplicacion.
 
-La innovacion de esta build es el esquema de cuantizacion LayerFit TCQ. Segun el autor, se parte de la revision `842da379` de los pesos de Google y se codifican conjuntamente los pesos de todas las capas de lenguaje a lo largo de un trellis (codebook enrejado) a 2,5 bits por peso; despues se ajustan las escalas (fine-tuning de scales) contra las respuestas del modelo original. El decodificador descomprime los pesos en la GPU dentro de la propia multiplicacion matricial. Los embeddings y la cabeza de salida se mantienen en 3 bits y la torre de vision permanece en bfloat16. El formato trellis y su herramienta de redondeo provienen del proyecto Sushi (licencia MIT); el decodificador MLX, el texto de muestra y el ajuste son del autor. Los detalles del procedimiento estan en `layerfit-recipe.json` del repositorio.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo etapas de RLHF o DPO; esos datos corresponden a la model card original de Gemma 4 y no se incluyen en la informacion proporcionada.
+Los detalles de la receta estan en `layerfit-recipe.json`. El formato STQ y la herramienta de redondeo proceden del proyecto Sushi (MIT). La informacion proporcionada no detalla el numero de tokens de entrenamiento del modelo base, la composicion de su dataset ni el uso de RLHF o DPO. La model card remite a la tarjeta original de Google para el modo *thinking*, los ajustes de muestreo y los benchmarks publicados del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat aplicada mediante `apply_chat_template`.
-- Razonamiento y resolucion de problemas matematicos: la model card reporta 195/200 en GSM8K (200 preguntas, decodificacion greedy) para esta build.
-- Generacion de codigo: el ejemplo de uso de la model card pide una funcion Python que fusione dos listas ordenadas.
-- Entrada de imagenes (pipeline `image-text-to-text`): la torre de vision se conserva en bfloat16 y el autor indica que la entrada de imagen funciona.
-- Soporte de tool calling / function calling, segun los tags del repositorio y la model card.
-- Modo de razonamiento (etiquetas think) heredado del modelo base; la model card remite a la original para su configuracion.
-- Capacidades multilingues: no detalladas en la informacion proporcionada; la model card menciona que el conjunto de evaluacion de documentos incluye "otros idiomas".
-- Ejecucion local en Apple Silicon mediante MLX y MLX-VLM, con servidor compatible con OpenAI (`python -m mlx_vlm server`).
+- Generacion de texto coherente en conversaciones, con soporte de plantilla de chat via `apply_chat_template`.
+- Entrada de imagen (pipeline `image-text-to-text`), con torre de vision conservada en bfloat16.
+- Programacion: la model card incluye ejemplo de generacion en Python y valida prompts de codigo.
+- Razonamiento y matematicas: GSM8K (200 preguntas, decodificacion greedy) evaluado en esta build.
+- Uso de herramientas (*tool-calling* / *function calling*): verificado con prompts especificos segun la model card.
+- Modo *thinking*: el modelo base lo soporta; la model card remite a la tarjeta original de Google para sus parametros.
+- Multilingue: no disponible; los documentos de evaluacion mencionan otras lenguas distintas del ingles, pero no se enumera el conjunto de idiomas soportados.
+- Servidor compatible con la API de OpenAI mediante `python -m mlx_vlm server`, y ejecucion en oMLX.
 
 ## Casos de uso
 
-- Asistente de programacion local en Mac: el modelo puede generar y revisar codigo en un flujo conversacional usando MLX-VLM, con un pico de memoria medido de 11,7 GB para prompts de 64 tokens, lo que permite trabajar en equipos Apple Silicon de memoria unificada alta sin depender de la nube.
-- Analisis de documentos e imagenes en local: al aceptar entrada de imagen y texto, sirve para extraer informacion de capturas, diagramas o documentos escaneados en un entorno sin conexion. Conviene tener en cuenta que el autor advierte de que la fidelidad frente al modelo original baja en documentos (69,1 % de coincidencia en el siguiente token, KL de 0,928) respecto a las respuestas de chat.
-- Razonamiento matematico asistido: con 195/200 en GSM8K en las pruebas del autor, es adecuado para resolver problemas aritmeticos de varios pasos en un asistente educativo o de validacion de calculos, siempre con verificacion posterior.
-- Agente con tool calling en un servidor local compatible con OpenAI: el servidor de MLX-VLM expone una API compatible con OpenAI, lo que facilita integrar el modelo en pipelines de automatizacion que invocan funciones o herramientas externas.
-- Prototipado de aplicaciones multimodales en Apple Silicon: para desarrolladores que quieran probar flujos image-text-to-text en Mac antes de pasar a un despliegue en servidor, esta build reduce el espacio en disco a 11,1 GB frente a los 14,1 GB de la variante LayerFit 2,5 bits.
-- Evaluacion de tecnicas de cuantizacion: investigadores interesados en trellis-coded quantization y en el ajuste de escalas contra las respuestas del modelo original pueden reproducir el procedimiento a partir de `layerfit-recipe.json` y del repositorio del autor.
-- Chat conversacional con contexto moderado: el autor midio 15,1 GB de pico de memoria con un prompt de 4.096 tokens y un rendimiento de 28 a 32 tokens por segundo en un MacBook Pro M5 Max, cifras compatibles con sesiones de chat de longitud media.
+- Atencion al cliente en local: ejecucion en un MacBook con Apple Silicon sin salida de datos a servicios externos, usando el servidor compatible con la API de OpenAI de MLX-VLM para integrar conversaciones multi-turno con contexto de 64 a 4 096 tokens (memoria pico medida entre 11,7 y 15,1 GB).
+- Asistente de programacion en el escritorio: generacion de codigo Python y formulas, tal como el ejemplo merge de listas ordenadas, con 28-32 tokens por segundo de generacion, adecuado para autocompletado interactivo en un entorno de desarrollo local.
+- Procesamiento de imagenes con descripcion textual: el repositorio mantiene la torre de vision en bfloat16 y el pipeline es `image-text-to-text`, por lo que admite tareas de descripcion y consulta visual de bajo volumen en un equipo personal.
+- Agente con llamadas a herramientas sobre documentos: la build verifica tool calls y permite construir flujos de razonamiento multi-paso conectados a APIs locales; con 73,7 % de coincidencia de siguiente token sobre documentos frente al BF16, conviene usarla en tareas tolerantes al error y reservar la variante 3-bit (79,0 %) para documentos sensibles.
+- Evaluacion academica y prototipado de investigacion en Apple Silicon: el autor medida la fidelidad con KL y coincidencia de siguiente token contra BF16, y la evaluacion publica de QuantMark (KL 0,186, fidelidad 83,0 % sobre 210 filas), lo que da una referencia reproducible para estudios de cuantizacion.
+- Clasificacion y resumen de informes largos en memoria unificada: con prompts de 4 096 tokens y 15,1 GB de pico, cabe en Macs de 32 GB o mas y evita el coste de GPU dedicada para cargas por lotes *offline*.
+- Despliegue en oMLX para pequenos equipos: interfaz web en `http://localhost:8000/admin/chat` y API `/v1`, activando *Trust Remote Code* en los ajustes del modelo.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa interna entre dos builds del mismo autor, medida en un MacBook Pro M5 Max (128 GB) el 21 y 22 de diciembre de 2026 contra la version BF16 de Google ejecutada en MLX. "Propias respuestas" son 4.955 tokens escritos por el modelo BF16 para prompts de chat; "documentos" son 16.409 posiciones de tokens de prosa, codigo, matematicas y otros idiomas no usados para construir la build. Menor KL indica mayor cercania al original.
+La model card compara cuatro builds de la misma familia contra el modelo BF16 de Google ejecutado en MLX, medido en un MacBook Pro M5 Max (128 GB) en diciembre de 2026. "Propias respuestas" son 4 955 tokens generados por el BF16; "documentos" son 16 409 posiciones de token de prosa, codigo, matematicas y otras lenguas no incluidas en la creacion de la build. Menor KL es mejor.
 
-| Metrica | 2.5-bit LayerFit TCQ (esta build) | 2.5-bit LayerFit |
-|---|---|---|
-| Tamano | 11,1 GB | 14,1 GB |
-| Coincidencia de siguiente token, propias respuestas | 89,7 % | 88,4 % |
-| KL, propias respuestas | 0,243 | 0,289 |
-| Coincidencia de siguiente token, documentos | 69,1 % | 64,8 % |
-| KL, documentos | 0,928 | 1,087 |
-| GSM8K (200 preguntas, greedy) | 195/200 | 194/200 |
-| Pico de memoria en las pruebas | 13,3 GB | 16,1 GB |
+| Build | Tamano | Mismo siguiente token (propias respuestas) | KL (propias respuestas) | Mismo siguiente token (documentos) | KL (documentos) | GSM8K (200 preguntas) | Memoria pico |
+|---|---|---|---|---|---|---|---|
+| 4-bit LayerFit TCQ | 16,6 GB | 96,5 % | 0,026 | 85,3 % | 0,234 | 194/200 | 18,7 GB |
+| 3-bit LayerFit TCQ | 13,0 GB | 93,4 % | 0,101 | 79,0 % | 0,391 | 194/200 | 15,1 GB |
+| **2,5-bit LayerFit TCQ (esta build)** | 11,1 GB | 90,2 % | 0,216 | 73,7 % | 0,582 | 194/200 | 13,3 GB |
+| 2,5-bit LayerFit | 14,1 GB | 88,4 % | 0,289 | 64,8 % | 1,087 | 194/200 | 16,1 GB |
 
-Rendimiento medido en el mismo MacBook Pro M5 Max: 28 a 32 tokens por segundo de generacion y 400 a 640 tokens por segundo de lectura de prompt. Pico de memoria de 11,7 GB con un prompt de 64 tokens y de 15,1 GB con un prompt de 4.096 tokens.
+Evaluacion independiente recogida en la model card: QuantMark, 29 de diciembre de 2026, KL 0,186 (fidelidad 83,0 %) sobre sus 210 filas publicas, con resultado de comunidad no verificado aun, y con textos distintos que impiden comparar el KL con la tabla anterior.
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, etc.) para esta build; la model card remite a la original de Gemma 4 para las puntuaciones publicadas del modelo base.
+No se publican en la informacion proporcionada resultados de MMLU, HumanEval ni otros benchmarks del modelo base; la model card remite a la tarjeta original de Gemma 4 para las puntuaciones publicadas por Google.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el autor reporta un pico de 13,3 GB en sus pruebas; 11,7 GB con un prompt de 64 tokens y 15,1 GB con un prompt de 4.096 tokens. El repositorio ocupa 11,2 GB en disco.
-- GPU recomendadas: Apple Silicon con memoria unificada suficiente; las mediciones se hicieron en un MacBook Pro M5 Max con 128 GB. No se proporcionan datos para GPU NVIDIA ni AMD.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos unos 16 GB de memoria unificada segun los picos medidos, aunque el margen con 16 GB es ajustado para prompts largos.
-- Opciones de despliegue: MLX-VLM (libreria `mlx_vlm`, con `trust_remote_code=True`) y servidor compatible con OpenAI mediante `python -m mlx_vlm server`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: 28 a 32 tokens por segundo de generacion y 400 a 640 tokens por segundo de lectura de prompt en un MacBook Pro M5 Max (128 GB).
-- Dependencias: version concreta de MLX-VLM desde el commit `fe418e09cfbade5e3629ef0c4b3961571c6c8ebf` de `Blaizzy/mlx-vlm`, mas `torch` y `torchvision` para el procesador de imagen.
+- Plataforma soportada: macOS con Apple Silicon; la model card indica que no funciona en LM Studio, Ollama ni llama.cpp.
+- Memoria sincronizada: 11,7 GB de pico con un prompt de 64 tokens y 15,1 GB con un prompt de 4 096 tokens, medidos en un MacBook Pro M5 Max de 128 GB. En la tabla comparativa el pico es de 13,3 GB para esta build.
+- VRAM en GPU dedicada: no disponible; MLX no soporta NVIDIA/AMD en esta configuracion.
+- Modelos de Mac recomendados: equipos de 24-32 GB o mas para evitar presion de memoria y permitir prompts largos; el resto depende del tamano de la ventana de contexto, dato no disponible.
+- Despliegue: MLX-VLM >= 0.8.6 (API de Python y servidor compatible con OpenAI), oMLX con *Trust Remote Code* activado. No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Velocidad medida: 28-32 tokens por segundo de generacion y 400-640 tokens por segundo de prefill de prompt en el Mac mencionado.
+- Requisito de codigo: hay que cargar con `trust_remote_code=True` para que MLX-VLM use `gemma_trellis.py`; el repositorio contiene codigo personalizado (`custom_code`) que se ejecuta en local.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar con otras builds del mismo autor sobre el mismo modelo base. No hay datos de modelos de terceros en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento de cuantizacion (KL propias respuestas) | Licencia | Plataforma / disponibilidad |
+|---|---|---|---|---|---|
+| netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-2.5bit | 31B (denso) | No disponible | 0,216 | Apache 2.0 | MLX (Apple Silicon), 11,1 GB |
+| netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-3bit | 31B (denso) | No disponible | 0,101 | Apache 2.0 | MLX (Apple Silicon), 13,0 GB |
+| netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-4bit | 31B (denso) | No disponible | 0,026 | Apache 2.0 | MLX (Apple Silicon), 16,6 GB |
+| netprojects/gemma-4-31B-it-LayerFit-MLX-2.5bit | 31B (denso) | No disponible | 0,289 | Apache 2.0 | Cualquier app MLX compatible con Gemma 4, 14,1 GB |
+| google/gemma-4-31B-it (BF16) | 31B (denso) | No disponible | 0 (referencia) | Apache 2.0 | Referencia BF16, tamano no indicado |
 
-| Build | Tamano | Coincidencia (propias respuestas) | KL (propias respuestas) | Coincidencia (documentos) | KL (documentos) | GSM8K | Pico de memoria |
-|---|---|---|---|---|---|---|---|
-| 2.5-bit LayerFit TCQ (esta build) | 11,1 GB | 89,7 % | 0,243 | 69,1 % | 0,928 | 195/200 | 13,3 GB |
-| 2.5-bit LayerFit | 14,1 GB | 88,4 % | 0,289 | 64,8 % | 1,087 | 194/200 | 16,1 GB |
-| 3-bit LayerFit | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-| 4-bit LayerFit | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La model card indica que, para la mayor fidelidad frente al original, conviene usar las builds de 3 o 4 bits del mismo autor, enlazadas en el repositorio. No se dispone de comparativas con otros modelos de 31B ni con otras tecnicas de cuantizacion.
+Otras alternativas de 31B fuera de esta familia: no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere `--trust-remote-code`: la carga ejecuta `gemma_trellis.py`, codigo del autor incluido en el repositorio. Es un riesgo de seguridad que debe evaluarse antes de usar en produccion.
-- Dependencia de una version concreta de MLX-VLM (commit `fe418e09cfbade5e3629ef0c4b3961571c6c8ebf`); otras versiones pueden no ser compatibles.
-- Fidelidad reducida en documentos: el autor advierte de que en documentos la build se aleja claramente mas del original que en respuestas de chat (69,1 % de coincidencia y KL de 0,928). Para tareas sobre texto existente, recomienda las builds de 3 o 4 bits.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion en la informacion disponible; al tratarse de una cuantizacion de 2,5 bits, la desviacion respecto al modelo original es medible y debe tenerse en cuenta.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; dependen del modelo base Gemma 4.
-- Idiomas soportados: no detallados; la model card solo menciona que el conjunto de evaluacion de documentos incluye otros idiomas.
-- Longitud de contexto: no se especifica en la informacion disponible; las pruebas del autor cubren hasta 4.096 tokens de prompt.
-- Adopcion muy baja: 2 descargas y 0 likes en el momento de la consulta; es una build experimental sin validacion comunitaria.
-- Licencia: Apache 2.0 segun el repositorio, con enlace a la licencia de Gemma 4; deben revisarse `NOTICE` y `THIRD_PARTY_NOTICE.md` para las atribuciones de Sushi (MIT) y los cambios respecto al modelo original.
-- "LayerFit" es una marca registrada de NetProjects; el autor declara no estar afiliado a Google ni a Sushi.
-- Solo Apple Silicon: el formato MLX no es portable a GPU NVIDIA sin reconversion.
+- Fidelidad decreciente en documentos: la coincidencia del siguiente token baja al 73,7 % frente al BF16 en texto no usado para construir la build, frente al 90,2 % en respuestas propias; el autor recomienda la variante 3-bit o 4-bit para documentos sensibles.
+- Riesgo de alucinacion impredecible: el selector cita los valores del selector en la lista; la degradacion del decodificador frente al BF16 se aproxima a KL 0,216 en respuestas propias, de forma mas marcada que la falta de contexto disponible.
+- Compatibilidad restringida: no se carga en LM Studio, Ollama ni llama.cpp; requiere MLX-VLM >= 0.8.6 u oMLX. La alternativa "LayerFit 2.5-bit" (sin TCQ) es la indicada para apps MLX genericas.
+- Requisito de `trust_remote_code=True`: el repositorio incluye decodificador propio (`gemma_trellis.py`) e importa el formato STQ de Sushi (MIT); implicaciones de ejecucion de codigo no auditado en entornos de produccion.
+- Recuento de parametros no verificado: la plataforma indica expresamente alcance de cuenta no verificado y pide no inferir tamano de pesos ni VRAM a partir de el; los datos de memoria proceden de las mediciones del autor.
+- Licencia: Apache 2.0 segun la model card, con enlace a la licencia de Gemma 4 de Google; los textos de atribucion (NOTICE, THIRD_PARTY_NOTICE.md) no se han revisado en la informacion disponible, por lo que conviene leerlos antes de un uso comercial.
+- Idiomas: no disponibles; no es posible confirmar cobertura mas alla del ingles que aparece en los ejemplos.
+- Contexto: la longitud de contexto oficial no se especifica en el repositorio; las pruebas de memoria solo cubren 64 y 4 096 tokens.
+- Sesgos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-2.5bit
+- Hugging Face: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-2.5bit
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Variante 2.5-bit LayerFit: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-2.5bit
+- Licencia: https://ai.google.dev/gemma/docs/gemma_4_license
+- Variante 4-bit LayerFit TCQ: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-4bit
+- Variante 3-bit LayerFit TCQ: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-TCQ-MLX-3bit
+- Variante 2.5-bit LayerFit (compatible MLX generico): https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-2.5bit
 - Variante 3-bit LayerFit: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-3bit
 - Variante 4-bit LayerFit: https://huggingface.co/netprojects/gemma-4-31B-it-LayerFit-MLX-4bit
-- Coleccion de builds LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
-- Receta LayerFit: https://github.com/internet-projects/layerfit
-- Proyecto Sushi (formato trellis): https://github.com/beamivalice/sushi
-- MLX-VLM: https://github.com/Blaizzy/mlx-vlm
-- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Sitio del autor: https://netprojects.com
+- Explicacion de LayerFit TCQ: https://github.com/internet-projects/layerfit#layerfit-tcq-175-to-4-bits
+- Creditos y receta: https://github.com/internet-projects/layerfit#credits
+- Sushi (formato STQ y redondeo, MIT): https://github.com/beamivalice/sushi
+- oMLX: https://github.com/jundot/omlx
+- QuantMark, pagina del modelo: https://kindlingai.github.io/quantmark/models/gemma4-31b/

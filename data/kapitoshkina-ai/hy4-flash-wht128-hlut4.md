@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Hy4-flash-WHT128-HLUT4 es una cuantización comunitaria del modelo multimodal tencent/Hy4-flash, publicada por el usuario kapitoshkina-ai. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 224.000 millones de parámetros totales y 12.000 millones activos por token, orientado a tareas image-text-to-text y conversacionales. Esta versión concreta reduce el peso de los expertos enrutados a 4,125 bits por peso (bpw) mediante una técnica propia denominada WHT128-HLUT4 con retroalimentación de error RAREBAL-LDLQ en FP64.
+Hy4-flash-WHT128-HLUT4 es una cuantización de precisión mixta del modelo multimodal tencent/Hy4-flash, publicada por el usuario kapitoshkina-ai. Se trata de un modelo de arquitectura MoE con 224.000 millones de parámetros totales y 12.000 millones activos, orientado a tareas de imagen-texto a texto, conversación y razonamiento multimodal. La cuantización emplea una técnica propietaria denominada WHT128-HLUT4 con retroalimentación de error RAREBAL-LDLQ en FP64, que comprime los expertos enrutados a 4,125 bits por peso (bpw).
 
-La relevancia de esta ficha radica en que no se trata de una cuantización convencional en GGUF, sino de un conjunto de shards nativos sin dividir (unsplit) pensados para un motor de inferencia propio en C++17/20, con kernels HIP para gfx906 (AMD MI50) y Tensix para Tenstorrent Blackhole P150A. El autor declara que el spine no experto (routers, normas, ViT SigLIP2 de 27 capas y un drafter especulativo DFly2 de 5 tokens) se conserva sin pérdida, y que los 41 layers LatentMoE con 512 expertos cada uno (20.992 expertos) se empaquetan en 205 shards safetensors que suman 71,35 GiB.
+El repositorio ocupa 93,3 GB e incluye 205 shards nativos en formato safetensors para los 41 capas LatentMoE (512 expertos cada una, 20.992 expertos totales), junto con un "packed spine" sin pérdida que contiene el drafter especulativo DFly2, el ViT SigLIP2 de 27 capas y la columna vertebral de router, indexer y normalización. El modelo base es tencent/Hy4-flash y mantiene la licencia Tencent Hy License v1.0 con aviso de modificación por cuantización.
 
-El interés práctico es acotado pero muy específico: permite ejecutar un MoE de 224B con 12B activos en un nodo heterogéneo de 192 GiB de VRAM compuesto por cinco MI50 y dos P150A, algo inviable con los pesos en BF16 o FP8. La licencia es la Tencent Hy License v1.0, con aviso de modificación bajo la sección 4(b).
+La relevancia de esta ficha radica en que la model card indica que WHT128-HLUT se encuentra retirado y congelado como línea base histórica, sustituido en la "Wave 12" por la cuantización E8-RANS4. El autor reporta métricas de fidelidad muy bajas (KL de 6,47e-6 nats) y un rendimiento de decodificación de hasta 82,74 tok/s con contexto de 394K tokens sobre hardware heterogéneo (gfx906 y Tenstorrent Blackhole).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (LatentMoE) multimodal con ViT SigLIP2 de 27 capas y drafter especulativo DFly2 |
-| Parametros totales | 224.000 millones (modelo base) |
-| Parametros activos | 12.000 millones (modelo base) |
-| Longitud de contexto | 2,2 millones de tokens (declarado en la model card para el conjunto del sistema) |
-| Tipos de cuantizacion | WHT128-HLUT4 a 4,125 bpw en expertos enrutados; spine no experto sin pérdida |
+| Arquitectura | Transformer MoE (41 capas LatentMoE, 512 expertos por capa) con ViT SigLIP2 de 27 capas y drafter especulativo DFly2 |
+| Parametros totales | 224B |
+| Parametros activos | 12B |
+| Longitud de contexto | 2,2M tokens (según la model card, soportado en 192 GiB de VRAM) |
+| Tipos de cuantizacion | WHT128-HLUT4 (4,125 bpw), RAREBAL-LDLQ en FP64; spine sin pérdida en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Tencent Hy License v1.0 (license_name: tencent-hy-license) |
-| Formato de pesos | safetensors nativos sin dividir (205 shards de expertos + 45 ficheros de spine) |
+| Licencia | Tencent Hy License v1.0 (other) |
+| Formato de pesos | safetensors nativos sin dividir, 205 shards en quant_hlut4/ y 45 archivos en packed_spine/ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash es un MoE multimodal: 41 capas LatentMoE con 512 expertos enrutados por capa (20.992 expertos en total) y 224B parámetros totales de los que 12B se activan por token. Incorpora un codificador visual SigLIP2 de 27 capas y un drafter especulativo DFly2 de 5 tokens para decodificación especulativa. La model card de esta cuantización no aporta datos sobre el corpus de entrenamiento del modelo original (número de tokens, composición del dataset, si hubo RLHF o DPO); esa información correspondería a la model card de tencent/Hy4-flash, no incluida en la información disponible.
+El modelo base tencent/Hy4-flash es un MoE multimodal con 224B de parámetros totales y 12B activos, compuesto por 41 capas LatentMoE con 512 expertos cada una (20.992 expertos), un codificador visual SigLIP2 de 27 capas y un drafter especulativo DFly2 de 5 tokens. Esta versión cuantizada mantiene el esqueleto (router, indexer, normalizaciones, ViT y drafter) en precisión sin pérdida (BF16) y aplica cuantización WHT128-HLUT4 únicamente a los expertos enrutados.
 
-La innovación de esta release es puramente de compresión e inferencia. Los expertos enrutados se cuantizan a 4,125 bpw con transformada WHT de tamaño 128 y tablas de búsqueda (HLUT4), aplicando retroalimentación de error causal reverse-Cholesky en FP64 (RAREBAL-LDLQ). El spine (routers, indexadores, normas, ViT y drafter) se reempaqueta en shards alineados al hardware sin cuantización con pérdida. El autor reporta una SQNR media de pesos de 17,934 dB sobre 3.936 matrices (desviación típica 0,193; sin capas fuera de control) y una divergencia KL top-10 en held-out de 6,47e-6 nats frente a 0,08-0,44 nats de los GGUF públicos de referencia. También declara coincidencia bit-exacta en 96/96 tokens greedy entre M=1 y M=6 en siete aceleradores.
+La cuantización emplea Transformada de Hadamard de 128 dimensiones (WHT128) seguida de una tabla de búsqueda de 4 bits (HLUT4) con retroalimentación de error causal reverse-Cholesky en FP64 (RAREBAL-LDLQ). La model card reporta un SQNR medio de pesos de 17,934 dB sobre 3.936 matrices, con una ganancia media de activación de salida de +1,98 dB respecto a cuantizaciones GGUF públicas. No se proporcionan datos sobre el dataset de entrenamiento del modelo base, número de tokens, composición ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno, con plantilla de chat incluida (chat_template.jinja).
-- Procesamiento image-text-to-text: el pipeline declarado es image-text-to-text y el spine conserva el ViT SigLIP2 de 27 capas.
-- Razonamiento y matemáticas: capacidades heredadas del modelo base Hy4-flash; no se detallan en la información disponible.
-- Generación de código: el autor cita una prueba con el conjunto T1_CPP_CODE a 91,6 tok/s, lo que indica uso sobre código, aunque no se documentan métricas de calidad.
-- Decodificación especulativa nativa mediante el drafter DFly2 de 5 tokens, con tasas de aceptación declaradas del 98,0 % (5,88 tokens por paso).
-- Soporte de contexto largo: el sistema declara encaje de 2,2M de tokens en 192 GiB de VRAM más 61,47 GiB de DDR4 usada como memoria externa (Engram).
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal (pipeline image-text-to-text).
+- Procesamiento de imágenes mediante ViT SigLIP2 de 27 capas.
+- Conversación multi-turno con ventana de contexto de hasta 2,2M tokens.
+- Decodificación especulativa con drafter DFly2 (aceptación del 98,0%, 5,88 tokens por paso).
+- Razonamiento de múltiples pasos y modo conversacional (tags: conversational).
+- Capacidades de agente y tool calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia de un MoE de 224B en hardware AMD de gama antigua: el formato está validado sobre kernels HIP para gfx906 con 403 kernels sin spills, lo que permite reutilizar clústeres de MI50 en lugar de migrar a GPUs más recientes. Adecuado cuando el coste de hardware es la restricción principal.
-- Despliegue en nodos heterogéneos CPU-GPU-acelerador: el paquete incluye un mapa de expertos calientes (hotmap Zipfian) que concentra el 95,43 % de la masa enrutada en los 74 expertos superiores, lo que permite planificar la colocación de expertos entre cinco MI50 y dos P150A.
-- Procesamiento de documentos largos y multimodal: con contexto declarado de hasta 2,2M de tokens y codificador visual, encaja en tareas de análisis de expedientes, informes o repositorios completos que combinan texto e imágenes.
-- Servicio de chat con latencia interactiva: la decodificación especulativa DFly2 alcanza 82,74 tok/s a 394K de contexto y 91,6 tok/s en código, suficiente para asistentes conversacionales en producción sobre el hardware objetivo.
-- Restauración rápida de caché KV entre sesiones: la restauración en frío desde NVMe de bloques .kvblk llega a 1.070.446 tok/s a 262K de contexto, útil para reanudar sesiones largas sin recalcular el prefill.
-- Investigación en cuantización extrema: la release incluye pack_stats.csv, outliers_hlut4.csv, manifiesto y sumas SHA-256, lo que la convierte en un banco de pruebas reproducible para estudiar el efecto de 4,125 bpw sobre un MoE de gran tamaño.
-- Prefill por lotes en pipelines offline: 1.600 tok/s en prefill de 4K con M=4096 permite procesar lotes de documentos en modo batch en un solo nodo.
+- Análisis de documentos extensos con imágenes: el modelo puede procesar hasta 2,2M tokens de contexto combinando texto e imágenes, adecuado para revisión de contratos, informes o expedientes con figuras y tablas.
+- Atención al cliente multimodal: gestión de conversaciones multi-turno donde el usuario adjunta capturas de pantalla o fotos, gracias a la ventana de contexto larga y al codificador visual SigLIP2.
+- Generación de descripciones técnicas de imágenes: etiquetado y descripción de material visual en catálogos o bases de datos, usando el pipeline image-text-to-text.
+- Investigación con razonamiento de múltiples pasos: análisis de problemas complejos que requieren encadenar inferencias sobre texto e imagen, con el modo conversacional del modelo.
+- Evaluación comparativa de cuantizaciones: la línea base congelada permite reproducir mediciones de fidelidad (KL, SQNR) frente a otros esquemas como GGUF o E8-RANS4.
+- Despliegue en hardware heterogéneo: la model card reporta ejecución nativa en gfx906 (MI50) y Tenstorrent Blackhole P150A con 403 kernels gfx906 y 11 kernels Tensix, útil para entornos con aceleradores no NVIDIA.
+- Prototipado de decodificación especulativa: el drafter DFly2 incluido permite estudiar el rendimiento de decodificación especulativa con 82,74 tok/s a 394K tokens de contexto.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad y throughput del autor, no benchmarks de calidad de tareas (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de calidad en la información disponible.
+La model card no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), pero sí métricas de fidelidad y rendimiento de la cuantización:
 
-| Metrica | WHT128-HLUT4 (4,125 bpw) | Referencia publica (GGUF Hy4-flash) |
+| Métrica | WHT128-HLUT4 (4,125 bpw) | GGUF públicos / Referencia |
 |---|---|---|
-| KL top-10 en held-out | 6,47e-6 nats | 0,08 - 0,44 nats |
-| KLD sobre vocabulario completo (120.832) | 7,76e-6 nats | no disponible |
-| EAR@10 (acoplamiento top-10) | 100,0 % | no disponible |
-| Coincidencia greedy 96 tokens (M=1 vs M=6) | 96/96, diff max 0,0 | verificación DFly2 bit-exacta |
-| SQNR medio de pesos (3.936 matrices) | 17,934 dB (sd 0,193) | ganancia de +1,98 dB en activaciones |
-| Compresión de VRAM total | 1,74x (157,4 / 90,37 GiB) | 1,97x frente a BF16 + FP8 |
-| Prefill en frío 4K (M=4096) | 1.600,0 tok/s (2.496,9 ms) | 923,4 tok/s |
-| Decodificación DFly2 en vivo | 82,74 tok/s a 394K (98,0 % aceptación) | 1,56x el pico de referencia |
-| Restauración .kvblk desde NVMe | 1.070.446 tok/s a 262K | 467,8K tok/s |
+| Top-10 KL en held-out | 6,47e-6 nats | 0,08 – 0,44 nats |
+| KLD vocabulario completo (120.832) | 7,76e-6 nats | no disponible |
+| EAR@10 Top-10 Coupling | 100,0% | no disponible |
+| Greedy 96 tokens (M=1 vs M=6) | 96/96 exactos, 0,0000e+00 diff máx. | verificación DFly2 bit-exacta |
+| Deming SPC ±3σ (3.936 matrices) | SQNR medio 17,934 dB (sd 0,193) | FP64 RAREBAL-LDLQ +1,98 dB de ganancia |
+| Compresión de pesos | 1,74× VRAM total (157,4/90,37 GiB) | no disponible |
+| Prefill en frío 4K (M=4096) | 1.600,0 tok/s (2.496,9 ms) | 1,73× frente a Wave 10 (923,4 tok/s) |
+| Decode DFly2 en vivo | 82,74 tok/s @ 394K ctx (98,0% aceptación) | 1,56× frente a Wave 10 |
+| Restauración NVMe .kvblk | 1.070.446 tok/s @ 262K | 2,42× frente a Wave 10 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 90,37 GiB para los pesos cuantizados (71,4 GiB de expertos + 19,0 GiB de spine desempaquetado), más 61,47 GiB de DDR4 usados como memoria externa de expertos (Engram) para alcanzar el contexto de 2,2M.
-- Configuración de referencia del autor: 5x AMD MI50 (gfx906) + 2x Tenstorrent Blackhole P150A, total 192 GiB de VRAM, sobre la arquitectura denominada SB-M5-P2-192G.
-- GPU consumer: no cabe en ninguna GPU consumer actual; los 90,37 GiB de pesos exceden la VRAM de una RTX 4090 (24 GB) o de varias en paralelo sin offload masivo a RAM.
-- Opciones de despliegue: el formato no es GGUF ni sigue la API de vLLM, llama.cpp, Ollama o TGI. Requiere el motor propio en C++17/20 del repositorio bespokeontology/hy4-flash-wht128-hlut4, con kernels HIP para gfx906 y kernels Tensix C++20 para Blackhole P150A.
-- Throughput declarado: prefill de 1.600 tok/s a 4K con M=4096; decodificación de 53,30 tok/s en M=1 crudo y hasta 82,74 tok/s con DFly2 a 394K de contexto; 91,6 tok/s en el conjunto T1_CPP_CODE.
-- Latencia de restauración de caché: 244,9 ms para 262K tokens y 688,4 ms para 780K tokens desde NVMe en frío.
+- VRAM estimada: 90,37 GiB en total para el modelo cuantizado (71,4 GiB de expertos enrutados + 19,0 GiB de spine desempaquetado); la model card reporta un ajuste exacto en 192 GiB de VRAM con 61,47 GiB adicionales de DDR4 para Engram y una ventana de 2,2M tokens.
+- GPUs recomendadas: configuraciones heterogéneas de 5× MI50 (gfx906) más 2× Tenstorrent Blackhole P150A, según la model card.
+- GPU de consumo: no disponible; el tamaño de 90 GiB de VRAM no cabe en una RTX 4090 (24 GiB).
+- Opciones de despliegue: motor propietario en C++17/20 del repositorio bespokeontology/hy4-flash-wht128-hlut4; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: prefill 4K de 1.600,0 tok/s, decode DFly2 de 82,74 tok/s a 394K de contexto, restauración de 1.070.446 tok/s; hit rate de L1 en vivo del 75,0%.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hy4-flash-WHT128-HLUT4 (esta ficha) | 224B | 12B | 2,2M (sistema) | safetensors nativos, 4,125 bpw | Tencent Hy License v1.0 | Hugging Face, 93,3 GB, 22 descargas |
-| tencent/Hy4-flash (base) | 224B | 12B | no disponible en esta ficha | safetensors originales | Tencent Hy License v1.0 | Hugging Face (oficial) |
-| GGUFs públicos de Hy4-flash | 224B | 12B | no disponible | GGUF | Tencent Hy License v1.0 | Hugging Face (comunidad) |
-| Motores genéricos (vLLM, llama.cpp, TGI) | no aplica | no aplica | no aplica | no soportan este formato | no aplica | no disponible para estos pesos |
-
-La comparación de rendimiento solo puede hacerse contra los GGUFs públicos citados por el autor: esta release declara una divergencia KL top-10 entre 12.000 y 68.000 veces menor y un throughput de decodificación 1,56 veces superior, aunque no se especifica qué cuantización GGUF concreta se usa como referencia.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4-flash-WHT128-HLUT4 | 224B totales / 12B activos | 2,2M tokens | KL 6,47e-6 nats; decode 82,74 tok/s | Tencent Hy License v1.0 | Repo de 93,3 GB, retirado |
+| tencent/Hy4-flash (base) | 224B totales / 12B activos | no disponible | no disponible | Tencent Hy License v1.0 | Hugging Face |
+| DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4 | no disponible | no disponible | ~4,0 bpw con E8-RANS4 | no disponible | Hugging Face |
+| GGUFs públicos de Hy4-flash | 224B totales / 12B activos | no disponible | KL 0,08 – 0,44 nats | Tencent Hy License v1.0 | Repos públicos |
 
 ## Limitaciones y advertencias
 
-- El formato no es estándar: no funciona con vLLM, llama.cpp, Ollama ni TGI. Sin el motor propio del repositorio del autor, los pesos son inutilizables.
-- El hardware objetivo es muy específico (AMD gfx906 y Tenstorrent Blackhole P150A). En GPUs NVIDIA no hay soporte documentado en la información disponible.
-- El contexto de 2,2M depende de usar 61,47 GiB de DDR4 como memoria de expertos; sin ese offload, el contexto útil será mucho menor.
-- Las métricas de fidelidad y throughput las publica el propio autor; no hay verificación independiente en la información disponible.
-- No se han publicado benchmarks de calidad de tareas (MMLU, HumanEval, GSM8K) para esta cuantización; se desconoce la degradación real en razonamiento, código y matemáticas a 4,125 bpw.
-- Idiomas soportados no documentados: no se puede garantizar un comportamiento correcto fuera de los idiomas del modelo base.
-- Riesgo de alucinación: inherente al modelo base; no se documenta ninguna mitigación específica en esta release.
-- Sesgos conocidos: no disponible.
-- Licencia Tencent Hy License v1.0: es una licencia con condiciones ("other"), no una licencia de código abierto estándar. Debe revisarse el fichero LICENSE antes de cualquier uso comercial; la sección 4(b) obliga a declarar las modificaciones de cuantización.
-- El repositorio tiene 22 descargas y 0 likes, lo que indica una validación comunitaria prácticamente nula.
-- La fecha de creación del repositorio (2026-11-22) y el contenido de la model card deben tratarse con cautela; verifique siempre las sumas SHA-256 incluidas antes de usar los pesos.
+- La model card declara el repositorio WHT128-HLUT como retirado y congelado; se recomienda usar la versión E8-RANS4 de la Wave 12 para nuevos desarrollos.
+- La cuantización a 4,125 bpw introduce pérdida frente al modelo original, aunque el autor reporta una divergencia extremadamente baja.
+- No hay información sobre sesgos, alucinación o limitaciones idiomáticas del modelo base.
+- La licencia Tencent Hy License v1.0 incluye restricciones comerciales y un aviso de modificación en la Sección 4(b); es necesario revisar el archivo LICENSE antes de usarlo en producción.
+- El despliegue depende de un motor propietario en C++ y de hardware heterogéneo (gfx906 y Tenstorrent), lo que complica la portabilidad.
+- No se indica compatibilidad con ecosistemas estándar de inferencia (llama.cpp, vLLM, Ollama).
+- El tamaño del repo (93,3 GB) exige almacenamiento considerable y verificación SHA-256 de 205 shards.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kapitoshkina-ai/Hy4-flash-WHT128-HLUT4
+- Hugging Face: https://huggingface.co/kapitoshkina-ai/Hy4-flash-WHT128-HLUT4
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Repositorio del motor y release v1.0.0-hlut4-192g: https://github.com/bespokeontology/hy4-flash-wht128-hlut4/releases/tag/v1.0.0-hlut4-192g
-- Repositorio GitHub principal: https://github.com/bespokeontology/hy4-flash-wht128-hlut4
-- Licencia: fichero LICENSE incluido en el repositorio de Hugging Face (Tencent Hy License v1.0)
+- Repositorio GitHub del motor: https://github.com/bespokeontology/hy4-flash-wht128-hlut4
+- Release v1.0.0-hlut4-192g: https://github.com/bespokeontology/hy4-flash-wht128-hlut4/releases/tag/v1.0.0-hlut4-192g
+- Sucesor E8-RANS4: https://huggingface.co/kapitoshkina-ai/DeepSeek-V4.1-Flash-1214-RAREBAL-E8-RANS4
+- Hub clínico E8-RANS4: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS4
+- Hub clínico E8-RANS4: https://huggingface.co/kapitoshkina-ai/CellGemma-E4B-E8-RANS4

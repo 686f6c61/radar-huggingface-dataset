@@ -2,99 +2,101 @@
 
 ## Resumen
 
-AX-NemoChonk-Flash-422B-Uncensored-Pruned-FITQ es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization, extensión `.fitq`) del modelo base Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored, a su vez una variante sin censura del Mistral NemoChonk-Flash-422B-A24B-Preview. Lo publica el usuario karwin7664 en Hugging Face y se distribuye como pesos empaquetados de 172,15 GB (160,32 GiB), lo que supone una reducción considerable frente a los 422.000 millones de parámetros totales del modelo original.
+AX-NemoChonk-Flash-422B-Uncensored-Pruned-FITQ es un checkpoint cuantizado del modelo Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored, un modelo de mezcla de expertos (MoE) de 422.000 millones de parámetros totales con 24.000 millones activos, derivado a su vez del mistralai/NemoChonk-Flash-422B-A24B-Preview. El autor, karwin7664, lo publica en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization) con una tasa media de 3,35 bits por peso y un tamaño de payload de 172,15 GB (160,32 GiB), reduciendo el espacio de almacenamiento respecto a los pesos originales para hacer viable su despliegue en GPUs de alta gama.
 
-Se trata de un modelo de arquitectura MoE (Mezcla de Expertos) con 422.000 millones de parámetros totales y 24.000 millones activos por token, podado y cuantizado a una tasa objetivo media de 3,35 bits por peso (bpw) en el tronco. El objetivo de la conversión es obtener un checkpoint hardware-portable que se ejecute sin reconversión específica en GPUs NVIDIA desde Volta (sm_70) hasta Blackwell (sm_120) y en Apple Metal, mediante el ecosistema CUDAXceed y sus bifurcaciones por arquitectura.
+La variante está podada (pruned), sin cuantizar el codificador visual y sin cabezal MTP, y pierde el filtrado de alineamiento del modelo base, por lo que se etiqueta como "uncensored". Su interés radica en que el formato FITQ 1.0 es determinista y agnóstico al hardware: el mismo archivo `model.fitq` se ejecuta sobre CUDA (sm_70 a sm_120) y Apple Metal mediante el runtime CUDAXceed sin reconversión específica de arquitectura, algo poco habitual en cuantizaciones de modelos de este tamaño.
 
-Es relevante ahora porque propone una vía práctica para servir un MoE de escala de cientos de miles de millones de parámetros en un único formato determinista de 172 GB, con verificación SHA-256 end-to-end y sin necesidad de adaptar los pesos a cada generación de GPU. El modelo está orientado a generación de texto en inglés, coreano, chino y japonés, y se publica bajo la licencia mistral-5-ecosystem-open-weight-license.
+El proyecto se publica bajo la licencia mistral-5-ecosystem-open-weight-license, con soporte de inglés, coreano, chino y japonés. Es una ficha de nicho, orientada a experimentación con modelos MoE extremadamente grandes en entornos con recursos limitados, no a producción generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mezcla de Expertos), tipo transformer, según los tags del repositorio |
-| Parametros totales | 422.000 millones (422B) |
-| Parametros activos | 24.000 millones (24B) por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 1.0 (trellis quantization, mixed-precision) a 3,35 bpw objetivo en el tronco; encoder de visión omitido |
-| Idiomas soportados | en, ko, zh, ja |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other`) |
-| Formato de pesos | FITQ 1.0 (`model.fitq`), 172.145.477.126 bytes; 56.873 tensores; 4 claves; datos en offset 21.460.544 |
+| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, variante podada; arquitectura derivada de NemoChonk-Flash-422B-A24B-Preview |
+| Parametros totales | 422.000 millones (indicado en el nombre del modelo); el checkpoint FITQ contiene 56.873 tensores |
+| Parametros activos | 24.000 millones (según el sufijo A24B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FITQ 1.0 (Fewest-Instruction Trellis Quantization), precisión mixta, tasa media del tronco de 3,35 bpw, con cuantización por trellis y alignment a 128 |
+| Idiomas soportados | Inglés (en), coreano (ko), chino (zh), japonés (ja) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | FITQ (`.fitq`), payload `model.fitq` de 172.145.477.126 bytes; verificación mediante `fitq.verify` y `SHA256SUMS.txt` |
+
+Datos adicionales verificados por el autor: SHA-256 del `model.fitq` igual a `2676dcbbcc2f34fb9d875b3d660e1c55bc88c0431c1a07cf6d590e65cc9b174d`; `vx inspect` informa 4 claves, datos en el offset 21.460.544 y 172.123.814.422 bytes de tensores.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE con 422B parámetros totales y 24B activos, heredada de la familia Mistral NemoChonk Flash. La variante publicada es una versión sin censura (Uncensored) del checkpoint base de Xylolabs, es decir, se ha eliminado o reducido el filtrado de contenido del modelo original. Sobre esa variante se ha aplicado poda (pruning) y un proceso de cuantización FITQ 1.0 con alineación a 128.
+El modelo base es un MoE de escala masiva: 422.000 millones de parámetros totales con 24.000 millones activos por token, lo que sitúa su coste de cómputo por token muy por debajo de un modelo denso de tamaño comparable. La publicación está podada (pruned) y reordenada mediante `prune_flash_422b_for_fitq.py --align 128` antes de la cuantización, con el objetivo de alinear los tensores a bloques de 128 elementos y facilitar la cuantización trellis. La cuantización se realizó con `fitq quantize --bpw 3.35 --prefer-speed --cards 2 --vision omit --mtp omit --quality fast --effort keep256`, es decir, con el codificador visual omitido y el cabezal de predicción multi-token (MTP) descartado; el checkpoint resultante es exclusivamente de generación de texto.
 
-La receta exacta de conversión publicada es: `prune_flash_422b_for_fitq.py --align 128 && fitq quantize --bpw 3.35 --prefer-speed --cards 2 --vision omit --mtp omit --quality fast --effort keep256`. Destaca que se ha omitido el encoder de visión (`--vision omit`) y la cabeza de predicción multi-token (`--mtp omit`), por lo que el checkpoint resultante no incluye capacidades de visión ni decodificación especulativa MTP. La cuantización se realizó con `fitq v1.0.2` en modo de calidad rápida y con un objetivo de 3,35 bpw, lo que explica el tamaño de 172 GB para un modelo de 422B parámetros. No se han publicado datos sobre número de tokens de entrenamiento, composición del dataset ni ajuste con RLHF o DPO.
+La innovación técnica central es el formato FITQ 1.0: una cuantización trellis (inspirada en esquemas de cuantización vectorial estructurada) que almacena los pesos en un flujo de códigos de instrucción mínima reproducible, con escalas de precisión mixta y una especificación de verificación determinista. El autor afirma que el mismo archivo `.fitq` es "hardware-portable" y que puede ejecutarse en CUDA (sm_70, sm_80, sm_86, sm_89, sm_90, sm_100, sm_120) y Metal a través de CUDAXceed sin reconversión por arquitectura. No se publican detalles sobre el número de tokens, la composición del dataset ni si hubo ajuste fino con RLHF o DPO, ni sobre el proceso de "uncensoring" aplicado al modelo base.
 
 ## Capacidades
 
-- Generación de texto en inglés, coreano, chino y japonés.
-- Modelo de mezcla de expertos con 24B parámetros activos por token, lo que reduce el coste computacional por token frente a un denso de 422B.
-- Variante sin censura: el filtrado de contenido del checkpoint original se ha eliminado o reducido, permitiendo generar contenido que el modelo base rechazaría.
-- Cuantización trellis determinista y portable entre arquitecturas CUDA (sm_70 a sm_120) y Apple Metal mediante CUDAXceed.
-- No incluye encoder de visión (`--vision omit`): sin capacidad de procesamiento de imágenes.
-- No incluye cabeza MTP (`--mtp omit`): sin decodificación especulativa nativa en el checkpoint.
-- No se documentan capacidades de tool calling, function calling, uso de agentes ni modo de razonamiento extendido en la información disponible.
-- Etiquetas think: la model card no las menciona para este modelo.
+- Generación de texto multi-token en inglés, coreano, chino y japonés.
+- Razonamiento y conversación multi-turno (capacidades heredadas del modelo base; sin benchmarks publicados en esta ficha).
+- Arquitectura MoE con 24.000 millones de parámetros activos, lo que permite cierta eficiencia de cómputo frente a un modelo denso de 422.000 millones.
+- Formato de pesos portable entre arquitecturas CUDA y Apple Metal vía CUDAXceed.
+- Sin modo "uncensored" aplicado: el modelo no dispone del filtrado de alineamiento del modelo original, lo que en teoría reduce los rechazos ante ciertos temas, a costa de pérdidas de seguridad no cuantificadas.
+- No se especifican en la información disponible: tool calling, function calling, soporte de agentes, capacidades de visión (el codificador visual fue omitido), audio, ni etiquetas think o modo de razonamiento extendido.
+- La salida es solo de texto; el checkpoint no incluye cabezal MTP ni codificador visual.
 
 ## Casos de uso
 
-- Servicio de chat de producción en varios idiomas (inglés, coreano, chino y japonés) en GPU NVIDIA desde Volta until Blackwell sin reconversión de pesos, gracias a la portabilidad del formato FITQ 1.0 entre sm_70 y sm_120.
-- Generación de contenido creativo sin filtros editoriales: la variante Uncensored permite producir narrativa, guiones o material de ficción que los modelos censurados rechazan, útil para herramientas de escritura con control editorial propio.
-- Evaluación de investigación sobre cuantización trellis a baja precisión (3,35 bpw): el checkpoint es un caso práctico para medir la degradación de calidad de un MoE de 422B frente al modelo original.
-- Inferencia de alto rendimiento con 24B parámetros activos: el coste por token es el de un denso de 24B, lo que resulta adecuado para servicios con alta concurrencia que necesitan calidad de un modelo de 422B en un formato manejable.
-- Pruebas de infraestructura GPU con CUDAXceed, AmpereXceed, VoltaXceed, TuringXceed, AdaXceed o BlackwellXceed: el modelo sirve como benchmark de rendimiento por arquitectura y como validación de los forks por familia de GPU.
-- Aplicaciones multilingües en asiático-oriental: el soporte de coreano, chino y japonés lo hace adecuado para chatbot y traducción/parafraseo en esos mercados, siempre que se asuma el riesgo de contenido no filtrado.
-- Reproducibilidad en investigación: la verificación SHA-256 y las sumas de comprobación publicadas permiten validar la integridad de los pesos en entornos experimentales con un formato determinista.
+- Experimentación en cuantización: el archivo `.fitq` sirve como caso de estudio de FITQ 1.0 sobre un MoE de 422B parámetros, con 56.873 tensores y 172,15 GB de payload, para medir pérdida de calidad a 3,35 bpw frente al modelo base.
+- Investigación sobre MoE a gran escala en recursos moderados: combinar el particionado de expertos (24B activos) con el loader de CUDAXceed permite ejecutar el modelo en clústeres pequeños de A100/H100 sin reconversión por arquitectura.
+- Estudios de diversidad lingüística en modelos grandes: al cubrir en, ko, zh y ja, permite evaluar el rendimiento del modelo en tareas de traducción y generación en esos idiomas concretos.
+- Evaluación de "uncensored": útil para auditar el comportamiento del modelo ante peticiones sensibles, midiendo tasas de rechazo y de alucinación respecto al modelo original alineado.
+- Despliegue interno de generación de texto en entornos con GPUs NVIDIA de generaciones variadas (Volta, Turing, Ampere, Ada, Hopper, Blackwell): el mismo checkpoint puede servir a flotas heterogéneas siempre que se use el fork CUDAXceed correspondiente a la arquitectura.
+- Prototipos sobre Apple Silicon: mediante el runtime Metal mencionado en la model card, es posible al menos experimentar con la inferencia sin disponer de GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas comparativas de MMLU, HumanEval, GSM8K ni métricas equivalentes; únicamente reporta verificaciones de integridad (SHA-256, `fitq.verify` y `vx inspect`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint pesa 172,15 GB en disco (160,32 GiB); en un MoE con 24B activos la VRAM mínima debe alojar como poco los pesos activos más el estado de la capa de atención, pero para inferencia completa de todos los expertos disponibles se necesita aproximadamente la capacidad del fichero (unos 160 GiB de VRAM o más).
-- GPU recomendadas: NVIDIA A100 80GB, H100 80GB o configuraciones multi-GPU, dado que el modelo supera la VRAM de una sola tarjeta de gama alta; también AMD/Apple no aplica en este caso, aunque Metal está soportado vía CUDAXceed con RAM unificada suficiente.
-- Cabe en consumer GPU: no cabe en una GPU de consumo tipo RTX 4090 (24 GB) sin offloading a memoria del sistema, ya que el checkpoint de 160 GiB excede enormemente esa capacidad. Con múltiples RTX 4090 o RTX 5090 y offloading parcial sí podría ejecutarse, aunque con penalización de latencia.
-- Opciones de despliegue: CUDAXceed (hub principal) y los forks VoltaXceed, AmpereXceed, TuringXceed, AdaXceed y BlackwellXceed para ejecución nativa en CUDA; el formato FITQ no es compatible con vLLM, llama.cpp, Ollama ni TGI en la información disponible. El cuantizador/verificador es fitq-Volta (`fitq v1.0.2`).
-- Latencia y throughput estimados: no disponibles; la model card no publica medidas de latencia ni tokens por segundo.
-- Requisitos de memoria en inferencia: al tener 24B parámetros activos, el pico de cómputo se parece al de un modelo denso de 24B, pero la memoria debe contener los expertos relevantes para cada batch; se recomienda planificación de memoria GPU en función del tamaño completo del checkpoint y del esquema de offloading.
+- Payload del checkpoint: 172.145.477.126 bytes (160,32 GiB). La VRAM necesaria para inferencia será al menos cercana a esa cifra más los buffers de activaciones y KV cache; el valor exacto no está publicado.
+- GPU recomendadas: el autor indica compatibilidad nativa con A100 y CMP 170HX (Ampere), H100/H200/GH200 (Hopper), B200/B300/RTX PRO 6000 (Blackwell), V100/Titan V (Volta), Quadro RTX 6000/8000, 2080 Ti y T4 (Turing), RTX 40/L40S (Ada) y RTX 50/DGX Spark (Blackwell consumer). El reparto del peso entre varias GPUs es necesario por el tamaño del payload.
+- GPU "consumer": no cabe íntegro en una GPU de consumo. La cuantización a 3,35 bpw está pensada para reparto multi-GPU o para nodos con varias tarjetas; la model card no confirma ejecución en una única RTX 4090.
+- Opciones de despliegue: el formato `.fitq` requiere CUDAXceed (o el fork `*Xceed` correspondiente a la arquitectura: AmpereXceed, HopperXceed, TuringXceed, VoltaXceed, AdaXceed, BlackwellXceed). La conversión se realiza con `fitq` v1.0.2 y la verificación con `python -m fitq.verify`. No se mencionan soportes directos para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros activos | Contexto | Licencia | Formato/disponibilidad | Estado |
+| Modelo | Parámetros totales / activos | Contexto | Formato / cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AX-NemoChonk-Flash-422B-Uncensored-Pruned-FITQ | 24B (422B totales, MoE) | no disponible | mistral-5-ecosystem-open-weight-license | FITQ 1.0, 172 GB | Publicado |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored | 24B (422B totales, MoE) | no disponible | no disponible | no especificado (base del presente) | Publicado |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 24B (422B totales, MoE) | no disponible | no disponible | no especificado | Publicado (base no censurada) |
+| AX-NemoChonk-Flash-422B-Uncensored-Pruned-FITQ | 422B / 24B (MoE) | No disponible | FITQ 1.0, 3,35 bpw, 172,15 GB | mistral-5-ecosystem-open-weight-license | Hugging Face (147 descargas, 0 likes) |
+| NemoChonk-Flash-422B-A24B-Preview (mistralai) | 422B / 24B (MoE) | No disponible | Pesos originales (no cuantizados) | No disponible | Referenciado como modelo base |
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored (Xylolabs) | 422B / 24B (MoE) | No disponible | Pesos originales sin filtrado de alineamiento | No disponible | Hugging Face, referenciado como base |
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored (hletrd) | 422B / 24B (MoE) | No disponible | Pesos originales | No disponible | Hugging Face, referenciado como base |
 
-No hay más datos de modelos comparables de la misma categoría en la información proporcionada; no disponibles.
+La comparativa con modelos externos de tamaño o tarea similares no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante Uncensored: puede generar contenido sensible, ofensivo o inapropiado que el checkpoint original rechazaría; se recomienda filtrado externo en producción.
-- Riesgo de alucinación: no hay datos publicados de evaluación, por lo que no se conoce su comportamiento en tarea de razonamiento y factualidad; en general, los modelos cuantizados a 3,35 bpw sufren degradación de calidad frente a los de precisión completa.
-- Cuantización agresiva (3,35 bpw, `--quality fast`, poda): la calidad puede ser inferior a la del modelo base no cuantizado, y el checkpoint no incluye encoder de visión ni cabeza MTP, lo que limita tareas multimodales y decodificación especulativa.
-- La ausencia de datos de benchmarks y de longitud de contexto publicados impide garantizar prestaciones concretas; cualquier uso en producción debe validarse con evaluación propia.
-- Restricciones de licencia: `mistral-5-ecosystem-open-weight-license` con etiqueta `other`; hay que revisar `LICENSE.md` antes de uso comercial, especialmente por las condiciones de la familia Mistral 5.
-- El formato FITQ no es estándar y requiere el ecosistema CUDAXceed o sus forks; no se puede servir con vLLM, llama.cpp, Ollama ni TGI en la información disponible, lo que limita la portabilidad a infraestructura externa.
-- Soporta solo inglés, coreano, chino y japonés; el castellano no está listado entre los idiomas del modelo, por lo que su calidad en español no está garantizada.
-- Al no incluir objetivo de contexto publicado, las conversaciones largas y el uso de ventanas extensas deben considerarse no disponibles.
+- Licencia restrictiva: se trata de la mistral-5-ecosystem-open-weight-license, con términos propios; conviene revisar `LICENSE.md` antes de cualquier uso comercial.
+- Checkpoint podado y parcial: el codificador visual y el cabezal MTP fueron omitidos en la cuantización, por lo que este checkpoint no puede usarse para tareas multimodales ni de especulación de tokens del modelo base.
+- "Uncensored": el modelo carece del filtrado de alineamiento aplicado en el modelo original; cabe esperar una mayor tasa de respuestas no seguras y un riesgo elevado de uso indebido. No hay métricas publicadas de la degradación de calidad asociada a este cambio.
+- Riesgo de pérdida de calidad por cuantización a 3,35 bpw, sin benchmarks que la cuantifiquen.
+- Idiomas limitados a en, ko, zh y ja; no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
+- Dependencia de un runtime propio (CUDAXceed y sus forks) para cargar el formato `.fitq`: no hay integración anunciada con vLLM, llama.cpp, Ollama o TGI, lo que reduce el ecosistema de herramientas disponible.
+- El tamaño del payload (172,15 GB) exige infraestructura multi-GPU; no es desplegable en una sola GPU de consumo.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Estado del repositorio: 147 descargas y 0 likes, lo que sugiere un modelo experimental con poca validación de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karwin7664/AX-NemoChonk-Flash-422B-Uncensored-Pruned-FITQ
-- Modelo base (Xylolabs, Uncensored): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored
-- Modelo base (Mistral): https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- fitq-Volta (cuantizador/verificador FITQ): https://github.com/wjsghk7664/fitq-Volta
-- Simulador y configuración interactiva de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Modelo base (Xylolabs): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored
+- Modelo base original (mistralai): https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador GPU interactivo: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- X (Twitter) de CudaXceed: https://x.com/CudaXceed
-- Patrocinio del proyecto: https://github.com/sponsors/wjsghk7664
+- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Fork HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Cuantizador fitq-Volta: https://github.com/wjsghk7664/fitq-Volta
+- X (@CudaXceed): https://x.com/CudaXceed
+- Patrocinio del autor: https://github.com/sponsors/wjsghk7664

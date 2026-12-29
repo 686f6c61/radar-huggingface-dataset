@@ -5,7 +5,7 @@
   "author": "yuri1921",
   "url": "https://huggingface.co/yuri1921/Sovereign-Qwen2.5-1B-Hybrid-v3",
   "created_at": "2026-12-28T09:41:18.000Z",
-  "updated_at": "2026-12-28T09:41:50.000Z",
+  "updated_at": "2026-12-28T10:41:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,8 @@
     "agix",
     "qwen2.5",
     "on-device",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
     "license:apache-2.0",
     "region:us"
   ],
@@ -24,10 +26,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1671111306,
-  "storage_human": "1.7 GB",
+  "storage_bytes": 2788438666,
+  "storage_human": "2.8 GB",
   "context_length": null,
-  "base_model": "Qwen/Qwen2.5-1B-Instruct",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
   "formats": [
     "gguf"
   ],

@@ -2,50 +2,46 @@
 
 ## Resumen
 
-WhereMoves models es una coleccion de cuatro checkpoints orientados a robotica y publicada por el usuario reachomk bajo el identificador `reachomk/wheremoves-models`. El nucleo del proyecto son dos selectores de puntos (uno estandar y otro condicionado por lenguaje) construidos sobre un backbone ViT-Small/16 preentrenado con DINOv3 de Meta, junto con dos componentes de politica para el entorno de simulacion RoboCasa: un modelo de prediccion de trayectorias (trajectory WAM) y una politica de acciones. El modelo se distribuye en formato safetensors sobre PyTorch y ocupa 1,3 GB en el repositorio.
+WhereMoves es una familia de cuatro modelos de robotica publicados por Om Khangaonkar y colaboradores (autoria en reachomk) sobre un backbone ViT-Small de DINOv3. Incluye dos selectores de puntos (uno estandar y otro condicionado por lenguaje) y dos modelos para RoboCasa: un trajectory WAM (World Action Model) y una policy de acciones. Resuelve el problema de seleccionar de forma informativa y eficiente puntos sobre una imagen RGB para anticipar donde ocurrira el movimiento en tareas de manipulacion robotica.
 
-El problema que aborda es la seleccion de puntos de interes sobre imagenes RGB para tareas roboticas, es decir, decidir que regiones de una escena manipulable son relevantes para la accion posterior. La variante condicionada por lenguaje anade instrucciones en lenguaje natural, lo que permite guiar la seleccion de puntos mediante comandos textuales. Los dos modulos de RoboCasa completan el pipeline: el trajectory WAM predice 32 desplazamientos 3D futuros por punto consultado y la politica de acciones genera 32 acciones roboticas de siete dimensiones, devolviendo las 16 primeras para ejecucion.
-
-Es relevante por su enfoque modular y por reutilizar pesos DINOv3, un backbone de vision autosupervisado ampliamente adoptado en robotica por su calidad de representaciones densas. No obstante, se trata de un lanzamiento con cero descargas y un solo "like" en el momento de la consulta, sin resultados de benchmarks publicados ni documentacion de rendimiento, por lo que debe evaluarse como un artefacto de investigacion incipiente mas que como un modelo listo para produccion.
+La propuesta se apoya en DINOv3 (el ViT-Small patch16 lvd1689m de timm) como extractor de features visuales y anade cabezas entrenadas especificamente para predecir trayectorias y acciones. El trajectory WAM predice 32 desplazamientos 3D futuros por punto consultado, y la policy genera 32 acciones robot de 7 dimensiones devolviendo las 16 primeras para ejecucion. Es relevante porque reduce el coste computacional de los world action models al seleccionar solo los puntos donde se espera movimiento, en lugar de procesar toda la escena.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-Small/16 (DINOv3) como backbone para los selectores de puntos; modulos adicionales para trayectoria y politica de acciones en RoboCasa |
-| Parametros totales | no disponible (el backbone ViT-Small/16 tiene del orden de 21-22 M de parametros, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Vision Transformer (ViT-Small patch16) DINOv3 con cabezas especificas de seleccion de puntos y prediccion de trayectorias/acciones |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precision original; no se documentan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible (la variante condicionada por lenguaje acepta instrucciones, pero no se especifican idiomas) |
-| Licencia | dinov3-license (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (PyTorch) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors en precision original) |
+| Idiomas soportados | no disponible (modelo multimodal vision-lenguaje condicionado por instrucciones en el selector de lenguaje) |
+| Licencia | dinov3-license (other) |
+| Formato de pesos | safetensors (repo de 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-Los selectores de puntos parten de `timm/vit_small_patch16_dinov3.lvd1689m`, un Vision Transformer pequeno con parches de 16x16 y pesos DINOv3 preentrenados de forma autosupervisada. Sobre ese backbone se anaden cabezas de seleccion de puntos que reciben una imagen RGB de consulta y un numero solicitado de puntos; la variante de lenguaje incorpora ademas una instruccion textual como condicionamiento. Ambos selectores se entrenaron durante dos epocas y los pesos publicados corresponden al paso 301.470, es decir, los checkpoints finales de ese entrenamiento. El dataset empleado es `reachomk/wheremoves-data`, referenciado en la model card pero sin estadisticas de tamano, composicion ni numero de tokens o muestras.
+La arquitectura parte de `timm/vit_small_patch16_dinov3.lvd1689m`, un ViT-Small con patch de 16 y pesos DINOv3 preentrenados. Sobre ese backbone se entrenan cuatro cabezas distintas: dos selectores de puntos (estandar y condicionado por lenguaje) entrenados en dos epocas hasta el paso 301.470, y dos modelos para RoboCasa (trajectory WAM entrenado hasta el paso 100.000 y action policy hasta el paso 40.000). Los selectores reciben una imagen RGB de consulta y un numero solicitado de puntos; la variante de lenguaje acepta ademas una instruccion.
 
-Los modulos de RoboCasa siguen un esquema distinto. El trajectory WAM (paso 100.000) predice 32 desplazamientos 3D futuros por cada punto consultado, lo que sugiere un modelo de dinamica o world model de trayectorias a corto plazo. La politica de acciones (paso 40.000) genera 32 acciones de siete dimensiones por prediccion y devuelve solo las 16 primeras para su ejecucion, un patron habitual de action chunking con horizonte de ejecucion reducido. Ambos ficheros contienen los pesos EMA usados en los rollouts, lo que indica entrenamiento con media exponencial de pesos para estabilizar la evaluacion. No se documenta si hubo RLHF, DPO ni tecnicas de alineacion, ni se detalla la composicion del dataset de entrenamiento.
+Los modelos de RoboCasa usan pesos EMA para los rollouts. El trajectory WAM predice 32 desplazamientos 3D futuros por punto de consulta, mientras que la policy genera 32 acciones robot de 7 dimensiones y devuelve las 16 primeras para ejecucion. Los selectores de puntos y el trajectory WAM incorporan los pesos de DINOv3 de Meta bajo la licencia DINOv3. No se dispone de detalles sobre el numero de tokens de entrenamiento, composicion del dataset `reachomk/wheremoves-data` ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Seleccion de puntos sobre imagenes RGB: dado un numero solicitado de puntos, el selector estandar devuelve las coordenadas consideradas relevantes en la escena.
-- Seleccion condicionada por lenguaje: la variante de lenguaje acepta una instruccion textual adicional para guiar que puntos seleccionar.
-- Prediccion de trayectorias 3D: el trajectory WAM genera 32 desplazamientos futuros en 3D por punto consultado, util para anticipar movimiento en entornos manipulativos.
-- Generacion de acciones roboticas: la politica de RoboCasa produce 32 acciones de siete dimensiones y entrega las 16 primeras para ejecucion en el simulador.
-- Integracion con RoboCasa: los modulos de trayectoria y politica estan disenados para el entorno de simulacion RoboCasa, no para un robot fisico generico.
-- Sin soporte documentado de tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM; no es un modelo de lenguaje general.
-- Capacidades multilingues: no disponibles; la condicion textual existe pero no se especifican idiomas ni calidad por idioma.
+- Seleccion de puntos informativos sobre una imagen RGB dado un numero solicitado de puntos.
+- Seleccion de puntos condicionada por instruccion en lenguaje natural (variante language-conditioned).
+- Prediccion de trayectorias 3D futuras por punto (32 desplazamientos 3D por punto en el trajectory WAM).
+- Generacion de acciones robot de 7 dimensiones para manipulacion en RoboCasa (32 acciones generadas, 16 ejecutadas).
+- Integracion con un backbone DINOv3 preentrenado para representaciones visuales robustas.
+- Operacion como world action model (WAM) anticipando donde ocurrira el movimiento.
 
 ## Casos de uso
 
-- Seleccion de puntos de agarre en manipulacion robotica: el selector estandar recibe la imagen de la escena y un numero de puntos, y devuelve candidatos sobre los que un modulo de agarre puede calcular poses; es adecuado porque reduce el espacio de busqueda visual antes de planificar.
-- Manipulacion guiada por instrucciones: la variante de lenguaje permite frases como indicar que objeto coger, seleccionando puntos coherentes con la instruccion; encaja en interfaces humano-robot donde el operador describe la tarea en texto.
-- World model para planificacion a corto plazo: el trajectory WAM predice 32 desplazamientos 3D por punto, lo que permite simular la evolucion de la escena y evaluar trayectorias antes de ejecutar.
-- Politica de control en simulacion RoboCasa: la politica de acciones genera chunks de 32 acciones y ejecuta las 16 primeras, un esquema util para entrenamiento por imitacion y evaluacion de agentes en entornos simulados.
-- Generacion de datos sinteticos de entrenamiento: combinando selector, WAM y politica se pueden generar rollouts etiquetados en simulacion para aumentar datasets de robotica.
-- Investigacion en representaciones visuales densas: al reutilizar DINOv3, el modelo sirve como banco de pruebas para estudiar si las features autosupervisadas transferibles mejoran la seleccion de puntos frente a alternativas supervisadas.
-- Prototipado de pipelines de robotica en laboratorio: los cuatro checkpoints cubren seleccion, prediccion y accion, lo que permite montar un pipeline completo con un solo repositorio y validar ideas rapidamente.
+- Planificacion de trayectorias de manipulacion: el trajectory WAM predice 32 desplazamientos 3D por punto, permitiendo planificar agarres y movimientos anticipando las zonas de la escena con mayor probabilidad de movimiento.
+- Politica de control en RoboCasa: la action policy produce 32 acciones de 7 dimensiones y ejecuta las 16 primeras, adecuada para control reactivo en entornos simulados de robotica de hogar.
+- Seleccion de puntos para reconstruccion 3D o segmentacion: el selector estandar elige un numero fijo de puntos informativos sobre una imagen RGB, util como etapa de preprocesado en pipelines de vision robotica.
+- Robotica guiada por lenguaje: la variante language-conditioned permite condicionar que puntos seleccionar segun una instruccion textual, util en asistentes domesticos con ordenes en lenguaje natural.
+- Reduccion de coste de world models: usar la seleccion de puntos antes del modelo de prediccion reduce el numero de consultas, adecuado para sistemas con restricciones de computo en robotica embebida.
+- Investigacion en prediccion de movimiento: los checkpoints y datasets permiten reproducir y extender resultados del paper WhereMoves para experimentos academicos sobre world action models.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +49,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 1,3 GB, pero incluye cuatro checkpoints; cada uno por separado es mucho menor. Un ViT-Small/16 en fp32 ronda los 80-90 MB de pesos, aunque los modulos adicionales y el estado del optimizador no se detallan.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM deberia bastar para inferencia de un ViT-Small/16; no se documentan requisitos oficiales.
-- Cabe en GPU de consumo: previsiblemente si, en tarjetas como RTX 3060, RTX 4060 o superiores, dado el tamano reducido del backbone; sin confirmacion del autor.
-- Opciones de despliegue: PyTorch nativo y timm para cargar el backbone DINOv3; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- El repo completo ocupa 1,3 GB en safetensors; el checkpoint individual de ViT-Small con cabezas cabe holgadamente en GPU consumer.
+- VRAM estimada para inferencia: no disponible de forma especifica en la informacion proporcionada, pero un ViT-Small de estas caracteristicas suele requerir menos de 4 GB en precision FP32 y menos de 2 GB en FP16.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) es susceptible de ejecutarlo, aunque no se indica en la fuente.
+- Cabe en GPU consumer: previsiblemente si, dado el tamano del backbone ViT-Small, aunque no hay confirmacion explicita.
+- Opciones de despliegue: los pesos estan en safetensors y la libreria es PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de vision/robotica).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WhereMoves models | no disponible (backbone ViT-Small/16) | no aplica | Seleccion de puntos, trayectoria y politica en robotica | dinov3-license | Hugging Face, 0 descargas |
-| DINOv3 (Meta) | familia completa, desde ViT-S hasta ViT-7B | no aplica | Vision autosupervisada general | DINOv3 License | Pesos publicos de Meta |
-| Modelos de politica robotica tipo diffusion policy | variable | no aplica | Generacion de acciones | variable | Multiples repositorios |
-
-La comparacion directa es limitada: WhereMoves no publica metricas y su ambito es un pipeline especifico para RoboCasa, mientras que DINOv3 es un backbone general y las diffusion policies son una familia de metodos. No disponible una comparativa cuantitativa fiable.
+No se dispone de datos de rendimiento ni de modelos comparables especificos en la informacion proporcionada. Como referencia de la misma familia de backbone, cualquier modelo basado en ViT-Small DINOv3 (como el propio `timm/vit_small_patch16_dinov3.lvd1689m`) comparte tamano y arquitectura, pero no se han encontrado metricas comparativas publicadas para WhereMoves en la fuente.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni metricas roboticas como tasas de exito en RoboCasa, por lo que el rendimiento real es desconocido.
-- Documentacion minima: la model card no detalla el dataset de entrenamiento, la composicion de `reachomk/wheremoves-data` ni la metodologia de evaluacion.
-- Licencia restrictiva: la dinov3-license impone condiciones adicionales al uso comercial; debe revisarse el fichero LICENSE.md antes de cualquier despliegue en producto.
-- Riesgo de sobreajuste al simulador: los modulos de RoboCasa se entrenaron y evaluaron en simulacion, y no hay evidencia de transferencia a robots fisicos.
-- Idiomas no especificados: la variante condicionada por lenguaje no documenta que lenguas soporta ni su calidad fuera del ingles.
-- Sesgos: no documentados; al depender de DINOv3 y de un dataset propio no publicado, pueden heredar sesgos visuales del preentrenamiento y del dataset de robotica.
-- Riesgo de alucinacion en el sentido de predicciones erroneas de puntos o trayectorias sin señal de confianza calibrada.
-- Madurez baja: cero descargas y un solo "like" en el momento de la consulta, sin issues ni comunidad que valide los pesos.
-- Fechas de creacion y actualizacion (noviembre de 2026) y pasos de entrenamiento muy altos (301.470) que conviene verificar contra el repositorio real antes de usarlo.
+- Licencia `dinov3-license` (etiquetada como "other"): incorpora pesos de DINOv3 de Meta sujetos a sus terminos, por lo que el uso comercial requiere revisar `LICENSE.md`.
+- Los idiomas soportados no estan declarados; la variante language-conditioned asume instrucciones pero no se especifica cobertura multilingue.
+- No se publican benchmarks, lo que impide validar el rendimiento frente a alternativas.
+- La policy de RoboCasa esta entrenada sobre un entorno simulado concreto; su transferencia a robots reales no esta documentada.
+- El trajectory WAM y la policy usan pesos EMA de checkpoints intermedios (pasos 100.000 y 40.000), con los posibles sesgos del dataset `reachomk/wheremoves-data`.
+- Riesgo de alucinacion o predicciones erroneas en escenas fuera de la distribucion de entrenamiento; no hay evaluacion de robustez documentada.
+- Los selectores estan entrenados dos epocas hasta el paso 301.470; no se indica el tamano del dataset ni la diversidad de escenas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/reachomk/wheremoves-models
-- Pesos del selector estandar: https://huggingface.co/reachomk/wheremoves-models/blob/main/standard/model.safetensors
-- Pesos del selector condicionado por lenguaje: https://huggingface.co/reachomk/wheremoves-models/blob/main/language/model.safetensors
-- Pesos del trajectory WAM de RoboCasa: https://huggingface.co/reachomk/wheremoves-models/blob/main/robocasa/trajectory-wam/model.safetensors
-- Pesos de la politica de acciones de RoboCasa: https://huggingface.co/reachomk/wheremoves-models/blob/main/robocasa/policy/model.safetensors
-- Metadatos de checkpoints: https://huggingface.co/reachomk/wheremoves-models/blob/main/checkpoints.json
-- Config del trajectory WAM: https://huggingface.co/reachomk/wheremoves-models/blob/main/robocasa/trajectory-wam/config.json
-- Config de la politica de acciones: https://huggingface.co/reachomk/wheremoves-models/blob/main/robocasa/policy/config.json
-- Licencia DINOv3: https://huggingface.co/reachomk/wheremoves-models/blob/main/LICENSE.md
+- Paper en arXiv: https://arxiv.org/abs/2612.36837
+- Pagina del proyecto: https://reachomk.github.io/wheremoves/
 - Dataset: https://huggingface.co/datasets/reachomk/wheremoves-data
-- Backbone base en timm: https://huggingface.co/timm/vit_small_patch16_dinov3.lvd1689m
+- Modelo base: https://huggingface.co/timm/vit_small_patch16_dinov3.lvd1689m
+- Licencia DINOv3: LICENSE.md en el repositorio
+- Checkpoints de selectores: standard/model.safetensors y language/model.safetensors
+- Checkpoints de RoboCasa: robocasa/trajectory-wam/model.safetensors y robocasa/policy/model.safetensors
+- Metadata de selectores: checkpoints.json

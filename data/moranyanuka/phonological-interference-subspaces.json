@@ -5,7 +5,7 @@
   "author": "moranyanuka",
   "url": "https://huggingface.co/moranyanuka/phonological-interference-subspaces",
   "created_at": "2026-12-25T11:32:52.000Z",
-  "updated_at": "2026-12-25T11:43:08.000Z",
+  "updated_at": "2026-12-28T14:33:39.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
     "phone-recognition",
     "interpretability",
     "code-switching",
+    "arxiv:2610.11275",
     "license:cc-by-4.0",
     "region:us"
   ],

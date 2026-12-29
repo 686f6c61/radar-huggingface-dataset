@@ -5,7 +5,7 @@
   "author": "palmaunai",
   "url": "https://huggingface.co/palmaunai/fabra-stt-ca-v1-onnx",
   "created_at": "2026-12-23T23:38:08.000Z",
-  "updated_at": "2026-12-23T23:42:53.000Z",
+  "updated_at": "2026-12-28T15:24:13.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

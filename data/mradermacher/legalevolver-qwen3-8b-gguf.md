@@ -2,51 +2,49 @@
 
 ## Resumen
 
-LegalEvolver-Qwen3-8B es un modelo de lenguaje especializado en el dominio jurídico, desarrollado originalmente por el usuario yxy919 y distribuido en formato GGUF por mradermacher. Se construye sobre la arquitectura Qwen3 con 8.190.735.360 parámetros totales (aproximadamente 8,19 mil millones) y está orientado a tareas de predicción de sentencias judiciales (legal-judgment-prediction) y recuperación agentica de información legal (agentic-retrieval). El modelo base es yxy919/LegalEvolver-Qwen3-8B, un fine-tuning sobre Qwen3-8B.
+LegalEvolver-Qwen3-8B-GGUF es la version cuantizada en formato GGUF del modelo LegalEvolver-Qwen3-8B, desarrollado originalmente por tdd919 y derivado de Qwen3-8B. La cuantizacion corre a cargo de mradermacher, que publica 12 variantes de precision (desde Q2_K hasta f16) para facilitar su ejecucion en hardware de consumo mediante llama.cpp y runtimes compatibles con GGUF.
 
-La relevancia de esta ficha radica en que mradermacher ha publicado un conjunto completo de cuantizaciones estáticas en formato GGUF que permiten ejecutar un modelo jurídico de 8B en hardware de consumo, algo poco habitual en el nicho legal, donde predominan modelos propietarios o soluciones de mayor tamaño. El repositorio ocupa 63,0 GB e incluye cuantizaciones desde Q2_K (3,4 GB) hasta f16 (16,5 GB), facilitando el despliegue local con llama.cpp y herramientas compatibles.
+El modelo esta especializado en tareas juridicas en chino, en particular la prediccion de sentencias judiciales (legal-judgment-prediction) y la recuperacion agentica de informacion legal (agentic-retrieval). Su tamano de 8.190.735.360 parametros lo situa en la categoria de 8B, con un equilibrio razonable entre calidad y requisitos de memoria.
 
-No obstante, la información pública disponible es muy limitada: no se especifican la longitud de contexto, los datos de entrenamiento ni los resultados de benchmarks, y la licencia no está declarada. Esto condiciona cualquier evaluación rigurosa y obliga a tratar el modelo con cautela en entornos de producción.
+Su relevancia actual radica en que permite desplegar localmente un modelo juridico especializado en chino sin depender de APIs externas, con opciones que van desde 3,4 GB (Q2_K) hasta 16,5 GB (f16), lo que amplia el abanico de GPU y CPU capaces de ejecutarlo. El repositorio acumula 981 descargas y fue actualizado el 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3) |
+| Arquitectura | no disponible (deriva de Qwen3-8B; familia transformer segun la nomenclatura del modelo base) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q6_K, Q8_0, f16 |
-| Idiomas soportados | chino (zh) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | zh |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); safetensors en el modelo base |
+| Formato de pesos | GGUF (safetensors disponible en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Qwen3, un transformer decoder-only con mecanismos de atención estándar (no se documenta el uso de atención lineal ni de arquitecturas híbridas SSM). El tamaño de 8,19 mil millones de parámetros coincide con la variante Qwen3-8B, si bien no se dispone de detalles sobre el número de capas, dimensión oculta o número de cabezas de atención en la información proporcionada.
+La informacion proporcionada no detalla la arquitectura interna ni el proceso de entrenamiento del modelo. Se sabe que deriva del modelo base tdd919/LegalEvolver-Qwen3-8B, que a su vez parte de la familia Qwen3, y que los tags indican especializacion en dominios juridicos en chino: legal, legal-judgment-prediction y agentic-retrieval. No constan datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-En cuanto al entrenamiento, la model card no especifica el volumen de tokens, la composición del dataset jurídico, ni si se aplicaron técnicas de RLHF, DPO o instrucción supervisada. Los tags indican especialización en predicción de sentencias judiciales y recuperación agentica, lo que sugiere un fine-tuning sobre corpus legales en chino, pero no se aportan métricas ni descripciones del proceso. Tampoco se documentan innovaciones técnicas como decodificación especulativa o modos de razonamiento extendido, más allá de lo que herede de la familia Qwen3.
+La aportacion de esta ficha concreta es la cuantizacion: mradermacher genera versiones estaticas (sin imatrix/weighted quants, que el autor indica que no estan disponibles por ahora) con conversiones de tipo hf y cuantizacion de tensores de salida. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en chino orientada al dominio jurídico.
-- Predicción de sentencias judiciales (legal-judgment-prediction), según los tags del modelo.
-- Recuperación agentica de información legal (agentic-retrieval), lo que implica capacidad de razonamiento multi-paso con consultas a fuentes externas.
-- Conversación multi-turno (tag "conversational").
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al chino según el campo `language`.
-- Capacidades de visión, audio o thinking mode: no disponibles.
+- Generacion de texto y conversacion multi-turno en chino (etiqueta conversational).
+- Prediccion de sentencias judiciales (legal-judgment-prediction).
+- Recuperacion agentica de informacion legal (agentic-retrieval), orientada a flujos de busqueda y razonamiento multi-paso.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Razonamiento multi-paso y modo de pensamiento: no disponible en la informacion proporcionada; el modelo base Qwen3 utiliza etiquetas think, pero no se confirma su exposicion en esta version.
+- Capacidades multilingues: limitadas al chino (zh) segun los metadatos.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Predicción de resultados judiciales: dado un conjunto de hechos y fundamentos, el modelo puede generar una estimación de la sentencia, útil para despachos que evalúan riesgo procesal antes de litigar.
-- Asistencia en investigación jurídica: con el tag de agentic-retrieval, puede integrarse en pipelines que consulten bases de datos de jurisprudencia y sinteticen resultados en chino.
-- Redacción de borradores de documentos legales: generación de escritos, demandas o contratos preliminares que un profesional revisa después.
-- Análisis de contratos y cláusulas: extracción y resumen de obligaciones y riesgos en textos legales en chino.
-- Formación y simulación para estudiantes de Derecho: conversaciones multi-turno que reproducen interrogatorios o negociaciones legales.
-- Despliegue local en despachos pequeños: gracias a las cuantizaciones Q4_K_M (5,1 GB) y Q5_K_S (5,8 GB), puede ejecutarse en estaciones de trabajo sin GPU de datacenter, manteniendo los datos de clientes en local.
-- Preprocesamiento en pipelines de e-discovery: clasificación y resumen de grandes volúmenes de documentos jurídicos antes de la revisión humana.
+- Prediccion de resultados judiciales: el modelo puede analizar la descripcion de un caso y estimar el sentido de la sentencia, aprovechando su especializacion en legal-judgment-prediction para asistir a despachos y equipos de investigacion juridica en chino.
+- Recuperacion agentica de jurisprudencia: en un pipeline RAG, el modelo puede planificar consultas sucesivas contra bases de datos legales y sintetizar los resultados, gracias a su entrenamiento en agentic-retrieval.
+- Asistencia en redaccion de escritos juridicos en chino: generacion y revision de borradores de demandas o dictamenes con terminologia especializada, desplegable en local con llama.cpp para preservar la confidencialidad de los documentos.
+- Analisis de contratos y clausulas: extraccion de obligaciones y deteccion de riesgos en documentos contractuales en chino, ejecutable en una estacion de trabajo con GPU de consumo usando Q4_K_M (5,1 GB).
+- Investigacion academica en PLN juridico: evaluacion de modelos especializados frente a modelos generalistas en tareas de derecho chino, con cuantizaciones ligeras (Q2_K, 3,4 GB) para experimentos repetidos en hardware modesto.
+- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse íntegramente en local mediante GGUF, encaja en organismos o empresas que no pueden enviar expedientes legales a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización):
-  - Q2_K (3,4 GB): ~4 GB de VRAM.
-  - Q4_K_M (5,1 GB): ~6 GB de VRAM.
-  - Q5_K_S (5,8 GB): ~7 GB de VRAM.
-  - Q6_K (6,8 GB): ~8 GB de VRAM.
-  - Q8_0 (8,8 GB): ~10 GB de VRAM.
-  - f16 (16,5 GB): ~17-18 GB de VRAM.
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4/Q5; RTX 4090 (24 GB) para Q8_0 y f16; A100 o H100 para despliegues de alta concurrencia.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 con cuantizaciones Q4 a Q8.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de los pesos originales.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~3,4 GB; Q3_K_M ~4,2 GB; IQ4_XS ~4,7 GB; Q4_K_M ~5,1 GB; Q5_K_M ~6,0 GB; Q6_K ~6,8 GB; Q8_0 ~8,8 GB; f16 ~16,5 GB (tamanos de archivo del repositorio; la VRAM real anade overhead de contexto KV).
+- GPU recomendadas: para Q4_K_M, una RTX 3060 de 12 GB o superior; para Q8_0, una RTX 4080/4090 de 16-24 GB; para f16, una A100 40 GB o H100. Las cuantizaciones Q2_K a Q3_K caben en GPUs de 6-8 GB como la RTX 3050 o la RTX 4060.
+- Cabe en GPU de consumo: si, con Q4_K_M o inferiores en tarjetas de 8-12 GB; Q6_K y Q8_0 requieren 10-12 GB o mas.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF), LM Studio, y runtimes compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estandar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Especialización |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LegalEvolver-Qwen3-8B | 8,19 B | no disponible | no disponible | GGUF, safetensors | Jurídico (zh) |
-| Qwen3-8B (base) | 8,19 B | no disponible | no disponible | safetensors | Generalista |
-| Modelos jurídicos en chino de 7-8B | ~7-8 B | variable | variable | variable | Jurídico (zh) |
+| LegalEvolver-Qwen3-8B-GGUF (este) | 8,19B | no disponible | sin benchmarks publicados | no disponible | GGUF (12 cuantizaciones) en HF |
+| tdd919/LegalEvolver-Qwen3-8B (base) | 8,19B | no disponible | sin benchmarks publicados | no disponible | safetensors en HF |
+| Qwen3-8B (familia original) | 8B aprox. | no disponible | no disponible en la informacion | no disponible | HF |
 
-La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada. El principal diferencial frente a Qwen3-8B es el fine-tuning jurídico y la disponibilidad de cuantizaciones GGUF listas para usar; frente a otros modelos legales, la falta de benchmarks impide establecer una comparación de rendimiento fiable.
+No se dispone de datos de rendimiento ni de contexto para una comparativa cuantitativa con alternativas especializadas en derecho chino de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse presumiblemente con corpus jurídicos chinos, puede reflejar sesgos del sistema legal y de la jurisprudencia de origen.
-- Riesgo de alucinación: alto en tareas de predicción de sentencias, donde el modelo puede generar fundamentos plausibles pero incorrectos; requiere validación por profesionales.
-- Limitaciones de contexto e idioma: solo se declara soporte de chino; la longitud de contexto no está especificada, lo que impide garantizar el manejo de documentos legales extensos.
-- Restricciones de licencia: la licencia no está declarada, por lo que no puede asumirse uso comercial sin verificar los términos del modelo base yxy919/LegalEvolver-Qwen3-8B y de Qwen3.
-- Caveats para producción: ausencia de benchmarks, de documentación de entrenamiento y de garantías de calidad; el repo tiene 0 descargas y 0 likes, lo que indica nula validación comunitaria.
-- Las cuantizaciones Q2_K y Q3_K_M pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso jurídico.
+- Sesgos conocidos: no disponibles; un modelo juridico entrenado solo con datos en chino puede reflejar sesgos del sistema legal y de las fuentes utilizadas, sin que la informacion permita cuantificarlos.
+- Riesgo de alucinacion: relevante en un dominio juridico; las predicciones de sentencias y citas legales deben verificarse siempre contra fuentes oficiales.
+- Limitacion de idioma: los metadatos indican exclusivamente chino (zh); el rendimiento en castellano u otros idiomas no esta garantizado.
+- Licencia: no disponible en la informacion del repositorio; antes de un uso comercial es imprescindible consultar la licencia del modelo base (tdd919/LegalEvolver-Qwen3-8B) y de Qwen3.
+- Cuantizaciones de baja precision: Q3_K_M aparece marcada como "lower quality" por el autor; IQ4_XS y Q2_K pueden degradar tareas sensibles como la prediccion judicial.
+- No hay cuantizaciones con imatrix/weighted disponibles en el momento de la consulta, segun el autor.
+- El despliegue en produccion requiere validacion en la tarea legal concreta, dado que no existen benchmarks publicados.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/LegalEvolver-Qwen3-8B-GGUF
-- Modelo base: https://huggingface.co/yxy919/LegalEvolver-Qwen3-8B
-- Página de descargas del cuantizador: https://hf.tst.eu/model#LegalEvolver-Qwen3-8B-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/tdd919/LegalEvolver-Qwen3-8B
+- Pagina de resumen y descargas del autor: https://hf.tst.eu/model#LegalEvolver-Qwen3-8B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes y FAQ de cuantizaciones: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

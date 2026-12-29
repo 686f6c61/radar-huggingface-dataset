@@ -2,111 +2,108 @@
 
 ## Resumen
 
-RetinaFace-MobileNet0.25-FaceDet es un modelo de detección de rostros de una sola etapa publicado por TysirAI bajo el identificador `tysirai/RetinaFace-MobileNet0.25-FaceDet`. Se trata de un envoltorio alojado (hosted) que ejecuta los pesos ONNX del release original de UniFace, concretamente la variante RetinaFace con backbone MobileNet de factor de anchura 0,25, descrita en el artículo RetinaFace: Single-stage Dense Face Localisation in the Wild (arXiv:1905.00641, 2019). El modelo devuelve, en una sola pasada, cajas delimitadoras, cinco puntos faciales (ojos, nariz y comisuras de la boca), puntuaciones de confianza y una máscara de validez para cada rostro detectado.
+RetinaFace-MobileNet0.25-FaceDet es un modelo de deteccion de rostros de una sola etapa publicado por TysirAI en Hugging Face. Combina la arquitectura RetinaFace (arXiv:1905.00641) con un backbone MobileNet de factor de ancho 0.25, lo que reduce drasticamente el coste computacional frente a variantes con ResNet. Su funcion es localizar caras en imagenes devolviendo cajas delimitadoras (formato x, y, w, h en pixeles), cinco puntos faciales (landmarks) y una puntuacion de confianza por deteccion.
 
-El problema que resuelve es la localización densa de caras en imágenes sin restricciones, incluyendo escenarios con oclusiones, escalas pequeñas y poses extremas propios del conjunto WIDER FACE. Su interés práctico radica en el tamaño reducido del backbone MobileNet 0,25, que lo hace apto para inferencia en CPU y en dispositivos con recursos limitados, manteniendo una precisión razonable en los subconjuntos easy y medium del benchmark.
+El modelo se distribuye como nodo "hosted" dentro de la libreria `tysirai` (version 0.1.8): no almacena los pesos en el repositorio, sino que descarga en tiempo de carga un ONNX alojado en `tysirai/RetinaFace-MobileNet0.25-ONNX` (commit `4c01b575...`) y verifica su SHA-256. Es relevante porque ofrece deteccion facial documentada con metricas en WIDER FACE (AP@easy 90.75, AP@medium 88.17, AP@hard 73.69) y unos requisitos de recursos muy bajos, adecuados para CPU.
 
-La ficha corresponde a una versión v1 creada en diciembre de 2026. El repositorio de Hugging Face ocupa 0,0 GB porque no copia los pesos: el grafo carga el ONNX externo desde `tysirai/RetinaFace-MobileNet0.25-ONNX` en un commit fijado y verifica su SHA-256. La licencia de los pesos es MIT, el código es Apache-2.0 y los datos de entrenamiento están bajo CC-BY-NC-ND-4.0, una asimetría relevante para uso comercial.
+Las coordenadas de salida se rellenan al maximo numero de caras del lote, ordenadas por puntuacion y acompanadas de una mascara booleana `valid`. Los idiomas soportados no estan disponibles (es un modelo de vision sin interfaz de texto).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RetinaFace, detector de caras de una sola etapa con backbone MobileNet de factor de anchura 0,25 y cabezas densas de clasificación, regresión de cajas y landmarks |
+| Arquitectura | RetinaFace con backbone MobileNet (factor de ancho 0.25), deteccion de una etapa |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible; se distribuye como grafo ONNX (los pesos externos son ONNX) |
-| Idiomas soportados | no disponible (no procesa texto) |
-| Licencia | pesos MIT; código Apache-2.0; datos de entrenamiento CC-BY-NC-ND-4.0 |
-| Formato de pesos | safetensors en el repo contenedor; los pesos reales son un archivo ONNX externo alojado en `tysirai/RetinaFace-MobileNet0.25-ONNX` (commit `4c01b57572d48cecc04cab22b99638469633773c`) |
-| Entrada | imagen (`images`) |
-| Salidas | `boxes` Tensor(B, N, 4) en formato x, y, w, h en píxeles; `landmarks` Tensor(B, N, 5, 2); `scores` Tensor(B, N); `valid` Tensor(B, N) bool |
-| Umbral de score | 0,02 |
-| Umbral NMS | 0,4 |
-| Máximo de caras por imagen | 750 |
-| Tamaño del repo | 0,0 GB (no copia pesos) |
-| Descargas | 234 |
-| Likes | 0 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision sin contexto textual) |
+| Tipos de cuantizacion | no disponible (pesos originales en ONNX) |
+| Idiomas soportados | no disponible (entrada de imagen, sin idioma) |
+| Licencia | MIT en pesos; Apache-2.0 en codigo; CC-BY-NC-ND-4.0 en datos de entrenamiento |
+| Formato de pesos | safetensors en el repo del nodo; grafo externo ONNX descargado de `tysirai/RetinaFace-MobileNet0.25-ONNX` |
+| Tarea (pipeline) | object-detection (face/detection) |
+| Entrada | `images` (imagen RGB) |
+| Salidas | `boxes` (B, N, 4), `landmarks` (B, N, 5, 2), `scores` (B, N), `valid` (B, N) bool |
+| Umbrales por defecto | score 0.02, NMS 0.4, maximo 750 caras |
+| Tamano del repo | 0.0 GB (pesos externos) |
+| Descargas | 1413 |
 
 ## Arquitectura y entrenamiento
 
-RetinaFace es un detector de una sola etapa que combina un backbone convolucional con un módulo de pirámide de características (FPN) y tres cabezas paralelas por nivel: clasificación de cara, regresión de cajas y regresión de cinco landmarks faciales. En esta variante el backbone es MobileNet con factor de anchura 0,25, lo que reduce drásticamente el coste computacional respecto a las variantes con ResNet. El modelo opera sobre la imagen a su tamaño original, aplica un umbral de score de 0,02 y un umbral de NMS de 0,4, y devuelve hasta 750 caras por imagen. Las salidas se rellenan (padding) hasta el número máximo de caras del lote, se ordenan por score y se acompañan de una máscara `valid`; las cajas se expresan como x, y, w, h en píxeles de la imagen de entrada.
+RetinaFace es un detector facial de una etapa con deteccion densa sobre piramides de caracteristicas. En esta variante el backbone es MobileNet 0.25, orientado a inferencia ligera; RETINAFACE anade cabezas especificas para regresion de cajas, puntuacion de rostro y regresion de cinco landmarks por cara. El grafo implementado proviene del release UniFace (`github.com/yakhyo/uniface`) y se distribuye como ONNX verificado por SHA-256.
 
-El entrenamiento se realizó sobre el split de entrenamiento de WIDER FACE (`CUHK-CSE/wider_face`), el conjunto de referencia para detección de caras en condiciones no controladas. No se dispone de información sobre el número de tokens (no aplica), la composición exacta del dataset más allá de WIDER FACE train, ni sobre si hubo etapas de refinamiento adicionales. Los pesos provienen del release de UniFace, cuyo código original está en `github.com/yakhyo/uniface`, y se cargan sin modificar desde el repositorio ONNX externo, verificados por SHA-256. La model card indica que las salidas de fidelidad se produjeron en CPU a partir de escenas dibujadas.
+El entrenamiento se realizo sobre el split de entrenamiento de `CUHK-CSE/wider_face` (WIDER FACE), un dataset de deteccion facial en escenas naturales con licencia CC-BY-NC-ND-4.0 segun su tarjeta. No se dispone de detalles adicionales sobre numero de tokens/pasos, composicion exacta del dataset ni uso de tecnicas como RLHF o DPO (no disponibles para un modelo de deteccion). El paper de referencia es Deng, Guo, Zhou, Yu, Kotsia y Zafeiriou (2019).
+
+Nota tecnica sobre el nodo `tysirai`: las salidas se rellenan al mayor numero de caras del lote, se ordenan por puntuacion y se acompanan de la mascara `valid`. Las cajas se expresan como x, y, w, h en pixeles de la imagen de entrada. El nodo incluye un conjunto de fidelidad (`fidelity`) con tolerancias atol/rtol (boxes 0.05/0; landmarks 0.05/0; scores 0.001/0; valid 0/0) frente al modelo de referencia ejecutado en CPU.
 
 ## Capacidades
 
-- Detección de rostros en imágenes individuales o por lotes, con cajas en píxeles de la imagen de entrada.
-- Localización de cinco landmarks faciales por rostro (dos ojos, nariz y dos comisuras de la boca).
-- Puntuación de confianza por detección y máscara booleana de validez para distinguir detecciones reales del relleno del lote.
-- Manejo de escenas densas: hasta 750 caras por imagen con los umbrales por defecto.
-- Inferencia en CPU viable gracias al backbone MobileNet 0,25; la model card confirma ejecución en CPU para el conjunto de fidelidad.
-- Salida ordenada por score, lo que facilita el filtrado posterior por umbral en el pipeline del usuario.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual de detección.
-- No incluye modo thinking, visión generativa, audio ni generación de texto.
+- Deteccion de rostros en imagenes con salida de cajas delimitadoras (x, y, w, h en pixeles).
+- Localizacion de cinco puntos faciales (landmarks: ojos, nariz y comisuras de la boca) por cara.
+- Puntuacion de confianza por deteccion y filtrado por NMS (0.4) y umbral de score (0.02).
+- Procesamiento por lotes con relleno (`padding`) y mascara `valid` para manejar distinto numero de caras por imagen.
+- Maximo configurable de 750 caras por imagen.
+- Ejecucion en CPU con la libreria `tysirai` (ejemplo reproducido en CPU con version 0.1.8).
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo puramente de vision).
 
 ## Casos de uso
 
-- Moderación y anonimización de imágenes: el modelo detecta y localiza caras para aplicar desenfoque o pixelado antes de publicar contenido, con la ventaja de que el backbone MobileNet 0,25 permite procesar lotes grandes en CPU sin GPU dedicada.
-- Preprocesado para reconocimiento facial: las cajas y los cinco landmarks sirven para alinear y recortar rostros antes de pasarlos a un modelo de verificación o identificación, reduciendo errores de alineación en pipelines biométricos.
-- Análisis de aforo y presencia: conteo de personas en imágenes de cámaras fijas mediante el número de detecciones válidas, útil en entornos donde no se puede desplegar hardware GPU.
-- Etiquetado asistido de datasets: generación automática de cajas y landmarks sobre imágenes nuevas para acelerar el etiquetado humano en proyectos de visión, con revisión posterior de las detecciones de baja confianza.
-- Aplicaciones móviles y de borde: integración del grafo ONNX en apps que necesitan detección facial en tiempo real sin conexión, gracias al reducido coste del backbone y a la licencia MIT de los pesos.
-- Control de calidad en captura de documentos de identidad: verificación de que existe exactamente un rostro bien localizado y con landmarks consistentes antes de aceptar una foto para un proceso KYC.
-- Filtrado previo en sistemas de videovigilancia: descartar fotogramas sin caras antes de invocar modelos más costosos de reconocimiento o análisis, ahorrando cómputo en el resto del pipeline.
+- Moderacion de imagenes en plataformas UGC: el detector permite contar y localizar caras para aplicar politicas de contenido (por ejemplo, exigir incrustado de caras o marcar imagenes con personas). Su bajo coste permite ejecutarlo en CPU dentro del pipeline de subida.
+- Anonimizacion automatica (blurring) en aplicaciones de privacidad: a partir de `boxes` se difumina o pixela cada region facial antes de almacenar o publicar la imagen; los landmarks permiten validar que la deteccion corresponde a una cara real.
+- Control de acceso ligero y verificacion de presencia: en camaras o kioscos de baja carga se ejecuta en CPU para confirmar que hay una cara en el encuadre y obtener los landmarks para alinear antes de un reconocimiento posterior.
+- Deteccion previa en pipelines de reconocimiento facial: actua como etapa de criba (proposal) que recorta y alinea caras usando los cinco puntos, reduciendo el trabajo del modelo de identificacion.
+- Analisis de aforo y ocupacion en locales: contando `valid`/`scores` superiores a umbral en fotogramas muestreados se estima el numero de personas presentes en una escena sin necesitar GPU.
+- Recorte y centrado automatico de retratos para avatares o perfiles: los landmarks permiten recortar una region centrada en la cara con margenes consistentes, util en procesos batch de generacion de miniaturas.
+- Indexado de archivos multimedia por deteccion de caras: procesar un archivo de fotos para etiquetar automaticamente las que contienen rostros y almacenar las cajas junto con los metadatos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index, evaluados sobre WIDER FACE (split val, revisión v1) y sobre la media del leaderboard `face/wider@v1` (revisión 2026.1). Ninguno de los valores está verificado (`verified: false`).
+Resultados declarados por el autor en la model-index (no verificados), evaluados sobre WIDER FACE val (`tysirai/WIDER-FACE-Detection`, revision v1; fuente: TysirAI face-detection board 2026.1, run `a0afaff5797c736b`).
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| WIDER FACE val | AP easy | 90,75 |
-| WIDER FACE val | AP medium | 88,17 |
-| WIDER FACE val | AP hard | 73,69 |
-| face/wider@v1 average | AP easy (media) | 90,75 |
-| face/wider@v1 average | AP medium (media) | 88,17 |
-| face/wider@v1 average | AP hard (media) | 73,69 |
+| Metrica | Valor |
+|---|---|
+| AP@easy | 90.75 |
+| AP@medium | 88.17 |
+| AP@hard | 73.69 |
 
-No se han publicado en la información disponible resultados de latencia, throughput ni comparaciones con otras variantes de RetinaFace.
+La misma ejecucion aparece reportada tambien en `face/wider@v1 average` (tysirai/Face-Detection-Leaderboard-results, revision 2026.1) con los mismos valores (90.75 / 88.17 / 73.69). No se han publicado en la informacion disponible resultados comparativos adicionales frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El backbone MobileNet 0,25 es de tamaño reducido y está pensado para ejecución en CPU; la model card confirma inferencia en CPU para el conjunto de fidelidad.
-- GPU recomendadas: no se especifican. Por el perfil del modelo, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) sería sobredimensionada; el caso natural es CPU.
-- Cabe en GPU consumer: sí, con enorme margen, dado el reducido coste del backbone; también en dispositivos de borde si el runtime ONNX lo permite.
-- Opciones de despliegue: el grafo se carga mediante la librería `tysirai` (`tysirai.load("hf://tysirai/RetinaFace-MobileNet0.25-FaceDet@v1")`); al ser ONNX, puede ejecutarse con ONNX Runtime, y los pesos originales están disponibles en `tysirai/RetinaFace-MobileNet0.25-ONNX`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Memoria: el repositorio de Hugging Face ocupa 0,0 GB porque no copia los pesos; el consumo real depende del archivo ONNX externo y del runtime.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el backbone MobileNet 0.25 y el ejemplo ejecutado en CPU, el consumo debe situarse en el rango de decenas de MB a unos pocos cientos de MB, pero no hay cifra oficial.
+- GPU recomendadas: no disponibles especificamente; el modelo esta pensado para ejecucion en CPU (el ejemplo reproducible usa CPU).
+- Cabe en GPU consumer: si, dado el backbone MobileNet 0.25, aunque no hay datos oficiales de memoria.
+- Opciones de despliegue: libreria `tysirai` (con carga via `hf://...@v1`), y el grafo subyacente es ONNX (`tysirai/RetinaFace-MobileNet0.25-ONNX`), por lo que puede ejecutarse con runtimes ONNX Runtime si se descarga directamente. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de caras).
+- Latencia y throughput: no disponibles en la informacion proporcionada; el ejemplo de la model card se ejecuto en CPU con `tysirai 0.1.8` el 2026-12-29, sin medir tiempos.
+- Configuracion por defecto: imagen a su tamano original, score 0.02, NMS 0.4, maximo 750 caras.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos, por lo que la comparación cuantitativa no está disponible. A continuación se indican alternativas de la misma categoría con los datos conocidos, marcando como no disponible lo que no se ha podido verificar.
+| Modelo | Backbone | Tarea | Contexto/tamano | Licencia | Disponibilidad | Rendimiento WIDER FACE |
+|---|---|---|---|---|---|---|
+| tysirai/RetinaFace-MobileNet0.25-FaceDet | MobileNet 0.25 | Deteccion de caras + landmarks | no disponible (repo 0.0 GB, pesos externos) | Pesos MIT / Codigo Apache-2.0 / Datos CC-BY-NC-ND-4.0 | Hugging Face (nodo `tysirai` + ONNX) | AP@easy 90.75, AP@medium 88.17, AP@hard 73.69 |
+| RetinaFace-MobileNet0.25-ONNX (original) | MobileNet 0.25 | Deteccion de caras + landmarks | no disponible | MIT | Hugging Face (`tysirai/RetinaFace-MobileNet0.25-ONNX`) | Mismo grafo subyacente; no se reportan metricas propias |
+| Otras variantes RetinaFace (ResNet u otros backbones) | no disponible | Deteccion de caras | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Arquitectura | Contexto / entrada | AP easy (WIDER FACE) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/RetinaFace-MobileNet0.25-FaceDet | RetinaFace + MobileNet 0,25 | imagen | 90,75 | pesos MIT; datos CC-BY-NC-ND-4.0 | Hugging Face (envoltorio hosted + ONNX externo) |
-| RetinaFace con backbone ResNet (variantes del paper original) | RetinaFace + ResNet | imagen | no disponible en esta ficha | no disponible | código en GitHub (yakhyo/uniface) y releases del paper |
-| Otras variantes de UniFace | RetinaFace con distintos backbones | imagen | no disponible en esta ficha | no disponible | repositorio UniFace |
+La unica comparacion directa disponible en la informacion es con el propio ONNX de origen, del que este modelo reutiliza el grafo sin cambios. No se dispone de datos de otros detectores faciales (YOLO-face, SCRFD, MTCNN, etc.) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) y proceden del propio autor; deben tomarse como indicativos hasta una evaluación independiente.
-- La licencia de los datos de entrenamiento es CC-BY-NC-ND-4.0 (WIDER FACE train), lo que puede restringir el uso comercial del modelo derivado aunque los pesos se declaren MIT; conviene revisar esta asimetría con asesoramiento legal antes de un despliegue en producción.
-- El modelo es un detector puramente visual: no procesa texto, no tiene capacidades multilingües y no soporta tool calling ni razonamiento multi-paso.
-- Los umbrales por defecto (score 0,02, NMS 0,4, máximo 750 caras) están fijados en el grafo; ajustarlos requiere postprocesado propio sobre las salidas `boxes`, `scores` y `valid`.
-- Las salidas se rellenan hasta el máximo de caras del lote, por lo que es imprescindible usar la máscara `valid` para no tratar entradas de relleno como detecciones.
-- Riesgo de falsos positivos en escenas con patrones similares a caras y de falsos negativos en rostros muy pequeños, de perfil extremo o con oclusiones severas, como refleja la caída de AP en el subconjunto hard (73,69 frente a 90,75 en easy).
-- No se documentan sesgos demográficos específicos, pero al entrenarse sobre WIDER FACE hereda las limitaciones de representación de ese conjunto.
-- El modelo depende de pesos externos alojados en otro repositorio; si ese repositorio cambia o desaparece, la carga falla, aunque el commit está fijado y se verifica por SHA-256.
-- No se proporcionan datos de latencia ni de comportamiento en producción, por lo que las estimaciones de rendimiento deben medirse en el entorno objetivo.
+- Licencia de datos restrictiva: el entrenamiento usa WIDER FACE con licencia CC-BY-NC-ND-4.0, lo que puede imponer restricciones para uso comercial aunque los pesos se publiquen como MIT. Revisar antes de un despliegue en produccion.
+- Pesos externos: el repositorio no contiene los pesos; el nodo descarga el ONNX de `tysirai/RetinaFace-MobileNet0.25-ONNX` en un commit concreto y lo verifica con SHA-256. Cambios de commit o indisponibilidad del repo externo afectan a la reproducibilidad.
+- Sesgos: no se documentan en la informacion disponible. Al entrenarse en WIDER FACE, el rendimiento en dominio (AP@hard 73.69) cae frente a escenas faciles (AP@easy 90.75), lo que sugiere peor comportamiento en caras pequenas, ocluidas o con iluminacion adversa.
+- Riesgo de falsos positivos y detecciones espurias: el umbral por defecto de score es muy bajo (0.02), por lo que el nodo puede devolver varias detecciones de baja confianza (en el ejemplo de la model card aparecen tres con score <= 0.038). Conviene aplicar un filtro por `scores` y usar la mascara `valid`.
+- Salida con relleno: las salidas se rellenan al maximo numero de caras del lote; es obligatorio consultar `valid` para no tratar entradas vacias como detecciones reales.
+- Sin idiomas ni texto: las filas de idiomas y contexto no aplican a este modelo; la informacion las marca como no disponibles.
+- Metricas no verificadas: los valores de WIDER FACE aparecen con `verified: false` en la model-index; son declarados por el autor.
+- Sin datos de rendimiento: no hay cifras oficiales de latencia, throughput ni VRAM; no debe asumirse comportamiento de produccion sin medicion propia.
+- Formato de cajas: x, y, w, h en pixeles de la imagen de entrada; integraciones que esperen x1, y1, x2, y2 deben convertir la salida.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/RetinaFace-MobileNet0.25-FaceDet
-- Pesos ONNX externos: https://huggingface.co/tysirai/RetinaFace-MobileNet0.25-ONNX
-- Paper RetinaFace (arXiv:1905.00641): https://arxiv.org/abs/1905.00641
-- Código original UniFace: https://github.com/yakhyo/uniface
-- Dataset WIDER FACE en Hugging Face: https://huggingface.co/datasets/CUHK-CSE/wider_face
-- Leaderboard de resultados: https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1
+- ONNX de origen (pesos externos): https://huggingface.co/tysirai/RetinaFace-MobileNet0.25-ONNX
+- Repositorio de resultados del leaderboard: https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1
+- Paper RetinaFace: https://arxiv.org/abs/1905.00641
+- Dataset WIDER FACE: https://huggingface.co/datasets/CUHK-CSE/wider_face
+- Codigo de referencia (UniFace): https://github.com/yakhyo/uniface
+- Ejemplo de imagen y licencia: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

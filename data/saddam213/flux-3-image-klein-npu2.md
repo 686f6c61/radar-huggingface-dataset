@@ -2,89 +2,90 @@
 
 ## Resumen
 
-FLUX.3-image-klein-NPU2 es una conversión del modelo de generación de imágenes FLUX.3 Klein 6B de Black Forest Labs, empaquetada por el usuario saddam213 para ejecutarse sobre las NPU AMD XDNA2 integradas en los procesadores Ryzen AI 300 y posteriores. No se trata de un modelo nuevo ni reentrenado: los pesos originales se han reempaquetado en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador necesarios para la inferencia.
+FLUX.3-image-klein-NPU2 es una conversion del modelo de generacion de imagenes FLUX.3 Klein 6B de Black Forest Labs, empaquetado por el usuario saddam213 para ejecutarse sobre las NPU AMD XDNA2 integradas en los procesadores Ryzen AI 300 y posteriores, mediante el paquete .NET `TensorStack.FastFlowLM`. No es un modelo nuevo ni reentrenado: los pesos del modelo original se han reempaquetado en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador que se ejecutan en paralelo. Su proposito es permitir generacion texto-a-imagen en hardware de PC con NPU, sin depender de GPU dedicada.
 
-El modelo resuelve un problema de despliegue: permitir la generación de imágenes texto-a-imagen en hardware de consumo con NPU AMD sin depender de GPU dedicada, mediante el paquete .NET `TensorStack.FastFlowLM`. El repositorio ocupa 11,2 GB (10,5 GB de pesos en 11 archivos) y se distribuye bajo la FLUX Community License, que restringe el uso comercial.
+El modelo base es FLUX.3 Klein, con aproximadamente 6.000 millones de parametros segun la denominacion del propio autor (6B). El repositorio ocupa 11,2 GB (10,5 GB distribuidos en 11 archivos) e incluye `model.config` con los ajustes y tablas pequenas, los ficheros de pesos y el tokenizador. La relevancia actual es acotada pero concreta: constituye una de las pocas conversiones publicadas de un modelo de difusion moderno para NPU XDNA2, y su fecha de creacion (19 de diciembre de 2026) y actualizacion (28 de diciembre de 2026) indican un artefacto muy reciente con cero descargas y cero likes en el momento de la consulta.
 
-Es relevante porque ilustra la tendencia de llevar modelos generativos de imagen a aceleradores integrados en PC, aunque su adopción es muy limitada: cero descargas y cero likes en el momento de la consulta, y solo funciona en el runtime específico para el que fue convertido.
+Hay dos restricciones criticas que condicionan su uso: la licencia FLUX Kommunity limita el uso comercial, y la model card declara explicitamente que el modelo no debe descargarse, accederse ni utilizarse desde California (Estados Unidos) ni desde el Reino Unido, alegando normativa de gobernanza de IA (California Assembly Bill 853 y Senate Bill 1000).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusión texto-a-imagen; detalles de la arquitectura original no figuran en la información) |
-| Parámetros totales | 6B (según el nombre del modelo original, FLUX.3 Klein 6B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos reempaquetados en formatos de bloque para kernels NPU) |
-| Idiomas soportados | no disponibles |
-| Licencia | FLUX Community License (flux-kommunity-license) |
-| Formato de pesos | formatos de bloque propietarios para NPU AMD XDNA2, consumidos por `TensorStack.FastFlowLM`; no safetensors ni GGUF estándar |
+| Arquitectura | Modelo de difusion texto-a-imagen del modelo base FLUX.3 Klein, reempaquetado en formatos de bloque para kernels de NPU AMD XDNA2; detalles de arquitectura del base no disponibles |
+| Parametros totales | 6B (segun denominacion "Klein 6B" de la model card); desglose no disponible |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Conversiones a formatos de bloque propios de los kernels NPU (sin detalle de bits o esquema); no disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | FLUX Kommunity License (`flux-kommunity-license`), `license: other` |
+| Formato de pesos | Formatos de bloque para NPU XDNA2 consumidos por `TensorStack.FastFlowLM`; no se distribuye en safetensors ni GGUF estandar |
+
+Otros datos del repositorio: 11 archivos, 10,5 GB (11,2 GB de tamano total del repo), incluye `model.config` y tokenizador. Requiere `FastFlowLMOptions.ModelPath` apuntando a la carpeta del modelo.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo original FLUX.3 Klein 6B (tipo de backbone, mecanismo de difusión, número de pasos, etc.). Lo que sí se especifica es que esta versión es una conversión cuantizada del modelo base `black-forest-labs/flux-3-image-klein`: los pesos se han reempaquetado en los formatos de bloque que leen los kernels de la NPU AMD XDNA2, e incluye los pesos del codificador de texto y del decodificador que se ejecutan junto al modelo principal.
+La arquitectura corresponde al modelo base FLUX.3 Klein de Black Forest Labs, un modelo de generacion de imagenes a partir de texto. La informacion disponible no detalla la arquitectura interna del base (tipo de backbone de difusion, variante de transformer, mecanismo de condicionamiento) ni sus datos de entrenamiento, numero de tokens, composicion del dataset o si se aplico RLHF/DPO. No se han publicado esos datos en la informacion proporcionada.
 
-No hay datos sobre el entrenamiento del modelo original (tokens, composición del dataset, RLHF/DPO) ni sobre innovaciones técnicas específicas de esta conversión más allá del reempaquetado de pesos para NPU. El autor indica explícitamente que no es un modelo nuevo ni reentrenado, y que no funciona en otros runtimes distintos de `TensorStack.FastFlowLM`.
+Lo que si se documenta es el proceso de conversion: los pesos del modelo original se reempaquetan a los formatos de bloque que leen los kernels de la NPU AMD XDNA2, y se incluyen los pesos del codificador de texto y del decodificador que se ejecutan junto al modelo principal. Esta conversion no introduce reentrenamiento ni cambios en la capacidad del modelo; unicamente adapta la representacion de los pesos para ejecucion en NPU. El runtime de ejecucion es `TensorStack.FastFlowLM` (paquete .NET), y la model card advierte que el modelo no se ejecuta en otros runtimes.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image), según la model card.
-- Ejecución en NPU AMD XDNA2 (Ryzen AI 300 series y posteriores) mediante el paquete .NET `TensorStack.FastFlowLM`.
-- Incluye codificador de texto y decodificador empaquetados junto al modelo principal.
-- Soporte de tool calling / function calling: no disponible (no aplica a un modelo de imagen).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (los idiomas no están especificados).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; el modelo es de generación de imágenes, no de comprensión.
+- Generacion de imagenes a partir de texto (texto-a-imagen) en NPU AMD XDNA2.
+- Ejecucion de los componentes de codificacion de texto y decodificacion que acompanan al modelo en el mismo flujo de inferencia.
+- Inferencia en hardware Ryzen AI 300 series y posteriores con NPU XDNA2, usando el runtime .NET `TensorStack.FastFlowLM`.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking.
+- No se documentan capacidades multilingues ni idiomas soportados.
+- No se documentan capacidades de vision, audio ni generacion de video.
 
 ## Casos de uso
 
-- Generación de ilustraciones en portátiles con Ryzen AI: el modelo permite crear imágenes a partir de prompts de texto aprovechando la NPU integrada, sin necesidad de GPU dedicada, en equipos con Ryzen AI 300 o posteriores.
-- Prototipado de flujos texto-a-imagen en .NET: al distribuirse como paquete `TensorStack.FastFlowLM`, encaja en aplicaciones .NET que necesiten generar imágenes localmente mediante `FastFlowLMOptions.ModelPath` apuntando a la carpeta de pesos.
-- Demostraciones de IA en el dispositivo (on-device): útil para escenarios de privacidad donde las imágenes no deben salir del equipo, ya que la inferencia ocurre en la NPU local.
-- Evaluación de kernels NPU para AMD XDNA2: el repositorio sirve como referencia de formato de pesos de bloque para desarrolladores que quieran portar o validar modelos de difusión en esta plataforma.
-- Generación de recursos gráficos en entornos con restricciones de GPU: en estaciones de trabajo sin GPU discreta pero con NPU AMD, puede cubrir tareas de creación de assets visuales básicos.
-- Investigación sobre cuantización y empaquetado de modelos de difusión: el reempaquetado de pesos a formatos de bloque para NPU es un caso de estudio para técnicas de compresión y despliegue en aceleradores heterogéneos.
+- Generacion de imagenes en portatiles con Ryzen AI 300: el modelo se ejecuta sobre la NPU integrada, lo que permite crear ilustraciones o conceptos visuales sin cargar la GPU y sin depender de un servicio en la nube, utilizando el paquete .NET `TensorStack.FastFlowLM` con `FastFlowLMOptions.ModelPath` apuntando a la carpeta descargada.
+- Creacion de prototipos de interfaces y mockups en escritorio: se pueden generar variantes visuales de un concepto iterando prompts, aprovechando que la inferencia corre en el propio equipo.
+- Herramientas internas de generacion de material grafico en entornos .NET: al ser un paquete .NET, encaja en aplicaciones de escritorio y pipelines corporativos ya escritos en C# o .NET sin necesidad de integrar bindings de GPU.
+- Asistentes creativos en local con requisitos de privacidad: al no requerir GPU ni servicio externo, el flujo de generacion puede mantenerse en el dispositivo, util para entornos donde no se permite enviar prompts a terceros.
+- Generacion de assets para contenido editorial o educativo en pequenos volumentes: para equipos que ya operan Ryzen AI 300, el modelo permite producir imagenes de apoyo sin adquirir GPU dedicada.
+- Evaluacion y experimentacion con modelos de difusion sobre NPU: investigadores que quieran medir comportamiento y rendimiento de un modelo texto-a-imagen de 6B en XDNA2 pueden usar este repositorio como artefacto listo para ejecutar con el runtime .NET.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de imagen (FID, CLIP score, etc.), latencia, throughput ni comparativas de rendimiento frente a la ejecucion en GPU.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA2 obligatoria: Ryzen AI 300 series y posteriores. El modelo no funciona en otros runtimes ni, presumiblemente, en GPU o CPU convencionales.
-- Tamaño en disco: 11,2 GB de repositorio (10,5 GB de pesos en 11 archivos), por lo que se necesita al menos ese espacio libre.
-- VRAM estimada: no disponible (la inferencia se realiza en NPU, no en GPU; no se especifica memoria NPU requerida).
-- GPU recomendadas: no aplica; el modelo está convertido para NPU AMD XDNA2.
-- ¿Cabe en GPU de consumo? No aplica: no está diseñado para ejecutarse en GPU.
-- Opciones de despliegue: únicamente `TensorStack.FastFlowLM` (.NET), configurando `FastFlowLMOptions.ModelPath` a la carpeta de descarga. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
+- NPU: obligatoria, AMD XDNA2 integrada en AMD Ryzen AI 300 series y posteriores. La model card indica explicitamente que el modelo esta convertido para la NPU y que no se ejecuta en otros runtimes.
+- VRAM estimada: no disponible. El repositorio ocupa 11,2 GB (10,5 GB en archivos), pero no se documenta el consumo de memoria en ejecucion ni si la NPU dispone de memoria suficiente en todos los modelos de Ryzen AI 300.
+- GPU recomendadas: no aplica segun la documentacion; el modelo esta dirigido a NPU. No se menciona soporte de GPU CUDA ni ROCm.
+- Compatibilidad con GPU consumer: no aplica en la informacion disponible.
+- Opciones de despliegue: exclusivamente mediante `TensorStack.FastFlowLM` (.NET), configurando `FastFlowLMOptions.ModelPath` con la carpeta del repositorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FLUX.3-image-klein-NPU2 (esta conversión) | 6B (según nombre) | no disponible | sin benchmarks publicados | FLUX Community License | Hugging Face, 0 descargas, solo runtime `TensorStack.FastFlowLM` |
-| black-forest-labs/flux-3-image-klein (original) | 6B (según nombre) | no disponible | no disponible en la información | FLUX Community License | Hugging Face (modelo base) |
-| Otras conversiones NPU de modelos de difusión | no disponible | no disponible | no disponible | variable | no disponible en la información |
+Se compara con el modelo base y con la alternativa generica de ejecucion en GPU, dado que no hay otros artefactos equivalentes en la informacion proporcionada.
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparativa se limita al modelo base original.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FLUX.3-image-klein-NPU2 (este) | 6B | no disponible | Sin benchmarks publicados | FLUX Kommunity License | Hugging Face, runtime `TensorStack.FastFlowLM` en NPU XDNA2 |
+| black-forest-labs/flux-3-image-klein (base) | 6B (segun denominacion) | no disponible | No disponible | FLUX Kommunity License | Hugging Face |
+| Otros modelos texto-a-imagen para hardware consumer | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica diferencia documentada respecto al base es el empaquetado de pesos y el runtime objetivo (NPU XDNA2 mediante .NET frente al runtime del modelo original).
 
 ## Limitaciones y advertencias
 
-- Restricción de runtime: solo funciona con el paquete .NET `TensorStack.FastFlowLM`; no es compatible con vLLM, llama.cpp, Ollama, TGI ni otros runtimes habituales.
-- Restricción de hardware: requiere NPU AMD XDNA2 (Ryzen AI 300 o posterior); no se indica soporte para GPU, CPU ni NPU de otras marcas.
-- Licencia: FLUX Community License limita el uso comercial; es obligatorio leerla antes de usar el modelo. El texto de la licencia se incluye en el repositorio y en `model.config`.
-- No es un modelo nuevo: es una conversión cuantizada del modelo base; todos los derechos pertenecen a los autores originales.
-- Sesgos conocidos: no disponibles en la información.
-- Riesgo de alucinación: no disponible; al ser un modelo de generación de imágenes, el riesgo relevante es la fidelidad al prompt, no cuantificada en la información.
-- Idiomas soportados: no especificados; no se puede garantizar el comportamiento con prompts en castellano u otros idiomas.
-- Adopción muy baja: 0 descargas y 0 likes, sin evidencia de validación por la comunidad.
-- Fecha de creación del repositorio: 2026-12-19, con actualización el mismo día; no hay historial de mantenimiento.
+- Restriccion territorial explicita: el modelo no debe descargarse, accederse ni utilizarse desde California (Estados Unidos) ni desde el Reino Unido, segun la model card, por normativa de gobernanza de IA (California AB 853 y SB 1000).
+- Licencia FLUX Kommunity: el uso comercial esta limitado por la licencia; debe leerse antes de cualquier despliegue profesional. El repositorio incluye el texto de la licencia (tambien en `model.config`) y la descarga implica aceptacion de sus terminos.
+- Dependencia de runtime unico: el modelo no funciona en otros runtimes distintos de `TensorStack.FastFlowLM`; no se distribuye en safetensors ni GGUF, lo que impide usarlo con vLLM, llama.cpp, Ollama o Diffusers sin reconversion.
+- Hardware altamente especifico: requiere NPU AMD XDNA2 en Ryzen AI 300 series o superiores; no se menciona soporte de GPU ni de CPU.
+- Es una conversion, no un modelo nuevo: la model card indica que no se ha reentrenado; cualquier limitacion o sesgo del modelo base FLUX.3 Klein se hereda sin cambios.
+- Riesgo de alucinacion y sesgos: no documentados para esta conversion; tampoco hay evaluacion de calidad de las imagenes generadas ni de sesgos en el modelo base en la informacion disponible.
+- Artefacto sin validacion de comunidad: 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado; la fecha de creacion es muy reciente (19 de diciembre de 2026).
+- Contexto, idiomas y cuantizacion desconocidos: no hay datos sobre longitud de contexto, idiomas soportados ni esquema numerico de los pesos convertidos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/saddam213/FLUX.3-image-klein-NPU2
 - Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Licencia FLUX Community License: https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/main/LICENSE.md
-- Paquete `TensorStack.FastFlowLM`: no se proporciona enlace en la información disponible.
+- Licencia FLUX Kommunity: https://huggingface.co/black-forest-labs/flux-3-image-klein/blob/main/LICENSE.md
+- Paquete .NET citado en la model card: `TensorStack.FastFlowLM` (sin URL proporcionada en la informacion disponible)

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Claude-luna-5 es un modelo publicado en Hugging Face por el usuario origin-corps bajo licencia MIT. La model card asociada no contiene ninguna descripcion tecnica: se reduce a la declaracion de licencia, sin informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades. El identificador del repositorio sugiere una posible inspiracion en la familia Claude, pero no existe evidencia en la informacion disponible que respalde ninguna relacion con Anthropic ni con ningun otro desarrollador.
+Claude Luna 5 es el objetivo declarado de lanzamiento empresarial e interno del programa Sunforge de Origin Corps, un proyecto de preentrenamiento nativo en baja precision (low-bit) en el que los pesos del modelo se entrenan directamente con anchos de ~1,75 y ~2,00 BPW, en lugar de cuantizar un modelo ya entrenado en FP. El repositorio `origin-corps/claude-luna-5` de Hugging Face existe desde el 5 de diciembre de 2026, pero la model card indica de forma explicita que se trata de un placeholder de planificacion: no hay pesos, checkpoints ni artefactos de inferencia publicados.
 
-El repositorio registra cero descargas y cero likes, y fue creado y actualizado en la misma marca temporal (5 de diciembre de 2026), lo que apunta a una publicacion reciente y sin validacion por parte de la comunidad. No se declara pipeline de inferencia, idiomas soportados ni formato de pesos.
+El alcance previsto, provisional y no implementado, apunta a un MoE disperso de unos 3T de parametros, con 48 capas y 64 expertos por capa, enrutamiento Top-1 a 4 (media Top-2), y un presupuesto de entrenamiento estimado entre 128T, 192T y 256T de tokens. El repositorio no contiene todavia benchmarks ni resultados de evaluacion, por lo que no es posible utilizarlo en produccion ni evaluar su rendimiento real.
 
-Dado que la unica informacion disponible es la etiqueta de licencia y el identificador del repositorio, esta ficha recoge los datos verificables y marca explicitamente como "no disponible" todo aquello que la model card no documenta. Cualquier evaluacion tecnica del modelo requerira inspeccionar directamente los archivos del repositorio, que no se han podido consultar en la informacion proporcionada.
+La relevancia de esta ficha es documentar el estado real del proyecto: incluye una advertencia explicita de que "Claude Luna 5" es un nombre de proyecto de Origin Corps y no esta afiliado ni respaldado por Anthropic. Para equipos que evalúan modelos, la conclusion operativa es que no existe ningun artefacto descargable en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | MoE disperso (transformer); planificacion: 48 capas x 64 expertos, Top-1 a 4 (media Top-2) |
+| Parametros totales | ~3T (objetivo declarado, no implementado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | Preentrenamiento nativo en baja precision: ~1,75 BPW y ~2,00 BPW (objetivo declarado) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (no se han publicado pesos ni checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura (transformer, MoE, SSM o hibrida), el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+La arquitectura planificada es un modelo de mezcla de expertos (MoE) disperso, con 48 capas y 64 expertos por capa, y enrutamiento Top-1 a 4 con media Top-2. El elemento diferencial del programa Sunforge es que el entrenamiento se realiza nativamente en anchos de baja precision (~1,75 y ~2,00 BPW), de modo que los pesos son low-bit por construccion, mientras que los gradientes y el estado del optimizador pueden mantener mayor precision.
 
-La unica metainformacion disponible es la licencia MIT y la region declarada (us). El repositorio no incluye pipeline de inferencia ni etiquetas que permitan inferir la modalidad (texto, vision, audio).
+No se ha publicado informacion sobre composicion del dataset, tokens efectivamente procesados, tecnicas de alineacion (RLHF/DPO) ni innovaciones concretas de atencion o decodificacion. El presupuesto de tokens declarado (128T / 192T / 256T) es una cifra de planificacion provisional que podria cambiar antes de la implementacion. El ecosistema tecnico asociado que menciona el autor incluye Transformers-Fusion (motor de cuantizacion en C++20) y CodeFusion (entorno de lanzamiento para Windows), de los que no hay detalle tecnico en la informacion disponible.
 
 ## Capacidades
 
-- No disponible. La informacion proporcionada no documenta ninguna capacidad concreta del modelo.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta soporte multilingue ni lista de idiomas.
-- No consta ningun modo especial (thinking mode, vision, audio u otros).
+- No hay capacidades verificadas: el repositorio no contiene pesos ni artefactos de inferencia.
+- Generacion de texto, razonamiento, codigo y matematicas: planificados implicitamente por el objetivo de modelo de lenguaje, pero no demostrables con la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin informacion sobre arquitectura, tamano, contexto y capacidades. A continuacion se indican los escenarios que habria que validar antes de plantear cualquier adopcion:
-
-- Evaluacion de inferencia basica: antes de cualquier uso, habria que descargar los pesos del repositorio y verificar el formato real de los archivos, ya que la model card no lo declara.
-- Verificacion de procedencia: dado que el nombre evoca la familia Claude sin evidencia de vinculacion, conviene auditar el origen de los pesos antes de integrarlos en cualquier pipeline.
-- Prueba de capacidades en texto: solo tras confirmar que el modelo es de tipo texto se podria evaluar generacion, razonamiento o codigo con un conjunto de prompts controlado.
-- Evaluacion de contexto: habria que medir empiricamente la ventana de contexto efectiva, puesto que no se declara ninguna longitud.
-- Analisis de licencia para uso comercial: la licencia MIT permite uso comercial, pero conviene revisar si los archivos del repositorio incluyen terminos adicionales no reflejados en la model card.
-- Integracion en prototipos internos: unicamente con caracter experimental y tras validar el comportamiento del modelo en tareas acotadas, dado el nivel nulo de documentacion y de adopcion por la comunidad.
+- Evaluacion de arquitecturas low-bit: util solo como referencia documental para investigar el enfoque de preentrenamiento nativo en ~1,75-2,00 BPW; no hay modelo con el que experimentar.
+- Seguimiento de proyectos de cuantizacion nativa: el repositorio sirve para monitorizar cuando Origin Corps publique pesos y resultados de evaluacion.
+- Analisis de planificacion de MoE a escala de 3T: la model card permite estudiar decisiones de diseno (48 capas, 64 expertos, Top-1 a 4) como caso de estudio previo a implementacion.
+- Integracion en pipelines: no aplicable actualmente, al no existir checkpoints ni API.
+- Atencion al cliente, generacion de codigo en produccion y agentes: no aplicables; no se puede desplegar un placeholder.
+- Comparativa de costes de despliegue: las cifras de BPW permiten estimar, de forma teorica, requisitos de memoria para un modelo de 3T en ~2 BPW (del orden de cientos de GB), aunque no hay confirmacion practica.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +51,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se declara.
+- VRAM estimada para inferencia: no disponible; no hay pesos publicados. Como referencia teorica, 3T de parametros a ~2 BPW implicarian del orden de cientos de GB solo en pesos, mas overhead de estado de KV y activaciones; cifra no verificada.
+- GPU recomendadas: no disponible. Para un modelo de esa escala en produccion se requeririan clusters multi-GPU de alta memoria (clase H100/H200 o similar), pero no hay especificacion oficial.
+- Cabe en GPU de consumo: no disponible; el objetivo declarado de 3T y ~2 BPW hace improbable un despliegue en una sola GPU de consumo sin cuantizacion adicional no publicada.
+- Opciones de despliegue: no disponible. El autor menciona motores propios (Transformers-Fusion, CodeFusion), pero no hay instrucciones ni soporte publicado para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no permite identificar la categoria del modelo (tamano, modalidad, tarea) ni, por tanto, seleccionar alternativas comparables.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| origin-corps/claude-luna-5 | no disponible | no disponible | MIT | Hugging Face |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+No disponible. No hay datos de benchmarks ni pesos publicados que permitan una comparativa cuantitativa con modelos de la misma categoria. Por escala y enfoque (MoE de ~3T en baja precision) los unicos puntos de referencia genericos serian familias MoE de gran tamano de otros laboratorios, para los que no hay datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card no describe arquitectura, entrenamiento, datos ni evaluaciones, lo que impide validar el comportamiento del modelo antes de usarlo.
-- Riesgo de suplantacion o confusion de marca: el identificador "claude-luna-5" evoca la familia Claude de Anthropic sin que exista evidencia de vinculacion; conviene tratar el origen de los pesos con cautela.
-- Sesgos y alucinaciones: no se pueden evaluar al no existir informacion sobre los datos de entrenamiento ni evaluaciones de seguridad.
-- Idiomas: se desconoce si el modelo soporta castellano u otros idiomas.
-- Contexto: se desconoce la ventana de contexto maxima, lo que impide planificar cargas de trabajo con documentos largos.
-- Licencia: MIT permite uso comercial y modificacion, pero no se especifica si los pesos derivan de otro modelo con condiciones adicionales que pudieran aplicar.
-- Adopcion nula: cero descargas y cero likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Produccion: no recomendable sin una auditoria previa de los archivos del repositorio, del origen de los pesos y de una evaluacion empirica de capacidades y seguridad.
+- El repositorio es un placeholder: no contiene pesos, checkpoints ni artefactos de inferencia; no puede usarse en produccion.
+- Todas las cifras de arquitectura y entrenamiento (~3T, 48 capas, 64 expertos, ~1,75-2,00 BPW, 128T/192T/256T tokens) son objetivos de planificacion no medidos y sujetos a cambios.
+- No hay resultados de evaluacion ni benchmarks; cualquier expectativa de rendimiento es especulativa.
+- El nombre "Claude Luna 5" no implica relacion con Anthropic: no esta afiliado ni respaldado por Anthropic, y no se usa marca registrada de Anthropic.
+- Licencia MIT declarada en el repositorio; al no existir pesos, no hay material sujeto a licencia mas alla de la propia model card.
+- No se declaran idiomas soportados, contexto, ni riesgos de sesgo o alucinacion porque no hay modelo entrenado; cualquier uso posterior requerira evaluar esos puntos con los artefactos definitivos.
+- El pipeline y los tags (`sunforge`, `placeholder`) no describen un modelo funcional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/origin-corps/claude-luna-5
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio en Hugging Face: https://huggingface.co/origin-corps/claude-luna-5
+- Pagina de proyecto en Hugging Face: https://huggingface.co/origin-corps
+- Modelos relacionados, papers, blogs o demos: no disponible.

@@ -1,114 +1,113 @@
 # mcra-anon-iclr27/mcra-weights
 
 ## Resumen
+MCRA es un conjunto de pesos para extraccion de caracteristicas de proteinas construido sobre ESM2-650M congelado (biohub/esm2_t33_650M_UR50D). El repositorio agrupa adaptadores y cabezales de distintos anchos de rama lateral (MCRA-60, MCRA-120, MCRA-240, ademas de dos variantes de mayor tamano MCRA-Small de 18,21 M y MCRA de 125,3 M parametros), junto con 288 checkpoints de referencia de tres semillas, 26 ficheros de ablacion y 143 puntuaciones de test por semilla.
 
-MCRA es un conjunto de pesos de adaptación (adapter) publicado por el usuario anónimo `mcra-anon-iclr27` sobre el modelo de lenguaje de proteinas ESM2 de Meta (concretamente `facebook/esm2_t33_650M_UR50D`, 650M parámetros). El modelo se distribuye para la tarea de extracción de características (`feature-extraction`) en el dominio de proteinas y se acompaña de un script `load_adapter.py` que permite cargar los pesos sobre una instancia existente de ESM2.
+El modelo resuelve el problema de obtener representaciones utiles de proteinas sin reentrenar el tronco ESM2: mantiene el codificador congelado y aprende ramas laterales compactas capaces de abordar 13 tareas distintas (solubilidad, clasificacion de pliegue, contacto, interaccion proteina-proteina humana, resistencia a antibioticos, senal de ordenamiento, termoestabilidad, etc.). Su relevancia actual radica en que demuestra que adaptadores ligeros sobre un PLM de 650 M compiten con modelos especializados mucho mas grandes (VenusPLM, ESM-C, ProtGPT2, PGLM, DPLM, ProtST, ESM3) en tareas de clasificacion y regresion proteica.
 
-La propuesta del autor es un esquema de adaptación congelada del backbone ESM2 ("Frozen ESM2") que se evalúa en dos variantes de tamaño: MCRA-Small (18.21M parámetros) y MCRA (125.3M parámetros). Sobre un conjunto de 13 tareas de proteinas (DeepSol, Fold Cls, Contact, Human-PPI, Anti. Res., Sor. Sig., Thermo., M. I. Bin., DL Bin, DL2 Multi, Clo. CLF, DeepSoluE y Mat. Pro.) reporta métricas medias con desviación estándar sobre múltiples semillas, y las compara con alternativas como VenusPLM, ESM-C, ProtGPT2, PGLM, DPLM, ProtST y ESM3.
+El repositorio es anonimizado (`mcra-anon-iclr27`), lo que sugiere un envio en revision en ICLR 2027, y ocupa 36,4 GB, mayoritariamente por el volumen de checkpoints y ablaciones, no por el tamano de cada adaptador individual.
 
-El interés del modelo es acotado pero concreto: no es un modelo generativo ni un LLM, sino un extractor de representaciones de proteinas que busca mejorar el rendimiento de ESM2 en tareas downstream sin reentrenar el backbone completo. La información pública disponible es muy escasa (0 descargas, 0 likes, sin licencia declarada, sin model card extendida más allá de las tablas de resultados), por lo que esta ficha se limita a lo que el autor publica.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptación sobre ESM2 (transformer encoder de proteinas, `esm2_t33_650M_UR50D`, 33 capas); esquema de backbone congelado + pesos adaptadores |
-| Parámetros totales | No disponible para el modelo completo; variantes reportadas: MCRA-Small 18.21M y MCRA 125.3M (parámetros del adaptador) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de ESM2 t33 650M, típicamente 1024 tokens de aminoácidos; no confirmado por el autor) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (modelo de proteinas, no de lenguaje natural) |
+| Arquitectura | Transformer ESM2-650M congelado + ramas laterales y cabezales MCRA (tipo adaptador) |
+| Parametros totales | ESM2 t33 650M (tronco) + adaptador MCRA: 18,21 M (Small) o 125,3 M (MCRA); anchos laterales 60, 120 y 240 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de secuencias de proteinas, no de lenguaje natural) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (`adapter.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `facebook/esm2_t33_650M_UR50D` (ESM-2 con 33 capas, 650 M de parametros, vocabulario UR50D de aminoacidos) mantenido congelado. Sobre las representaciones del tronco se insertan ramas laterales ("side-branch") con anchos de 60, 120 y 240, y cabezales por tarea. Adicionalmente se publican dos arquitecturas MCRA de mayor capacidad: MCRA-Small (18,21 M de parametros) y MCRA (125,3 M), cuyos resultados superan en varias tareas a los modelos compactos.
 
-El modelo se apoya en ESM2 (`esm2_t33_650M_UR50D`), un transformer encoder de 33 capas y 650M parámetros entrenado por Meta sobre secuencias de aminoácidos. MCRA añade pesos adaptadores que se cargan sobre el backbone congelado mediante `load_adapter.load_mcra_weights`. El autor describe el enfoque como "Frozen ESM2", es decir, el backbone no se actualiza y solo se entrenan los módulos adaptadores, lo que explica el reducido número de parámetros de las variantes (18.21M y 125.3M).
-
-No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF/DPO (no aplicables en este dominio). Tampoco se detalla la innovación arquitectónica concreta del adaptador más allá del esquema de congelación. La evaluación se realiza con múltiples semillas y se reporta media ± desviación estándar de la muestra, lo que sugiere un protocolo de evaluación reproducible, aunque el autor no publica los detalles del mismo en la model card.
+El entrenamiento se evalua con tres semillas (2024, 2025, 2026) en la comparativa principal y cinco semillas (hasta 2028) para MCRA-60. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF/DPO; para un PLM entrenado solo con ramas laterales, estos terminos no aplican habitualmente, pero el dato no esta confirmado. El repositorio publica 288 checkpoints de referencia de tres semillas y 26 ficheros de ablacion, incluidos refits aparados de cabezales, lo que indica un trabajo de reproducibilidad y analisis de sensibilidad a semilla mas que un entrenamiento de un unico modelo.
 
 ## Capacidades
-
-- Extracción de representaciones (embeddings) de secuencias de proteinas para tareas downstream.
-- Predicción de solubilidad (DeepSol, DeepSoluE).
-- Clasificación de pliegues proteicos (Fold Cls).
-- Predicción de contactos en la estructura 3D (Contact, Top-L/5).
-- Predicción de interacciones proteina-proteina humanas (Human-PPI).
-- Predicción de resistencia a antibióticos (Anti. Res.).
-- Predicción de señales de sorting (Sor. Sig.).
-- Predicción de estabilidad térmica (Thermo.).
-- Predicción de interacciones metal-ion (M. I. Bin.).
-- Predicción de enlaces disulfuro (DL Bin, DL2 Multi).
-- Clasificación de localización celular (Clo. CLF).
-- Predicción de propiedades de materiales proteicos (Mat. Pro.).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un extractor de features de un solo dominio.
+- Extraccion de caracteristicas/embeddings de secuencias de proteinas (pipeline `feature-extraction`).
+- Clasificacion de solubilidad proteica (DeepSol, DeepSoluE) por AUROC.
+- Clasificacion de pliegue (Fold Class).
+- Prediccion de contacto de residuos (Contact Top-L/5).
+- Prediccion de interaccion proteina-proteina humana (Human-PPI).
+- Prediccion de resistencia a antibioticos (Anti. Res.).
+- Prediccion de senal de ordenamiento (Sor. Sig., F1-max).
+- Regresion de termoestabilidad (Thermo., AUROC).
+- Clasificacion binaria y multitarea de localizacion subcelular (DL Bin, DL2 Multi).
+- Clasificacion de rojo de clorofenol (Clo. CLF, AUROC).
+- Prediccion de propiedades de materiales proteicos (Mat. Pro.).
+- No es un modelo generativo de texto ni soporta tool calling, agentes ni conversacion multilingue; estas capacidades no estan disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Filtrado de librerías de proteinas en descubrimiento temprano: usar los embeddings de MCRA para puntuar solubilidad (DeepSol AUROC 0.8444 en MCRA-Small) y descartar candidatos insolubles antes de expresarlos en laboratorio.
-- Anotación funcional de proteinas no caracterizadas: clasificación de pliegues (Fold Cls, 0.8065 de accuracy en MCRA) para asignar familias estructurales a secuencias de metagenómica.
-- Predicción de interacciones proteina-proteina en dianas terapéuticas: Human-PPI con AUROC 0.9108 (MCRA-Small) para priorizar pares candidatos en estudios de interactómica.
-- Ingeniería de estabilidad térmica: usar la cabeza de Thermo. (AUROC 0.9703 en MCRA) para cribar variantes de enzimas antes de ensayos de estabilidad experimental.
-- Predicción de resistencia a antibióticos: clasificador Anti. Res. (accuracy 0.6811 en MCRA) como señal preliminar en pipelines de vigilancia genómica, siempre con validación experimental.
-- Diseño de materiales proteicos: Mat. Pro. (accuracy 0.8312 en MCRA-Small) para filtrar secuencias candidatas en ingeniería de biomateriales.
-- Anotación de contactos para modelado estructural: Contact Top-L/5 de 0.8500 (MCRA-Small) como señal auxiliar en pipelines de predicción de estructura cuando no se dispone de AlphaFold u homólogos.
+- Cribado computacional de solubilidad en pipelines de expresion recombinante: cargar el tronco ESM2-650M congelado y el cabezal DeepSol para predecir solubilidad de miles de construcciones antes de sintetizarlas, filtrando candidatos con AUROC ~0,849 (MCRA-240) y desviacion tipica por semilla de ~0,003.
+- Anotacion de proteoma en 13 tareas simultaneas: reutilizar un unico tronco ESM2 con ramas MCRA-240 por tarea para clasificar pliegue, localizacion subcelular y senal de ordenamiento sobre databases de secuencias sin reentrenar el PLM, ahorrando coste de GPU frente al ajuste completo de un modelo de 650 M.
+- Prediccion de interacciones proteina-proteina humana en estudios de red interactoma: los adaptadores MCRA-Small y MCRA alcanzan AUROC 0,9108 y 0,8526 respectivamente, lo que los hace utiles como filtro previo a experimentos de doble hibrido o co-IP.
+- Priorizacion de variantes con termoestabilidad alterada: usar el cabezal Thermo. (AUROC ~0,970) para ordenar mutantes antes de expresion, con la advertencia de que las puntuaciones son medias de tres semillas y la varianza es baja (~0,0003-0,0011).
+- Clasificacion de contacto estructural como aproximacion a mapas 2D para validacion rapida de predicciones de AlphaFold o para filtrar enzimas candidatas antes de correr modelos de plegado completos (Top-L/5 = 0,8500 con MCRA-Small).
+- Analisis de resistencia a antibioticos en cepas bacterianas: aplicar el cabezal Anti. Res. (exactitud 0,6811 con MCRA, 0,6794 con MCRA-Small) como senal adicional en modelos de vigilancia genomicos, teniendo en cuenta la variabilidad de ~0,022-0,031 entre semillas.
+- Estudio de materiales proteicos y biopolimeros: la rama Mat. Pro. (exactitud ~0,831) permite puntuar disenos basados en proteina como aproximacion inicial en cribados de materiales.
+- Reproduccion de experimentos: usar los 288 checkpoints y las 143 puntuaciones por semilla publicadas para replicar tablas de referencia en un paper o comparar nuevos adaptadores sobre la misma base ESM2-650M.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (media ± desviación estándar de la muestra). Se comparan las dos variantes MCRA con los baselines publicados en la model card.
+| Tarea (metrica) | MCRA-60 | MCRA-120 | MCRA-240 | MCRA-Small (18,21M) | MCRA (125,3M) |
+|---|---|---|---|---|---|
+| DeepSol (AUROC) | 0,8339 ± 0,0068 | 0,8453 ± 0,0049 | **0,8493 ± 0,0028** | **0,8444 ± 0,0017** | 0,8290 ± 0,0187 |
+| Fold Cls (Acc.) | 0,7943 ± 0,0037 | 0,7996 ± 0,0041 | **0,8006 ± 0,0083** | 0,8045 ± 0,0025 | **0,8065 ± 0,0057** |
+| Contact (Top-L/5) | 0,8427 ± 0,0009 | 0,8448 ± 0,0007 | **0,8486 ± 0,0007** | **0,8500 ± 0,0008** | 0,8466 ± 0,0044 |
+| Human-PPI (AUROC) | 0,8383 ± 0,0074 | 0,8571 ± 0,0231 | **0,8636 ± 0,0253** | **0,9108 ± 0,0232** | 0,8526 ± 0,0085 |
+| Anti. Res. (Acc.) | 0,6372 ± 0,0164 | **0,6676 ± 0,0238** | 0,6598 ± 0,0112 | 0,6794 ± 0,0221 | **0,6811 ± 0,0310** |
+| Sor. Sig. (F1-max) | **0,8377 ± 0,0062** | 0,8351 ± 0,0036 | 0,8344 ± 0,0037 | **0,8682 ± 0,0074** | 0,8640 ± 0,0172 |
+| Thermo. (AUROC) | 0,9696 ± 0,0003 | 0,9700 ± 0,0006 | **0,9701 ± 0,0011** | 0,9701 ± 0,0001 | **0,9703 ± 0,0003** |
+| M. I. Bin. (Acc.) | 0,7289 ± 0,0190 | 0,7400 ± 0,0126 | **0,7502 ± 0,0106** | 0,7433 ± 0,0167 | **0,7437 ± 0,0024** |
+| DL Bin (AUROC) | 0,9430 ± 0,0020 | 0,9431 ± 0,0026 | **0,9446 ± 0,0029** | 0,9411 ± 0,0026 | **0,9426 ± 0,0010** |
+| DL2 Multi (F1-max) | 0,7855 ± 0,0007 | 0,7837 ± 0,0059 | **0,7887 ± 0,0013** | **0,7868 ± 0,0032** | 0,7828 ± 0,0062 |
+| Clo. CLF (AUROC) | 0,8366 ± 0,0015 | 0,8403 ± 0,0014 | **0,8414 ± 0,0011** | **0,8427 ± 0,0023** | 0,8340 ± 0,0091 |
+| DeepSoluE (AUROC) | 0,7598 ± 0,0098 | **0,7661 ± 0,0061** | 0,7659 ± 0,0037 | **0,7664 ± 0,0104** | 0,7579 ± 0,0065 |
+| Mat. Pro. (Acc.) | 0,8293 ± 0,0018 | **0,8309 ± 0,0020** | 0,8256 ± 0,0074 | **0,8312 ± 0,0023** | — |
 
-| Tarea (métrica) | MCRA-Small (18.21M) | MCRA (125.3M) | VenusPLM | ESM-C | ProtGPT2 | PGLM | DPLM | ProtST | ESM3 |
-|---|---|---|---|---|---|---|---|---|---|
-| DeepSol (AUROC) | **0.8444 ± 0.0017** | 0.8290 ± 0.0187 | 0.6782 ± 0.1366 | 0.7458 ± 0.1614 | 0.7083 ± 0.1300 | 0.6858 ± 0.1314 | 0.6492 ± 0.1552 | 0.6528 ± 0.1447 | -- |
-| Fold Cls (Acc.) | 0.8045 ± 0.0025 | **0.8065 ± 0.0057** | 0.7209 ± 0.0292 | 0.6751 ± 0.0482 | 0.6286 ± 0.0162 | 0.7381 ± 0.0282 | 0.7748 ± 0.0170 | 0.5826 ± 0.1240 | 0.6325 ± 0.0803 |
-| Contact (Top-L/5) | **0.8500 ± 0.0008** | 0.8466 ± 0.0044 | 0.6731 ± 0.0724 | 0.7944 ± 0.0642 | 0.0441 ± 0.0236 | 0.7237 ± 0.0772 | 0.7903 ± 0.0636 | 0.4592 ± 0.0537 | -- |
-| Human-PPI (AUROC) | **0.9108 ± 0.0232** | 0.8526 ± 0.0085 | 0.8114 ± 0.0199 | 0.7630 ± 0.1386 | 0.7237 ± 0.1303 | 0.8411 ± 0.0331 | 0.8089 ± 0.0422 | 0.6325 ± 0.1532 | -- |
-| Anti. Res. (Acc.) | 0.6794 ± 0.0221 | **0.6811 ± 0.0310** | 0.6608 ± 0.0135 | 0.6736 ± 0.0017 | 0.6598 ± 0.0251 | 0.6785 ± 0.0128 | 0.6490 ± 0.0332 | 0.5624 ± 0.0754 | 0.6136 ± 0.0257 |
-| Sor. Sig. (F1-max) | **0.8682 ± 0.0074** | 0.8640 ± 0.0172 | 0.8371 ± 0.0242 | 0.8681 ± 0.0128 | 0.8150 ± 0.0330 | 0.8495 ± 0.0332 | 0.8599 ± 0.0218 | 0.8614 ± 0.0103 | 0.8225 ± 0.0242 |
-| Thermo. (AUROC) | 0.9701 ± 0.0001 | **0.9703 ± 0.0003** | 0.9013 ± 0.0170 | 0.9511 ± 0.0014 | 0.8831 ± 0.0368 | 0.9401 ± 0.0020 | 0.9483 ± 0.0077 | 0.9096 ± 0.0304 | -- |
-| M. I. Bin. (Acc.) | 0.7433 ± 0.0167 | 0.7437 ± 0.0024 | 0.7294 ± 0.0279 | 0.6941 ± 0.0403 | 0.6992 ± 0.0242 | **0.7484 ± 0.0121** | 0.7345 ± 0.0322 | 0.6054 ± 0.0808 | 0.7043 ± 0.0418 |
-| DL Bin (AUROC) | 0.9411 ± 0.0026 | **0.9426 ± 0.0010** | 0.9206 ± 0.0022 | 0.9094 ± 0.0040 | 0.9051 ± 0.0034 | 0.9176 ± 0.0044 | 0.9189 ± 0.0125 | 0.9299 ± 0.0093 | -- |
-| DL2 Multi (F1-max) | **0.7868 ± 0.0032** | 0.7828 ± 0.0062 | 0.7664 ± 0.0251 | 0.7824 ± 0.0247 | 0.7423 ± 0.0337 | 0.7713 ± 0.0204 | 0.7781 ± 0.0182 | 0.7744 ± 0.0221 | 0.7023 ± 0.0379 |
-| Clo. CLF (AUROC) | **0.8427 ± 0.0023** | 0.8340 ± 0.0091 | 0.7946 ± 0.0321 | 0.8026 ± 0.0173 | 0.7829 ± 0.0052 | 0.8159 ± 0.0184 | 0.7907 ± 0.0203 | 0.7110 ± 0.0840 | -- |
-| DeepSoluE (AUROC) | **0.7664 ± 0.0104** | 0.7579 ± 0.0065 | 0.6195 ± 0.1423 | 0.6319 ± 0.1284 | 0.6958 ± 0.0154 | 0.7138 ± 0.0392 | 0.7315 ± 0.0096 | 0.6114 ± 0.1026 | 0.6707 ± 0.0119 (n=2) |
-| Mat. Pro. (Acc.) | **0.8312 ± 0.0023** | — | 0.8063 ± 0.0202 | 0.8049 ± 0.0126 | 0.7761 ± 0.0075 | 0.7852 ± 0.0358 | 0.8095 ± 0.0070 | 0.7054 ± 0.0240 | 0.7997 ± 0.0216 |
-
-Los resultados no han sido verificados de forma independiente: provienen exclusivamente de la model card del autor.
+En la comparativa ampliada del autor contra VenusPLM, ESM-C, ProtGPT2, PGLM, DPLM, ProtST y ESM3 recogida en la model card, MCRA-Small y MCRA figuran como mejor resultado en varias filas: DeepSol (MCRA-Small 0,8444 frente a 0,7458 de ESM-C), Contact (MCRA-Small 0,8500 frente a 0,7944 de ESM-C), Human-PPI (MCRA-Small 0,9108 frente a 0,8114 de VenusPLM), Fold Cls (MCRA 0,8065 frente a 0,7748 de DPLM) y Sor. Sig. (MCRA-Small 0,8682 frente a 0,8681 de ESM-C). Los datos de la comparativa publicada estan truncados en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. El backbone ESM2 t33 650M ocupa aproximadamente 2.6 GB en fp32 y 1.3 GB en fp16; los adaptadores añaden 18.21M (MCRA-Small) o 125.3M (MCRA) parámetros, lo que supone un incremento aproximado de 36 MB o 250 MB en fp16 respectivamente.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU con al menos 4-6 GB de VRAM debería poder ejecutar el backbone en fp16, incluyendo RTX 3060, RTX 4060, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer con 6 GB o más de VRAM, dado el tamaño del backbone.
-- Opciones de despliegue: el autor proporciona un script `load_adapter.py` con la función `load_mcra_weights(model, "adapter.safetensors")` que carga los pesos sobre una instancia de ESM2 de Hugging Face Transformers. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un extractor de features de proteinas).
-- Latencia y throughput: no disponibles.
+- Inferencia con tronco ESM2-650M congelado en FP16: aproximadamente 1,6-2 GB de VRAM para los pesos base (650 M parametros), mas overhead de activaciones segun longitud de secuencia y tamano de batch.
+- Adaptadores MCRA-Small (18,21 M) y MCRA (125,3 M) anaden entre ~40 MB y ~250 MB en FP16 respectivamente.
+- GPU consumer: RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB) y RTX 4060 Ti (16 GB) son suficientes para inferencia con lotes pequenos y secuencias de hasta ~1000 residuos; en GPU de 8 GB es posible con precisión reducida y secuencias cortas.
+- GPU de centro de datos: A100 (40/80 GB), H100 y L40S permiten lotes grandes y procesado de proteinas largas.
+- Opciones de despliegue: el pipeline nativo de Hugging Face `transformers` con `AutoModel`/`AutoModelForFeatureExtraction` y ejecucion via vLLM no es aplicable (no es un modelo generativo de texto). No se documenta soporte de llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (media en 13 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (tareas comunmente reportadas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MCRA | 125.3M (adaptador) | No disponible | Mejor en Fold Cls, Anti. Res., Thermo., M. I. Bin., DL Bin | No disponible | Hugging Face (repo `mcra-anon-iclr27/mcra-weights`) |
-| MCRA-Small | 18.21M (adaptador) | No disponible | Mejor en DeepSol, Contact, Human-PPI, Sor. Sig., DL2 Multi, Clo. CLF, DeepSoluE, Mat. Pro. | No disponible | Hugging Face (mismo repo) |
-| VenusPLM | No disponible | No disponible | Inferior en la mayoría de tareas (p. ej. DeepSol 0.6782, Contact 0.6731) | No disponible | No disponible |
-| ESM-C | No disponible | No disponible | Competitivo en Sor. Sig. (0.8681) y DL2 Multi (0.7824); inferior en DeepSol y Contact | No disponible | No disponible |
-| PGLM | No disponible | No disponible | Ligeramente superior en M. I. Bin. (0.7484); inferior en el resto | No disponible | No disponible |
-| ESM3 | No disponible | No disponible | Inferior en las tareas con datos (p. ej. Fold Cls 0.6325) | No disponible | No disponible |
+| MCRA (this) | Tronco ESM2-650M + adaptador 18,21 M-125,3 M | No disponible | DeepSol AUROC 0,8444-0,8493; Contact 0,8486-0,8500; Human-PPI 0,8636-0,9108 | No disponible | Hugging Face (`mcra-anon-iclr27/mcra-weights`) |
+| ESM-C | No disponible | No disponible | DeepSol 0,7458 ± 0,1614; Contact 0,7944 ± 0,0642 | No disponible | No disponible |
+| VenusPLM | No disponible | No disponible | Human-PPI 0,8114 ± 0,0199; Fold Cls 0,7209 ± 0,0292 | No disponible | No disponible |
+| ProtGPT2 | No disponible | No disponible | DeepSol 0,7083 ± 0,1300; Contact 0,0441 ± 0,0236 | No disponible | No disponible |
+| PGLM | No disponible | No disponible | Fold Cls 0,7381 ± 0,0282; Human-PPI 0,8411 ± 0,0331 | No disponible | No disponible |
+| DPLM | No disponible | No disponible | Fold Cls 0,7748 ± 0,0170; Sor. Sig. 0,8599 ± 0,0218 | No disponible | No disponible |
+| ProtST | No disponible | No disponible | Fold Cls 0,5826 ± 0,1240; Contact 0,4592 ± 0,0537 | No disponible | No disponible |
+| ESM3 | No disponible | No disponible | Fold Cls 0,6325 ± 0,0803; Anti. Res. 0,6136 ± 0,0257 | No disponible | No disponible |
+
+La comparativa procede de los propios resultados reportados en la model card del autor; los parametros, contexto y licencia de los competidores no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo de dominio específico (proteinas): no es un LLM, no genera texto, no soporta tool calling ni agentes. No debe compararse con modelos de lenguaje generales.
-- Licencia no declarada: no se puede asumir uso comercial sin consultar al autor. El modelo base ESM2 tiene su propia licencia (MIT en el caso de `facebook/esm2_t33_650M_UR50D`), pero los pesos adaptadores no especifican términos.
-- Modelo anónimo con 0 descargas y 0 likes: no hay evidencia de uso en producción ni validación independiente de los resultados reportados.
-- Resultados de benchmarks reportados únicamente por el autor, sin código de evaluación público ni conjuntos de datos de validación detallados en la model card.
-- Riesgo de sobreajuste a las tareas de benchmark incluidas: el conjunto de 13 tareas es el mismo sobre el que se reporta el rendimiento, sin conjunto de validación independiente descrito.
-- Sin información sobre sesgos, calibración ni comportamiento fuera de distribución en secuencias de proteinas atípicas (p. ej. proteínas intrínsecamente desordenadas o de membrana).
-- Sin información sobre el número de tokens de entrenamiento, composición del dataset ni protocolo de evaluación, lo que dificulta la reproducibilidad.
-- El repositorio ocupa 21.4 GB, lo que sugiere que incluye pesos de baselines además de los adaptadores; conviene revisar el contenido antes de descargarlo.
-- El identificador del modelo base aparece como `biohub/esm2_t33_650M_UR50D` en los tags y como `facebook/esm2_t33_650M_UR50D` en el campo `base_model`; la discrepancia no está aclarada por el autor.
+- Los pesos son adaptadores sobre ESM2-650M congelado; la inferencia exige cargar tambien el tronco base (`facebook/esm2_t33_650M_UR50D`), por lo que los 36,4 GB del repositorio no equivalen al peso efectivo del modelo en ejecucion.
+- La licencia no aparece en la informacion disponible; antes de usar en produccion o publicar resultados derivados, es necesario consultar al autor del repositorio. El ID incluye "anon", indicando un modelo anonimizado en revision.
+- Variabilidad por semilla notable en tareas como Anti. Res. (SD hasta 0,031), Human-PPI (SD hasta 0,0253) y M. I. Bin. (SD hasta 0,0190): conviene reportar intervalos y no confiar en una unica semilla.
+- Algunas celdas de la comparativa publicada estan incompletas (p. ej. Mat. Pro. de MCRA 125,3 M, ESM3 en DeepSol y Contact), lo que impide concluir superioridad en todas las tareas.
+- La model card esta truncada en la informacion disponible; detalles de entrenamiento (datos, epocas, hiperparametros, regularizacion) no figuran.
+- Riesgo de alucinacion: no procede en sentido generativo; el modelo no produce texto libre, sino embeddings y predicciones, pero las predicciones de tareas biologicas pueden estar sesgadas hacia los datasets usados (DeepSol, Fold Cls, Contact, etc.).
+- No disponible informacion sobre sesgos conocidos, cambios de distribucion o rendimiento fuera de proteina canonica (p. ej. peptidos cortos o proteinas muy largas por encima de la longitud de contexto no declarada).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/mcra-anon-iclr27/mcra-weights
-- Modelo base ESM2 (Meta): https://huggingface.co/facebook/esm2_t33_650M_UR50D
-- Repositorio de baselines (referenciado en la model card): `baselines/README.md` dentro del repositorio de Hugging Face
-- Script de carga: `load_adapter.py` dentro del repositorio de Hugging Face
+- Repositorio Hugging Face: https://huggingface.co/mcra-anon-iclr27/mcra-weights
+- Pesos por tamano (mcra-60): https://huggingface.co/mcra-anon-iclr27/mcra-weights/tree/main/sizes/mcra-60
+- Pesos por tamano (mcra-120): https://huggingface.co/mcra-anon-iclr27/mcra-weights/tree/main/sizes/mcra-120
+- Pesos por tamano (mcra-240): https://huggingface.co/mcra-anon-iclr27/mcra-weights/tree/main/sizes/mcra-240
+- Indice de experimentos del paper: https://huggingface.co/mcra-anon-iclr27/mcra-weights/blob/main/paper/index.json
+- README de pesos del paper: https://huggingface.co/mcra-anon-iclr27/mcra-weights/blob/main/paper/README.md
+- Puntuaciones de test por semilla: https://huggingface.co/mcra-anon-iclr27/mcra-weights/blob/main/sizes/README.md#test-scores-by-seed
+- Modelo base ESM2-650M (referencia en la model card): https://huggingface.co/facebook/esm2_t33_650M_UR50D
+- Los resultados de busqueda web devueltos corresponden a entidades no relacionadas (MCRA CRO, Microsoft MCRA, club de aeromodelismo); no se consideran enlaces validos del modelo.

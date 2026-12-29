@@ -1,93 +1,107 @@
 # Theunixroot/franken-qwen05b-fastfim-fd19b71f-25L
 
 ## Resumen
-`franken-qwen05b-fastfim-fd19b71f-25L` es un modelo de lenguaje de 508,9 millones de parámetros obtenido mediante fusión evolutiva (*frankenmerge*) de `Qwen/Qwen2.5-0.5B-Instruct` y `Qwen/Qwen2.5-Coder-0.5B-Instruct`. Lo publica el usuario de Hugging Face Theunixroot y está especializado en *fill-in-the-middle* (FIM), es decir, completar huecos de código dentro de un fichero existente, manteniendo además capacidad conversacional heredada del modelo base Instruct.
 
-La arquitectura subyacente es un transformer `Qwen2ForCausalLM` estándar (carga con `trust_remote_code=False`) ampliado a 25 capas frente a las 24 de los modelos de origen. El proceso de evolución se ejecutó de forma local y sin coste de API sobre una única GPU NVIDIA GeForce GTX 1050 de 2 GB (Pascal `sm_61`) con la herramienta `franken-evo`, y el genoma declarativo completo se distribuye como `genome.json` para garantizar reproducibilidad.
+`franken-qwen05b-fastfim-fd19b71f-25L` es un modelo de lenguaje de 0,5B de parámetros desarrollado por Theunixroot mediante un proceso de fusión evolutiva con gradiente cero (frankenmerge) a partir de dos modelos base: `Qwen/Qwen2.5-0.5B-Instruct` y `Qwen/Qwen2.5-Coder-0.5B-Instruct`. El resultado es un checkpoint de 25 capas orientado a autocompletado de código mediante FIM (fill-in-the-middle) y a inferencia local con requisitos de hardware muy reducidos.
 
-Su relevancia radica en que demuestra una vía de especialización de modelos pequeños sin entrenamiento por gradientes: combinando capas de dos checkpoints de 0,5B y evaluando con arneses deterministas y aislados, consigue superar a ambos progenitores en el conjunto ciego G3 (43,2 % frente a 38,6 % y 36,4 %), con un rendimiento FIM de 50,0 % en G3.
+El modelo resuelve el problema de disponer de un autocompletador de código especializado que quepa y funcione con baja latencia en GPU de gama de entrada (el autor lo valida en una GTX 1050 de 2 GB, arquitectura `sm_61`), manteniendo también capacidades conversacionales heredadas del modelo Instruct. Según las mediciones del autor, mejora a `Qwen2.5-Coder-0.5B-Instruct` en el conjunto de evaluación blind G3 FIM (9/18 frente a 8/18) y en el total G3 (43,2 % frente a 36,4 %).
 
-## Especificaciones tecnicas
+Es relevante ahora porque se distribuye en el mismo repositorio en `safetensors` BF16 (para `transformers`) y en tres variantes GGUF (BF16, Q8_0 y Q4_K_M) listas para `llama.cpp`, LM Studio, Ollama y Continue.dev, lo que simplifica su integración en asistentes de editor y entornos de despliegue en el borde.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (`Qwen2ForCausalLM`), 25 capas; 21 capas puras Coder, 4 fusiones lineales Instruct/Coder (22,2 % Instruct + 77,8 % Coder) en L18-L21, 1 paso en bucle en `step[9]`, una subcapa podada a ceros (`step[19].alpha_mlp=0.0`) |
-| Parametros totales | 508.945.152 (metadatos del Hub); ~508M en la model card |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 safetensors en este repo; compaña GGUF con BF16, Q8_0 y Q4_K_M en el repositorio GGUF del mismo autor |
-| Idiomas soportados | no disponible (los tags del Hub no declaran idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` en bfloat16 (`970,77 MiB`; `sha256: bfadc0b9b55ab31e21e1617a63f9158ccc61b33e6724de0006324e2fb3b40016`) |
+| Arquitectura | Transformer derivado de Qwen2 (25 capas lineales con fusión de capas e inclusión de un paso repetido) |
+| Parámetros totales | 508.945.152 |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de `llama-server` usa `-c 4096`) |
+| Tipos de cuantización | BF16 (`safetensors` y GGUF), Q8_0, Q4_K_M |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (BF16) y GGUF (BF16, Q8_0, Q4_K_M) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `Qwen/Qwen2.5-Coder-0.5B-Instruct` como esqueleto (`embed_src=Coder`) con las capas `[0, 1, 23]` protegidas. Sobre esa base se aplica, en este orden, la línea evolutiva `insert_loop` (24→25 capas con un paso recurrente `loop_1` en `step[9]`), `continuous_refine`, `blend_linear` —que introduce cuatro fusiones lineales con peso `t=0,778` entre capas Coder e Instruct— y `prune_sublayer`, que lleva `alpha_mlp` a 0,0 en `step[19]` (subcapa `down_proj`). El resultado se exporta en FP32 con plegado de alfa y se castea a bfloat16 sin diferencia (`max_abs_diff = 0.0` frente a `VirtualFrankenModel`).
 
-No hay entrenamiento por gradientes: el linaje se describe como *zero-gradient / evolutionary-merge*, es decir, búsqueda evolutiva de combinaciones de capas y transformaciones. La evaluación se realizó con decodificación voraz (`temp=0`) íntegramente local, en FP32, sobre dos conjuntos: `Evo` (`N=84`, con subconjuntos FIM de 36, JSON de 26 y Formal de 22) y un conjunto ciego `G3` (`N=44`, con FIM de 18, JSON de 12 y Formal de 14) en `holdout_suite.json`, aislado por AST y nunca leído durante la evolución. Con `N=44`, cada caso equivale a 2,27 puntos porcentuales.
+El modelo es el resultado de una fusión evolutiva con gradiente cero (zero-gradient evolutionary frankenmerge) entre dos checkpoints de 24 capas (`Qwen2.5-0.5B-Instruct` y `Qwen2.5-Coder-0.5B-Instruct`) que da lugar a una pila de 25 pasos con `protected=[0, 1, 23]`. La disección por capas del genoma indica 21 capas puras del modelo Coder, ninguna capa pura del modelo Instruct, 4 fusiones lineales de tipo `LINEAR(Instruct, Coder, t=0.778)` en las capas L18–L21 (22,2 % Instruct + 77,8 % Coder) y un paso repetido (`loop_1` en `step[9]`). Además, una subcapa podada queda fijada a cero: `step[19].alpha_mlp=0.0` en `down_proj`. La definición completa se conserva en `genome.json` dentro del propio repositorio, con identificador de genoma `fd19b71f449c701d`.
+
+No se detalla en la información disponible ningún entrenamiento adicional con datos nuevos, ni procesos RLHF o DPO posteriores a la fusión: el proceso es exclusivamente de combinación evolutiva de pesos de los modelos base. Tampoco se especifican el número de tokens de entrenamiento de los modelos originales ni la composición de sus datasets.
 
 ## Capacidades
-- Generación de texto en formato código y conversacional, heredada de los dos modelos base Qwen2.5-0.5B.
-- Relleno de huecos de código (*fill-in-the-middle*) con los tokenizadores especiales `fim_prefix`, `fim_suffix` y `fim_middle`.
-- Generación de JSON estructurado (con la salvedad de que tiende a envolver el JSON estricto en bloques de código Markdown).
-- Razonamiento formal en el arnés de evaluación `Formal` (50,0 % en G3).
-- Capacidad conversacional multiturno del progenitor Instruct, aunque no es el foco principal del modelo.
-- Carga directa con `transformers` sin `trust_remote_code`, compatible con text-generation-inference y endpoints compatibles según los tags del Hub.
-- No hay soporte declarado de tool calling, agentes, visión ni audio.
-- No dispone de modo de razonamiento explícito ni etiquetas think.
+
+- Autocompletado de código con formato FIM mediante los tokens especiales `fim_prefix`, `fim_suffix` y `fim_middle`.
+- Generación de código en modo greedy determinista: el benchmark del autor se ejecuta con `temp=0`.
+- Generación de texto conversacional básico, heredada de `Qwen2.5-0.5B-Instruct`.
+- Manejo parcial de salida JSON estricta (3/12 en G3 JSON, 12/26 en Evo JSON), con fallos documentados por aparición de fences de Markdown.
+- Razonamiento formal limitado: 7/14 en G3 Formal y 8/22 en Evo Formal.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
+- Idiomas: no disponibles.
 
 ## Casos de uso
-- Autocompletado en editores de código: el modelo acepta un prompt FIM con prefijo, sufijo y marcador de hueco y devuelve la inserción; su alineamiento con el progenitor Coder y el bucle añadido están pensados para este flujo de baja latencia en hardware modesto.
-- Integración en pipelines de generación asistida de pruebas unitarias: dado un fichero de test con un hueco, completar las aserciones; el rendimiento FIM del 50,0 % en el conjunto ciego lo hace viable para candidatos que luego se filtran compilando y ejecutando.
-- Despliegue en entornos con 2 GB de VRAM: mediante el build `Q8_0` o `Q4_K_M` del repositorio GGUF puede ejecutarse en GPUs Pascal `sm_61` como la GTX 1050 usada en su creación, o en CPU vía `llama.cpp`/Ollama.
-- Prototipado de asistentes de chat muy ligeros: al conservar 4 fusiones con 22,2 % de Instruct, mantiene cierta capacidad conversacional y de preguntas-respuestas para demos o pruebas de integración.
-- Extracción de campos en JSON: puede generar objetos JSON a partir de texto, aunque conviene añadir una capa de limpieza que elimine las vallas Markdown; el autor recomienda un modelo hermano para JSON estricto.
-- Evaluación experimental de técnicas de fusión evolutiva: el repo incluye `genome.json`, lo que permite reproducir el linaje y comparar configuraciones en investigación sobre merges sin gradientes.
-- Generación de completados en tareas de educación y tutoriales: para entornos sin GPU de gama alta, sirve como motor de completado de fragmentos cortos en documentación técnica.
+
+- Autocompletado en el editor con Continue.dev: configurar el modelo GGUF Q8_0 en `llama-server` y apuntar la sección `tabAutocompleteModel` a `http://127.0.0.1:8080/v1` con la plantilla FIM indicada en la model card. El modelo rinde a 81,64 tok/s en una GTX 1050 y supera al Coder base en el conjunto FIM ciego.
+- Asistentes de código en equipos sin GPU dedicada adecuada: la variante Q8_0 ocupa 521,59 MiB y Q4_K_M 389,76 MiB, por lo que puede ejecutarse en GPU Pascal de 2 GB, portátiles modestos o incluso CPU con `llama.cpp`.
+- Generación de código de relleno en pipelines de edición automática: utilizado como motor de "middle filling" entre un prefijo y un sufijo ya definidos, útil en tareas de reparación de fragmentos o expansión de esqueletos de funciones.
+- Prototipado e investigación sobre fusiones de modelos: el repositorio incluye `genome.json` con la receta exacta y el código de `TheUnixRoot/franken-evo`, lo que permite reproducir o mutar la topología para estudiar el efecto de la fusión a escala 0,5B.
+- Evaluación local de calidad FIM antes de escalar a modelos mayores: permite validar prompts, plantillas FIM y criterios de aceptación con un modelo pequeño, determinista y de coste cero.
+- Despliegue en entornos de borde o aislados sin salida a Internet: al estar todo empaquetado en GGUF y correr en `llama.cpp`, es apto para estaciones de trabajo con conectividad restringida que requieran autocompletado sin dependencia de servicios en la nube.
+- Generación de JSON en tareas simples: aunque el modelo falla en JSON estricto en varios casos (3/12 en G3 JSON), puede usarse en escenarios tolerantes a formato o combinado con limpieza posterior; el autor recomienda para JSON estricto el modelo hermano `Qwen2.5-0.5B-FrankenEvo-CoderInstruct-Hybrid-30L`.
 
 ## Benchmarks y rendimiento
 
-Las evaluaciones del autor son locales, voraces y deterministas, en FP32. Con `N=44` en G3, cada caso son 2,27 puntos.
+Los datos publicados por el autor provienen de un conjunto de evaluación local con decodificación greedy (`temp=0`), compuesto por el conjunto de evolución (`N=84`) y un conjunto ciego G3 (`N=44`). En `N=44`, cada caso equivale a 2,27 puntos.
 
-| Modelo | L | Evo (84) | Evo FIM (36) | Evo JSON (26) | Evo Formal (22) | G3 (44) | G3 FIM (18) | G3 JSON (12) | G3 Formal (14) | Gap Evo→G3 |
+| Modelo | Capas | Evo (84) | Evo FIM (36) | Evo JSON (26) | Evo Formal (22) | G3 Blind (44) | G3 FIM (18) | G3 JSON (12) | G3 Formal (14) | Gap Evo→G3 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Qwen2.5-0.5B-Instruct | 24 | 30/84 (35,7 %) | 0/36 (0,0 %) | 19/26 (73,1 %) | 11/22 (50,0 %) | 17/44 (38,6 %) | 2/18 (11,1 %) | 9/12 (75,0 %) | 6/14 (42,9 %) | +2,9 pts |
-| Qwen2.5-Coder-0.5B-Instruct | 24 | 33/84 (39,3 %) | 23/36 (63,9 %) | 0/26 (0,0 %) | 10/22 (45,5 %) | 16/44 (36,4 %) | 8/18 (44,4 %) | 0/12 (0,0 %) | 8/14 (57,1 %) | -2,9 pts |
-| franken-qwen05b-fastfim-fd19b71f-25L | 25 | 34/84 (40,5 %) | 14/36 (38,9 %) | 12/26 (46,2 %) | 8/22 (36,4 %) | 19/44 (43,2 %) | 9/18 (50,0 %) | 3/12 (25,0 %) | 7/14 (50,0 %) | +2,7 pts |
+| `Qwen2.5-0.5B-Instruct` | 24 | 30/84 (35,7 %) | 0/36 (0,0 %) | 19/26 (73,1 %) | 11/22 (50,0 %) | 17/44 (38,6 %) | 2/18 (11,1 %) | 9/12 (75,0 %) | 6/14 (42,9 %) | +2,9 pts |
+| `Qwen2.5-Coder-0.5B-Instruct` | 24 | 33/84 (39,3 %) | 23/36 (63,9 %) | 0/26 (0,0 %) | 10/22 (45,5 %) | 16/44 (36,4 %) | 8/18 (44,4 %) | 0/12 (0,0 %) | 8/14 (57,1 %) | -2,9 pts |
+| Este modelo (`fd19b71f449c701d`) | 25 | 34/84 (40,5 %) | 14/36 (38,9 %) | 12/26 (46,2 %) | 8/22 (36,4 %) | 19/44 (43,2 %) | 9/18 (50,0 %) | 3/12 (25,0 %) | 7/14 (50,0 %) | +2,7 pts |
 
-No se han publicado resultados de benchmarks externos estándar (MMLU, HumanEval, GSM8K) en la información disponible. Destaca que el modelo supera a ambos progenitores en FIM sobre G3 (50,0 % frente a 44,4 % del Coder y 11,1 % del Instruct) y en la puntuación global de G3, aunque queda por debajo del Instruct puro en JSON (25,0 % frente a 75,0 %).
+Métricas de rendimiento adicionales del autor en `llama.cpp` sobre GTX 1050 (`sm_61`):
+
+| Variante | Tamaño (MiB) | pp512 (tok/s) | tg128 (tok/s) | Smoke FIM (`fibonacci`) | Smoke JSON estricto |
+|---|---:|---:|---:|---|---|
+| Q8_0 | 521,59 | 2845,88 ± 26,01 | 81,64 ± 0,40 | PASS | FAIL (`markdown_fence_forbidden`) |
+| Q4_K_M | 389,76 | 2591,59 ± 22,69 | 102,65 ± 0,31 | FAIL (`AssertionError`, `range(2, n)`) | FAIL (`markdown_fence_forbidden`) |
+
+Comparación de velocidad frente al modelo híbrido de 30L: 1,14× en `tg128` (81,64 vs 71,48 tok/s en Q8_0; 102,65 vs 90,34 tok/s en Q4_K_M) y 1,19× en `pp512`. En el modelo virtual (`VirtualFrankenModel`) la omisión de `step[19].alpha_mlp=0.0` supone 18,9 tok/s frente a 12,7 tok/s (1,49×), pero en `llama.cpp` estándar la `down_proj` puesta a cero se sigue ejecutando, por lo que la ganancia real es menor.
 
 ## Requisitos de hardware
-- VRAM estimada en BF16: unos 2 GB de pesos (repo de 1,0 GB por el formateo de safetensors; 970,77 MiB solo de pesos) más activaciones y caché KV; en la práctica requiere algo más de 2 GB para margen.
-- Cuantizaciones GGUF disponibles: `Q8_0` (recomendada por el autor para precisión FIM) y `Q4_K_M`, pensadas para GPU Pascal de 2 GB o para CPU.
-- GPU probada por el autor: NVIDIA GeForce GTX 1050 de 2 GB (Pascal `sm_61`); con los builds cuantizados encaja en GPUs consumer muy modestas.
-- GPUs recomendadas: cualquier GPU con 3-4 GB de VRAM o más para BF16 (por ejemplo RTX 3050 8 GB, GTX 1660, T4); A100 o H100 no son necesarias ni aportan ventajas proporcionales al tamaño.
-- Opciones de despliegue: `transformers` (probado en `bfloat16`), `llama.cpp` y Ollama con los GGUF, text-generation-inference y endpoints compatibles según los tags.
-- Latencia y throughput: no disponible (no se publican mediciones).
+
+- VRAM estimada: inferior a 1 GB con Q8_0 (521,59 MiB de pesos) y entorno a 0,5 GB con Q4_K_M (389,76 MiB); en BF16 (`model.safetensors` de 970,77 MiB) se acerca a 1 GB más el espacio de contexto.
+- GPU validadas por el autor: NVIDIA GTX 1050 de 2 GB (`sm_61`) con `llama.cpp` y `-ngl 99`. Para la variante GGUF BF16, el autor indica que es apta para Ampere o superior (no se ejecutó en Pascal `sm_61`).
+- GPUs recomendadas adicionales: no disponibles en la información proporcionada; por tamaño, cualquier GPU con 2 GB de VRAM o más debería poder alojar las variantes cuantizadas.
+- Cabe en GPU de consumo: sí, en Q8_0 y Q4_K_M dentro de 1 GB de VRAM, incluyendo GPU Pascal de gama de entrada.
+- Opciones de despliegue: `llama.cpp` (`llama-server`), LM Studio, Ollama y Continue.dev mediante GGUF; `transformers` en BF16 con `trust_remote_code=False`; etiquetas de compatibilidad con text-generation-inference y endpoints.
+- Latencia y throughput observados en GTX 1050: `tg128` de 81,64 tok/s con Q8_0 y 102,65 tok/s con Q4_K_M; `pp512` de 2845,88 tok/s y 2591,59 tok/s respectivamente. La latencia por token individual en el cliente no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Capas | Contexto | FIM (G3) | Global (G3) | Licencia |
-|---|---:|---:|---|---:|---:|---|
-| franken-qwen05b-fastfim-fd19b71f-25L | 508,9M | 25 | no disponible | 50,0 % | 43,2 % | Apache-2.0 |
-| Qwen2.5-0.5B-Instruct | ~0,49B | 24 | no disponible | 11,1 % | 38,6 % | Apache-2.0 |
-| Qwen2.5-Coder-0.5B-Instruct | ~0,49B | 24 | no disponible | 44,4 % | 36,4 % | Apache-2.0 |
-
-Los tres comparten licencia Apache-2.0 y están disponibles en Hugging Face; la comparativa se limita a los progenitores declarados por el autor, sin datos comparativos con otros modelos de fusión de esta escala.
+| Modelo | Parámetros | Capas | Licencia | Formato | FIM G3 (18) | G3 total (44) | Notas |
+|---|---:|---:|---|---|---:|---:|---|
+| Este modelo | 508,9 M | 25 | Apache 2.0 | safetensors + GGUF | 9/18 (50,0 %) | 19/44 (43,2 %) | Fusión evolutiva, Q8_0 recomendado para FIM |
+| `Qwen2.5-Coder-0.5B-Instruct` | 0,5B | 24 | Apache 2.0 | safetensors, GGUF | 8/18 (44,4 %) | 16/44 (36,4 %) | Mejor Evo FIM (23/36) y G3 Formal (8/14), peor JSON (0/12) |
+| `Qwen2.5-0.5B-Instruct` | 0,5B | 24 | Apache 2.0 | safetensors, GGUF | 2/18 (11,1 %) | 17/44 (38,6 %) | Mejor G3 JSON (9/12), peor en FIM |
+| `Qwen2.5-0.5B-FrankenEvo-CoderInstruct-Hybrid-30L` | 0,5B (base) sobre 30 pasos | 30 | Apache 2.0 | safetensors + GGUF | no en tabla | no en tabla | Modelo hermano; recomendado por el autor para JSON estricto; tg128 71,48 tok/s en Q8_0 |
 
 ## Limitaciones y advertencias
-- Escala de 0,5B: rendimiento limitado en tareas complejas de razonamiento, generación larga y código profesional; el propio autor advierte de la naturaleza finita del arnés de evaluación (`N=44` ciego, donde un acierto vale 2,27 puntos), por lo que las diferencias porcentuales tienen alta varianza.
-- JSON: tiende a envolver el JSON estricto en bloques Markdown (` ```json ... ``` `); el autor recomienda el modelo hermano `franken-qwen05b-hybrid-10f9e1eb-30L` para JSON crudo.
-- FIM: aunque mejora al Coder en G3 (50,0 % frente a 44,4 %), cae notablemente en el conjunto Evo (38,9 % frente a 63,9 %); el comportamiento no es homogéneo entre dominios.
-- Idiomas: no se declaran idiomas soportados en los tags; no hay garantía de calidad multilingüe, solo lo heredado de los Qwen2.5-0.5B.
-- Contexto: no se especifica longitud de contexto en la información disponible; conviene no asumir ventanas largas.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de los modelos base Qwen2.5; el autor indica que ambos son Apache-2.0.
-- Reproducibilidad: el resultado depende de la re-ejecución con FP32 y del `genome.json` incluido; la tolerancia entre BF16 y FP32 reportada (`max_abs_diff=0.37988`) implica ligeras diferencias al cargar en BF16.
-- Riesgo de alucinación inherente a un modelo de 0,5B, sin mitigaciones específicas publicadas (no hay datos de RLHF propio).
+
+- Escala de 0,5B: el autor advierte que la escala es pequeña y que el benchmark es finito, por lo que los resultados no deben extrapolarse a tareas complejas de codificación.
+- Regresión de cuantización: en Q4_K_M, el test `fibonacci` falla con un error off-by-one (`range(2, n)`); el autor recomienda Q8_0 para autocompletado.
+- Falla en JSON estricto: ambas cuantizaciones fallan (`markdown_fence_forbidden`) al generar JSON; para salida JSON sin fences se propone el híbrido de 30L.
+- Rendimiento en fusión: la fusión obtenida no supera al Coder base en Evo FIM (14/36 frente a 23/36) ni en G3 Formal (7/14 frente a 8/14), por lo que solo conviene si se prioriza FIM ciego y velocidad en hardware reducido.
+- La nota de velocidad honesta del autor matiza que la ganancia real frente al híbrido de 30L en `llama.cpp` estándar es de 1,14×–1,19×, no el 1,49× del modelo virtual, porque la `down_proj` a cero se sigue ejecutando.
+- Riesgo de alucinación: no se documenta una evaluación específica de tasa de alucinación; el modelo se ha validado con tests deterministas (smoke FIM y JSON) sobre un conjunto finito.
+- Idiomas soportados: no disponibles en la información; los benchmarks están orientados a código y las pruebas en castellano no se mencionan.
+- Licencia: Apache 2.0, permitiendo uso comercial, siempre que se cumplan las condiciones de atribución y avisos que marque la licencia; ambos modelos base también son Apache 2.0.
+- El procesado de FIM depende de plantillas concretas (`fim_prefix`, `fim_suffix`, `fim_middle`); un cliente que no inyecte esos tokens tendrá peor calidad en autocompletado.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Theunixroot/franken-qwen05b-fastfim-fd19b71f-25L
-- Repositorio GGUF companion: https://huggingface.co/Theunixroot/franken-qwen05b-fastfim-fd19b71f-25L-GGUF
-- Herramienta franken-evo: https://github.com/TheUnixRoot/franken-evo
-- Modelo hermano para JSON estricto: https://huggingface.co/Theunixroot/franken-qwen05b-hybrid-10f9e1eb-30L
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+
+- Hugging Face: https://huggingface.co/Theunixroot/franken-qwen05b-fastfim-fd19b71f-25L
+- Repositorio de código y genoma reproducible: https://github.com/TheUnixRoot/franken-evo
+- Modelo hermano híbrido FIM+JSON: https://huggingface.co/Theunixroot/Qwen2.5-0.5B-FrankenEvo-CoderInstruct-Hybrid-30L
+- Modelo base Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
 - Modelo base Coder: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct

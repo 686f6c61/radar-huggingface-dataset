@@ -2,93 +2,89 @@
 
 ## Resumen
 
-El repositorio `stanfordnlp/corenlp-hungarian` contiene los modelos de anotación lingüística de CoreNLP para húngaro (`hu`), publicados por el grupo Stanford NLP. CoreNLP es una librería de procesamiento de lenguaje natural escrita en Java que permite derivar anotaciones lingüísticas sobre texto: límites de token y de frase, partes de la oración, entidades nombradas, valores numéricos y temporales, análisis de dependencias y de constituyentes, correferencia, sentimiento, atribución de citas y relaciones. Este repositorio concreto empaqueta los recursos correspondientes al idioma húngaro dentro del ecosistema CoreNLP.
+Este repositorio contiene los modelos lingüísticos de CoreNLP para húngaro (`hu`), el conjunto de herramientas de procesamiento del lenguaje natural en Java desarrollado por el Stanford NLP Group. No se trata de un modelo generativo sino de un paquete de anotadores estadísticos y basados en reglas que producen anotaciones lingüísticas estructuradas sobre texto en húngaro: segmentación de tokens y frases, etiquetado morfosintáctico (POS), reconocimiento de entidades nombradas, normalización de valores numéricos y temporales, análisis de dependencias y constituyentes, correferencia, análisis de sentimiento, atribución de citas y extracción de relaciones.
 
-No se trata de un modelo generativo de lenguaje ni de un transformer con pesos distribuidos en formato safetensors o GGUF, sino de un paquete de modelos estadísticos de anotación integrado en un pipeline Java. El repositorio ocupa 0,3 GB, no registra descargas y acumula 1 like en Hugging Face, con fecha de creación en marzo de 2022 y última actualización en septiembre de 2026. La model card está generada automáticamente mediante el script `hugging_corenlp.py` del repositorio `stanfordnlp/huggingface-models`, por lo que no incluye detalles de entrenamiento, arquitectura interna ni métricas.
+El repositorio se publica como artefacto de modelos para la integración de CoreNLP con Hugging Face, generado automáticamente mediante el script `hugging_corenlp.py` del proyecto `stanfordnlp/huggingface-models`. Ocupa 0,3 GB y se distribuye bajo licencia GPL-2.0, lo que condiciona su uso en productos propietarios.
 
-Su relevancia actual es acotada pero clara: cubre el húngaro, un idioma con menos recursos que el inglés, dentro de una suite NLP consolidada y ampliamente citada. Es útil para quien necesite anotación lingüística estructurada en húngaro sin depender de servicios en la nube, siempre asumiendo que la información publicada sobre este repositorio es mínima y que no se han divulgado resultados de evaluación.
+Su relevancia actual es de nicho pero estable: CoreNLP sigue siendo una referencia para pipelines de PLN en Java con anotaciones lingüísticas completas y deterministas, y este paquete permite procesar húngaro, un idioma de morfología aglutinante y orden de palabras flexible que suele quedar fuera de los pipelines multilingües más comunes. No hay información pública en la model card sobre arquitectura interna, número de parámetros ni cifras de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de anotación lingüística de CoreNLP (Java); los componentes estadísticos internos no se detallan en la información disponible |
+| Arquitectura | no disponible (conjunto de modelos estadísticos y reglas de CoreNLP; no se especifica en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo generativo con ventana de contexto; CoreNLP anota a nivel de token, frase y documento) |
-| Tipos de cuantizacion | no disponible (no se distribuye en formatos cuantizados) |
-| Idiomas soportados | húngaro (`hu`) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no aplica: no se publican pesos en formatos de cuantización para LLM) |
+| Idiomas soportados | Húngaro (`hu`) |
 | Licencia | GPL-2.0 |
-| Formato de pesos | no disponible (se distribuye como recursos dentro del ecosistema CoreNLP en Java; el repositorio ocupa 0,3 GB) |
-
-Otros datos del repositorio: autor `stanfordnlp`, etiquetas `corenlp`, `hu`, `license:gpl-2.0`, `region:us`, pipeline de Hugging Face no disponible, 0 descargas, 1 like, creado el 2022-03-02 y actualizado el 2026-09-27.
+| Formato de pesos | no disponible (artefacto de CoreNLP empaquetado para Hugging Face; no se indica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura interna ni el proceso de entrenamiento de los modelos de húngaro. La model card se limita a indicar que CoreNLP permite obtener anotaciones lingüísticas de texto y remite a la web del proyecto y al repositorio de GitHub. No se especifican el número de tokens de entrenamiento, la composición del corpus, el uso de técnicas de ajuste como RLHF o DPO, ni innovaciones técnicas concretas.
+La model card no describe la arquitectura interna de los anotadores para húngaro. CoreNLP, según la documentación del proyecto, combina modelos estadísticos (secuencias y clasificadores entrenados sobre corpus anotados) con reglas y gazetteers para las distintas tareas de anotación. El repositorio se limita a indicar que se trata del modelo de CoreNLP para húngaro y que el artefacto se generó automáticamente con `hugging_corenlp.py` del repositorio `stanfordnlp/huggingface-models`, con última actualización el 26 de diciembre de 2026.
 
-Lo único verificable en los datos disponibles es la naturaleza del artefacto: un conjunto de recursos para el pipeline CoreNLP en Java, generado automáticamente en Hugging Face mediante `hugging_corenlp.py`. Cualquier afirmación sobre el tipo de clasificador subyacente (modelos lineales, CRF o redes neuronales) o sobre el corpus húngaro utilizado sería una inferencia no respaldada por la información aportada, por lo que se marca como no disponible.
+No se dispone de datos sobre volumen de tokens de entrenamiento, composición de los corpus, uso de optimización por preferencias (RLHF/DPO) ni innovaciones técnicas específicas para esta variante. Tampoco hay información sobre qué anotadores concretos están efectivamente entrenados para húngaro frente a los que dependen de los modelos multilingües por defecto de CoreNLP.
 
 ## Capacidades
 
-- Anotación lingüística general: la model card describe CoreNLP como capaz de derivar límites de token y de frase, partes de la oración, entidades nombradas, valores numéricos y temporales, análisis de dependencias y de constituyentes, correferencia, sentimiento, atribución de citas y relaciones.
-- Cobertura de idioma: el repositorio está etiquetado exclusivamente para húngaro (`hu`).
-- Integración en Java: pensado para su uso dentro del ecosistema CoreNLP en la JVM.
-- No confirmado para húngaro: la model card enumera las capacidades de CoreNLP de forma genérica; no especifica qué componentes concretos están entrenados y disponibles para húngaro en este repositorio.
-- Sin capacidades generativas: no se describe generación de texto, razonamiento, código ni matemáticas.
-- Sin tool calling ni function calling: no disponible en la información proporcionada.
-- Sin soporte de agentes ni multi-step reasoning: no disponible.
-- Sin capacidades multimodales (visión, audio): no disponible.
-- Sin modo de razonamiento explícito (thinking mode): no disponible.
+- Segmentación de tokens y de fronteras de frase.
+- Etiquetado de partes de la oración (POS) para húngaro.
+- Reconocimiento de entidades nombradas (NER).
+- Normalización de valores numéricos y temporales (por ejemplo, fechas y cantidades).
+- Análisis sintáctico de dependencias y de constituyentes.
+- Resolución de correferencia.
+- Análisis de sentimiento a nivel de frase.
+- Atribución de citas (quote attribution) y extracción de relaciones, según las capacidades generales declaradas por CoreNLP.
+- Procesamiento por lotes en Java mediante la API de CoreNLP.
+- No dispone de generación de texto, tool calling, modo de razonamiento ni capacidades multimodales: no es un LLM.
 
 ## Casos de uso
 
-- Preprocesado de corpus en húngaro: aplicar tokenización, segmentación de frases y etiquetado gramatical a textos húngaros antes de alimentar otros sistemas, aprovechando que CoreNLP ofrece anotaciones estructuradas en un pipeline Java único.
-- Extracción de entidades nombradas en documentos húngaros: identificar personas, organizaciones y lugares en contratos, noticias o informes, siempre que el componente de NER esté efectivamente disponible para húngaro (no confirmado en la información).
-- Análisis sintáctico para sistemas de traducción o resumen: usar los análisis de dependencias y constituyentes como capa intermedia en pipelines de traducción automática o de resumen en los que el húngaro sea el idioma de origen.
-- Enriquecimiento de motores de búsqueda internos: indexar documentos húngaros con anotaciones de entidades y lemas para mejorar la recuperación de información en repositorios corporativos.
-- Construcción de grafos de conocimiento: extraer relaciones y correferencia de textos húngaros para poblar bases de conocimiento, condicionado a la disponibilidad de esos componentes para el idioma.
-- Anotación de corpus para investigación lingüística: generar capas de anotación (POS, sintaxis, entidades) sobre corpus académicos en húngaro para estudios diacrónicos o sociolingüísticos.
-- Normalización de valores numéricos y temporales: detectar y normalizar fechas, cantidades y expresiones temporales en documentos administrativos o financieros húngaros.
-- Despliegue local sin servicios externos: ejecutar la anotación en infraestructura propia en Java, evitando enviar texto sensible a APIs de terceros.
-
-En todos los casos, la idoneidad concreta depende de que el componente necesario esté entrenado para húngaro, extremo que la información disponible no detalla.
+- Extracción de entidades en corpus húngaros: para construir índices de personas, organizaciones y lugares en archivos documentales en húngaro usando el anotador NER dentro de un pipeline Java.
+- Análisis sintáctico para investigación lingüística: obtener árboles de dependencias y constituyentes sobre corpus húngaros para estudios de sintaxis o para construir recursos anotados.
+- Normalización de expresiones temporales y numéricas: convertir menciones como fechas en texto en valores estructurados en aplicaciones de agenda o búsqueda documental.
+- Preprocesamiento para pipelines de PLN: usar la tokenización y el POS como primera etapa de sistemas propios de clasificación o búsqueda sobre texto en húngaro.
+- Resolución de correferencia en documentos largos: agrupar menciones de una misma entidad en informes o noticias en húngaro.
+- Análisis de sentimiento a nivel de frase en reseñas o comentarios en húngaro, como señal auxiliar en un sistema de monitorización.
+- Anotación de atribución de citas en prensa: detectar qué entidad se atribuye una declaración dentro de un artículo, combinando NER y análisis de dependencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: CoreNLP es una librería Java, por lo que la ejecución se realiza sobre la JVM y no requiere GPU según la información disponible.
-- GPU: no aplica ni se documenta soporte de aceleración por GPU para este paquete.
-- Almacenamiento: el repositorio ocupa 0,3 GB, más el espacio adicional de la distribución completa de CoreNLP, cuyo tamaño no se detalla en la información.
-- Memoria RAM: no disponible.
+- El paquete ocupa 0,3 GB en disco; no se publican requisitos de VRAM porque no es un modelo generativo desplegable con cuantización.
+- Ejecución en CPU: CoreNLP está diseñado para ejecutarse en la JVM y no requiere GPU.
+- Memoria RAM estimada: no disponible de forma oficial; dependerá de los anotadores activados y del tamaño del lote procesado.
+- Opciones de despliegue: API de Java de CoreNLP y servidor HTTP incluido en CoreNLP; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Opciones de despliegue: uso como librería Java dentro de CoreNLP; la model card remite a la web del proyecto y al repositorio de GitHub para instrucciones. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un paquete de anotación Java.
-- Ejecución en GPU de consumo: no aplica.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de rendimiento ni especificaciones de alternativas comparables, por lo que no es posible establecer una comparación cuantitativa fiable con otros paquetes de anotación para húngaro.
+| Modelo / herramienta | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CoreNLP húngaro (`stanfordnlp/corenlp-hungarian`) | Suite de PLN en Java con anotadores estadísticos y reglas | Húngaro | GPL-2.0 | Hugging Face y repositorio CoreNLP |
+| CoreNLP multilingüe (otros idiomas publicados por `stanfordnlp`) | Suite de PLN en Java | Diversos idiomas por paquete | GPL-2.0 | Hugging Face |
+| Herramientas de PLN específicas para húngaro fuera de CoreNLP | No disponible en la información proporcionada | No disponible | No disponible | No disponible |
+
+No se dispone de datos comparativos de parámetros, contexto ni rendimiento frente a alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-2.0: es una licencia copyleft, lo que impone obligaciones de distribución del código fuente en obras derivadas. Es un punto crítico para integración en productos propietarios y debe revisarse con asesoría legal antes de un uso comercial.
-- Idiomas: el repositorio cubre únicamente húngaro; no sirve para otros idiomas.
-- Cobertura funcional no confirmada: la model card describe las capacidades de CoreNLP en general, sin confirmar qué componentes están entrenados para húngaro en este repositorio.
-- Sin datos de evaluación: no hay benchmarks publicados en la información disponible, por lo que se desconoce la precisión real de las anotaciones.
-- Riesgo de errores de anotación: al no existir métricas, no puede acotarse la tasa de error en tokenización, POS, NER ni análisis sintáctico.
-- Sesgos: no disponible; no se documenta la composición del corpus de entrenamiento ni posibles sesgos.
-- Adopción muy baja: 0 descargas y 1 like en Hugging Face, lo que limita la existencia de reportes de uso en producción y de comunidad de soporte.
-- Model card autogenerada: el contenido se preparó automáticamente con `hugging_corenlp.py`, por lo que carece de documentación específica del modelo.
-- Dependencia del ecosistema Java: su uso requiere integrar la librería CoreNLP en la JVM, lo que puede suponer fricción en stacks basados en Python.
-- Mantenimiento: la fecha de actualización del repositorio es de septiembre de 2026, pero no se detalla qué cambios se aplicaron ni su alcance.
+- Licencia GPL-2.0: impone obligaciones de código abierto compatibles con GPL, lo que puede impedir su integración en productos propietarios cerrados; conviene revisar el cumplimiento antes de usar en producción.
+- Es un paquete de anotadores, no un modelo generativo: no puede usarse para generación de texto, chat ni razonamiento abierto.
+- No se documenta qué anotadores específicos están entrenados para húngaro; algunas tareas pueden recurrir a modelos por defecto y ofrecer calidad inferior.
+- Riesgo de alucinación no aplica en el sentido de un LLM, pero sí hay riesgo de errores de anotación (etiquetas POS, entidades o relaciones incorrectas) propios de modelos estadísticos.
+- El repositorio registra 0 descargas y 1 like, señal de adopción muy baja; no hay evidencia comunitaria de validación en producción.
+- La model card es mínima y generada automáticamente; no aporta métricas de calidad, cobertura de anotadores ni versiones de corpus.
+- Sin información sobre sesgos ni sobre el dominio de entrenamiento del húngaro.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/corenlp-hungarian
-- Web oficial de CoreNLP: https://stanfordnlp.github.io/CoreNLP
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/corenlp-hungarian
+- Web de CoreNLP: https://stanfordnlp.github.io/CoreNLP
 - Repositorio GitHub de CoreNLP: https://github.com/stanfordnlp/CoreNLP
-- Repositorio del script de publicación: `stanfordnlp/huggingface-models` (referenciado en la model card)
-- Resultados de búsqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden a dominios comerciales no relacionados.
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

@@ -2,103 +2,100 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 es una cuantizacion en NVFP4 del modelo Dory2.0-4B de NVIDIA, publicada por Xylolabs para su uso en vLLM. El modelo original es un language model de 4.000 millones de parametros con arquitectura hibrida de Gated Delta Product (GDP) y atencion, entrenado con Elastic Latent Recurrence: un bloque compartido de capas se aplica repetidamente durante la inferencia, de modo que el numero de "loops" por token puede ajustarse en tiempo de ejecucion sin cambiar los pesos.
+NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 es la version cuantizada en NVFP4 del modelo Dory2.0-4B de NVIDIA, publicada por Xylolabs para su ejecucion en vLLM. Se trata de un modelo de lenguaje de 4.000 millones de parametros con una arquitectura hibrida de Gated Delta Product (GDP) y atencion, disenada para escalar el computo de inferencia mediante la repeticion de un bloque de capas compartido (modelo "looped") sin anadir parametros. El checkpoint permite ajustar el numero de bucles por token en tiempo de inferencia (de 1 a 4), de modo que un unico modelo cubre distintos presupuestos de computo.
 
-Esta variante NVFP4 ocupa 3,50 GB y esta disenada para ejecutarse con uno a cuatro loops por token en vLLM. Segun la model card, con el mismo tamano que el archivo NVFP4 de NVIDIA, la divergencia KL media respecto a BF16 es entre un 25 % y un 26 % menor en todos los recuentos de loops (0,0235 / 0,0223 / 0,0214 frente a 0,0317 / 0,0302 / 0,0286) y la coincidencia top-1 a dos loops es del 92,8 % frente al 92,4 %. Es relevante porque permite servir un modelo de razonamiento de 4B en GPUs con poca memoria manteniendo una fidelidad alta respecto al BF16 original.
-
-El modelo esta orientado a generacion de texto y razonamiento en ingles, con soporte de modo thinking, tool calling y contexto declarado de hasta 256K tokens en la variante BF16. La licencia es OpenMDW-1.1 y el modelo original esta declarado apto para uso comercial.
+La version NVFP4 reduce el peso de los archivos a 3,50 GB frente a los pesos BF16 originales, con una divergencia KL media de 0,0235 a un bucle, 0,0223 a dos bucles y 0,0214 a cuatro bucles respecto al BF16, y una coincidencia Top-1 del 92,8% a dos bucles. Es relevante ahora porque permite desplegar en una GPU de 12 GB un modelo con ventana de contexto de hasta 256K tokens y modo de razonamiento, algo reservado habitualmente a modelos mucho mayores. La model card indica que es apto para uso comercial y no comercial bajo licencia OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Looped hybrid gated delta product (GDP) + atencion, con Elastic Latent Recurrence |
-| Parametros totales | 3.095.114.048 (aproximadamente 4B segun la model card) |
-| Parametros activos | no disponible (no es un MoE) |
-| Longitud de contexto | Hasta 256K tokens en BF16; el ejemplo de despliegue de esta ficha fija `--max-model-len 32768` |
-| Tipos de cuantizacion | NVFP4 (pesos), con MXFP8 como formato de escalado/recortes asociado a la etiqueta de cuantizacion; existe tambien una version NVFP4 oficial de NVIDIA |
-| Idiomas soportados | Ingles (etiqueta `en`) |
-| Licencia | OpenMDW-1.1 (`license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | safetensors (libreria vllm) |
-| Tamano del repositorio | 3,5 GB |
-| Modelo base | nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 |
-| Fecha de lanzamiento del original | 22 de diciembre de 2026 |
+| Parametros totales | 4B (3.095.114.048 segun metadatos del Hub) |
+| Parametros activos | No es MoE; bloque de capas compartido aplicado entre 1 y 4 veces por token |
+| Longitud de contexto | Hasta 256K tokens en el modelo base; la configuracion de ejemplo usa 32768 |
+| Tipos de cuantizacion | NVFP4 (pesos) con escalas MXFP8; checkpoint BF16 disponible en el modelo base |
+| Idiomas soportados | Ingles |
+| Licencia | OpenMDW-1.1 (campo `license: other` en el Hub) |
+| Formato de pesos | safetensors (repo de 3,5 GB); libreria vLLM |
 
 ## Arquitectura y entrenamiento
 
-Dory2.0 combina un bloque hibrido de Gated Delta Product (GDP) y atencion con un mecanismo de "looping": un mismo bloque de capas se reaplica N veces por token. El numero de loops es un hiperparametro de inferencia, no de los pesos, por lo que un unico checkpoint puede atender distintos presupuestos de computo (1, 2 o 4 loops en esta ficha). El entrenamiento emplea Elastic Latent Recurrence, descrito en el paper "One Model to Loop Them All: Elastic Latent Recurrence for Language Models" (arXiv:2610.12582), que permite que el modelo se comporte bien en varios recuentos de loops simultaneamente.
+Dory2.0-4B emplea una arquitectura hibrida que combina Gated Delta Product (GDP), un mecanismo de estado lineal, con capas de atencion, y se entrena con Elastic Latent Recurrence. La innovacion central es el bucle: un bloque compartido de capas se aplica repetidamente al mismo token, de forma que el modelo puede gastar mas computo por token sin incrementar el numero de parametros. El numero de bucles es configurable en inferencia (`n_recurrent_loops` en vLLM), con valor por defecto 4 y recomendacion de NVIDIA de usar 2. Segun la documentacion del modelo, mas bucles mejoran la precision en razonamiento y reducen el numero de tokens generados.
 
-Segun NVIDIA, en sus evaluaciones los loops adicionales mejoran la precision en razonamiento y reducen el numero de tokens generados, lo que permite al modelo competir con modelos sustancialmente mayores. No se indican en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF, DPO u otras fases de alineamiento. Tampoco se detalla el metodo de cuantizacion empleado por Xylolabs (el repositorio asociado es `tensix-bfp-gptq`, lo que apunta a GPTQ, pero no se explicita en la model card).
+El modelo base fue publicado por NVIDIA el 22 de diciembre de 2026. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos figuran como no disponibles. La cuantizacion NVFP4 realizada por Xylolabs se evalua frente al BF16 en WikiText-2, conversacion y texto reservado sobre una H200.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general en ingles.
-- Razonamiento con modo thinking activable (`enable_thinking`), parseable con `--reasoning-parser nemotron_v3`.
-- Tool calling y seleccion automatica de herramientas (`--tool-call-parser qwen3_coder`, `--enable-auto-tool-choice`).
-- Ajuste del computo por token en tiempo de ejecucion mediante `n_recurrent_loops` (global) o `vllm_xargs.num_loops` (por peticion); NVIDIA recomienda 2 loops.
-- Ventana de contexto nominal de hasta 256K tokens en el modelo base (no verificada en esta version cuantizada; el ejemplo de despliegue usa 32K).
-- Capacidades multimodales (vision, audio) no disponibles.
-- Multilenguaje distinto del ingles no disponible.
+- Generacion de texto y conversacion multi-turno en ingles.
+- Razonamiento con modo de pensamiento activable (`enable_thinking`), con etiquetas think y parser de razonamiento `nemotron_v3`.
+- Soporte de tool calling y function calling mediante el parser `qwen3_coder` y eleccion automatica de herramientas en vLLM.
+- Ajuste del computo por token entre 1 y 4 bucles, seleccionable por peticion (`vllm_xargs: {"num_loops": 2}`).
+- Ventana de contexto larga de hasta 256K tokens en el modelo base.
+- Modelo solo de texto; no se declaran capacidades de vision ni audio.
+- Multilingue limitado al ingles.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: conversaciones multi-turno en ingles con ventana ampliada (hasta 32K en el ejemplo, potencialmente 256K en el modelo base) para mantener historial largo sin perder el hilo.
-- Agentes de codigo con tool calling: el modelo soporta function calling y razonamiento en modo thinking, integralles en flujos tipo ReAct con herramientas externas.
-- Generacion aumentada por recuperacion (RAG) sobre documentacion: 4B parametros en 3,5 GB permiten desplegar el modelo junto con el indice en una sola GPU, con calidad fidelidad alta respecto al BF16 (92,8 % top-1 a dos loops).
-- Evaluacion de estrategias de computo: gracias a los loops ajustables, se puede medir el equilibrio calidad/latencia por peticion en un mismo servicio (1 loop para respuestas rapidas, 4 para consultas complejas).
-- Cumplimiento y moderacion en produccion: razonamiento de bajo coste con modo thinking y ventana amplia para clasificar y resumir tickets o documentos largos.
-- Investigacion sobre modelos recurrentes y "looped": Dory2.0 es un caso practico de Elastic Latent Recurrence reproducible en vLLM con la PR indicada, util para estudios de eficiencia parametro/computo.
-- Despliegue en entornos con GPU consumer o mucha vram compartida: el tamano de 3,5 GB permite servir el modelo en tarjetas de 16-24 GB conviviendo con otros procesos.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso aprovechando la ventana de hasta 256K tokens del modelo base, con coste de memoria reducido gracias a los pesos NVFP4.
+- Agentes con tool calling: integracion en vLLM con `--enable-auto-tool-choice` y parser `qwen3_coder` para que el modelo invoque funciones en flujos de automatizacion.
+- Razonamiento con presupuesto de computo variable: usar 2 bucles para respuestas rapidas y 4 bucles para consultas complejas, ajustando la latencia por peticion sin cambiar de modelo.
+- Despliegue en estaciones de trabajo o servidores con GPU de 12 GB: el peso de 3,5 GB mas 2,0 GB de cache para 32K de contexto cabe en hardware consumer de gama alta.
+- Generacion de codigo asistida en pipelines internos: el soporte de tool calling y el modo de razonamiento permiten usar el modelo en tareas de autocompletado y correccion con verificacion por herramientas.
+- Prototipado de investigacion sobre modelos looped: permite reproducir los experimentos del paper de Elastic Latent Recurrence con un checkpoint cuantizado y evaluar el efecto del numero de bucles.
+- Clasificacion y extraccion de informacion en ingles sobre documentos largos: la ventana de 256K tokens permite procesar contratos o informes completos en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica fidelidad respecto a BF16, no benchmarks clasicos (MMLU, HumanEval, GSM8K). Datos disponibles:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Los unicos datos disponibles son metricas de fidelidad de la cuantizacion frente al BF16, medidas en una H200 sobre WikiText-2, conversacion y texto reservado:
 
-| Cuantizacion | Tamano | KL, 1 loop | KL, 2 loops | KL, 4 loops | Top-1, 2 loops |
-|---|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 | 3,50 GB | 0,0235 | 0,0223 | 0,0214 | 92,8 % |
-| NVIDIA NVFP4 | 3,50 GB | 0,0317 | 0,0302 | 0,0286 | 92,4 % |
+| Metrica | 1 bucle | 2 bucles | 4 bucles |
+|---|---:|---:|---:|
+| Divergencia KL media vs BF16 | 0,0235 | 0,0223 | 0,0214 |
+| Coincidencia Top-1 vs BF16 | no disponible | 92,8% | no disponible |
+| Tamano del checkpoint | 3,50 GB | 3,50 GB | 3,50 GB |
 
-Divergencia KL media respecto a BF16 (WikiText-2, chat y texto retenido) medida en H200; menor es mejor. Top-1 = coincidencia de token a dos loops. No se han publicado en la informacion disponible resultados de benchmarks de tarea como MMLU o HumanEval.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 4-5 GB para pesos NVFP4 (repo 3,5 GB) mas activaciones, cache KV y overhead del motor; el ejemplo oficial usa BF16 para activaciones (`--dtype bfloat16`).
-- GPU recomendadas: NVIDIA H200 (medicion oficial), A100, H100 y GPUs Hopper/Blackwell (NVFP4 requiere soporte de hardware de FP4, tipicamente Hopper o posterior).
-- GPU consumer: cabe en tarjetas de 16 GB o mas si el backend soporta NVFP4 y el modelo tiene hardware compatible; en tarjetas sin soporte FP4 nativo habria que recurrir al BF16 original o a otra cuantizacion.
-- Despliegue: vLLM (unica libreria declarada). Requiere compilar desde la PR 69214 (`VLLM_PRECOMPILED_WHEEL_COMMIT=0b5a44fe08c86883a71223ec2920865ca5c1a227`, rama `dory2-rebase-20261103`); ninguna release estable de vLLM ejecuta todavia este modelo. Llama.cpp, Ollama y TGI no estan soportados segun la informacion disponible.
-- Latencia y throughput: no disponible. La model card no publica numeros de throughput ni latencia; el coste escala con el numero de loops y el prompt hasta `--max-model-len`.
+- VRAM estimada: 3,5 GB de pesos mas 2,0 GB de cache para un contexto de 32K, mas los buffers de vLLM; la model card recomienda planificar para una GPU de 12 GB.
+- GPU recomendadas: la evaluacion de precision se realizo en una NVIDIA H200; para inferencia en produccion se recomienda cualquier GPU con soporte NVFP4 y al menos 12 GB de VRAM.
+- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas con soporte de NVFP4.
+- Opciones de despliegue: vLLM exclusivamente segun la documentacion; requiere instalar el PR 69214, ya que ninguna version publicada de vLLM ejecuta el modelo todavia. No se mencionan soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La configuracion de ejemplo usa `--dtype bfloat16`, `--max-model-len 32768`, temperatura 1.0 y `top_p` 0.95.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento (KL vs BF16) | Estado |
-|---|---|---|---|---|---|---|
-| Xylolabs Dory2.0-4B NVFP4 (esta ficha) | 4B | 32K en ejemplo (256K en BF16) | NVFP4, safetensors vLLM | OpenMDW-1.1 | KL 0,0214-0,0235 segun loops | Publicado, requiere PR de vLLM |
-| NVIDIA Dory2.0-4B NVFP4 | 4B | 256K en BF16 | NVFP4 | OpenMDW-1.1 | KL 0,0286-0,0317 segun loops | Oficial |
-| NVIDIA Dory2.0-4B BF16 | 4B | 256K | BF16 safetensors | OpenMDW-1.1 | Referencia | Oficial |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4 | 4B | Hasta 256K (ejemplo a 32768) | NVFP4 | OpenMDW-1.1 | Hugging Face, vLLM con PR 69214 |
+| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4B | Hasta 256K | BF16 | OpenMDW-1.1 | Hugging Face |
+| Modelos de 4B de otros fabricantes | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La ventaja de esta ficha sobre el NVFP4 oficial de NVIDIA es una fidelidad mayor al mismo tamano (KL entre 25 % y 26 % menor). Frente al BF16 original el coste es aproximadamente el doble de memoria (8 GB frente a 3,5 GB).
+La informacion proporcionada no incluye datos de rendimiento de modelos comparables, por lo que la comparativa se limita al checkpoint BF16 del mismo modelo y a la ausencia de referencias externas.
 
 ## Limitaciones y advertencias
 
-- Solo ingles; no apto para produccion multilingue.
-- Requiere compilar vLLM desde la PR 69214; no funciona con las releases actuales, lo que implica mantenimiento y riesgo de romper en actualizaciones.
-- NVFP4 necesita hardware Hopper o compatible; en GPUs consumer sin FP4 nativo el rendimiento y la precision pueden degradarse o no estar soportadas.
-- El KL medido a 1 loop es mayor que a 2 o 4 loops; usar loops bajos introduce mas deriva respecto a BF16.
-- No se ha publicado el numero de tokens de entrenamiento ni la composicion del dataset, por lo que el riesgo de sesgos y la cobertura de dominios no se pueden estimar.
-- Riesgo de alucinacion propio de un modelo de 4B con modo thinking; recomendable validacion de salidas en flujos criticos.
-- La ventana de 256K es nominal del BF16; no se ha verificado en esta cuantizacion, y el ejemplo de despliegue fija 32K.
-- Licencia OpenMDW-1.1: uso comercial permitido segun NVIDIA, pero conviene revisar `LICENSE` y `NOTICE` antes de redistribuir.
-- Modelo cuantizado por terceros; NVIDIA no valida esta version, por lo que las garantias oficiales aplican solo al BF16 y al NVFP4 oficiales.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- No hay benchmarks de tareas publicados, solo metricas de fidelidad de cuantizacion; el rendimiento real en razonamiento o codigo no esta documentado en la informacion disponible.
+- Requiere una version parcheada de vLLM (PR 69214) que no forma parte de ninguna release; la instalacion implica compilar desde una rama concreta.
+- El campo de licencia en el Hub es `license: other` con nombre OpenMDW-1.1; conviene revisar el archivo LICENSE y NOTICE antes de uso comercial.
+- La cuantizacion NVFP4 introduce una divergencia KL media de 0,0214 a 0,0235 frente al BF16, con un 7,2% de discrepancias Top-1 a dos bucles.
+- Riesgo de alucinacion inherente a modelos de 4B; no se documentan evaluaciones de seguridad ni de sesgos.
+- El numero de bucles afecta a la latencia y al consumo de computo; el valor por defecto de 4 no coincide con la recomendacion de NVIDIA de usar 2.
+- La model card original contiene marcadores TODO para las fechas de corte de los datos de preentrenamiento y postentrenamiento.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4](https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4)
-- [Modelo base: nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16)
-- [Version oficial NVFP4 de NVIDIA](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4)
-- [Blog de NVIDIA: Dory2.0 4B](https://research.nvidia.com/labs/nemotron/dory2.0/)
-- [Paper: One Model to Loop Them All (arXiv:2610.12582)](https://arxiv.org/abs/2610.12582)
-- [PR 69214 de vLLM](https://github.com/vllm-project/vllm/pull/69214)
-- [Repositorio del metodo de cuantizacion: tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [Licencia OpenMDW-1.1](https://openmdw.ai/license/1-1/)
-- [BENCHMARKS.md del repo](https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4/blob/main/BENCHMARKS.md)
+- Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4
+- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Paper: https://arxiv.org/abs/2610.12582
+- Blog de NVIDIA: https://research.nvidia.com/labs/nemotron/dory2.0/
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/nvidia-nemotron-labs-dory2.0-4b-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- PR de vLLM: https://github.com/vllm-project/vllm/pull/69214
+- Pagina de NVIDIA Nemotron: https://developer.nvidia.com/nemotron
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Discord de NVIDIA AI Developer: https://discord.gg/9xpKQtVvrk
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-Labs-Dory2.0-4B-NVFP4/blob/main/BENCHMARKS.md

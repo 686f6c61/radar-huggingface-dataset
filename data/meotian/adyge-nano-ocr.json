@@ -5,7 +5,7 @@
   "author": "meotian",
   "url": "https://huggingface.co/meotian/adyge-nano-ocr",
   "created_at": "2026-12-28T18:57:34.000Z",
-  "updated_at": "2026-12-28T18:58:17.000Z",
+  "updated_at": "2026-12-29T06:20:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

@@ -2,88 +2,87 @@
 
 ## Resumen
 
-sidak-zip-v1 es un modelo de reconocimiento automático de voz (ASR) especializado en panyabí en escritura gurmuji, orientado a recitación de Gurbani (paath), kirtan y Nitnem. Lo publica el usuario SidakAI en Hugging Face como un ajuste fino (fine-tuning) del modelo base Zipformer v1 de Gurbani-AI-sevadaar, que emplea la arquitectura Zipformer de la librería k2/icefall con salida CTC.
+SidakAI/sidak-zip-v1 es un modelo de reconocimiento automático del habla (ASR) para panyabí en escritura gurmukhi, desarrollado por SidakAI como una cuantización ONNX del modelo base Gurbani-AI-sevadaar/sttm-asr-zipformer-v1. Está orientado a la transcripción de recitación sij (paath) y cánticos devocionales (kirtan), un nicho con muy poca cobertura en los sistemas ASR generalistas.
 
-El modelo reutiliza la misma arquitectura y el mismo tokenizador que su base, lo que lo convierte en un sustituto directo: incluye un paquete `speech-pack/` pensado para sustituir el pack de voz completo de la aplicación SikhiToTheMax sin cambiar nombres de fichero, recibiendo audio PCM a 16 kHz y devolviendo log-probabilidades CTC. El repositorio ocupa 0,5 GB y distribuye pesos en formato PyTorch (`model.pt`) y ONNX.
+Técnicamente es un Zipformer entrenado con el framework k2/icefall, una arquitectura de tipo conformer optimizada para secuencias de audio largas, con cabecera CTC y entrenado originalmente por Gurbani-AI-sevadaar. SidakAI publica esta variante en formato ONNX en un repositorio de unos 0,5 GB, lo que facilita su despliegue en entornos sin GPU y en aplicaciones de transcripción de bajo coste.
 
-Es relevante ahora por su mejora en las métricas del propio autor sobre dos de los tres conjuntos de evaluación: reduce la tasa de error de palabras (WER) en recitación Sehaj paath del 10,6 % al 8,0 % y en kirtan del 19,2 % al 17,2 %, con un ligero empeoramiento en Nitnem (0,74 % a 0,87 %). La licencia Apache 2.0 y el despliegue ONNX facilitan su integración en aplicaciones.
+Su relevancia es doble: por un lado, cubre un caso de uso cultural muy específico (transcripción de Gurbani con pronunciación y vocabulario propios); por otro, sirve como ejemplo de adaptación de un modelo Zipformer a un formato portable. El acceso está restringido (gated) y el modelo no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer con cabeza CTC (librería k2 / icefall) |
+| Arquitectura | Zipformer con cabecera CTC (framework k2/icefall) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesa la clip completa de una sola pasada; no streaming) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | panyabí (pa), en escritura gurmuji |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo ASR por ventanas de audio) |
+| Tipos de cuantizacion | ONNX cuantizado; nivel de cuantizacion no especificado |
+| Idiomas soportados | panyabí (pa), escritura gurmukhi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`model.pt`) y ONNX (paquete `speech-pack/`) |
+| Formato de pesos | ONNX (repo de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Zipformer es un codificador de tipo transformer con bloques de atención y convolución reorganizados por escalas (pirámide de resoluciones) y una cabeza de decodificación CTC. El modelo es un ajuste fino del checkpoint `Gurbani-AI-sevadaar/sttm-asr-zipformer-v1`, con la misma arquitectura y el mismo tokenizador que el modelo base. El autor no documenta el volumen de datos de entrenamiento del ajuste, la composición del dataset adicional, ni si se aplicaron técnicas de RLHF o DPO; en un ASR CTC estas técnicas no aplican en el flujo descrito.
+El modelo hereda la arquitectura del base Gurbani-AI-sevadaar/sttm-asr-zipformer-v1: un encoder Zipformer entrenado con la librería k2 y el recetario icefall, con decodificación por CTC. Este tipo de encoder reduce el coste computacional del self-attention frente a un conformer estándar mediante downsampling por etapas y atención lineal aproximada, lo que permite procesar audios largos con menor huella de memoria.
 
-El paquete `speech-pack/` ofrece un reemplazo directo del pack v1 de SikhiToTheMax Voice Autopilot: mantiene tres ficheros con los mismos nombres, recibe audio a 16 kHz y devuelve log-probabilidades CTC; el ONNX conserva el nombre de fichero de v1 de modo que solo cambia la URL de descarga. La integración se prueba con la variable de entorno `VF_SPEECH_MODEL=/path/to/speech-pack`. No se documenta el pack de streaming para equipos de gama baja, que no queda reemplazado.
+SidakAI no documenta en la información disponible la composición del dataset de entrenamiento, el número de horas de audio, ni si hubo etapas de ajuste fino adicionales sobre el modelo base. Tampoco consta el uso de técnicas de decodificación especulativa ni de decodificación por haz con modelo de lenguaje externo. La aportación declarada de esta versión es la conversión a ONNX y su cuantización, no un reentrenamiento con nuevos datos.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en panyabí (escritura gurmuji) mediante decodificación CTC.
-- Especialización en tres dominios concretos de audio religioso: Sehaj paath, kirtan y Nitnem.
-- Decodificación greedy CTC sobre la clip completa a la vez; no soporta modo streaming.
-- Entrada de audio a 16 kHz con salida de log-probabilidades CTC.
-- Sustitución directa del pack v1 de SikhiToTheMax Voice Autopilot (mismos nombres de fichero).
-- Distribución ONNX para inferencia fuera de PyTorch.
+- Reconocimiento automático del habla en panyabí (gurmukhi) para audio de recitación religiosa sij.
+- Transcripción de paath y kirtan, con vocabulario específico de Gurbani.
+- Inferencia con cabecera CTC, apta para transcripción de secuencias de audio continuas.
+- Ejecución en formato ONNX, compatible con runtimes de CPU y aceleradores ligeros.
+- No consta soporte de tool calling, function calling ni comportamiento de agente.
+- No consta modo de razonamiento, capacitación multimodal (visión o audio adicional) ni salida en otros idiomas.
+- Capacidad multilingüe: limitada al pulsa "pa" (panyabí); no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Subtitulado en directo de recitación de paath: el modelo procesa la clip completa y genera la transcripción en gurmuji con un WER de 8,0 % en el conjunto de Sehaj paath, suficiente para seguir la lectura en una app.
-- Transcripción de kirtan en aplicaciones devocionales: con un WER de 17,2 % en kirtan, permite mostrar letras aproximadas o segmentar canciones por versos, aunque requiere revisión humana.
-- Integración en SikhiToTheMax Voice Autopilot: el paquete `speech-pack/` reemplaza el pack v1 cambiando solo la ruta de descarga y la variable `VF_SPEECH_MODEL`, sin tocar los nombres de fichero esperados por la aplicación.
-- Archivo y búsqueda de grabaciones de Nitnem: el WER de 0,87 % en Nitnem permite indexar y buscar textos recitados en una biblioteca de audio con muy baja tasa de error.
-- Herramienta de práctica para estudiantes de Gurbani: comparar la transcripción del modelo con el texto canónico para señalar palabras mal pronunciadas u omitidas.
-- Transcripción batch de colecciones de audio en servidores CPU con ONNX Runtime: el formato ONNX permite ejecutar la inferencia sin GPU y sin la pila de PyTorch.
-- Preetiquetado de datos para nuevos ajustes: generar transcripciones iniciales de audio grabado para su posterior corrección y reentrenamiento.
+- Transcripción de paath diario en aplicaciones devocionales: el modelo convierte grabaciones de recitaciones largas de Gurbani en texto gurmukhi, aprovechando su entrenamiento sobre vocabulario y pronunciación específicos del corpus sij.
+- Archivo digital de kirtan: transcripción masiva de grabaciones de cánticos en gurudwaras para generar subtítulos o índices de búsqueda, uso viable en CPU gracias al formato ONNX.
+- Búsqueda semántica sobre audio religioso: indexar horas de audio en un motor de texto para localizar versos concretos mediante transcripción automática.
+- Aplicaciones móviles educativas de aprendizaje de lectura de Gurbani: modelo embebido de bajo peso para mostrar texto sincronizado durante la escucha.
+- Generación de subtítulos accesibles en retransmisiones de servicios sij.
+- Verificación o alineación de transcripciones existentes: comparar texto de referencia con transcripción automática para detectar discrepancias en ediciones de Gurbani.
+- Investigación lingüística sobre el panyabí religioso: corpus transcrito de forma automatizada para análisis de frecuencia y pronunciación.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor con decodificación greedy CTC y la clip completa de una sola pasada (no streaming). WER en porcentaje, menor es mejor. El conjunto de evaluación es la partición `test` de `Gurbani-AI-sevadaar/gurbani-asr-v4-eval`.
-
-| Prueba | v1 | sidak-zip-v1 |
-|---|---|---|
-| Sehaj paath (benchmark v1) | 10,6 % | 8,0 % |
-| Kirtan (benchmark v1) | 19,2 % | 17,2 % |
-| Nitnem (benchmark v1) | 0,74 % | 0,87 % |
+No se han publicado resultados de benchmarks en la informacion disponible. No constan métricas WER/CER, ni comparaciones con modelos ASR generalistas (Whisper, wav2vec2) sobre el dominio Gurbani.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el autor no publica cifras de consumo de memoria; el repo completo ocupa 0,5 GB).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible como dato confirmado; el tamaño del repositorio (0,5 GB) y la disponibilidad de ONNX apuntan a un modelo pequeño, pero el autor no lo confirma.
-- Opciones de despliegue: inferencia en PyTorch con k2/icefall a partir de `model.pt`; inferencia con ONNX Runtime a partir del paquete `speech-pack/`; integración en la aplicación SikhiToTheMax mediante `VF_SPEECH_MODEL`.
-- Latencia y throughput: no disponibles. El modelo decodifica la clip completa de una sola pasada, por lo que la latencia crece con la duración del audio; existe un pack de streaming para equipos lentos que esta versión no reemplaza.
+- Repositorio de 0,5 GB en ONNX: la inferencia en CPU es viable para audios de minutos, aunque sin cifras de latencia publicadas.
+- VRAM estimada en GPU: no disponible; al ser ONNX cuantizado de pequeño tamaño, es esperable que quepa en cualquier GPU consumer con 4 GB o menos, pero no se confirma.
+- GPU recomendadas: no especificadas; el formato ONNX permite ejecución en NVIDIA (CUDA/TensorRT), Intel y ARM.
+- Despliegue: ONNX Runtime (CPU o GPU), posible conversión a otros runtimes; no se declara integración con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo ASR CTC de este tipo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relación | Idiomas | Licencia | WER (Sehaj paath / Kirtan / Nitnem) | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gurbani-AI-sevadaar/sttm-asr-zipformer-v1 | Modelo base | pa | Apache 2.0 | 10,6 % / 19,2 % / 0,74 % | Hugging Face |
-| SidakAI/sidak-zip-v1 | Ajuste fino del anterior | pa | Apache 2.0 | 8,0 % / 17,2 % / 0,87 % | Hugging Face |
-| Otros modelos de ASR en panyabí | No disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| SidakAI/sidak-zip-v1 | no disponible | no disponible (ASR) | Apache 2.0 | Gated en Hugging Face | Zipformer CTC en ONNX para gurmukhi |
+| Gurbani-AI-sevadaar/sttm-asr-zipformer-v1 | no disponible | no disponible | no disponible en la info | Modelo base | Origen del que deriva |
+| Whisper (OpenAI) | no disponible en la info | no disponible | MIT | Público | ASR multilingüe generalista; incluye panyabí pero sin especialización en Gurbani |
+| wav2vec 2.0 (Meta) | no disponible en la info | no disponible | Apache 2.0 | Público | Necesita ajuste fino para panyabí religioso |
+
+La información disponible no permite comparar directamente parámetros ni WER con las alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo está ajustado exclusivamente a audio religioso sikh (paath, kirtan, Nitnem); su rendimiento en panyabí conversacional o con acentos distintos no está documentado.
-- Alucinación: como todo ASR CTC, puede generar transcripciones plausibles sobre audio ruidoso o fuera de dominio; el WER de 17,2 % en kirtan indica que en música con acompañamiento instrumental la salida requiere revisión.
-- Limitaciones de contexto o idioma: no soporta streaming (decodifica la clip completa) y solo cubre el idioma panyabí en escritura gurmuji.
-- Restricción de dominio: el empeoramiento en Nitnem (0,74 % a 0,87 %) muestra que el ajuste fino no mejora de forma uniforme todos los dominios del modelo base.
-- Licencia: Apache 2.0, que permite uso comercial con atribución y aviso de licencia; el modelo base también es Apache 2.0.
-- Producción: el autor no publica datos de memoria, latencia ni throughput, por lo que la planificación de capacidad debe medirse en el entorno real; el pack de streaming para equipos lentos no está reemplazado por esta versión.
+- Modelo altamente especializado: su rendimiento fuera del dominio de Gurbani/kirtan (conversación general en panyabí, otros dialectos) no está documentado.
+- Riesgo de alucinación y errores de transcripción en CTC, especialmente con audio con ruido, música de fondo o pronunciación no estándar; no hay métricas para cuantificarlo.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar, lo que complica el uso automatizado en pipelines de CI.
+- Licencia Apache 2.0: permite uso comercial con atribución y conservación del aviso; conviene revisar también las condiciones del modelo base Gurbani-AI-sevadaar.
+- No consta documentación sobre sesgos, composición del dataset ni evaluación ética; al entrenarse sobre textos religiosos, puede presentar sesgos de dominio.
+- La cuantización puede degradar la precisión frente al modelo base; no se publican comparativas de WER entre ambos.
+- Sin datos de benchmarks ni de latencia, su idoneidad para producción a gran escala debe validarse con una evaluación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SidakAI/sidak-zip-v1
+- Modelo en Hugging Face: https://huggingface.co/SidakAI/sidak-zip-v1
 - Modelo base: https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-zipformer-v1
-- Conjunto de evaluación: https://huggingface.co/Gurbani-AI-sevadaar/gurbani-asr-v4-eval
-- Zipformer v1 (referencia del autor): https://huggingface.co/Gurbani-AI-sevadaar/sttm-asr-zipformer-v1
+- Framework k2: https://github.com/k2-fsa/k2
+- Recetario icefall: https://github.com/k2-fsa/icefall

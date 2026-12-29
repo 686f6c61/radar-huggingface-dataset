@@ -1,91 +1,94 @@
 # litetune/functiongemma-270m-it-litert-lm
 
 ## Resumen
-`litetune/functiongemma-270m-it-litert-lm` es una conversion del modelo `google/functiongemma-270m-it` a bundles `.litertlm` para el runtime LiteRT-LM, orientado a inferencia on-device. El checkpoint publicado incluye una cuantizacion int8 con activaciones en float32 (`dynamic_wi8_afp32`) cuyo fichero `model.litertlm` ocupa 455.890.224 bytes (aproximadamente 0,46 GB). El modelo base es FunctionGemma 270M, una variante de Gemma especializada en llamadas a funciones, con aproximadamente 270 millones de parametros y una ventana de contexto de 128K tokens segun la documentacion de Google, aunque la model card del autor no lo explicita.
 
-La conversion la realiza la herramienta `litetune` 0.13.1 (repositorio `github.com/DenisovAV/litetune`), que tambien aplica un proceso de verificacion: comprueba que el modelo responde, que los tokens del prompt coinciden con la referencia en transformers en float32 y mide el coste de conversion sobre filas held-out del conjunto `google/mobile-actions` usando la ruta de herramientas de LiteRT-LM con las siete declaraciones de herramientas del dataset. El coste de conversion reportado es de -0,0484 ±0,0289 (negativo significa que el fichero puntua mejor que el modelo float), resuelto como fuera del intervalo de confianza y medido sobre 640 filas.
+FunctionGemma 270M for LiteRT-LM es un paquete de inferencia en dispositivo (`int8/model.litertlm`) publicado por litetune a partir de `google/functiongemma-270m-it`, el modelo ligero de Google para *function calling* construido sobre Gemma 3 270M. El modelo base recibe texto y las declaraciones de herramientas que se le proporcionan, y responde con la llamada a una de ellas; el paquete de litetune lo convierte y cuantiza para LiteRT-LM 0.21.0, con el backend de CPU.
 
-Su relevancia practica radica en que ofrece un artefacto listo para ejecutar en Android, iOS, web y Flutter a traves de LiteRT-LM 0.21.0, con un modelo de 270M parametros cuantizado que cabe en memoria de dispositivos moviles y esta especializado en tool calling. No obstante, el LoRA aplicado durante la generacion del registro de tuneo se ejecuto con learning rate 1e-30 sobre 8 filas, de modo que los tensores fusionados son identicos bit a bit a los del modelo base (236/236 tensores comparados): el valor anadido de este repositorio es el paquete cuantizado y verificado, no un ajuste funcional.
+El repositorio ocupa 0,5 GB y contiene un único bundle de 455.890.224 bytes (456 MB) preparado con la receta `dynamic_wi8_afp32`. Según la model card, todos los 236 tensores de los pesos coinciden exactamente con el modelo original antes de la conversión, y el rendimiento medido no se degrada: en 640 peticiones de `google/mobile-actions` el bundle obtiene un 29,7% frente al 24,8% del original en float32 (diferencia de +4,8 puntos, fuera del intervalo de McNemar al 95%).
+
+Es relevante para desarrolladores que necesiten ejecutar *tool calling* íntegramente en local en Android, iOS, web o Flutter sin servidor: el bundle incorpora su *chat template*, el runtime renderiza firmas y docstrings de las funciones como declaraciones de herramientas y admite tanto llamada manual (`automatic_tool_calling=False`) como ejecución automática de la herramienta y envío del resultado de vuelta.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer decoder-only (Familia Gemma 3), no disponible la configuracion exacta de capas y cabezas en la informacion proporcionada |
-| Parametros totales | aproximadamente 270M (segun el identificador del modelo base `google/functiongemma-270m-it`) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada del repositorio; el modelo base Gemma 3 270M declara 128K tokens |
-| Tipos de cuantizacion | int8 dinamico en pesos con activaciones float32 (`dynamic_wi8_afp32`) |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (con restricciones adicionales de la Gemma Prohibited Use Policy) |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM; la libreria es `litert-lm`) |
+| Arquitectura | no disponible (modelo base: Gemma 3 270M, transformer; no detallado en la model card) |
+| Parametros totales | 270M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | solo `int8` (receta `dynamic_wi8_afp32`; bundle de 456 MB) |
+| Idiomas soportados | no disponibles |
+| Licencia | gemma (Gemma Terms of Use, sección 3.2 y Gemma Prohibited Use Policy) |
+| Formato de pesos | `.litertlm` (LiteRT-LM; safetensors solo en el modelo base de Google) |
 
 ## Arquitectura y entrenamiento
-El artefacto es una conversion a formato LiteRT-LM del modelo `google/functiongemma-270m-it`, un transformer decoder-only de la familia Gemma adaptado para generacion de llamadas a funciones. El proceso de produccion consistio en cargar el modelo base en un registro de tuneo de litetune con un LoRA de learning rate 1e-30 sobre 8 filas; los tensores fusionados resultaron identicos bit a bit a los del base (236/236 comparados), por lo que el resultado publicado es en la practica una cuantizacion del checkpoint original sin cambios funcionales en los pesos. El bundle incluye su propia plantilla de chat, que el runtime aplica en la inferencia.
 
-La innovacion del repositorio no esta en el entrenamiento sino en el pipeline de conversion y verificacion: LiteRT-LM 0.21.0 ejecuta el bundle, y `litetune verify` aporta comprobaciones de liveness (descarta respuestas vacias, degeneradas o formadas por tokens especiales) y paridad de tokens de prompt frente a la referencia float32, junto con una medicion del coste de cuantizacion mediante McNemar sobre filas emparejadas. Los datos de entrenamiento originales de FunctionGemma (numero de tokens, composicion del dataset, uso de RLHF o DPO) no aparecen en la informacion proporcionada.
+El paquete deriva de `google/functiongemma-270m-it`, un modelo de 270 millones de parámetros de Google construido sobre Gemma 3 270M como punto de partida para modelos de *function calling* propios. La model card verificada no documenta la arquitectura interna, el número de tokens de entrenamiento, la composición del corpus ni si el modelo base empleó RLHF o DPO.
+
+Lo que sí se detalla es el proceso de conversión: litetune 0.13.1 ejecutó `litetune convert litertlm` sobre `google/functiongemma-270m-it` en la revisión `39eccb09`, sin modificar los pesos (los 236 tensores coinciden exactamente con el original). Antes de medir, `litetune verify` comprobó que el fichero responde (sin respuestas vacías, repetidas ni de tokens especiales) y que el runtime y el modelo original renderizan los mismos tokens de prompt. Los cuantizados son dinámicos en pesos a int8 con activaciones en punto flotante de 32 bits (`dynamic_wi8_afp32`).
 
 ## Capacidades
-- Generacion de texto autoregresiva con plantilla de chat aplicada por el runtime.
-- Llamada a funciones (tool calling) en el formato que expone la ruta de herramientas de LiteRT-LM; la evaluacion se realizo con las siete declaraciones de herramientas del dataset `google/mobile-actions`.
-- Capacidad de seguir instrucciones de tipo instruct (`-it`) heredada del modelo base.
-- Ejecucion on-device sin red en CPU mediante el backend `Backend.CPU()` de LiteRT-LM.
-- Integracion en Android, iOS, web y Flutter segun la documentacion de LiteRT-LM.
-- No se documentan en la informacion proporcionada capacidades de vision, audio, modo thinking ni razonamiento multi-paso especifico.
+
+- Generación de llamadas a funciones: recibe texto y declaraciones de herramientas y devuelve una llamada a una de ellas, con nombre y argumentos.
+- Integración del *chat template* dentro del propio `.litertlm`, aplicado por el runtime.
+- Llamada a herramientas manual (`automatic_tool_calling=False`) o automática (`automatic_tool_calling=True`, ejecuta la función y reenvía el resultado).
+- Renderizado de firmas y docstrings de funciones como declaraciones de herramientas por parte de LiteRT-LM.
+- Ejecución en dispositivo: CPU de Apple M5 Pro probada con LiteRT-LM 0.21.0; también integrable en Android, iOS, web y Flutter.
+- Capacidades multilingües: no disponibles.
+- Visión, audio y razonamiento extendido: no disponibles.
 
 ## Casos de uso
-- Asistentes moviles con llamadas a funciones: el bundle se ejecuta en Android o iOS a traves de LiteRT-LM y permite al asistente invocar acciones del sistema (calendario, contactos, ajustes) sin enviar datos a un servidor, aprovechando la especializacion del modelo en tool calling con un fichero de 455 MB.
-- Automatizacion de tareas en aplicaciones Flutter o web: al estar soportado por la API overview de LiteRT-LM para estas plataformas, el modelo puede resolver intentos del usuario y traducirlos a llamadas de API internas de la app en local.
-- Clasificacion e interpretacion de ordenes con bajo consumo de memoria: con 270M parametros en int8 y activaciones float32, el modelo cabe en un movil de gama media y se usa para descomponer una frase en una llamada estructurada con nombre y argumentos.
-- Ejecucion de pruebas locales de tool calling en desarrollo: al incluir la receta `dynamic_wi8_afp32` y las comprobaciones de verify documentadas, el fichero sirve de referencia para comparar el comportamiento del modelo en movil con el del modelo float32 en transformers.
-- Prototipado de agentes de un solo paso en entornos con conectividad limitada: el modelo genera la llamada, el runtime la ejecuta y el resultado se devuelve en la conversacion, todo en local con latencia baja al no depender de red.
-- Evaluacion de cuantizacion en pipelines de CI: las metricas de `attribution.conversion_cost` permiten fijar umbrales de regresion (aqui -0,0484 con intervalo ±0,0289 sobre 640 filas) para detectar futuras conversiones que degraden el acierto en tool calls.
-- Base para fine-tuning con datos propios: litetune documenta como entrenar con filas propias y medir el coste de conversion sobre el fichero final, partiendo de este checkpoint como punto de inicio.
+
+- Asistente de alarma en móvil: el ejemplo de la model card declara una función `set_alarm(time, label)` y el modelo responde `ToolCall(name='set_alarm', arguments={'time': '07:30'})` ante "Wake me up at 7:30 tomorrow"; funciona sin conexión porque el bundle ocupa 456 MB y corre en CPU.
+- Automatización de acciones en apps móviles: con el conjunto `google/mobile-actions` y sus siete declaraciones de herramientas, el modelo selecciona y parametriza la acción; es el propio benchmark de la model card, con un 29,7% de acierto exacto de nombre y todos los argumentos.
+- Agente local de un solo paso en Android/iOS: `automatic_tool_calling=True` permite que la app ejecute la herramienta y devuelva el resultado al modelo, útil para operaciones de sistema (red, archivos, calendario) sin servidor.
+- Despliegue web o Flutter: al ser un único bundle LiteRT-LM con chat template integrado, se puede empotrar en una app Flutter o en el navegador para asistentes que invocan APIs declaradas.
+- Punto de partida propio: el repositorio es la base de un flujo *fine-tuning → conversión → verificación* con `pip install litetune` para adaptar el modelo a dominios concretos (por ejemplo, herramientas internas de una empresa).
+- Selección de herramientas en pipelines de bajo coste: con 270M de parámetros y 456 MB en disco, encaja en dispositivos muy restringidos donde un modelo mayor no cabe y la tarea se reduce a elegir una herramienta de un catálogo corto.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de evaluacion presentes son la medicion propia del proceso de conversion:
 
-| Metrica | Valor |
-|---|---|
-| Coste de conversion (float32 menos fichero int8, exact match en tool calls) | -0,0484 ± 0,0289 |
-| Resuelto | si (la diferencia queda fuera del intervalo de confianza del 95%) |
-| Filas evaluadas | 640 (filas held-out de `google/mobile-actions`) |
-| Dataset de evaluacion | `google/mobile-actions`, con las siete declaraciones de herramientas del dataset |
-| Ruta de evaluacion | LiteRT-LM 0.21.0, ruta de herramientas, respuesta puntuada por la llamada parseada |
+| Modelo | Acierto en `google/mobile-actions` (640 peticiones) | Cambio frente al original |
+|---|---|---|
+| `google/functiongemma-270m-it` (Transformers, float32) | 24,8% | — |
+| `int8/` (este bundle, LiteRT-LM 0.21.0, CPU) | 29,7% | +4,8 puntos (intervalo 95% de McNemar: −0,0484 ±0,0289, diferencia clara) |
+
+La métrica exige coincidencia exacta del nombre de la función y de todos los valores de sus argumentos. La model card advierte que esta prueba mide si la conversión alteró las respuestas del modelo, no su calidad absoluta.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: el fichero `model.litertlm` pesa 455.890.224 bytes (aproximadamente 0,46 GB); la inferencia en CPU con `dynamic_wi8_afp32` requiere un margen adicional para el contexto y el estado del motor, no cuantificado en la informacion disponible.
-- GPU recomendadas: el backend documentado en el ejemplo es `litert_lm.Backend.CPU()`, orientado a dispositivos moviles; no se indican GPUs de escritorio recomendadas.
-- GPU de consumo: el modelo esta disenado para ejecutarse en Android, iOS, web y Flutter sin GPU dedicada; cualquier GPU de consumo con soporte del runtime y 1 GB o mas de memoria disponible resultaria sobrada.
-- Opciones de despliegue: LiteRT-LM 0.21.0 (`pip install litert-lm==0.21.0` y `litert-lm run ./int8/model.litertlm`), con backend CPU; tambien ejecutable desde Python mediante `litert_lm.Engine`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato `.litertlm`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM/RAM: el bundle pesa 456 MB; se ejecuta en CPU, sin necesidad de GPU. No se indica el pico de memoria en ejecución.
+- Hardware probado: CPU de un Apple M5 Pro, con LiteRT-LM 0.21.0.
+- Cabe en cualquier dispositivo con ~0,5 GB libres, incluido móvil (Android, iOS), web y Flutter.
+- Opciones de despliegue: LiteRT-LM 0.21.0 (`litert_lm` en Python, o `litert-lm run --from-huggingface-repo ...` en línea de comandos). No se ofrecen cuantizaciones GGUF ni pesos safetensors en este repositorio, por lo que vLLM, llama.cpp, Ollama y TGI no aplican a este bundle.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponible |
 |---|---|---|---|---|---|
-| `litetune/functiongemma-270m-it-litert-lm` | ~270M | no disponible en el repo (base: 128K) | `.litertlm` (int8) | Gemma Terms of Use | Cuantizado y verificado para LiteRT-LM on-device |
-| `google/functiongemma-270m-it` | ~270M | 128K (segun documentacion de Google) | safetensors en transformers | Gemma Terms of Use | Modelo base de referencia, float32; requiere transformers/GPU o un runtime compatible |
-| `google/gemma-3-270m-it` | ~270M | 128K (segun documentacion de Google) | safetensors, GGUF, litertlm | Gemma Terms of Use | Variante instruct generalista de la misma escala, sin especializacion en tool calling |
-| Otros modelos de tool calling < 1B | no disponible | no disponible | no disponible | no disponible | Sin datos comparables en la informacion proporcionada |
+| Este bundle (`litetune/functiongemma-270m-it-litert-lm`) | 270M | no disponible | `.litertlm` int8 (456 MB) | Gemma Terms of Use | Sí, CPU LiteRT-LM 0.21.0; 29,7% en `mobile-actions` |
+| `google/functiongemma-270m-it` | 270M | no disponible | Transformers, float32 | Gemma Terms of Use | Sí; 24,8% en `mobile-actions` |
+
+No se proporcionan otros modelos comparables en la información disponible.
 
 ## Limitaciones y advertencias
-- El LoRA aplicado durante el tuneo se ejecuto con learning rate 1e-30 sobre 8 filas y sus tensores son identicos bit a bit al modelo base (236/236): no hay mejora funcional respecto a `google/functiongemma-270m-it` mas alla de la cuantizacion.
-- La cuantizacion int8 dinamica introduce una diferencia medible frente al modelo float32; aunque en esta medicion el resultado fue favorable (-0,0484), el intervalo ±0,0289 indica que la variacion es del orden de unos pocos puntos porcentuales en filas individuales.
-- La evaluacion documentada se limita a `google/mobile-actions` con siete herramientas; no hay datos sobre exactitud en otros dominios de tool calling, en generacion de texto abierto o en lenguas distintas del ingles.
-- Los idiomas soportados no estan declarados en la informacion disponible; no se debe asumir un buen rendimiento en castellano.
-- Un modelo de 270M parametros presenta un riesgo alto de alucinacion y de generar llamadas incorrectas o argumentos mal formados; en produccion debe validarse la salida contra un esquema de herramientas antes de ejecutarla.
-- La licencia Gemma Terms of Use impone restricciones de uso, en particular las de la Seccion 3.2 y la Gemma Prohibited Use Policy; el uso comercial esta permitido bajo esas condiciones, pero requiere cumplir las obligaciones de notificacion incluidas en el fichero `NOTICE`.
-- El runtime LiteRT-LM esta fijado en la version 0.21.0 en el ejemplo de uso; no se documenta compatibilidad con versiones distintas.
-- El repo no incluye informacion sobre sesgos heredados del modelo base.
+
+- El acierto absoluto en `google/mobile-actions` es del 29,7%: dos de cada tres peticiones no producen la llamada exacta esperada. No es un modelo fiable para *tool calling* sin validación posterior.
+- Riesgo de alucinación de funciones o argumentos no declarados: la model card solo exige coincidencia exacta en su métrica, pero no cuantifica los casos de herramienta inventada.
+- Idiomas soportados y longitud de contexto no disponibles; no se puede asumir cobertura multilingüe ni ventanas largas.
+- Licencia Gemma: el uso está sujeto a la sección 3.2 de los Gemma Terms of Use y a la Gemma Prohibited Use Policy; hay que conservar `LICENSE` y `NOTICE`, ya que los ficheros son modificaciones del original.
+- El bundle solo se ha probado en la CPU de un Apple M5 Pro con LiteRT-LM 0.21.0; no hay datos de rendimiento en otros dispositivos.
+- El repositorio tiene 13 descargas y 0 likes: es un artefacto reciente (creado el 2026-12-26) sin validación comunitaria.
+- La diferencia de +4,8 puntos a favor del bundle int8 es contraintuitiva; la model card solo afirma que la conversión no degradó las respuestas y publica el intervalo de McNemar, sin explicación adicional.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/litetune/functiongemma-270m-it-litert-lm
+
+- Hugging Face: https://huggingface.co/litetune/functiongemma-270m-it-litert-lm
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
-- Dataset de evaluacion: `google/mobile-actions` (referenciado en la model card)
-- Herramienta de conversion litetune: https://litetune.dev
+- Página del modelo en litetune: https://litetune.dev/models/functiongemma-270m
 - Repositorio litetune: https://github.com/DenisovAV/litetune
-- Documentacion de verificacion de litetune: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Mediciones de litetune: https://github.com/DenisovAV/litetune/blob/main/MEASUREMENTS.md#the-same-model-through-the-runtimes-tool-path
-- Guia de uso de los ficheros en aplicaciones: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
-- API overview de LiteRT-LM: https://developers.google.com/edge/litert-lm/api_overview
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://gemma.ai/resources/prohibited_use_policy
+- Uso de los ficheros en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Metodología de verificación: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
+- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Gemma Prohibited Use Policy: https://gemma.ai/resources/prohibited_use_policy

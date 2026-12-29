@@ -2,48 +2,50 @@
 
 ## Resumen
 
-`persian_emotion_model` es un modelo de reconocimiento de emociones en voz (speech emotion recognition, SER) en persa, publicado por el usuario nargesgholami en Hugging Face. Se trata de un ajuste fino (fine-tune) del modelo base `MERaLiON/MERaLiON-SER-v1`, orientado a la tarea de clasificación de audio y etiquetado con el código de idioma `fa` (persa/farsi). El modelo se distribuye bajo la licencia `meralion-public-license` y su acceso está restringido: requiere aceptar las condiciones en la página de Hugging Face antes de poder descargarlo.
+`nargesgholami/persian_emotion_model` es un modelo de reconocimiento de emociones en voz (speech emotion recognition, SER) en persian (farsi), publicado por el usuario nargesgholami en Hugging Face el 26 de diciembre de 2026. Se trata de un fine-tune del modelo `MERaLiON/MERaLiON-SER-v1`, adaptado al pipeline de `audio-classification` y etiquetado con el idioma `fa`.
 
-El propósito del modelo es clasificar emociones a partir de audio hablado en persa, un dominio con relativamente pocos recursos públicos en comparación con el inglés. Al derivar de MERaLiON-SER-v1, hereda la arquitectura y el pipeline de audio-classification del modelo base, aunque la información pública disponible en la ficha de Hugging Face es mínima: no se especifican parámetros, longitud de contexto, datos de entrenamiento ni métricas de evaluación. El repositorio ocupa 0.0 GB en el momento de la consulta y no registra descargas ni likes.
+El modelo resuelve la tarea de clasificar la emocion expresada en un fragmento de audio hablado en persian. Su relevancia es limitada pero especifica: los recursos de SER para persian son escasos en comparacion con ingles o chino, y un checkpoint derivado de un modelo SER multimodal ya entrenado puede servir como punto de partida para experimentos academicos o prototipos en atencion al cliente, analisis de llamadas o investigacion en procesamiento de habla persa.
 
-Su relevancia actual es limitada pero específica: cubre una necesidad poco atendida (detección de emociones en voz persa) para proyectos de análisis de llamadas, atención al cliente o investigación en procesamiento de habla. No obstante, la ausencia de documentación técnica y de benchmarks publicados obliga a evaluarlo con cautela antes de usarlo en producción.
+El repositorio tiene un tamano de 0,0 GB, 0 descargas y 0 likes en el momento de la consulta, y el acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. No se dispone de informacion publicada sobre arquitectura interna, numero de parametros ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (fine-tune de MERaLiON/MERaLiON-SER-v1; pipeline de audio-classification) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Persa (fa) |
-| Licencia | meralion-public-license (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | No disponible |
+| Arquitectura | no disponible (fine-tune de MERaLiON/MERaLiON-SER-v1 para clasificacion de audio) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo de audio; no se especifica duracion maxima de audio) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | persian (fa) |
+| Licencia | meralion-public-license (categoria "other" en Hugging Face) |
+| Formato de pesos | no disponible |
+| Pipeline | audio-classification |
+| Modelo base | MERaLiON/MERaLiON-SER-v1 |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La ficha de Hugging Face no documenta la arquitectura interna del modelo. Los metadatos indican que se trata de un ajuste fino de `MERaLiON/MERaLiON-SER-v1`, un modelo de reconocimiento de emociones en habla, y que el pipeline declarado es `audio-classification`. No se especifica si el backbone es un transformer de audio (tipo wav2vec2, HuBERT o similar), ni el número de capas, dimensiones o cabezas de clasificación.
+No se ha publicado informacion sobre la arquitectura interna del modelo en la informacion disponible. Por la etiqueta de pipeline (`audio-classification`) y el modelo base declarado (`MERaLiON/MERaLiON-SER-v1`), se trata de un modelo de clasificacion de audio orientado a reconocimiento de emociones en habla, obtenido mediante fine-tuning del checkpoint base sobre datos en persian.
 
-Tampoco hay información sobre el conjunto de datos de entrenamiento, el número de horas de audio persa utilizadas, si hubo aumento de datos, ni el método de ajuste (full fine-tuning, LoRA, etc.). No se menciona el uso de RLHF, DPO ni ninguna innovación técnica destacable. Cualquier detalle sobre el proceso de entrenamiento debe considerarse no disponible a partir de la información pública.
+Tampoco se dispone de datos sobre el conjunto de entrenamiento: numero de horas de audio, composicion del dataset, etiquetas emocionales empleadas, proceso de anotacion, ni si se aplicaron tecnicas de aumento de datos o ajuste fino con regularizacion. El repositorio indica un tamano de 0,0 GB, lo que sugiere que los pesos pueden no estar subidos o que el contenido no es accesible sin aceptar la licencia.
 
 ## Capacidades
 
-- Clasificación de emociones en audio hablado en persa (pipeline `audio-classification`).
-- Procesamiento de voz en idioma persa (fa) exclusivamente; no se indica soporte multilingüe.
-- Salida de etiquetas de emoción a partir de una entrada de audio, según el formato estándar del pipeline de audio-classification de Hugging Face.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta modo de razonamiento (thinking), visión, audio generativo ni otras modalidades.
-- No se documentan capacidades de generación de texto, código o matemáticas.
+- Clasificacion de emociones en audio hablado en persian (pipeline `audio-classification`).
+- Inferencia sobre fragmentos de voz para asignar una etiqueta emocional (el conjunto exacto de clases no esta disponible).
+- Uso como punto de partida para fine-tuning adicional en tareas de paralinguistica en persian.
+- Integracion en pipelines de procesamiento de audio mediante la libreria `transformers` de Hugging Face (sujeto a la licencia y al acceso restringido).
+- No consta soporte de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento.
 
 ## Casos de uso
 
-- **Análisis de emociones en llamadas de atención al cliente en persa**: el modelo permitiría clasificar el tono emocional de segmentos de audio de llamadas para detectar clientes frustrados o satisfechos, siempre que se disponga de acceso al modelo tras aceptar la licencia.
-- **Investigación en procesamiento de habla persa**: como base para experimentos de SER en un idioma con pocos recursos, el modelo puede servir de punto de partida para comparar enfoques o para generar etiquetas preliminares.
-- **Monitorización de calidad en centros de contacto**: integrado en un pipeline de transcripción y análisis, permitiría añadir una capa de emoción sobre las transcripciones y priorizar revisiones humanas.
-- **Análisis de contenido audiovisual en persa**: clasificación de emociones en podcasts, entrevistas o vídeos para estudios de opinión o moderación de contenido.
-- **Asistencia a la accesibilidad**: detección de estados emocionales en grabaciones para aplicaciones de apoyo a personas con dificultades de comunicación, usado como señal auxiliar.
-- **Prototipado de asistentes conversacionales**: incorporar la emoción detectada en la voz del usuario como señal adicional para adaptar respuestas en un sistema de diálogo en persa.
+- Analisis de llamadas de atencion al cliente en persian: el modelo permite etiquetar automaticamente segmentos de audio de llamadas para detectar clientes con emociones negativas y priorizar su revision por un agente humano.
+- Investigacion academica en paralinguistica persa: sirve como baseline fine-tuneado para comparar tecnicas de clasificacion emocional frente a modelos entrenados desde cero.
+- Monitorizacion de calidad en centros de contacto: clasificar muestras aleatorias de conversaciones para medir la proporcion de interacciones con carga emocional elevada.
+- Anotacion asistida de corpus de voz: pre-etiquetar audios en persian para acelerar la revision manual en la construccion de datasets emocionales.
+- Prototipos de interfaz voz-a-emocion: integrar el clasificador en un pipeline que combine transcripcion automatica (ASR) y analisis emocional para aplicaciones de accesibilidad.
+- Deteccion de malestar en encuestas de voz: procesar respuestas abiertas grabadas en persian y agregar la emocion detectada como variable auxiliar en el analisis.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen los parámetros del modelo).
+- VRAM estimada para inferencia: no disponible; depende del tamano real de `MERaLiON/MERaLiON-SER-v1`, que no se especifica en la informacion proporcionada.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; al desconocerse el tamaño del modelo no puede confirmarse si cabe en tarjetas como RTX 4090 o similares.
-- Opciones de despliegue: no documentadas; al ser un modelo de audio-classification con pipeline de Hugging Face, en principio podría servirse con la librería `transformers`, pero no hay confirmación de formatos compatibles (GGUF, ONNX, etc.).
+- Compatibilidad con GPU de consumo: no determinable sin conocer el numero de parametros.
+- Opciones de despliegue: al ser un modelo de la familia `transformers` con pipeline `audio-classification`, es desplegable con la API de `transformers`; no consta soporte verificado de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Idiomas | Parámetros | Licencia | Acceso |
-|---|---|---|---|---|---|
-| nargesgholami/persian_emotion_model | SER (audio-classification) | Persa (fa) | No disponible | meralion-public-license | Restringido (gated) |
-| MERaLiON/MERaLiON-SER-v1 (modelo base) | SER (audio-classification) | No disponible en la información | No disponible | No disponible en la información | No disponible en la información |
-| Alternativas de SER en persa | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tarea | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nargesgholami/persian_emotion_model | SER (audio-classification) | fa | no disponible | no disponible | meralion-public-license | gated |
+| MERaLiON/MERaLiON-SER-v1 (modelo base) | SER | no disponible en la informacion | no disponible | no disponible | meralion-public-license | Hugging Face |
+| Alternativas SER en persian | SER | fa | no disponible | no disponible | no disponible | no disponible en la informacion |
 
-No se dispone de información sobre otros modelos comparables de reconocimiento de emociones en voz persa en la documentación proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La documentación técnica es mínima: no hay datos de parámetros, contexto, datos de entrenamiento ni evaluación, lo que impide validar su rendimiento de forma objetiva.
-- No se han publicado benchmarks; el rendimiento real en emociones persas es desconocido.
-- Sesgos conocidos: no disponibles, pero al ser un modelo de SER entrenado con datos limitados es probable que presente sesgos de dominio, género, acento y calidad de audio.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas de emoción sin métricas que lo cuantifiquen.
-- Limitación de idioma: solo declara soporte para persa (fa); su uso con otros idiomas no está respaldado.
-- Licencia `meralion-public-license` con acceso restringido: es obligatorio aceptar las condiciones en Hugging Face y revisar las restricciones de uso comercial antes de desplegarlo en producción.
-- El repositorio ocupa 0.0 GB y no registra descargas ni likes: conviene verificar que los pesos estén realmente disponibles tras solicitar acceso.
-- Fecha de creación y actualización muy recientes (2026-12-26): el modelo no ha sido validado por la comunidad.
+- Acceso restringido: es necesario aceptar las condiciones de la licencia en Hugging Face antes de descargar el modelo, lo que impide su uso automatizado sin aprobacion previa.
+- Licencia `meralion-public-license`: las condiciones exactas de uso comercial no se detallan en la informacion disponible; debe revisarse el texto completo de la licencia antes de cualquier despliegue en produccion.
+- Cobertura linguistica limitada al persian; no hay evidencia de rendimiento en otros idiomas.
+- No se publican metricas (accuracy, F1, matriz de confusion) ni el conjunto de etiquetas emocionales, por lo que no es posible evaluar su fiabilidad sin pruebas propias.
+- Repositorio con 0 descargas, 0 likes y tamano de 0,0 GB: alto riesgo de que los pesos no esten disponibles o el modelo no haya sido validado por terceros.
+- La clasificacion de emociones en voz es sensible a condiciones acusticas (ruido, canal telefonico, microfono) y a variacion dialectal del persian; no consta que el modelo haya sido evaluado en dominios reales.
+- Riesgo de sesgo en la anotacion emocional y en la representacion de hablantes por genero, edad o acento, no documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nargesgholami/persian_emotion_model
 - Modelo base: https://huggingface.co/MERaLiON/MERaLiON-SER-v1
-- Licencia: meralion-public-license (referenciada en la ficha de Hugging Face)

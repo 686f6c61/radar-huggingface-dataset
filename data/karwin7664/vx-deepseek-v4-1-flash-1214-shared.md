@@ -2,46 +2,52 @@
 
 ## Resumen
 
-VX-DeepSeek-V4.1-Flash-1214-Shared es un repositorio de pesos complementarios (sidecar) publicados por karwin7664 para el modelo DeepSeek-V4.1-Flash-1214 en sus variantes base y sin censura (OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored). No es un modelo completo: contiene exclusivamente las tablas de memoria condicional del mecanismo Engram y los pesos de visión (ViT de 32 capas más alineador 3x3), empaquetados en GGUF y utilizados por los motores de inferencia del ecosistema Xceed (CUDAXceed, VoltaXceed y sus forks por arquitectura).
+VX-DeepSeek-V4.1-Flash-1214-Shared es un repositorio de pesos auxiliares ("sidecar") compartidos para el modelo DeepSeek-V4.1-Flash-1214, en sus variantes Base y sin censura (`OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored`). Lo publica el usuario `karwin7664` con licencia MIT y lo distribuye en formato GGUF (v3), empaquetando dos componentes que no forman parte del backbone denso: las tablas de memoria condicional Engram (capas 1 y 14) y el codificador visual (ViT de 32 capas + aligner 3x3).
 
-La relevancia del repositorio radica en que la variante sin censura solo modifica 70 tensores densos del tronco (capas 0 a 39 de atención y capas 10 a 39 de expertos compartidos de la FFN), por lo que los pesos de Engram y visión son idénticos bit a bit (SHA-256) a los del modelo original de DeepSeek. Esto permite reutilizar un único conjunto de sidecars para ambos modelos. Con un tamaño de repo de 203,7 GB y 202.758.161.784 parámetros totales declarados en los metadatos del Hub, está orientado a despliegues en GPU NVIDIA Volta (V100) y arquitecturas posteriores mediante cuantización vectorial VTQ y FP8.
+La particularidad del paquete es que, según la model card, la variante sin censura solo modifica 70 tensores del backbone denso (`layers.0..39.attn.wo_b` y `layers.10..39.ffn.shared_experts.w2`), de modo que los pesos Engram y Vision son bit-idénticos (SHA-256) entre la versión Base y la no censurada. Esto permite reutilizar un único conjunto de archivos de 188,83 GiB (Engram) + 925,6 MiB (Vision) con ambos modelos y con cualquier nivel de cuantización VTQ, lo que reduce drásticamente la duplicación de descarga.
+
+El modelo hereda el tamaño del metadato del Hub (202.758.161.784 parámetros, ~202,8 mil millones) y se orienta a ejecución en GPUs NVIDIA de arquitectura Volta (`sm_70`, V100) en adelante mediante el ecosistema propietario Xceed (CUDAXceed, VoltaXceed, AmpereXceed, etc.) y un cuantizador propio VTQ. Es relevante ahora porque demuestra una estrategia de distribución modular para modelos MoE grandes con memoria condicional y visión, aunque el soporte real depende completamente de toolchain de terceros no estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y memoria condicional Engram; torre de visión ViT de 32 capas con alineador 3x3 |
-| Parametros totales | 202.758.161.784 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF FP8 E4M3 + UE8M0 (Engram); GGUF BF16 (visión); cuantización vectorial VTQ 1.0 |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (v3), safetensors en el modelo base |
+| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; este repo almacena pesos auxiliares Engram y Vision en GGUF) |
+| Parametros totales | 202.758.161.784 (~202,8 B) según metadatos del Hub del modelo base |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF v3 con VTQ 1.0 (cuantizador vector/lattice, libre de calibración); Engram en FP8 E4M3 + UE8M0 + tablas hash I32/I64 precalculadas; Vision en BF16 |
+| Idiomas soportados | No disponibles |
+| Licencia | MIT (la de este repo); licencia del modelo base no indicada en la información disponible |
+| Formato de pesos | GGUF (`DeepSeek-V4.1-Flash-1214-Engram-FP8.gguf` y `DeepSeek-V4.1-Flash-1214-Vision-BF16.gguf`) |
+| Tamano del repo | 203,7 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 y OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored |
 
 ## Arquitectura y entrenamiento
 
-El paquete contiene dos ficheros: `DeepSeek-V4.1-Flash-1214-Engram-FP8.gguf` (188,83 GiB), con las tablas completas de memoria condicional Engram de las capas 1 y 14 en FP8 E4M3 con escalas UE8M0 y tablas hash I32/I64 precalculadas, y `DeepSeek-V4.1-Flash-1214-Vision-BF16.gguf` (925,6 MiB), con la torre ViT de 32 capas, el alineador 3x3 y los tokens delimitadores de imagen en BF16 sin pérdida. El modelo base emplea un tronco MoE con expertos compartidos en la FFN, según se deduce de la nomenclatura de los tensores modificados en la variante sin censura.
+Por la información disponible, este repositorio no contiene un modelo completo sino dos conjuntos de pesos complementarios a integrar sobre el backbone denso y los expertos de DeepSeek-V4.1-Flash-1214 (arquitectura MoE, dado que la model card menciona `shared_experts`). El componente Engram corresponde a tablas de memoria condicional ubicadas en las capas 1 y 14, almacenadas en FP8 E4M3 con escalas UE8M0 y tablas hash I32/I64 precalculadas, lo que sugiere un mecanismo de recuperación de memoria externa o condicional evaluada por hash. El componente Vision es un ViT de 32 capas seguido de un aligner 3x3 y tokens delimitadores de imagen, en BF16.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base. La única innovación técnica documentada en esta ficha es el sistema Engram de memoria condicional con tablas hash, junto con la herramienta VTQ 1.0 de cuantización vectorial y en retículo sin calibración que genera los GGUF v3.
+No se ha publicado información sobre el volumen de tokens de entrenamiento, composición del dataset, ni sobre etapas de RLHF, DPO o refinamiento por preferencias. La model card tampoco describe innovaciones de decodificación (especulativa, attention lineal, etc.) más allá de mencionar que las tablas Engram son "lossless" y que los pesos Vision son bit-idénticos entre Base y Uncensored. Toda la cadena de inferencia depende de los motores del ecosistema Xceed (CUDAXceed / VoltaXceed / AmpereXceed / AdaXceed / HopperXceed / BlackwellXceed / TuringXceed) y del cuantizador VTQ.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, heredadas del modelo base DeepSeek-V4.1-Flash-1214.
-- Capacidad de visión: la torre ViT de 32 capas con alineador 3x3 y tokens delimitadores de imagen permite entrada multimodal de imágenes.
-- Memoria condicional Engram para recuperación de información mediante tablas hash en las capas 1 y 14.
-- Compatibilidad con ejecución en GPUs NVIDIA Volta (`sm_70`), Turing (`sm_75`), Ampere (`sm_80/86`), Ada (`sm_89`) y Blackwell (`sm_100a/120a/121a`) a través de los motores Xceed.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento dentro de las capacidades heredadas del modelo base (no detalladas en la información disponible).
+- Capacidad multimodal: el componente Vision (ViT 32 capas + aligner 3x3) permite procesar imágenes cuando se combina con el backbone.
+- Memoria condicional Engram: el backend puede enrutar consultas hacia tablas de memoria por hash en las capas 1 y 14.
+- Ejecución en GPUs NVIDIA Volta (`sm_70`, p. ej. V100 / Titan V) como objetivo primario, y compatibilidad portable/nativa en Turing, Ampere, Ada, Hopper y Blackwell según el fork del motor.
+- Soporte de cuantización VTQ 1.0 libre de calibración.
+- Tool calling, function calling y uso como agente: no disponible en la información proporcionada.
+- Capacidades multilingües específicas: no disponibles.
+- Modo "thinking" u otras etiquetas de razonamiento: no disponible.
 
 ## Casos de uso
 
-- Despliegue de DeepSeek-V4.1-Flash-1214 en V100: los sidecars en FP8 y BF16 permiten ejecutar el modelo completo en Volta con VoltaXceed como build primario nativo, evitando reconvertir los pesos de Engram y visión.
-- Inferencia multimodal en producción: el fichero de visión BF16 (925,6 MiB) añade entrada de imágenes a un modelo de texto sin pérdida de precisión, adecuado para clasificación y descripción de imágenes.
-- Servicio dual base/sin censura: al ser los pesos de Engram y visión idénticos SHA-256 en ambas variantes, se puede mantener un único almacén de sidecars y servir tanto la versión base como la variante sin censura sin duplicar 190 GiB de disco.
-- Recuperación de conocimiento con Engram: las tablas hash I32/I64 precalculadas de las capas 1 y 14 permiten consultas de memoria condicional de baja latencia en tareas de pregunta-respuesta sobre dominios extensos.
-- Investigación en cuantización: el toolchain VTQ 1.0, sin calibración, permite comparar fidelidad FP8 E4M3 frente a BF16 en los mismos tensores de referencia.
-- Pipelines de evaluación de modelos sin censura: al conocerse exactamente los 70 tensores modificados (atención `wo_b` en capas 0-39 y `shared_experts.w2` en capas 10-39), se pueden aislar los efectos del ajuste sobre el rendimiento sin variaciones en visión ni Engram.
+- Inferencia de DeepSeek-V4.1-Flash-1214 en clústeres con V100 (`sm_70`): el repo aporta los pesos Engram y Vision en formato GGUF para ejecutar el modelo grande en GPU Volta usando VoltaXceed, sin requerir hardware Ampere u Hopper.
+- Despliegue multimodal con una sola descarga de pesos auxiliares: al ser los tensores Vision y Engram idénticos entre Base y Uncensored, un operador puede servir ambas variantes compartiendo los archivos de `karwin7664/VX-DeepSeek-V4.1-Flash-1214-Shared`.
+- Evaluación comparativa de variantes censurada vs. no censurada: reutilizar los mismos pesos Vision/Engram reduce el espacio de almacenamiento a ~190 GiB por duplicado y permite comparar únicamente el efecto de los 70 tensores modificados en `attn.wo_b` y `shared_experts.w2`.
+- Investigación sobre memoria condicional (Engram): analizar cómo las tablas hash I32/I64 en capas 1 y 14 afectan a retrieval o memorización en tareas de contexto largo.
+- Pipeline de cuantización VTQ: usar los GGUF generados como base para producir niveles T1/T2/T3 del cuantizador VTQ 1.0 y validar pérdida de calidad.
+- Integración en tooling de terceros del ecosistema Xceed (AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed, TuringXceed) para ajustar el tier de ejecución (native/portable) según la GPU objetivo.
 
 ## Benchmarks y rendimiento
 
@@ -49,45 +55,47 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 188,83 GiB para Engram en FP8 y 925,6 MiB para visión en BF16 solo en los sidecars; el tronco MoE completo requiere además su propio presupuesto de memoria, no disponible en la información.
-- GPU recomendadas: V100 / Titan V (`sm_70`, build primario nativo con VoltaXceed); A100 y RTX 30 (`sm_80/86`, AmpereXceed); RTX 40 y L40S (`sm_89`, AdaXceed); B200, RTX PRO 6000, RTX 50 y DGX Spark (`sm_100a/120a/121a`, BlackwellXceed).
-- GPU de consumo: compatible de forma portable en Turing (`sm_75`: T4, 2080 Ti, Quadro RTX 6000/8000) con TuringXceed; la viabilidad en GPUs de consumo depende del tronco MoE y de la cuantización VTQ elegida, dato no disponible.
-- Opciones de despliegue: CUDAXceed (hub unificado, `sm_61..sm_121a`), VoltaXceed, AmpereXceed, AdaXceed, BlackwellXceed, TuringXceed y VTQ 1.0 como cuantizador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información. Como referencia de almacenamiento, el repo ocupa 203,7 GB (188,83 GiB de Engram + 925,6 MiB de Vision) y el modelo base declara ~202,8 B de parámetros.
+- GPU objetivo: NVIDIA Volta (`sm_70`, V100 / Titan V) como tier primario; compatibilidad con Turing (`sm_75`), Ampere (`sm_80/86`), Ada (`sm_89`), Hopper (`sm_90a`) y Blackwell (`sm_100a/103a/120a/121a`) a través de los forks del ecosistema Xceed.
+- ¿Cabe en consumer GPU? No disponible; el modelo base (~202,8 B) y el tamaño del repo indican que no es viable en GPUs de consumo razonables, aunque no se aportan cifras de cuantización mínima.
+- Opciones de despliegue: motores del ecosistema Xceed (CUDAXceed, VoltaXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed, TuringXceed). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| VX-DeepSeek-V4.1-Flash-1214-Shared (este repositorio) | 202.758.161.784 (metadatos) | no disponible | MIT | Hugging Face, GGUF | Sidecars de Engram y visión para DeepSeek-V4.1-Flash-1214 |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | Modelo base de DeepSeek | Pesos completos de referencia |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible | no disponible | Variante sin censura | Modifica 70 tensores densos del tronco |
-
-No se dispone de datos de contexto ni de rendimiento de los modelos comparables en la información proporcionada.
+| Aspecto | VX-DeepSeek-V4.1-Flash-1214-Shared | DeepSeek-V4.1-Flash-1214 (Base) | OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored |
+|---|---|---|---|
+| Tipo de repo | Pesos auxiliares compartidos (Engram + Vision) en GGUF | Modelo completo base | Modelo base sin censura |
+| Componentes vision/Engram | Los proporciona | Requiere sus propios pesos | Requiere sus propios pesos |
+| Licencia | MIT | No disponible | No disponible |
+| Motores | Xceed (CUDAXceed y forks) | No disponible | No disponible |
+| Idiomas | No disponibles | No disponibles | No disponibles |
+| Descargas | 473 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Este repositorio no es un modelo autónomo: sin el tronco MoE de DeepSeek-V4.1-Flash-1214 no puede ejecutarse.
-- La variante sin censura elimina restricciones de contenido; en producción implica riesgo de generar contenido sensible o inapropiado y responsabilidad legal del operador.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos e idiomas soportados: no disponibles.
-- La licencia MIT se aplica a este repositorio; no consta la licencia del modelo base de DeepSeek ni de la variante sin censura, por lo que el uso comercial debe verificarse en los repositorios originales.
-- La ejecución depende de los motores propietarios del ecosistema Xceed (CUDAXceed y forks); no se documenta compatibilidad con runtimes estándar como vLLM o llama.cpp.
-- El tamaño de 203,7 GB exige almacenamiento NVMe y un presupuesto de VRAM muy superior al de una GPU de consumo para el conjunto completo.
+- Es un paquete de pesos auxiliares (sidecar), no un modelo autónomo: no puede ejecutarse sin los pesos del modelo base DeepSeek-V4.1-Flash-1214 correspondiente.
+- Dependencia fuerte del ecosistema Xceed (CUDAXceed y forks) y del cuantizador VTQ; no se documenta soporte en runtimes habituales (llama.cpp, vLLM, TGI, Ollama).
+- La model card afirma que los pesos Engram y Vision son bit-idénticos entre Base y Uncensored, pero esta aseveración no está verificada en esta ficha más allá de lo declarado por el autor.
+- La variante `Uncensored` puede producir contenido que los filtros del modelo base evitaban; el licenciamiento MIT del repo no sustituye a las condiciones de uso del modelo base, cuya licencia no se detalla.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados y longitudes de contexto: no disponibles.
+- El listado de descargas es bajo (473), lo que se traduce en menor validación comunitaria y trazabilidad del proceso de conversión.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/karwin7664/VX-DeepSeek-V4.1-Flash-1214-Shared
-- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Variante sin censura: OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
-- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- VoltaXceed (fork primario para V100): https://github.com/wjsghk7664/VoltaXceed
+- Repositorio HF: https://huggingface.co/karwin7664/VX-DeepSeek-V4.1-Flash-1214-Shared
+- Hub unificado CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
 - AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
 - AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
 - BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
 - TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- VTQ (cuantizador vectorial): https://github.com/wjsghk7664/VTQ
-- Simulador y guía de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Cuenta en X: https://x.com/CudaXceed
+- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
+- Simulador de setup de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discussions y benchmarks del ecosistema: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (antes Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664
+- Modelo base (referencia): deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Variante sin censura (referencia): OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored

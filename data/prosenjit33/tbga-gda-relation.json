@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Prosenjit33/tbga-gda-relation",
+  "slug": "prosenjit33-tbga-gda-relation",
+  "author": "Prosenjit33",
+  "url": "https://huggingface.co/Prosenjit33/tbga-gda-relation",
+  "created_at": "2026-12-28T10:23:02.000Z",
+  "updated_at": "2026-12-29T15:17:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": 109485316,
+  "parameters_human": "109.5M",
+  "storage_bytes": 871241720,
+  "storage_human": "871 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

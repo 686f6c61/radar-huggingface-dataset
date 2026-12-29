@@ -1,72 +1,91 @@
 # iamonyx/onyx-agent
 
 ## Resumen
-`iamonyx/onyx-agent` es un repositorio publicado en Hugging Face por el autor `iamonyx` que contiene el codigo de un agente conversacional (una "burbuja" de chat) para el sitio web del atelier Onyx. No se trata de un modelo de lenguaje entrenado ni de pesos descargables: la model card describe un Worker de Cloudflare que recibe la pregunta del visitante, aplica una capa de guardarrailes definida en un fichero de persona y delega la generacion en un modelo de Workers AI de Cloudflare.
 
-El objetivo declarado es mantener al asistente estrictamente dentro de la persona publica de Onyx, una peluche virtual fabricada por capas en Montreal. El codigo impone un contrato de confidencialidad ejecutable: transparencia sobre que es un personaje virtual animado por IA, prohibicion de nombrar personas del equipo, no repetir datos personales escritos por el visitante y no ejecutar acciones. Solo responde en frances.
+`iamonyx/onyx-agent` es un repositorio publicado en Hugging Face por el autor `iamonyx` que contiene el código del agente de chat (bulle de discussion) que atiende a los visitantes del sitio web del atelier Onyx (https://onyx-atelier.pages.dev/). No es un modelo de lenguaje entrenado, sino la capa de aplicación que orquesta las respuestas: un Worker de Cloudflare escrito en JavaScript que aplica una persona estricta y llamadas a Workers AI.
 
-Su relevancia es como ejemplo de patron de despliegue de agentes conversacionales con restricciones fuertes de persona y privacidad sobre infraestructura serverless (Cloudflare Workers + Workers AI), con limite de tasa de 20 peticiones por 60 segundos por IP. La ficha se redacta con la informacion disponible en la model card, que no incluye especificaciones de un modelo subyacente concreto.
+El proyecto está orientado a un personaje de videojuego llamado Onyx, modelado en Blender y animado en Unreal Engine 5 en Montreal. La persona funciona como un "contrato de confidencialidad ejecutable": se restringe el tema a la técnica del proyecto (modelo 3D, pipeline Blender → Unreal Engine 5 y el juego), no se nombran personas, no se repiten datos personales del visitante y no se ejecutan acciones. Todo ello se define en `worker/src/persona.js`, el núcleo real del repositorio junto con los guardarraíles del Worker.
 
-## Especificaciones tecnicas
+Es relevante como ejemplo de patrón de despliegue edge-first: un Worker en Cloudflare con límite de tasa (20 peticiones / 60 s / IP), un widget embebido en una página estática y un protocolo de verificación con 6 preguntas trampa antes de cada puesta en producción. Licencia MIT restringida al código; el personaje, su apariencia y sus textos de persona son propiedad del atelier.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de aplicacion; el modelo subyacente es un servicio de Cloudflare Workers AI no identificado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | frances (frances de Quebec ligero) |
-| Licencia | MIT para el codigo; el personaje Onyx, su apariencia y los textos de persona son propiedad del atelier |
-| Formato de pesos | no disponible (no se distribuyen pesos; el repositorio contiene codigo JavaScript) |
+| Arquitectura | No disponible (el repositorio no entrena un modelo; orquesta llamadas a Workers AI mediante un Worker de Cloudflare en JavaScript) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Francés (`fr`), variante de Quebec con acento ligero |
+| Licencia | MIT para el código; el personaje y los textos de persona son propiedad del atelier |
+| Formato de pesos | No disponible (no se distribuyen pesos; el artefacto es código JavaScript y configuración `wrangler.toml`) |
 
 ## Arquitectura y entrenamiento
-El repositorio no contiene un modelo entrenado. La arquitectura del sistema es una aplicacion cliente-servidor: un widget JavaScript embebido en una pagina estatica (`widget/widget.js`, `widget.css`, `widget.html`) que envia las preguntas a un Worker de Cloudflare (`worker/src/index.js`). El Worker aplica los guardarrailes, invoca el modelo de Workers AI y devuelve la respuesta. La configuracion del Worker (`worker/wrangler.toml`) define las origenes autorizadas y un limite de tasa de 20 peticiones cada 60 segundos por IP.
 
-El nucleo del dispositivo es `worker/src/persona.js`, que define lo que Onyx sabe, lo que nunca dira, su tono y sus respuestas de respaldo. La model card no aporta informacion sobre datos de entrenamiento, numero de tokens, proceso de ajuste (RLHF, DPO) ni innovaciones tecnicas del modelo subyacente. Si se menciona un protocolo de verificacion que rejuega periodicamente una bateria de preguntas trampa (privacidad, fuera de tema, peticiones de accion) y exige superar 6/6 antes de cada puesta en produccion.
+El repositorio no contiene un modelo entrenado ni pesos. Se compone de un Worker de Cloudflare (`worker/src/index.js`) que recibe la pregunta del visitante, aplica los guardarraíles definidos en la persona, invoca un modelo de Workers AI y devuelve la respuesta. La configuración (`worker/wrangler.toml`) declara los orígenes permitidos y el límite de débito de 20 peticiones / 60 s / IP. En el lado cliente, `widget/widget.js`, `widget.css` y `widget.html` implementan la burbuja de chat en una página estática, sin recoger ni almacenar información personal.
+
+La persona (`worker/src/persona.js`) actúa como contrato ejecutable con reglas cerradas: transparencia sobre la identidad del personaje; alcance técnico limitado al modelo 3D, el pipeline Blender → Unreal Engine 5 y el juego en fabricación; prohibición de nombrar personas (la equipo existe públicamente solo como "l'atelier", en Montreal); no repetir información personal que escriba el visitante, ni siquiera un nombre de pila; ninguna acción por parte de la burbuja; francés exclusivamente, con una expresión característica "Une couche à la fois.", usada con moderación. No hay información sobre el modelo base de Workers AI empleado, datos de entrenamiento, alineación (RLHF/DPO) ni innovaciones técnicas del modelo subyacente.
 
 ## Capacidades
-- Generacion de texto conversacional en frances para atender visitantes en una burbuja de chat embebida en una pagina web.
-- Aplicacion de guardarrailes de persona: transparencia sobre la naturaleza de IA del personaje, prohibicion de nombrar personas del equipo, prohibicion de confirmar o desmentir direcciones, relaciones u horarios.
-- No reutilizacion de datos personales: si el visitante escribe un dato personal, la respuesta no lo repite, ni siquiera un nombre de pila.
-- Restriccion de acciones: la burbuja solo responde; no envia, publica ni compra nada.
-- Tono y estilo controlados: frases cortas, concordancia en femenino y tres expresiones caracteristicas usadas con moderacion ("Coucou, c'est Onyx!", "Une couche a la fois.", "Toujours moi.").
-- Sin recogida ni almacenamiento de informacion personal por parte del widget.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+
+- Generación de texto en francés mediante la API de Workers AI, filtrada por la persona del personaje Onyx.
+- Conversación de chat de un solo turno sobre el visitor: la persona define qué sabe (proyecto, técnica del modelo 3D, pipeline de Blender y Unreal Engine 5 y juego en fabricación) y qué no dirá.
+- Guardarraíles de privacidad: no repite datos personales que el visitante introduzca, ni siquiera un nombre de pila.
+- Alcance temático estricto: cualquier pregunta fuera del ámbito del proyecto se rechaza o se responde con mensajes de repli definidos en la persona.
+- Negativa a ejecutar acciones: la burbuja responde y no envía, publica ni compra nada.
+- Despliegue edge con límite de tasa integrado (20 peticiones / 60 s / IP).
+- Sin tool calling ni function calling documentados.
+- Sin capacidades de visión, audio, generación de código ni matemáticas fuera del guion.
+- Protocolo de verificación contra preguntas trampa: la burbuja debe superar 6/6 antes de cada puesta en producción.
 
 ## Casos de uso
-- Atencion al publico en el sitio del atelier: la burbuja recibe preguntas de visitantes y responde dentro de la persona publica de Onyx, con guardarrailes que impiden filtrar informacion del equipo o del proceso interno.
-- Divulgacion de la cadena de fabricacion: el asistente puede explicar el proceso por capas (diseno, corte, animacion 2D, diario publico) en la medida en que este recogido en `persona.js`.
-- Proteccion de privacidad en formularios conversacionales: si un visitante introduce un nombre o dato personal, la logica de persona evita repetirlo, lo que reduce la exposicion de datos en respuestas generadas.
-- Despliegue serverless de bajo coste: el Worker de Cloudflare escala sin gestion de servidores y aplica limite de 20 peticiones por 60 segundos por IP para contener abuso.
-- Verificacion continua de seguridad conversacional: el protocolo de preguntas trampa (6/6) sirve como prueba de regresion antes de cada despliegue, aplicable a cualquier asistente con restricciones de persona.
-- Integracion en paginas estaticas: el widget se inserta incluyendo `widget.html`, `widget.css` y `widget.js` y apuntando a la URL del Worker, sin backend propio.
-- Referencia de diseno para agentes con contrato de confidencialidad: el patron de separar persona y logica en `persona.js` es reutilizable en asistentes de marca con requisitos estrictos de no divulgacion.
+
+- Recepción de visitantes en la web del atelier: la burbuja embebida en la página estática responde las preguntas frecuentes sobre el proyecto (modelo 3D, pipeline Blender → Unreal Engine 5, estado del juego) manteniendo el tono y el personaje definidos en `persona.js`.
+- Filtro de preguntas fuera de alcance: las peticiones sobre personas, inspiraciones, otros proyectos o vida privada se rechazan de forma consistente mediante las reglas de la persona, sin intervención manual.
+- Protección de la identidad del atelier: la persona reduce a "l'atelier, Montreal" cualquier referencia a personas, horarios o direcciones, tanto afirmando como negando.
+- Despliegue de coste mínimo en el borde: al ejecutarse como Worker de Cloudflare sobre Workers AI, el agente puede escalar a lecturas de tráfico arbitrarias con un límite de tasa por IP y sin exponer un endpoint propio.
+- Integración en páginas estáticas: el widget (`widget.html`, `widget.css`, `widget.js`) se incorpora a cualquier página sin recoger ni almacenar datos personales, lo que simplifica el cumplimiento de privacidad.
+- Ejemplo de pattern referencial para desarrolladores: útil como plantilla de "persona como contrato ejecutable" y de verificación con batería de preguntas trampa (6/6) antes de desplegar en producción.
+- Ejercicio de traducción de producto a inglés o castellano: el código de persona y los mensajes de repli pueden servir de base para adaptar el contrato a otros idiomas, manteniendo la estructura de scope, privacidad y no-action.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- No aplica inferencia local: el modelo subyacente se ejecuta en Cloudflare Workers AI y el codigo del agente en Cloudflare Workers.
-- No se requiere VRAM ni GPU por parte del usuario; el despliegue se hace con `npx wrangler dev` en local y `npx wrangler deploy` en produccion.
-- No cabe ni deja de caber en GPU de consumo porque no se distribuyen pesos.
-- Opciones de despliegue documentadas: Cloudflare Workers (Wrangler) para el backend y pagina estatica para el widget.
-- Latencia y throughput: no disponibles; el unico limite conocido es el de tasa de 20 peticiones por 60 segundos por IP.
+
+- No aplica inferencia local del modelo: el Worker de Cloudflare delega las respuestas en Workers AI, por lo que no hay VRAM ni GPU asignada al repositorio.
+- Requisitos de despliegue: Node.js con `npx wrangler` para `wrangler dev` (local) y `wrangler deploy` (producción), y una cuenta de Cloudflare del atelier.
+- Cliente: la burbuja del chat se sirve desde tres ficheros (`widget.html`, `widget.css`, `widget.js`) más dos imágenes de la cabeza de Onyx (512 px y 1000 px), alojadas en el sitio.
+- Límite de tasa configurado: 20 peticiones / 60 s / IP en `wrangler.toml`.
+- Latencia y throughput: no disponibles; dependen del modelo concreto de Workers AI y de la red de Cloudflare.
+- No cabe hablar de cuantización ni de ejecución en GPU de consumo (RTX 4090, A100, H100) porque no se distribuyen pesos.
 
 ## Comparativa con modelos similares
-No disponible. El repositorio no es un modelo de lenguaje con pesos comparables; es una aplicacion de agente conversacional sobre un servicio de inferencia gestionado (Cloudflare Workers AI) cuyo modelo concreto no se identifica en la model card.
+
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `iamonyx/onyx-agent` | Agente de chat edge en JavaScript | No aplica (no tiene parámetros propios; usa Workers AI) | No disponible | MIT para el código; personaje y persona propiedad del atelier | Hugging Face y sitio del atelier |
+| Agentes de chat edge comparables | No disponibles en la información proporcionada | No disponible | No disponible | No disponible | No disponible |
+
+No hay modelos comparables identificados en la información suministrada. Se trata de un artefacto de aplicación, no de un modelo fundacional, por lo que la comparación natural sería con el modelo base de Workers AI elegido, del que no se publican detalles.
 
 ## Limitaciones y advertencias
-- No es un modelo descargable: no hay pesos, tokenizador ni configuracion de inferencia en el repositorio, por lo que no puede evaluarse ni desplegarse como modelo autonomo.
-- El modelo subyacente de Workers AI no se especifica; su calidad, contexto y comportamiento quedan fuera del control del repositorio.
-- Solo soporta frances; no hay soporte documentado de otros idiomas.
-- La licencia MIT cubre el codigo, pero el personaje Onyx, su apariencia y los textos de persona son propiedad del atelier: la licencia no concede derechos sobre el personaje.
-- Las imagenes de la burbuja (cabezas de Onyx a 512 y 1000 px) no estan en el repositorio y se sirven desde el sitio.
-- Riesgo de alucinacion del modelo subyacente mitigado solo parcialmente mediante la persona y las respuestas de respaldo; la model card no detalla mecanismos adicionales.
-- El limite de tasa por IP puede afectar a usuarios tras NAT compartida.
-- No hay informacion sobre sesgos, evaluaciones de seguridad independientes ni metricas de calidad.
+
+- La persona es extremadamente restrictiva: cualquier tema fuera del proyecto, personas, inspiraciones, horarios, otras iniciativas o vida privada queda fuera del guion y se responde con mensajes de repli.
+- Solo está disponible en francés (`fr`); no hay soporte documentado para castellano, inglés ni otros idiomas.
+- No se identifica en la model card el modelo concreto de Workers AI, ni su longitud de contexto, ni sus versiones, lo que impide estimar capacidad, coste y latencia reales.
+- La licencia MIT cubre solo el código; el personaje Onyx, su apariencia y los textos de persona quedan fuera de la licencia y no se pueden reutilizar.
+- El protocolo de verificación se basa en una batería de 6 preguntas trampa; no hay publicados resultados, tasas de fallo ni métricas de evaluación de la persona.
+- Riesgo de alucinación heredado del modelo subyacente de Workers AI; la model card no documenta mecanismos adicionales de comprobación de hechos fuera de los guardarraíles temáticos.
+- Riesgo de derivas de persona: si el modelo subyacente cambia de versión, las respuestas pueden variar; la model card no documenta versionado del modelo.
+- El límite de tasa (20 peticiones / 60 s / IP) puede limitar pruebas intensivas o tráfico legítimo en picos.
+- No hay métricas de latencia, throughput ni coste publicadas; los requisitos de hardware solo aplican al lado de Cloudflare y al cliente web.
+- El autor no documenta una evaluación comparativa con otros agentes de chat ni con versiones previas.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/iamonyx/onyx-agent
+
+- Hugging Face: https://huggingface.co/iamonyx/onyx-agent
 - Sitio del atelier: https://onyx-atelier.pages.dev/
-- Repositorio mencionado en la model card: `porte-fidelite` (sin URL proporcionada)
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.

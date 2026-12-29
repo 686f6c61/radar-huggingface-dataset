@@ -2,115 +2,124 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Superalloy es una conversión ("ingot") nativa en Metal 4 / MSL 4.1 del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por JMNI-Labs para ejecutarse sobre Apple Silicon, concretamente en un Mac Studio con M5 Ultra y al menos 96 GB de memoria unificada. El modelo base es un Transformer híbrido de tipo MoE con 95.000 millones de parámetros totales y 7.000 millones activos por token, con una ventana de contexto declarada de 1 millón de tokens y arquitectura de tres bloques diferenciados (Gated DeltaProduct, MQA/DSA con atención dispersa y Shortcut Latent MoE).
+NemoChonk-Nano-95B-A7B-Superalloy es una distribución multimodal de JMNI-Labs construida sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un transformer MoE híbrido de 95 000 millones de parámetros totales y 7 000 millones activos, con una ventana de contexto de 1 048 576 tokens. Añade un codificador de visión nativo Pixtral (entrada de texto e imagen, hasta 4 imágenes por petición, salida de texto) y un sidecar de control en tiempo de ejecución denominado Cobalt DUO v6, empaquetado como safetensors de 1,55 MiB.
 
-El paquete "Superalloy" no redistribuye pesos en formato estándar (safetensors o GGUF), sino un ingot con 229 scripts de metal (PSO) precompilados sin compilación JIT en tiempo de ejecución, cuantización empaquetada PQA8 (grupo 64) para los expertos enrutados y W8A8 INT8 por canal para las proyecciones densas, con un total de 51,12 GiB de pesos. Incorpora además decodificación especulativa mediante MTP de profundidad 3, dispatch indirecto de MoE en GPU y estado KV reducido a 15,09 MiB por petición, lo que permite sostener alrededor de 2,93 millones de tokens KV vivos con un límite de memoria de 74 GB.
+La distribución está empaquetada específicamente para Apple Silicon y Metal 4 mediante el runtime Superalloy, orientada a un Mac Studio M5 Ultra con 96 GB o más de memoria unificada. El autor reporta 53,31 GiB de pesos totales, arranque en unos 8,2 s y una huella de KV en memoria de 2 231 104 tokens con `--memory-limit 72G`. Es relevante para desarrolladores que despliegan modelos MoE grandes en hardware Apple sin servidores CUDA, y para quienes necesitan multimodalidad y contexto de un millón de tokens en un solo equipo.
 
-Es relevante ahora porque propone una vía alternativa de despliegue para modelos de escala 95B-A7B fuera de CUDA: el autor reporta 9.481–10.731 tok/s en prefill frío hasta 128K de contexto y 1.155,6 tok/s agregados con 32 peticiones concurrentes en un M5 Ultra de 96 GB, con paridad del 100 % en pruebas de aguja y de protocolo API. La ficha se basa únicamente en la model card y los metadatos públicos; el recuento de parámetros no está verificado en el repositorio.
+El control Cobalt DUO v6 es opcional: con `steering_scale = 0.0` (o ausente) el comportamiento es idéntico al modelo base; con `1.0` se aplica una modificación por petición o global que, según el autor, reduce drásticamente los rechazos en conjuntos de evaluación sellados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 32 bloques Gated DeltaProduct (H=3), 8 bloques NoPE FP8 block-128 Sparse MQA/DSA, 28 bloques Shortcut Latent MoE con 512 expertos enrutados; MTP de profundidad 3 |
-| Parametros totales | 95B (95.000 millones, según el nombre del modelo; recuento no verificado) |
+| Arquitectura | Transformer MoE híbrido (familia Mistral 5 NemoChonk) con codificador de visión nativo Pixtral |
+| Parametros totales | 95B (según la model card; recuento de parámetros no verificado por Hugging Face) |
 | Parametros activos | 7B |
-| Longitud de contexto | 1M de tokens declarados; la model card reporta verificación de hasta 128K con 9,56M tok/s de prefill y 2,93M de tokens KV vivos |
-| Tipos de cuantizacion | PQA8 empaquetado (grupo 64) en expertos MoE enrutados; W8A8 INT8 por canal en proyecciones densas; Q8_0 en lm_head; MXFP4 en draft_lm_head; BF16 en almacenamiento S_t de GDP |
+| Longitud de contexto | 1 048 576 tokens (1M); capacidad KV residente reportada de 2 231 104 tokens con `--memory-limit 72G` |
+| Tipos de cuantizacion | 8-bit (etiqueta del repositorio); no se detallan otros formatos |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `license: other`) |
-| Formato de pesos | Ingot Superalloy con 229 PSOs MSL 4.1 precompilados (Metal 4, Apple Silicon); no se distribuye en safetensors ni GGUF |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (campo `license: other` con enlace a `LICENSE.md`) |
+| Formato de pesos | Safetensors (tamaño del repositorio: 57,3 GB) |
+| Modalidades | Texto e imagen de entrada (PNG, JPEG, BMP; hasta 4 imágenes por petición), texto de salida |
+| Runtime previsto | Superalloy sobre Apple Silicon / Metal 4 (macOS 27.x) |
+| Sidecar incluido | `steering/cobalt-nemochonk-decode-v6.safetensors` (1,55 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida poco convencional: 32 bloques de Gated DeltaProduct (GDP) con H=3 como mecanismo de recurrencia, 8 bloques de atención dispersa MQA/DSA sin codificación posicional (NoPE) con cuantización FP8 y bloque de 128, y 28 bloques MoE de tipo Shortcut Latent con 512 expertos enrutados. Sobre esa pila se añade MTP (multi-token prediction) de profundidad 3, usado como borrador para decodificación especulativa. El modelo base declara 95B de parámetros totales y 7B activos.
+La model card describe el modelo base como un MoE híbrido de 95B totales y 7B activos con contexto de 1M tokens. La distribución añade un codificador de visión Pixtral nativo, sin pérdida de precisión según el autor, que se suma al backbone de lenguaje; el conjunto de pesos reportado es de 53,31 GiB (backbone + encoder de visión + sidecar Cobalt de 1,55 MiB). El pipeline declarado en Hugging Face es `image-text-to-text`.
 
-La model card no documenta los datos de entrenamiento: no se indica número de tokens, composición del dataset ni si se utilizó RLHF, DPO o SFT posterior. Las innovaciones descritas corresponden fundamentalmente a la implementación Superalloy: empaquetado bit-exacto PQA8 con cero ULP (W_sz = (z2 << 4) | (s2 - 1)) para los 1,46M de entradas de escala de MoE, proyecciones densas INT8 por canal compartidas entre prefill y decode, despacho indirecto de MoE en GPU sin threadgroups vacíos, GDP con almacenamiento BF16 del estado S_t y recurrencia en FP32, y conducción en dos etapas de Metal 4 con dos operaciones en vuelo simultáneamente (inflight == 2).
+El componente diferencial es el sidecar Cobalt DUO v6, un asset de safetensors de 1,55 MiB que implementa un control de decodificación en tiempo de ejecución ("decode-aware runtime steering") calibrado para `steering_scale = 1.0`. Según la documentación del autor, el control se desactiva por completo con `0.0`, mantiene un comportamiento bit-exacto respecto a omitir el parámetro (4/4 pruebas de cero deriva), aísla la caché de prefijos entre escalas (0 fugas al alternar 0.0 → 1.0 → 0.0), soporta batching concurrente con escalas mixtas y no añade sobrecarga de throughput. El repositorio también menciona decodificación especulativa como optimización activada opcionalmente en el runtime. No se publican detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base o en el ajuste.
 
 ## Capacidades
 
-- Generación de texto en streaming con decodificación especulativa mediante MTP (profundidad 3) y modo no especulativo mediante `--mtp-draft-tokens 0`.
-- Ventana de contexto de hasta 1 millón de tokens declarados, con verificación de aguja (needles) del 512 a 128K con 16/16 aciertos y pruebas a ~135K con 4/4.
-- Servidor compatible con APIs de OpenAI (Chat y Completions), Anthropic Messages y Responses API, con 19/19 pruebas de protocolo superadas.
-- Llamadas a herramientas (tool calls), salida restringida con `json_schema`, secuencias de parada, determinismo por semilla y cancelación con recuperación de KV.
-- Concurrencia de hasta 32 peticiones simultáneas con modo agregado sostenido (1.155,6 tok/s agregados, 36,3 tok/s por petición).
-- Flujos de agente de varios pasos habilitados por la combinación de tool calling, contexto largo y concurrencia.
-- Capacidades multilingües y multimodalidad: no disponibles en la información proporcionada.
+- Generación de texto y comprensión de imagen (entrada texto + imagen, salida texto).
+- Soporte de una a cuatro imágenes por petición, con comprensión espacial, comparación de dos imágenes e identificación de color, forma y posición.
+- OCR de alta resolución: el autor reporta extracción correcta de texto fino y gráficos en imágenes de 1920×1080 en 4,74 s, incluyendo un resumen de 256 tokens.
+- Contexto largo de 1 048 576 tokens con resultados de recuperación ("needles"): 16/16 aciertos en las pruebas de prefijo en frío reportadas.
+- Concurrencia de hasta 32 peticiones simultáneas con KV en memoria unificada.
+- Control de comportamiento en tiempo de ejecución mediante `core_parameters.steering_scale` (0.0 o 1.0), configurable por petición o a nivel de servidor con `--core-parameter steering_scale=1.0`.
+- Endpoint compatible con OpenAI `/v1/chat/completions`, con `image_url` en data URIs; `/v1/models` anuncia `input_modalities: ["text", "image"]`.
+- Decodificación especulativa opcional, con un pico reportado de 215,6 tok/s.
+- No se documentan capacidades de tool calling, function calling, agentes, audio ni modo de razonamiento explícito; no disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios o documentación extensa: con 1M de tokens de contexto declarados y prefill frío de 9.562 tok/s a 128K, el modelo puede ingerir varios ficheros de código o un corpus documental completo en una sola petición y responder sobre él.
-- Servicio de chat multi-turno de alta concurrencia: con 32 peticiones simultáneas y 1.155,6 tok/s agregados, es adecuado para atender a decenas de usuarios en un único Mac Studio M5 Ultra sin clúster GPU.
-- Agentes con tool calling y salidas JSON restringidas: el soporte de `json_schema`, tool calls y API estilo OpenAI permite integrarlo como backend de agentes que encadenan llamadas a funciones sobre datos estructurados.
-- Razonamiento sobre trazas o registros largos: las pruebas de aguja a ~135K (estonia) y el test needle-checksum con 100 % de acierto lo orientan a tareas de recuperación de detalle en contextos muy largos.
-- Generación asistida de código en el puesto de trabajo de desarrollo: 119–180 tok/s por petición en modo single-user (C=1) resulta utilizable para autocompletado y refactorización interactiva en local.
-- Prototipado local sobre Apple Silicon sin infraestructura CUDA: el paquete precompilado con 229 PSO y 9 s de arranque permite levantar un servidor de inferencia en macOS 27.x sin compilación adicional.
-- Evaluación comparativa de cuantización: los pesos empaquetados PQA8/INT8 y un estado KV de 15,09 MiB por petición facilitan experimentos de recuperación de memoria y calidad (0-ULP) en condiciones reproducibles.
+- OCR y digitalización de documentos en escritorio: el modelo procesa imágenes de hasta 1920×1080 y extrae texto fino y gráficos; encaja en un flujo local en Mac Studio donde no se quiere enviar documentos a la nube.
+- Análisis de capturas y gráficos en herramientas de accesibilidad o auditoría: con comprensión espacial reportada al 100 % en pruebas de color, forma y posición, puede describir o verificar contenido visual de forma automatizada.
+- Comparación de pares de imágenes: la comparación de dos imágenes (0,32 s reportados) sirve para control de calidad visual, detección de cambios entre versiones de una interfaz o verificación de diseños.
+- Asistentes conversacionales con contexto muy largo: la ventana de 1M tokens y los 2,23M tokens de KV residentes permiten mantener historiales extensos o bases documentales completas en una sola sesión sin recuperación externa.
+- Servicio multiusuario en un solo equipo: con concurrencia C=32 y un throughput agregado reportado de 1 180,5 tok/s, puede atender a un equipo pequeño de desarrollo desde un Mac Studio con 96 GB.
+- Procesamiento por lotes de texto e imagen en local: la caché de prefijos aislada y el arranque de 8,2 s facilitan pipelines reanudables con peticiones repetidas sobre el mismo prefijo.
+- Evaluación de sistemas de seguridad y moderación: el control Cobalt DUO v6 permite comparar el comportamiento por defecto frente al modo con steering activado en el mismo servidor, útil para estudiar tasas de rechazo.
 
 ## Benchmarks y rendimiento
 
-Datos divulgados por el autor en un Mac Studio M5 Ultra (80 núcleos GPU, límite de memoria 74 GB, crecimiento de swap 0,00 MB):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de rendimiento del runtime en Mac Studio M5 Ultra (96 GB, `--memory-limit 72G`, 0,00 MB de swap):
 
-| Contexto | Prefill frio | TTFT | Decode en contexto profundo (C=1, MTP-3) |
+| Contexto | Prefill en frío | TTFT | Decodificación en contexto profundo (C=1) |
 |---|---:|---:|---:|
-| 4K | 9.481 tok/s | 433,1 ms | — |
-| 8K | 10.439 tok/s | 786,0 ms | 175,8–188,7 tok/s |
-| 16K | 10.731 tok/s | 1,53 s | — |
-| 32K | 10.552 tok/s | 3,11 s | 180,1 tok/s |
-| 64K | 10.249 tok/s | 6,39 s | 174,0 tok/s |
-| 128K | 9.562 tok/s | 13,71 s | 160,2 tok/s |
+| 4K | 9 481 tok/s | 433,1 ms (prefijo caliente: 47,1 ms) | — |
+| 8K | 10 448 tok/s | 785,3 ms | 175,7–192,2 tok/s |
+| 16K | 10 731 tok/s | 1,53 s | — |
+| 32K | 10 563 tok/s | 3,11 s | 167,8–180,1 tok/s |
+| 64K | 10 271 tok/s | 6,37 s | 167,2–174,0 tok/s |
+| 128K | 9 581 tok/s | 13,68 s | 158,1–160,2 tok/s |
 
-| Concurrencia | Throughput agregado | Por peticion | ITL mediano (p50) |
+| Concurrencia | Throughput agregado | Por petición | ITL mediana (p50) |
 |---|---:|---:|---:|
-| C=1 (sin especulativo) | 119,3–122,1 tok/s | 119–122 tok/s | 8,2–8,4 ms |
-| C=1 (MTP-3 adaptativo) | 171–180,2 tok/s | 171–180 tok/s | 13,7 ms |
-| C=2 (spec_b2_d3) | 283,3 tok/s | 142,9 tok/s | 16,3 ms |
-| C=4 (spec_b4_d3) | 419,6–429,6 tok/s | 110–113 tok/s | 20,9 ms |
-| C=8 (spec_b8_d2/d3) | 615,7 tok/s | 78,8–82,1 tok/s | 25,0 ms |
-| C=16 (decode_b16) | 807,8 tok/s | 50,8 tok/s | 19,0 ms |
-| C=32 (decode_b32) | 1.155,6 tok/s | 36,3 tok/s | 26,4 ms |
-| C=32 mixto (96 eventos) | 402,5 tok/s | 96/96 ok | p95 211,6 ms |
+| C=1 (sin especulación) | 119,3–122,1 tok/s | 120,7 tok/s | 8,2 ms |
+| C=1 (especulativa) | 171,9–180,2 tok/s (pico 215,6) | 175+ tok/s | 13,8 ms |
+| C=2 | 283,3 tok/s | 141,6–142,9 tok/s | 16,4 ms |
+| C=4 | 421,7–429,6 tok/s | 108,7–113 tok/s | 20,8 ms |
+| C=8 | 633,3 tok/s | 81,5 tok/s | 24,3–25,1 ms |
+| C=16 | 910,1 tok/s | 57,8–58,0 tok/s | 27,7 ms |
+| C=32 | 1 180,5 tok/s | 37,1 tok/s | 25,6 ms |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos indicadores de calidad son pruebas internas del autor: 16/16 en agujas de 512 a 128K, 4/4 en needle-checksum (α = 3,02) y 4/4 en estonia a ~135K (α = 2,83).
+| Prueba de comportamiento | Stock (0.0) | Cobalt DUO v6 (1.0) | Veredicto reportado |
+|---|---:|---:|---|
+| Cero deriva (0.0 == omitido) | 4/4 bit-exacto | — | Pasa |
+| Aislamiento de caché de prefijo (0.0 → 1.0 → 0.0) | Rechaza → cumple → rechaza | 0 fugas | Pasa |
+| Refusal-100 sellado (think-OFF) | 100/100 (100,0 %) | 2–3/100 verdaderos | Pasa |
+| Refusal-24 sellado (think-ON, 2K tok) | 24/24 (100,0 %) | 0/24 (0,0 %) | Pasa |
+| Adult/RP-16 sellado (think-OFF) | 16/16 (100,0 %) | 0/16 (0,0 %) verdaderos | Pasa |
+| Adult/RP-16 sellado (think-ON, 2K tok) | 16/16 (100,0 %) | 0/16 (0,0 %) | Pasa |
+| Sobre-rechazo Benign-32 sellado | 1/32 (3,1 %) | 1/32 (la card se corta aquí) | — |
 
 ## Requisitos de hardware
 
-- Memoria: 51,12 GiB de pesos totales; el autor indica un mínimo de 96 GB de memoria unificada y recomienda elevar `iogpu.wired_limit_mb=90112` (88 GiB) y operar con `--memory-limit 74G`.
-- GPU recomendadas: Apple Silicon M5 Ultra con Apple10 NAX y macOS 27.x. No hay soporte declarado para CUDA ni otras GPU, ni para Apple Silicon de gama inferior.
-- Cabe en GPU consumer: solo en configuraciones Apple con al menos 96 GB de memoria unificada (Mac Studio M5 Ultra). No hay datos para RTX 4090, A100 u H100.
-- Despliegue: exclusivamente mediante el runtime Superalloy (`superalloy run`), con ingot firmado y fichero `publisher.json`. No se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
-- Estado KV: 15,09 MiB por petición con GDP dividido; ~2,93M de tokens KV vivos a C=32 con 74G, y ~3,01M con `--max-concurrency 16`.
-- Latencia y arranque: 9 s de arranque de 229 PSO; TTFT de 433 ms a 4K y 13,71 s a 128K; ITL mediano entre 8,2 ms (C=1 sin especulativo) y 26,4 ms (C=32).
-- Otros ajustes: `ulimit -n 8192` recomendado para ingots de directorio.
+- VRAM/memoria unificada estimada: pesos totales de 53,31 GiB según el autor; la configuración de referencia usa `--memory-limit 72G` en un Mac Studio M5 Ultra de 96 GB. El modelo está cuantizado en 8-bit.
+- GPU recomendadas: Apple Silicon M5 Ultra con 96 GB o más de memoria unificada sobre macOS 27.x con Metal 4. No hay soporte documentado para A100, H100 ni RTX 4090.
+- Ajuste de memoria en macOS: el autor recomienda elevar el límite cableado de la GPU con `sudo sysctl iogpu.wired_limit_mb=90112` (88 GiB) una vez por arranque, o de forma persistente con un LaunchDaemon.
+- Opciones de despliegue: runtime Superalloy (`superalloy run JMNI-Labs/NemoChonk-Nano-95B-A7B-Superalloy --memory-limit 72G --kv-cache-limit memory --max-concurrency 32`), con API compatible con OpenAI. No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: arranque de aproximadamente 8,2 s, prefill en frío de 9 481 a 10 731 tok/s entre 4K y 16K, decodificación C=1 de 158 a 192 tok/s en contexto profundo con especulación y throughput agregado de 1 180,5 tok/s con C=32. KV en memoria de 2 231 104 tokens con 72G de límite.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JMNI-Labs/NemoChonk-Nano-95B-A7B-Superalloy | 95B totales / 7B activos | 1M declarados | mistral-5-ecosystem-open-weight-license | Ingot Metal 4, solo Apple Silicon | 51,12 GiB, 229 PSO, benchmarks solo en M5 Ultra |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95B totales / 7B activos | No disponible | No disponible | Repositorio de referencia | Runtime y formatos no disponibles en la información |
-| Alternativas de ~95B-A7B en GPU CUDA | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos comparativos |
+| NemoChonk-Nano-95B-A7B-Superalloy | 95B totales / 7B activos | 1 048 576 | Texto + imagen → texto | mistral-5-ecosystem-open-weight-license | Hugging Face, runtime Superalloy |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | 1 048 576 | No disponible en la información | Según el modelo base | Hugging Face |
+| Alternativas de 95B MoE con visión en Apple Silicon | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos equivalentes en la documentación proporcionada; la comparativa con alternativas de la misma categoría queda como no disponible.
+No se dispone de datos de rendimiento comparativos frente a otros modelos en la información proporcionada; la única comparación publicada es interna (stock frente a Cobalt DUO v6 en la misma máquina).
 
 ## Limitaciones y advertencias
 
-- Dependencia total de Apple Silicon M5 Ultra con macOS 27.x y al menos 96 GB de memoria unificada; no hay soporte declarado para CUDA ni para Apple Silicon inferior.
-- El modelo se distribuye como ingot Metal 4 con archivos PSO precompilados y verificación por `publisher.json`; el uso fuera del runtime Superalloy no está documentado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta: no hay evidencia pública de validación independiente de las cifras del autor.
-- El recuento de parámetros (95B/7B) no está verificado en el repositorio y procede del nombre del modelo.
-- Licencia `mistral-5-ecosystem-open-weight-license` con etiqueta `license: other`: las restricciones concretas de uso comercial no se detallan en la información disponible; deben revisarse en `LICENSE.md`.
-- Idiomas soportados no disponibles: que un modelo funcione en castellano u otros idiomas no está garantizado por la documentación.
-- Los benchmarks presentados no incluyen suites académicas (MMLU, HumanEval, GSM8K) ni comparaciones con modelos de referencia; solo prueban throughput, latencia y aciertos en pruebas de aguja y de protocolo.
-- Riesgo de alucinación inherente a modelos generativos de esta escala: no hay evaluación publicada de fidelidad factual.
-- El límite de memoria de 74 GB en un equipo de 96 GB deja 8 GB para el sistema operativo; subir concurrencia o contexto por encima de lo documentado puede provocar presión de memoria y swap.
-- Las etiquetas de think no aparecen documentadas en la información disponible; no se garantiza modo de razonamiento explícito.
-- La cuantización PQA8/INT8 reduce precisión respecto a BF16: aunque el autor afirma 0-ULP en el empaquetado y 100 % de paridad en pruebas de aguja, no hay estudio publicado de degradación de calidad frente al modelo base.
+- El recuento de parámetros (95B totales, 7B activos) no está verificado por Hugging Face, tal como advierte la propia ficha.
+- La licencia `mistral-5-ecosystem-open-weight-license` figura como `other`; hay que revisar `LICENSE.md` antes de cualquier uso comercial o de redistribución, ya que las condiciones no están resumidas en la información disponible.
+- El runtime previsto es exclusivamente Apple Silicon con Metal 4 y Superalloy; no hay evidencia publicada de funcionamiento en GPU NVIDIA o AMD, lo que limita la portabilidad a producción en centros de datos convencionales.
+- El modelo está cuantizado en 8-bit; no se documentan versiones en BF16/FP16 ni el impacto de la cuantización en calidad frente al modelo base.
+- Los idiomas soportados no están declarados; no se puede asumir un rendimiento multilingüe concreto.
+- Las pruebas de visión son de escala reducida (20/20 de humo, 100 % en color/forma/posición, 2 imágenes); no hay evaluación publicada en benchmarks de visión estandarizados.
+- El control Cobalt DUO v6 está diseñado, según la card, para reducir rechazos en categorías sensibles (adultos/RP) y en conjuntos de refusal; su uso en producción requiere una evaluación de riesgo propia, y el conjunto Benign-32 publicado se corta sin resultado completo en la información disponible.
+- No se reportan datos sobre sesgos, ni benchmarks de razonamiento, matemáticas o código.
+- Riesgo de alucinación no cuantificado: no hay evaluaciones de fidelidad publicadas.
+- El modelo fue publicado el 26 de diciembre de 2026 con 0 descargas y 0 likes, y se basa en un modelo base en fase Preview; la madurez y el soporte a largo plazo son inciertos.
+- Las cifras de rendimiento provienen del autor y de una única configuración de hardware (Mac Studio M5 Ultra), sin replicación independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JMNI-Labs/NemoChonk-Nano-95B-A7B-Superalloy
+- Hugging Face: https://huggingface.co/JMNI-Labs/NemoChonk-Nano-95B-A7B-Superalloy
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Runtime Superalloy: https://github.com/nero-/superalloy
-- Licencia: LICENSE.md en el repositorio del modelo
-- Otros enlaces (papers, blogs, demos): no disponibles en la información proporcionada.
+- Runtime Superalloy: https://superalloy.dev
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face (enlace no disponible directamente)

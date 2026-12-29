@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/RetinaFace-MobileNet0.25-FaceDet",
   "created_at": "2026-12-07T20:04:48.000Z",
-  "updated_at": "2026-12-10T18:15:10.000Z",
+  "updated_at": "2026-12-29T14:36:22.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1281,
+  "downloads_30d": 1413,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,

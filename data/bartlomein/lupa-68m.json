@@ -52,6 +52,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code reranking (1024 tokens)",
+      "dataset": "SWEbenchVerifiedRR",
+      "metric": "Recall@10",
+      "value": 0.74075
+    },
+    {
+      "task": "Code reranking (1024 tokens)",
+      "dataset": "SWEbenchLiteRR",
+      "metric": "Recall@10",
+      "value": 0.72932
+    },
+    {
+      "task": "Code reranking (1024 tokens)",
+      "dataset": "MultiSWEbenchRR",
+      "metric": "Recall@10",
+      "value": 0.66812
+    },
+    {
+      "task": "Code reranking (1024 tokens)",
+      "dataset": "SWEbenchMultilingualRR",
+      "metric": "Recall@10",
+      "value": 0.56979
+    },
+    {
+      "task": "Code reranking (1024 tokens)",
+      "dataset": "LocBenchRR",
+      "metric": "Recall@10",
+      "value": 0.652
+    },
+    {
+      "task": "Code reranking (1024 tokens)",
+      "dataset": "SWEPolyBenchRR",
+      "metric": "Recall@10",
+      "value": 0.55971
+    },
+    {
+      "task": "Code reranking (7999 tokens)",
+      "dataset": "SWEPolyBenchRetrieval",
+      "metric": "nDCG@10",
+      "value": 0.40608
+    },
+    {
+      "task": "Code reranking (7999 tokens)",
+      "dataset": "SWEBenchLiveRetrieval",
+      "metric": "nDCG@10",
+      "value": 0.42346
+    },
+    {
+      "task": "Code reranking (7999 tokens)",
+      "dataset": "SWEBenchPlusPlusRetrieval",
+      "metric": "nDCG@10",
+      "value": 0.38372
+    },
+    {
+      "task": "Code reranking (7999 tokens)",
+      "dataset": "SwingBenchRetrieval",
+      "metric": "nDCG@10",
+      "value": 0.37726
+    }
+  ],
   "sources": []
 }

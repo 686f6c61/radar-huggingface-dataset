@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "JeanBean1916/sheikhgpt-12b-en5k",
+  "slug": "jeanbean1916-sheikhgpt-12b-en5k",
+  "author": "JeanBean1916",
+  "url": "https://huggingface.co/JeanBean1916/sheikhgpt-12b-en5k",
+  "created_at": "2026-12-29T15:16:42.000Z",
+  "updated_at": "2026-12-29T15:17:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gemma4_unified",
+    "test-model",
+    "islamic-fatwa",
+    "ar",
+    "en",
+    "dataset:Absurd-Moo/Islamic-fatwa-db",
+    "base_model:google/gemma-4-12B-it",
+    "base_model:finetune:google/gemma-4-12B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11959730224,
+  "parameters_human": "11.96B",
+  "storage_bytes": 23975494245,
+  "storage_human": "24.0 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-12B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

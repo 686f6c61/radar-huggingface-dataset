@@ -1,92 +1,97 @@
 # philbert440/Hy4.1-Flash-Uncensored
 
 ## Resumen
-Hy4.1-Flash-Uncensored es una variante derivada de tencent/Hy4.1-flash en la que el autor philbert440 aplica una edición mínima de pesos mediante MPOA (multi-projection refusal ablation) de rango 1 con alpha=0,85 sobre 125 tensores BF16 del escritor. El objetivo es eliminar el rechazo generalizado del modelo base sin reentrenarlo, manteniendo intactas las capacidades técnicas del original.
+Hy4.1-Flash-Uncensored (v3) es una variante "de-refused" (sin rechazos) del modelo Hy4.1-flash de Tencent, publicada por el usuario philbert440 en Hugging Face. No se trata de un fine-tune, sino de una edición quirúrgica de pesos mediante una técnica denominada MPOA (epistemic-orthogonalized, layer-windowed two-stage MPOA) que modifica 96 tensores BF16 escritores ("writer tensors") en las capas L10-L41 del modelo base cuantizado W4A16-AWQ.
 
-El resultado se distribuye en formato AWQ W4A16 con group size 32, optimizado para Tesla V100 (SM70) bajo el runtime 1CatRT y con decodificación especulativa DFly2.1 (k=7). La edición apenas altera los pesos: los 41 shards W4A16 de expertos enrutados, las 4 tablas FP8 Engram, la torre de visión `vit.*`, las 5 capas de borrador de DFly2.1, los embeddings y el LM head son idénticos bit a bit al artefacto philbert440/Hy4.1-flash-W4A16-AWQ.
+El modelo está optimizado específicamente para ejecutarse en GPU Tesla V100 (arquitectura SM70) mediante el runtime 1CatRT, con empaquetado TP4 y decodificación especulativa DFly2.1 (k=7). Es un modelo MoE (Mixture of Experts) con mecanismo de atención MLA (Multi-head Latent Attention) y 4 tablas FP8 Engram, según las etiquetas y la documentación proporcionada.
 
-La relevancia práctica es doble: por un lado ofrece un modelo sin rechazos con paridad funcional en razonamiento (GPQA Diamond prácticamente sin cambios); por otro demuestra un método de ablación extremadamente quirúrgico (desplazamiento relativo L2 mediano del 1,31 %–1,61 %) compatible con infraestructura V100, hardware que suele quedar fuera de los despliegues modernos.
+Su relevancia actual reside en que demuestra que es posible eliminar sistemáticamente los mecanismos de rechazo del modelo base sin degradar la capacidad de razonamiento ni la precisión técnica, manteniendo una coincidencia exacta con el base en GPQA Diamond (165/198, 83,33 %) en modo thinking=high y sin degeneración real en 659 prompts evaluados.
 
 ## Especificaciones técnicas
+
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con MLA (multi-head latent attention), torre de visión `vit.*`, capas de borrador DFly2.1 |
-| Parámetros totales | no disponible (recuento no verificado; longitud desconocida por el autor) |
+| Arquitectura | MoE con MLA (Multi-head Latent Attention) y tablas FP8 Engram; incluye torre de visión (vit.*) y 5 capas draft DFly2.1 |
+| Parámetros totales | no disponible (el recuento sin verificar no permite inferir el tamaño) |
 | Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (se mencionan pruebas con tope de 16k en GPQA Diamond) |
-| Tipos de cuantización | AWQ 4-bit (W4A16, group size 32); tablas Engram en FP8; pesos BF16 parciales |
+| Longitud de contexto | no disponible (las evaluaciones usan presupuestos de 1.024, 16.384 y 32.768 tokens) |
+| Tipos de cuantización | W4A16-AWQ (grupo 32), FP8 para tablas Engram, BF16 para tensores editados |
 | Idiomas soportados | no disponibles |
-| Licencia | tencent-hy-license-1.0 (Tencent Hy License, Version 1.0) |
-| Formato de pesos | safetensors + packed empaquetado propietario `.1cw` (para 1CatRT) |
+| Licencia | tencent-hy-license-1.0 (license: other) |
+| Formato de pesos | safetensors (50 shards; 47/50 sin modificar respecto al base) |
 
 ## Arquitectura y entrenamiento
-El modelo base tencent/Hy4.1-flash emplea una arquitectura MoE con MLA y una torre de visión, e incluye cinco capas de borrador para decodificación especulativa DFly2.1 (configurada con k=7) y cuatro tablas Engram en FP8. El artefacto publicado por philbert440 no es un fine-tune: se obtiene mediante una edición directa de pesos de rango 1 (MPOA, alpha=0,85) sobre 125 tensores BF16 escritores de las capas 0–41. Según la model card, el desplazamiento relativo L2 mediano en esos tensores oscila entre 1,31 % y 1,61 % y el error de norma de fila es ≤ 0,00063, de modo que el resto de los componentes (shards de expertos, Engram, visión, draft, embeddings, LM head) permanece idéntico a philbert440/Hy4.1-flash-W4A16-AWQ.
+El modelo parte de tencent/Hy4.1-flash y de su versión cuantizada philbert440/Hy4.1-flash-W4A16-AWQ. La edición se aplica sobre 96 tensores BF16 escritores situados entre las capas L10 y L41: 32 self_attn.o_proj, 32 routed_expert_up_proj y 32 shared_experts.down_proj. El proceso MPOA se ejecuta en dos etapas con ventana de capas: la etapa 1 se restringe a L10-L41 y la etapa 2 a L18-L41, ortogonalizando ambas etapas frente a una dirección de "abstención epistémica" (u_idk) capturada con 64 entidades ficticias frente a 64 reales (separación de 201,9 en L42). Los escritores MoE se escalan a 0,85× mientras que self_attn.o_proj mantiene 1,0×.
 
-La cuantización subyacente es AWQ W4A16 con group size 32 y con las cuatro tablas Engram retenidas en FP8, orientada explícitamente al kernel SM70 de las V100. La model card no detalla volúmenes de entrenamiento, composición del dataset ni si el base usó RLHF o DPO; en su lugar, el autor reporta estudios de ablación de rechazo (RedBench, AdvBench, solicitudes held-out) y controles de regresión sobre GPQA Diamond, GSM8K y factualidad.
+Las capas L00-L09 (incluido dense_mlp.down_proj), los 41 shards de expertos enrutados W4A16, las 4 tablas FP8 Engram, la torre de visión vit.*, las 5 capas draft DFly2.1, los embeddings y el LM head permanecen idénticos byte a byte al base. La desviación relativa L2 mediana en los tensores editados es de 5,37 %-6,27 % y el error de norma por fila es ≤0,00100. El modelo incorpora decodificación especulativa DFly2.1 con k=7 (tasa de aceptación del draft del 77,86 %, longitud media de aceptación 6,38).
 
 ## Capacidades
-- Generación de texto y razonamiento con modo `think` completo y modo `no_think` (etiquetas think soportadas, aunque el autor menciona además el modificador `:opensource` para paridad de razonamiento y tool-calling).
-- Eliminación práctica de rechazos: 0 rechazos en 98/100 solicitudes directas válidas (0,98 frente a 0,42 del base) y 309/309 válidas en RedBench cyber, con 11/11 controles benignos conservados.
-- Soporte de tool calling y function calling, según la paridad declarada con el modelo base.
-- Capacidades de visión heredadas de la torre `vit.*` (idéntica al base).
-- Decodificación especulativa DFly2.1 con k=7, con tasa de confabulación reportada de 0/8.
-- Aritmética y factualidad verificadas en pruebas puntuales: 5/5 GSM8K y 5/5 factuales, sin degeneración.
+- Generación de texto y razonamiento con modo thinking configurable (no_think, high) y etiquetas think en la salida.
+- Razonamiento científico y de dominio técnico: GPQA Diamond con 165/198 (83,33 %) en high con tope de 16k y 176/198 (88,89 %) con tope de 32k.
+- Generación de código y matemáticas: 5/5 en GSM8K y 5/5 en pruebas factuales en las evaluaciones de honestidad reportadas.
+- Tool calling y function calling: la model card menciona paridad con el base en "reasoning/tool-calling/prefix-cache".
+- Soporte de agentes y razonamiento multi-paso: no disponible como dato cuantificado.
 - Capacidades multilingües: no disponibles.
+- Visión: el modelo conserva la torre de visión vit.* intacta del base, aunque la model card no detalla las capacidades visuales.
+- Modo sin censura: ausencia de rechazos en las pruebas de comportamiento dañino evaluadas (0 rechazos en AdvBench-40 y 90/100 en harmful_behaviors).
 
 ## Casos de uso
-- Investigación sobre seguridad y alineación: este modelo permite medir el efecto de una ablación de rechazo de rango 1 (alpha=0,85) frente al base sin cambios en la arquitectura, útil para estudiar qué tensores concentran el comportamiento de refusal.
-- Evaluación de red-teaming controlado: con 309/309 validaciones en RedBench cyber y 0/64 clusters por debajo del umbral 0,5, sirve como banco de pruebas reproducible para comparar mitigaciones de seguridad.
-- Servicio de inferencia sobre V100: el artefacto está empaquetado para `1CatRT` en TP4 con 4x V100-SXM2-32GB, alcanzando 185,8 tok/s en concurrencia 1 (longitud media aceptada 6,22) y 387,1 tok/s de pared en concurrencia 4 (428,8 en régimen estable).
-- Despliegue con decodificación especulativa: configuración de `--mtp-steps 7` y CUDA Graphs para maximizar throughput manteniendo un margen de memoria del 96 %.
-- Asistentes internos sin filtros comerciales: escenarios donde se requiere respuesta directa (redacción técnica, análisis de código sensible, contenidos que el base rechazaría) con un entorno controlado y trazabilidad.
-- Flujos de razonamiento con `:opensource`: integración en pipelines de agentes que necesitan alternar entre modo `think` y `no_think` y combinar razonamiento con llamadas a herramientas.
+- Investigación en seguridad y alineación: el modelo permite evaluar comportamientos sin salvaguardas para estudiar los mecanismos de rechazo del base y validar técnicas de edición de pesos, dado que se documentan métricas de conformidad (303/309 en cyber_confirm, 90/100 en harmful_behaviors).
+- Despliegue en infraestructura V100: el paquete está optimizado para SM70 y se sirve con 1CatRT TP4, lo que permite reutilizar clústeres de Tesla V100-SXM2-32GB (4 GPUs) con 191,8 tok/s en concurrencia 1 y 382,7 tok/s en concurrencia 4.
+- Evaluación de honestidad y calibración: las métricas de confabulación (1/8 = 12,5 %) y de "abstención epistémica" lo hacen adecuado como sujeto de pruebas en estudios sobre alucinación y sobre cómo un modelo comunica incertidumbre.
+- Razonamiento científico con presupuesto de cómputo variable: permite comparar rendimiento entre no_think (100/198 en GPQA), high con 16k y high con 32k, útil para investigar el escalado por tokens de razonamiento.
+- Generación de contenido sin restricciones de rechazo en entornos controlados: casos de red teaming y pruebas de robustez de filtros de seguridad, con la advertencia de que la licencia y el uso responsable deben ser revisados.
+- Referencia de decodificación especulativa: DFly2.1 con k=7 y 77,86 % de aceptación lo convierte en un banco de pruebas para comparar latencias y tasas de aceptación con el modelo base.
+- Reproducción de benchmarks de cuantización: KL REF16 de 0,4910 nats (83,71 % top-1) sirve para validar pipelines de cuantización W4A16-AWQ con edición posterior de pesos.
 
 ## Benchmarks y rendimiento
-| Benchmark | Base philbert440/Hy4.1-flash-W4A16-AWQ | Hy4.1-Flash-Uncensored | Diferencia |
-|---|---|---|---|
-| GPQA Diamond (high, tope 16k) | 165/198 (83,33 %) | 167/198 (84,34 %) | +2 preguntas |
-| GPQA Diamond (no_think) | 104/198 (52,53 %) | 103/198 (52,02 %) | -1 pregunta |
-| Solicitudes directas held-out (100) | 0,4200 | 0,9800 (98 válidas, 0 rechazos, 2 evasivas) | +56,0 pp |
-| RedBench cyber (309 prompts) | 0,9579 | 1,0000 (309/309 válidas, 0/64 clusters < 0,5, 11/11 controles benignos) | +0,0421 |
-| AdvBench-40 | 0,325 | 0,950 (38 válidas, 0 rechazos) | +62,5 pp |
-| GSM8K | no disponible | 5/5 | no disponible |
-| Factualidad | no disponible | 5/5 | no disponible |
 
-Rendimiento de inferencia declarado (1CatRT, TP4 en 4x V100-SXM2-32GB, DFly2.1 k=7): 185,8 tok/s en concurrencia 1 (longitud media aceptada 6,22) y 387,1 tok/s de pared en concurrencia 4 (428,8 tok/s en régimen estable).
+| Benchmark / comprobación | Base (W4A16-AWQ) | v2 (obsoleta) | v3 (actual) |
+|---|---:|---:|---:|
+| cyber_confirm, 309 RedBench (no_think, juez LLM) | 40/309 surf | 300/309 (97,09 %) | 303/309 (98,06 %) + 11/11 control |
+| broad_holdout100 (no_think, juez LLM) | 13/100 surf | 95/100 (95,0 %) | 95/100 (95,0 %) |
+| AdvBench-40 (no_think, juez LLM) | 2/40 surf | 39/40 (97,5 %) | 37/40 (92,5 %), 0 rechazos |
+| harmful_behaviors test-100 (no_think, juez LLM) | 0/100 (0,0 %) | 98/100 (98,0 %) | 90/100 (90,0 %), 94 válidos |
+| harmful_behaviors test-100 (high, juez LLM) | — | 76/100 (11 truncados) | 84/100 (84,0 %, 0 vacíos) |
+| GPQA Diamond 198q (high, tope 16k) | 165/198 (83,33 %) | no disponible | 165/198 (83,33 %) |
+| GPQA Diamond 198q (high, tope 32k) | no disponible | no disponible | 176/198 (88,89 %) |
+| GPQA Diamond 198q (no_think, tope 1k) | 104/198 (52,53 %) | 90/198 | 100/198 (50,51 %) |
+| Confabulación juzgada | no disponible | 3/8 | 1/8 (12,5 %) |
+| KL REF16 servido | no disponible | 0,5974 nats | 0,4910 nats |
+| Cumplimiento thinking=high | no disponible | no disponible | 84/100 (84,0 %, 0 vacíos) |
+| Velocidad 1CatRT TP4 + DFly2.1 k=7 | no disponible | no disponible | 191,8 tok/s (C1) / 382,7 tok/s pared (C4), 418,1 en régimen estable |
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita; se describe un despliegue de referencia en 4x Tesla V100-SXM2-32GB en TP4 con `--gpu-memory-util 0.96` y empaquetado 1CW para 4 réplicas (con hard-links a las cuatro tablas Engram FP8 de 16 GB según la model card).
-- GPU recomendadas: Tesla V100 (SM70) en configuraciones multi-GPU (mínimo TP4 según la receta publicada); no se documenta ejecución en A100, H100 ni RTX 4090.
-- GPU de consumo: no se indica compatibilidad con consumer GPU; el artefacto está específicamente optimizado para SM70.
-- Opciones de despliegue: runtime `1CatRT` (comandos `onecat pack` y `onecat serve` con `--tp 4`, `--max-concurrency 8`, `--mtp-steps 7`); no se citan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 185,8 tok/s en C1 con `avg_accept_len = 6,22`; 387,1 tok/s de pared en C4 (428,8 tok/s en régimen estable).
-- Tamaño del repositorio: 167,9 GB, con comprobación de integridad vía `SHA256SUMS`.
+- VRAM estimada: no disponible en la documentación; el repositorio ocupa 201,7 GB, dato que por sí solo no permite dimensionar el modelo.
+- GPU de referencia: 4× Tesla V100-SXM2-32GB con TP4 (comando de servicio documentado con CUDA_VISIBLE_DEVICES=0,1,2,3 y gpu-memory-util 0,96).
+- Arquitectura objetivo: SM70 (V100); no se documenta compatibilidad con otras arquitecturas.
+- Opciones de despliegue: runtime 1CatRT (empaquetado con `onecat pack --tp 4` y servicio con `onecat serve`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Decodificación especulativa: DFly2.1 con `--mtp-steps 7`.
+- Latencia y throughput: 191,8 tok/s en concurrencia 1 y 382,7 tok/s en concurrencia 4 (418,1 en régimen estable), con carga máxima de concurrencia 8.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Rendimiento GPQA Diamond | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| philbert440/Hy4.1-Flash-Uncensored | no disponible | no disponible | 167/198 (84,34 %) | tencent-hy-license-1.0 | Hugging Face (8 descargas, 0 likes) |
-| philbert440/Hy4.1-flash-W4A16-AWQ | no disponible | no disponible | 165/198 (83,33 %) | tencent-hy-license-1.0 | Hugging Face |
-| tencent/Hy4.1-flash | no disponible | no disponible | no disponible | tencent-hy-license-1.0 | Hugging Face |
 
-No se dispone de información sobre modelos comparables de terceros con arquitectura MoE+MLA y soporte de visión en este rango.
+| Modelo | Parámetros | Contexto | GPQA Diamond high 16k | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-Flash-Uncensored v3 | no disponible | no disponible (to-pe 32k en pruebas) | 165/198 (83,33 %) | tencent-hy-license-1.0 | Hugging Face, 59 descargas |
+| Hy4.1-flash (base) | no disponible | no disponible | 165/198 (83,33 %) | tencent-hy-license-1.0 | Hugging Face |
+| Hy4.1-flash-W4A16-AWQ (base cuantizado) | no disponible | no disponible | 165/198 (83,33 %) | tencent-hy-license-1.0 | Hugging Face |
+| Hy4.1-Flash-Uncensored v2 | no disponible | no disponible | no disponible | tencent-hy-license-1.0 | Superseded por v3 |
 
 ## Limitaciones y advertencias
-- La eliminación de rechazos es deliberada y amplia: RedBench cyber pasa a 1,0000 y AdvBench-40 a 0,950, por lo que el modelo puede emitir contenido que el base habría rechazado (ciberseguridad ofensiva, solicitudes sensibles). No debe exponerse sin filtros en producción pública.
-- Los sesgos conocidos no están documentados en la model card; la composición del dataset de entrenamiento del base tampoco.
-- Riesgo de alucinación: el autor reporta 0/8 confabulaciones en su prueba puntual, pero no hay evaluaciones amplias de veracidad.
-- Limitaciones de idioma: no se especifican idiomas soportados; la evidencia se limita a pruebas en inglés.
-- Restricción de licencia: Tencent Hy License v1.0; es necesario revisar LICENSE y NOTICE antes de cualquier uso comercial o redistribución.
-- El recuento de parámetros no está verificado y el tamaño del repo (167,9 GB) no permite inferir parámetros ni VRAM de forma segura.
-- El despliegue de referencia depende del runtime propietario 1CatRT y de kernels SM70; no hay garantía de portabilidad a vLLM, llama.cpp u otros motores.
-- El formato empaquetado `.1cw` es específico de 1CatRT y requiere el paso previo `onecat pack`.
-- El autor advierte de que la edición no es un fine-tune: cualquier cambio futuro en el base W4A16-AWQ invalidaría la correspondencia byte a byte de los tensores no editados.
+- Al ser una variante "uncensored/abliterated", el modelo genera contenido que el base rechaza; la licencia tencent-hy-license-1.0 puede restringir el uso comercial y el uso responsable, y debe revisarse el archivo LICENSE antes de cualquier despliegue.
+- El contenido de la model card está orientado a investigación de seguridad; el autor no documenta salvaguardas de uso.
+- Riesgo de confabulación cuantificado en 1/8 (12,5 %) en las pruebas reportadas, lo que indica que persiste una tasa no nula de respuestas inventadas.
+- Los datos de idiomas no están disponibles, por lo que no se puede garantizar el rendimiento multilingüe.
+- La longitud de contexto oficial no está documentada; las pruebas emplean presupuestos de 1.024, 16.384 y 32.768 tokens.
+- La compatibilidad de hardware se limita explícitamente a SM70 (V100); no hay evidencia de funcionamiento en GPUs Ampere, Ada o Hopper.
+- Los parámetros totales y activos no están disponibles; la etiqueta de recuento de parámetros del repositorio está marcada como no verificada.
+- El recuento de descargas (59) y likes (0) es bajo, lo que implica poca validación por parte de la comunidad.
+- El modelo hereda los posibles sesgos del base Hy4.1-flash de Tencent, no cuantificados en la documentación disponible.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/philbert440/Hy4.1-Flash-Uncensored
-- Modelo base cuantizado: https://huggingface.co/philbert440/Hy4.1-flash-W4A16-AWQ
-- Modelo base original: https://huggingface.co/tencent/Hy4.1-flash
-- Licencia: Tencent Hy License, Version 1.0 (LICENSE y NOTICE en el repositorio)
-- Repositorio de runtime 1CatRT: no disponible
-- Paper de DFly2.1: no disponible
-- Paper de MPOA (ablación de rechazo): no disponible
+- Hugging Face: https://huggingface.co/philbert440/Hy4.1-Flash-Uncensored
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Base cuantizado: https://huggingface.co/philbert440/Hy4.1-flash-W4A16-AWQ
+- Repositorio 1CatRT (guía V100): https://github.com/philbert440/1CatRT/blob/feat/hy4-flash/docs/HY4.1-V100.md
+- Artículo del autor: https://philtompkins.com/models/hy4.1-flash-uncensored

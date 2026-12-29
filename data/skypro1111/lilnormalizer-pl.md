@@ -2,106 +2,104 @@
 
 ## Resumen
 
-lilnormalizer-pl (v3) es un modelo neuronal de normalización de texto para síntesis de voz (TTS) en polaco, desarrollado por el usuario skypro1111 y publicado en Hugging Face. Su función es convertir texto escrito en la forma hablada adecuada para un motor TTS: expandir números, fechas, horarios, unidades, abreviaturas legales y empresariales, direcciones, URL, teléfonos, emojis y extranjerismos, aplicando la concordancia morfológica polaca de caso, género y viril.
+lilnormalizer-pl es un normalizador neuronal de texto para síntesis de voz (TTS) en polaco, desarrollado por el usuario skypro1111. La model card lo describe como un normalizador de texto "puro neuronal": no depende de expresiones regulares ni de preprocesado basado en reglas, no necesita un token `<unknown>` y convierte a texto hablable (verbalización) cifras, fechas, unidades, abreviaturas, URLs, teléfonos e incluso emojis, gestionando además concordancia de género y aspecto en polaco (por ejemplo, "dwóch/czterech profesorów", "dwiema medalistkami" o "dwoje spodni").
 
-El modelo tiene 13,13 millones de parámetros y se entrenó desde cero sin preprocesado basado en expresiones regulares ni reglas, y sin tokens de vocabulario desconocido. Emplea una arquitectura de tres partes basada en spans (encoder de caracteres, planificador de morfología y decoder), de modo que las palabras polacas normales no se reescriben mediante un decoder generativo. Se distribuye en PyTorch y en ONNX, con ejecución en CPU sin dependencia de PyTorch y soporte de inferencia totalmente local en navegador mediante WebAssembly SIMD.
+El modelo tiene 13,13 millones de parámetros y está entrenado desde cero sobre un dataset propio (`skypro1111/lilnormalizer-pl-dataset`), con versión actual v4 que añade correcciones sobre 396.623 filas y un warm-start de 15.000 pasos. Es relevante para desarrolladores y equipos que despliegan pipelines de TTS en polaco y buscan una solución pequeña, rápida, ejecutable en CPU con ONNX (sin PyTorch) e incluso en el navegador mediante WebAssembly SIMD.
 
-Es relevante porque la normalización de texto es una etapa crítica y propensa a errores en pipelines TTS para polaco, un idioma con morfología flexiva compleja: la concordancia de numerales con sustantivos en distintos géneros y casos exige un tratamiento específico que las aproximaciones por reglas suelen resolver de forma frágil.
+La model card declara una tasa de falsos positivos de 0,00 % sobre texto limpio en el conjunto de test, un exact match de 90,66 % en test y un F1 de fronteras de span de 98,72 %. El checkpoint se publica bajo licencia Apache 2.0 y su repo pesa 0,2 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-planificador-decoder basada en spans, con encoder de caracteres, planificador de morfología y decoder de caracteres con atención cruzada y caché KV; cabeza de 28 clases con CRF |
-| Parametros totales | 13.125.350 (13,13 M) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Arquitectura | Char-transformer con CRF y cabezas de spans (encoder, span pooler, planificador morfológico y decoder con cache KV) |
+| Parámetros totales | 13.125.350 (13,13 M) |
+| Parámetros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos ONNX en FP32, opset 17) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch FP32, checkpoints ONNX FP32, vocabulario de 1.407 tokens) |
 | Idiomas soportados | pl, en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (pytorch/best.pt, 52,58 MB) y ONNX (encoder.onnx, spans.onnx, decoder_step.onnx) |
-
-Datos adicionales del repositorio: vocabulario de 1.407 tokens, 6+6 capas, tamaño del repositorio de 0,1 GB, `config.json` de 0,6 KB y `onnx/config.json` de 4,9 KB con el vocabulario de caracteres, matrices de transición/inicio/fin del CRF, etiquetas de taxonomía y dimensiones del modelo.
+| Licencia | apache-2.0 (código: MIT; dataset: CC-BY-4.0) |
+| Formato de pesos | PyTorch (`pytorch/best.pt`, 52,58 MB) y ONNX (`encoder.onnx`, `spans.onnx`, `decoder_step.onnx`, opset 17) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de tres partes orientada a spans. La primera parte es un encoder de caracteres y un pooler de spans con una cabeza de 28 clases y CRF que detecta qué fragmentos del texto deben normalizarse y a qué clase semiótica pertenecen. La segunda parte es un planificador de morfología que determina la forma flexionada correcta en polaco (caso, género, virilidad). La tercera parte es un decoder de caracteres con atención cruzada y proyección de K/V, implementado como paso único con caché KV para prefill y decodificación sin duplicación de pesos. El diseño garantiza que las palabras polacas ordinarias no pasen por el decoder generativo, reduciendo el riesgo de alteraciones no deseadas.
+El modelo es un transformer de caracteres ("char-transformer") entrenado desde cero, con 6+6 capas, vocabulario de 1.407 tokens y 13.125.350 parámetros. El pipeline se divide en tres partes: un encoder de caracteres; un span pooler con cabeza de 28 clases y CRF para modelar transiciones, más un planificador morfológico; y un decoder de caracteres con cache KV unificado para prefill y decodificación (`decoder_step.onnx`). El checkpoint `pytorch/best.pt` tiene 52,58 MB y no incluye estado de optimizador.
 
-El entrenamiento se realizó desde cero con 15.000 pasos registrados en `pytorch/metrics.jsonl`, sin preprocesado por expresiones regulares ni reglas, y sin tokens desconocidos. El conjunto de datos es `skypro1111/lilnormalizer-pl-dataset` (licencia CC-BY-4.0). No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del corpus ni sobre el uso de RLHF o DPO. La conversión a ONNX está verificada con diferencias máximas frente a PyTorch de 2,10e-5 (encoder), 6,10e-5 (spans) y 1,62e-5 (decoder), y 30 de 30 sondas reales en polaco producen resultados idénticos entre PyTorch y ONNX Runtime.
+El entrenamiento se realizó sobre `skypro1111/lilnormalizer-pl-dataset`, con 396.623 filas y un warm-start v4 de 15.000 pasos más 12.000 correcciones sin fuga de datos. La model card no indica la composición exacta del dataset ni si hubo RLHF o DPO. Como innovaciones destacables, la v4 cubre IBAN polacos, rangos de unidades compuestas (`50–100 Mb/s`, `8 000–12 000 zł/m²`), meses abreviados (`sty.`–`gru.`), abreviaturas de referencia (`rozdz.`, `str.`, `rys.`, `tab.`), acrónimos con guion (`API-dokumentación`, `USB-kabel`), álgebra con letras (`a + b > c`, `x² + y² = z²`), hashtags en minúsculas pegados (`#dziendobry`) y direcciones IPv4 delante de verbos. Los checkpoints ONNX se recalcularon con diferencias máximas frente a PyTorch de 2,10e-5 en encoder, 6,10e-5 en spans y 1,62e-5 en decoder.
 
 ## Capacidades
 
-- Normalización de texto para TTS en polaco: números, fechas, horarios, unidades, direcciones, URL, teléfonos y emojis.
-- Concordancia morfológica polaca de caso, género y virilidad (por ejemplo, «dwóch/czterech profesorów», «dwiema medalistkami», «dwoje spodni»).
-- Expansión de abreviaturas legales y empresariales: «sp. z o.o.», «art. 415 k.c.», «ust./pkt/lit.».
-- Verbalización de unidades: «kWp», «kWh», «mmHg», «µg/m³».
-- Manejo de expresiones algebraicas y científicas: «x²», «7x + 3 = 24», «pH».
-- Tratamiento de extranjerismos en inglés y terminología informática.
-- Inspección a nivel de span con clase semiótica y morfología polaca mediante `analyze()`.
-- Inferencia en PyTorch (CPU/CUDA/MPS), en ONNX en CPU sin PyTorch y en navegador con WebAssembly SIMD.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
+- Normalización de texto para TTS en polaco: verbalización de números, fechas, horas, números de teléfono, direcciones, URLs e IPv4.
+- Manejo de concordancia de caso, género y aspecto en polaco (dwóch/czterech profesorów, dwiema medalistkami, dwoje spodni).
+- Expansión de abreviaturas legales y empresariales (sp. z o.o., art. 415 k.c., ust./pkt/lit.) y de meses abreviados.
+- Conversión de unidades (kWp, kWh, mmHg, µg/m³) y rangos compuestos.
+- Normalización de expresiones algebraicas (x², 7x + 3 = 24, pH, a + b > c).
+- Tratamiento de emojis y de extranjerismos ingleses y de TI.
+- Inferencia en PyTorch, en CPU con ONNX sin dependencia de PyTorch y en navegador con WebAssembly SIMD.
+- Soporte multilingüe polaco-inglés (el inglés como idioma secundario para préstamos y términos IT).
+- No se describen en la info disponible soporte de tool calling, agentes ni modos de razonamiento.
 
 ## Casos de uso
 
-- Pipeline TTS en producción: el modelo se sitúa como etapa previa al sintetizador para convertir texto de entrada en su forma hablada, procesando números, unidades y abreviaturas antes de la generación de voz.
-- Lectura automática de documentos legales y empresariales: expande referencias como «art. 415 k.c.» o «sp. z o.o.» con la forma hablada correcta, adecuado por su tratamiento específico de abreviaturas y su concordancia morfológica.
-- Locución de informes financieros y facturas: verbaliza importes, porcentajes y unidades («24 850,00 zł brutto», «22,0 kWh») con formato hablado natural para audiolibros corporativos o accesibilidad.
-- Navegador y dispositivos sin backend: la versión ONNX con WebAssembly SIMD permite normalizar texto localmente en el cliente, útil para aplicaciones web de accesibilidad o lectura en voz alta sin enviar datos a un servidor.
-- Sistemas de accesibilidad y lectores de pantalla: la baja tasa de falsos positivos en texto limpio (0,00 % en el conjunto de test) reduce el riesgo de alterar texto que no requiere normalización.
-- Procesamiento de entradas con direcciones, URL y teléfonos: prepara contenido de sitios web o fichas de contacto para su lectura en voz alta con expansión correcta.
-- Evaluación e integración en entornos de investigación: el repositorio incluye scripts de entrenamiento (licencia MIT), registros de métricas y conjuntos de evaluación que facilitan reproducir y comparar resultados.
+- Pipelines de TTS en producción en polaco: insertar el normalizador antes del sintetizador para convertir cifras, fechas, unidades y abreviaturas en texto hablable y evitar errores de pronunciación; el modelo aporta 0,00 % de falsos positivos sobre texto limpio en test.
+- Lectura automática de facturas y documentos financieros: verbalización de importes (`24 850,00 zł`), IBAN y abreviaturas jurídicas (sp. z o.o., art. 415 k.c.) en sistemas de accesibilidad o locución.
+- Asistentes de voz para navegador: usar el checkpoint ONNX con onnxruntime-web y WASM SIMD para normalizar texto localmente, sin servidor, en aplicaciones web en polaco.
+- Subtitulado y doblaje automatizado: verbalizar horas, fechas, teléfonos y URLs para que el TTS los lea correctamente en noticias o contenidos legales.
+- Sistemas de accesibilidad para lectura de pantalla en polaco: convertir expresiones matemáticas, unidades y abreviaturas a texto natural con latencia baja en CPU (modelo de 13,13 M de parámetros).
+- Procesado de documentos técnicos e informes: expandir unidades compuestas (kWp, kWh, mmHg, µg/m³), rangos (`50–100 Mb/s`) y referencias abreviadas (rozdz., str., tab.) antes de la locución.
+- Normalización previa en sistemas de voz para banca y administración: verbalización de IBAN, importes y fechas con concordancia de género y caso en polaco.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Datos declarados por el autor del modelo (`verified: false` en el model-index):
 
-| Conjunto | Metrica | Valor |
+| Conjunto de evaluación | Métrica | Valor |
 |---|---|---|
-| lilnormalizer-pl-dataset (validation) | Sentence Exact Match (All) | 89,82 |
-| lilnormalizer-pl-dataset (validation) | Sentence Exact Match (Non-Heldout EN) | 92,81 |
-| lilnormalizer-pl-dataset (validation) | Span Boundary F1 | 98,89 |
-| lilnormalizer-pl-dataset (validation) | Clean Negative FPR | 0,035 |
-| lilnormalizer-pl-dataset (test) | Sentence Exact Match (All) | 90,66 |
-| lilnormalizer-pl-dataset (test) | Sentence Exact Match (Non-Heldout EN) | 93,03 |
-| lilnormalizer-pl-dataset (test) | Span Boundary F1 | 98,72 |
-| lilnormalizer-pl-dataset (test) | Clean Negative FPR | 0,00 |
-| gold_eval_pl (400 frases gold sin solapamiento) | Exact Match | 92,50 |
+| lilnormalizer-pl-dataset (validation, 11.759 filas) | Sentence Exact Match (All) | 89,82 % |
+| lilnormalizer-pl-dataset (validation) | Sentence Exact Match (Non-Heldout EN) | 93,43 % |
+| lilnormalizer-pl-dataset (validation) | Span Boundary F1 | 98,94 % |
+| lilnormalizer-pl-dataset (validation) | Clean Negative FPR | 0,00 % |
+| lilnormalizer-pl-dataset (test, 11.714 filas) | Sentence Exact Match (All) | 90,66 % |
+| lilnormalizer-pl-dataset (test) | Sentence Exact Match (Non-Heldout EN) | 93,03 % |
+| lilnormalizer-pl-dataset (test) | Span Boundary F1 | 98,72 % |
+| lilnormalizer-pl-dataset (test) | Clean Negative FPR | 0,00 % (0/2.893) |
+| gold_eval_pl (400 oraciones zero-overlap) | Exact Match | 92,50 % |
 | gold_eval_pl | Character Error Rate (CER) | 0,349 |
 | gold_eval_pl | Word Error Rate (WER) | 0,838 |
 
-El autor indica 0 de 2.893 falsos positivos en texto limpio en el conjunto de test y una verificación de 30 de 30 sondas reales en polaco con resultados idénticos entre PyTorch y ONNX Runtime.
+Nota: la model card menciona también un `gold_eval_pl` de 92,00 % en la sección de novedades v4, mientras que el model-index declara 92,50 %; se reproduce el dato del model-index. El resto de métricas (CER, WER) están declaradas sin verificar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 13,13 M de parámetros en FP32, el checkpoint PyTorch ocupa 52,58 MB y los tres ficheros ONNX suman aproximadamente 54,7 MB, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: no se especifican; el modelo está pensado para CPU (PyTorch o ONNX Runtime) y soporta CUDA y MPS en la ruta PyTorch.
-- Cabe en GPU de consumo: sí, por tamaño; se indica ejecución en CPU con un hilo (`threads=1`) en el ejemplo de ONNX.
-- Opciones de despliegue: PyTorch (CPU/CUDA/MPS), ONNX Runtime en CPU sin dependencia de PyTorch, y navegador mediante WebAssembly SIMD. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Se documenta que la conversión ONNX mantiene diferencias máximas de 1,62e-5 a 6,10e-5 frente a PyTorch.
+- VRAM estimada: el checkpoint PyTorch ocupa 52,58 MB y los ONNX suman aproximadamente 54,7 MB (encoder 21,62 MB, spans 7,76 MB, decoder 25,36 MB); la inferencia cabe con holgura en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; por el tamaño del modelo, puede ejecutarse en CPU o en GPU consumer como RTX 3060 o superior sin requisitos relevantes.
+- Compatibilidad con consumer GPU: sí, cabe en cualquier GPU consumer y, de hecho, el autor destaca la ejecución en CPU sin PyTorch.
+- Opciones de despliegue: PyTorch (`pytorch/best.pt`), ONNX Runtime en CPU (`onnxruntime`) y onnxruntime-web con WebAssembly SIMD en navegador. La model card no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card no publica cifras, solo indica una verificación de 30/30 probes idénticos entre PyTorch y ONNX Runtime.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. La ficha no incluye alternativas de normalización de texto para TTS en polaco con parámetros, contexto, rendimiento y licencia verificables, por lo que la comparativa se considera no disponible.
+No se dispone de datos en la información proporcionada sobre modelos comparables de normalización de texto para TTS en polaco. Se puede señalar que la alternativa clásica son normalizadores basados en reglas y expresiones regulares, pero no se incluyen aquí especificaciones ni resultados de esos sistemas.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| lilnormalizer-pl (v3) | 13,13 M | no disponible | EM 89,82–92,50 según conjunto | Apache-2.0 | Hugging Face, ONNX, WebAssembly |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| lilnormalizer-pl | 13,13 M | no disponible | apache-2.0 | Hugging Face, ONNX, demo web |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados en el model-index.
-- El CER de 0,349 y el WER de 0,838 en `gold_eval_pl` indican que, aunque el Exact Match es alto (92,50), las frases no exactas pueden presentar errores de caracteres y palabras apreciables.
-- La tasa de falsos positivos en texto limpio es de 0,035 en validación, aunque de 0,00 en test; conviene validar el comportamiento en el dominio propio antes de producción.
-- El alcance lingüístico es polaco con tratamiento de extranjerismos en inglés; no hay datos sobre otros idiomas.
-- No se documentan sesgos conocidos ni riesgos específicos de alucinación, aunque el modelo es un normalizador de texto y no un generador de contenido abierto.
-- No se dispone de información sobre longitud máxima de entrada o contexto; entradas muy largas podrían requerir segmentación.
-- Aunque la licencia del modelo es Apache-2.0, el conjunto de datos asociado es CC-BY-4.0 y el código fuente es MIT, por lo que conviene respetar las condiciones de cada componente.
-- El pipeline declarado en Hugging Face es `text-generation`, que no refleja la tarea real de normalización de texto; los consumidores deben usar la API del paquete `lilnormalizer` en lugar de pipelines genéricos.
+- Las métricas del model-index están marcadas como `verified: false`; conviene validar el modelo con datos propios antes de usarlo en producción.
+- El Exact Match sobre test es del 90,66 %: aproximadamente un 9 % de oraciones presentan alguna desviación, y la métrica CER/WER en `gold_eval_pl` (0,349 y 0,838) evidencia errores de caracteres y palabras en ese conjunto.
+- El alcance idiomático es pl y en, con el polaco como objetivo principal; el rendimiento en otros idiomas no está documentado.
+- No se describe el procedimiento de evaluación de sesgos ni de robustez frente a entrada adversarial.
+- La longitud de contexto máxima no está documentada, por lo que sentencias muy largas o con muchos spans consecutivos podrían degradar el resultado.
+- La licencia del modelo es Apache 2.0, apta para uso comercial; el código fuente es MIT y el dataset CC-BY-4.0, con obligaciones de atribución.
+- El modelo está diseñado para normalización de texto orientada a TTS; no debe usarse como generador de texto general pese a estar etiquetado con pipeline `text-generation`.
+- El repo es pequeño (0,2 GB) y tiene 0 likes y 110 descargas en la fecha de los datos, por lo que la evidencia externa de uso en producción es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/skypro1111/lilnormalizer-pl
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/skypro1111/lilnormalizer-pl-dataset
+- Hugging Face: https://huggingface.co/skypro1111/lilnormalizer-pl
 - Demo en navegador (HF Space): https://huggingface.co/spaces/skypro1111/lilnormalizer?lang=pl
 - Código fuente y scripts de entrenamiento: https://github.com/skypro1111/lilnormalizer-pl
+- Dataset: https://huggingface.co/datasets/skypro1111/lilnormalizer-pl-dataset

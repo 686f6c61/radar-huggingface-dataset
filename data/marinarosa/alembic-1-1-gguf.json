@@ -5,7 +5,7 @@
   "author": "marinarosa",
   "url": "https://huggingface.co/marinarosa/alembic-1.1-GGUF",
   "created_at": "2026-12-29T10:00:50.000Z",
-  "updated_at": "2026-12-29T10:01:32.000Z",
+  "updated_at": "2026-12-29T10:33:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,12 +22,12 @@
     "json",
     "agent-harness",
     "minicpm",
-    "alembic",
+    "caipirinha",
     "text-generation",
     "en",
-    "dataset:marinarosa/alembic-1-open-dataset",
-    "base_model:marinarosa/alembic-1.1",
-    "base_model:adapter:marinarosa/alembic-1.1",
+    "dataset:marinarosa/caipirinha-1-open-dataset",
+    "base_model:marinarosa/caipirinha-1B",
+    "base_model:adapter:marinarosa/caipirinha-1B",
     "license:apache-2.0",
     "region:us"
   ],
@@ -39,7 +39,7 @@
   "storage_bytes": 831716352,
   "storage_human": "832 MB",
   "context_length": null,
-  "base_model": "marinarosa/alembic-1.1",
+  "base_model": "marinarosa/caipirinha-1B",
   "formats": [
     "gguf"
   ],
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "marinarosa/caipirinha-1B-GGUF",
+  "renamed_at": "2026-12-29T13:12:44.272Z",
   "benchmarks": [],
   "sources": []
 }

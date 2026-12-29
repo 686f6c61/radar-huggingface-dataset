@@ -2,117 +2,105 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B Uncensored (2.98-bit MLX, oQh v2) es una conversión cuantizada en precisión mixta, publicada por Tyne-kor, del checkpoint BF16 de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored. El objetivo es doble: reducir el peso en disco a 14,73 GB para que el modelo quepa con holgura en memoria unificada de Apple Silicon, y conservar intactas las capacidades multimodales (texto, imagen y vídeo) manteniendo el codificador de visión y las normalizaciones en BF16.
+Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2 es una cuantización de precisión mixta (peso medio de 2,98 bits por parámetro) del modelo multimodal Muse-Glimmer-1.5-30B-Uncensored, publicada por el usuario Tyne-kor en Hugging Face. El modelo original, de la organización OpenUncensored, es una variante "abliterated" y sin filtros de seguridad (uncensored) del modelo Muse-Glimmer 1.5 de 30.000 millones de parámetros, orientada a tareas de vision-language y vídeo, es decir, entrada de imagen o vídeo junto con texto y salida de texto (pipeline `image-text-to-text`).
 
-El modelo original es un decoder denso de 52 capas (MuseGlimmerForConditionalGeneration) con 202.048 tokens de vocabulario y una ventana configurada de 1.048.576 tokens. La versión "Uncensored" incorpora una edición de reducción de rechazos (abliterated) sobre las proyecciones de salida, y esta conversión respeta esa edición copiando los pesos, escalas y sesgos correspondientes del checkpoint MLX 4-bit.
+Esta versión concreta está empaquetada para Apple Silicon con la librería MLX y emplea una técnica de cuantización propia denominada oQh v2 trellis: asigna 2, 3 y 4 bits a distintas matrices lineales (416 matrices principales) y busca combinaciones de signos en baldosas de 16 × 16 pesos para las 104 matrices más grandes. El resultado es un repositorio de 15,0 GB que, según el autor, ocupa 14,73 GB en pesos y se ejecuta en un Mac mini M4 Pro con 64 GB de memoria unificada.
 
-Su relevancia práctica es que ofrece un formato de 2,98 bits por peso —el dato se refiere a las 416 matrices lineales de los bloques transformer, no al modelo completo— con un ahorro de 4,78 GB (24,5%) frente al MLX 4-bit equivalente, a cambio de una fidelidad algo menor respecto a BF16. La licencia declarada es Apache 2.0.
+El interés de la ficha radica en tres factores: es una forma práctica de ejecutar un modelo multimodal de 30B en un ordenador de escritorio Apple, incluye una aplicación de chat local (Muse R6.2, ZIP de 133 MB) con gestión de repeticiones, y demuestra que la cuantización trellis por bloques puede acercar el peso medio a ~3 bits frente a las conversiones afines de 2 bits convencionales en MLX. La licencia declarada es Apache 2.0, aunque el enlace de licencia de la model card apunta al repositorio del modelo base de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MuseGlimmerForConditionalGeneration, 52 capas decoder densas con codificador de vision BF16 (no MoE) |
-| Parametros totales | No disponible (el aviso del repositorio advierte de que el recuento de parametros no esta verificado) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1.048.576 tokens configurados; el rendimiento a longitud completa no ha sido probado |
-| Tipos de cuantizacion | Mixta: T2 trellis en gate/up del MLP (104 matrices), afina 3-bit con grupo 128 en Q, K, V y gate (208 matrices), afina 4-bit con grupo 64 en salida de atencion y down del MLP (104 matrices), afina 4-bit grupo 64 en embedding y LM head; vision y normalizaciones en BF16 |
-| Idiomas soportados | Ingles (en) y coreano (ko) |
-| Licencia | Apache 2.0 (con license_link al repositorio meta-models/Muse-Glimmer-1.5-30B) |
-| Formato de pesos | Safetensors para MLX (53 shards, 2.376 entradas de tensor, 14.732.760.960 bytes) |
-| Vocabulario | 202.048 tokens |
-| Bits por peso efectivos | 2,979864 (calculado sobre 25.163.726.848 pesos logicos en 9.373.059.072 bytes con sobrecarga de empaquetado) |
-| Carga completa de tensores | 14.732.468.224 bytes |
+| Arquitectura | Transformer multimodal (image-text-to-text, soporte de vídeo) en formato MLX; arquitectura interna detallada no disponible |
+| Parametros totales | 30B (según el nombre del modelo y el del modelo base; el recuento de parámetros del repo no está verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Precisión mixta 2/3/4 bits (peso medio 2,98 bpp); 2/3/4-bit affine + T2 trellis (oQh v2) en baldosas de 16 × 16 |
+| Idiomas soportados | Inglés (en) y coreano (ko) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Safetensors (librería MLX); 53 fragmentos de modelo + borrador (draft) para decodificación especulativa |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder denso de la familia MuseGlimmer, con 52 capas y una torre de visión que permanece en BF16 en esta conversión. El pipeline declarado es image-text-to-text, con etiquetas que indican soporte de vídeo y de entradas texto-imagen. El modelo no emplea mezcla de expertos, por lo que no hay parámetros activos distintos del total.
+No se dispone de detalles sobre el entrenamiento del modelo base Muse-Glimmer 1.5 30B ni sobre el proceso de "abliteration" aplicado por OpenUncensored: la información proporcionada no incluye número de tokens, composición del dataset ni si se usaron RLHF, DPO u otras técnicas de alineamiento. Lo que sí documenta la model card es el proceso de cuantización: las matrices lineales se reparten por función en 2, 3 y 4 bits, y las 104 matrices principales se convierten mediante búsqueda de combinaciones de signo en bloques de 16 × 16 pesos (trellis oQh v2). El calibrado completo hasta el ensamblado tardó 11 h 10 min 50 s en un único Mac mini. El resultado son 416 matrices con un peso medio de 2,98 bits.
 
-No se realizó ningún entrenamiento adicional para esta conversión: sólo se modificó el almacenamiento de pesos. La receta de cuantización combinó tres esquemas de precisión sobre las 416 matrices lineales del cuerpo transformer: codificación trellis T2 para gate y up del MLP (con 512 muestras de calibración de 512 tokens, cubriendo código, tool calling, razonamiento, conversación y texto multilingüe, y 512 rotaciones de entrada y 128 de salida con 1.024 candidatos), cuantización afín de 3 bits con grupo 128 para las proyecciones Q, K, V y gate de atención (estadísticas de entrada del modelo BF16), y afín de 4 bits con grupo 64 para salida de atención, down del MLP, embedding y LM head. Las 104 matrices de salida editadas conservan los pesos, escalas y sesgos del checkpoint MLX 4-bit, de modo que la edición de reducción de rechazos del modelo original sobrevive a la conversión.
-
-La edición que elimina rechazos proviene del checkpoint BF16 upstream de OpenUncensored; el autor de esta release indica expresamente que no ha hecho fine-tuning sobre ella. El repositorio incluye índice, processor, tokenizer, plantilla de chat y ajustes de generación; el draft opcional DFlash-2 y los motores de inferencia personalizados se distribuyen aparte o fuera del repositorio.
+La distribución se acompaña de un "draft" (modelo borrador) para decodificación especulativa, lo que sugiere que el autor usa *speculative decoding* en el runtime. La aplicación Muse R6.2 incluye además un mapa de vocabulario acelerado para coreano y lógica de detección de repeticiones: si el razonamiento empieza a repetir el mismo tramo, se corta y se intenta responder; si el texto de salida entra en bucle, la petición termina con un error explícito.
 
 ## Capacidades
 
-- Generación de texto conversacional multiturno con plantilla de chat incluida.
-- Comprensión de imágenes (image-text-to-text) y de vídeo con salida textual, sujeto al soporte del runtime.
-- Razonamiento de varios pasos y modo de razonamiento de esfuerzo ajustable (el autor menciona "low reasoning effort" en sus pruebas).
-- Generación de código, tool calling y conversación multilingüe en el conjunto de calibración, lo que indica que el pipeline soporta esas tareas.
-- Reducción de rechazos (abliterated/uncensored) heredada del modelo base, con menor tasa de negativas a responder.
-- Bilingüe en inglés y coreano.
-- Modo de decodificación especulativa mediante un draft externo (DFlash-2), no incluido en el repositorio.
+- Generación de texto conversacional en inglés y coreano.
+- Comprensión de imágenes (pipeline image-text-to-text): descripción, preguntas sobre una imagen y respuesta por chat.
+- Entrada de vídeo (etiqueta `video` y `vision-language` en la model card).
+- Razonamiento multi-paso con etiquetas think, con un mecanismo de corte de repeticiones para evitar bucles en el razonamiento.
+- Llamada a herramientas sencilla (*simple tool calls*), según la experiencia del autor.
+- Redacción y explicación de conceptos en coreano (ejemplo: explicación de capacidad y velocidad de memoria con una analogía en 201 caracteres).
+- Variante sin filtros (*uncensored* / *abliterated*), lo que elimina rechazos temáticos típicos del modelo base.
 
 ## Casos de uso
 
-- Asistente local multimodal en Mac: el modelo cabe en 14,73 GB de pesos y puede ejecutarse en Apple Silicon con memoria unificada de 32 GB o más, permitiendo conversaciones con imagen y vídeo sin salida a la nube.
-- Análisis de vídeo y fotogramas para descripción o extracción de información: el pipeline image-text-to-text sumado a la etiqueta de vídeo permiten resumir material audiovisual en local, siempre que el runtime cargue las entradas de vídeo.
-- Atención al cliente en inglés y coreano: la ventana configurada de 1.048.576 tokens permite conversaciones muy largas, aunque el rendimiento a longitud completa no está validado.
-- Asistente de código y tool calling en un runtime MLX servido de forma local: el autor midió decodificación especulativa con un draft DFlash-2, lo que resulta util para bucles de agente con muchas llamadas cortas.
-- Generación de texto creativo sin filtros en coreano: el autor evaluó con prompts de escritura coreana; la combinación de modelo abliterated y buen согласование en coreano lo hace adecuado para redacción libre.
-- Herramienta de anotación de datos multilingüe: con dos idiomas y licencia Apache 2.0, puede desplegarse para etiquetar corpus de imagen-texto o generar descripciones de entrenamiento.
-- Motor de chat embebido en aplicaciones de escritorio macOS: el formato MLX y la reducción de 4,78 GB frente al 4-bit facilitan distribuirlo en un repositorio de 14,8 GB.
-- Prototipado de investigación sobre cuantización agresiva: los datos de acuerdo top-1, cobertura top-5 y KL frente a BF16 permiten reproducir y comparar esquemas T2 trellis en un modelo dense de 52 capas.
+- **Chat local multimodal en macOS**: el paquete incluye el ejecutor Muse R6.2 y `Start.command`; basta con aceptar el ZIP de 133 MB y los 16,51 GB de pesos para tener conversación de texto e imagen sin salida a la nube, adecuado para usuarios con Mac Apple Silicon y restricciones de privacidad.
+- **Descripción accesible de imágenes y vídeos en escritorio**: el modelo acepta entrada de vídeo e imagen y responde en inglés o coreano; útil como asistente de generación de subtítulos y explicaciones para contenidos propios en un equipo sin GPU dedicada.
+- **Asistente de redacción en coreano**: los ejemplos publicados muestran redacción de textos breves con control de longitud; la mediana de primera palabra es de 15,80 s y el tiempo total de 18,22 s en cuatro prompts de escritura sobre un M4 Pro de 64 GB.
+- **Herramientas de agentes locales sencillas**: soporta *tool calling* básico y puede integrarse en flujos automatizados del propio equipo mediante el servidor local que arranca el lanzador (escucha solo en localhost, es decir, no expuesto a la red).
+- **Prototipado de ideas y explicaciones técnicas para público no técnico**: el modelo fue probado exactamente en esa tarea (explicar capacidad frente a velocidad de memoria con ejemplos cotidianos) y resulta muy convincente para demos de extracción de ideas.
+- **Validación de cuantizaciones trellis en investigación de compresión**: el repositorio incluye el parche del runtime y notas de carga (`LOADING.md`, `runtime/splash-r6.2.patch`), lo que permite estudiar el impacto de 2/3/4 bits y T2 trellis frente a la conversión afín de MLX en la calidad de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor sí publica métricas de fidelidad de la cuantización frente a BF16 sobre 6.272 posiciones de next-token y métricas de velocidad en un Mac mini M4 Pro.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo ofrece datos de latencia observados por el autor en un Mac mini M4 Pro con 64 GB de memoria unificada: mediana de 15,80 s hasta la primera palabra y 18,22 s hasta la finalización en cuatro prompts de escritura; en el ejemplo de la analogía con el armario, 16,85 s hasta la primera palabra y 18,49 s hasta terminar. En la página no aparece ningún dato de MMLU, HumanEval, GSM8K ni comparativas numéricas frente a otros modelos.
 
-Comparación de fidelidad frente a BF16 (56 extractos de siete categorías FITQ y 16 muestras de coreano, máximo 768 tokens por extracto):
-
-| Conjunto | Build | Top-1 agreement | Top-5 coverage | KL media (BF16 → variante) |
-|---|---|---:|---:|---:|
-| Todas las 6.272 posiciones | MLX 4-bit | 93,0% | 99,6% | 0,0560 |
-| Todas las 6.272 posiciones | Esta build | 90,1% | 99,3% | 0,1274 |
-| Coreano, 896 posiciones | MLX 4-bit | 91,5% | 99,6% | 0,0779 |
-| Coreano, 896 posiciones | Esta build | 87,2% | 99,4% | 0,1639 |
-
-Mediciones en Mac mini M4 Pro (GPU de 20 núcleos, 64 GB de memoria unificada, macOS 26.6.2), con cuatro prompts de escritura en coreano de 190 a 201 tokens de entrada, servidores en caliente y razonamiento de esfuerzo bajo:
-
-| Configuracion | Mediana primer texto visible | Mediana de finalizacion | Texto visible tras el primer chunk | Texto visible incluyendo espera |
-|---|---:|---:|---:|---:|
-| Splash R6 personalizado + Meta DFlash-2 INT4 + KV INT8 | 15,80 s | 18,22 s | 67,55 tok/s | 8,53 tok/s |
-| oMLX 0.8.7 parcheado + draft QAT INT4 + KV BF16 | 45,39 s | 50,71 s | 25,03 tok/s | 2,82 tok/s |
+| Metrica (observada por el autor) | Valor |
+|---|---|
+| Plataforma de prueba | Mac mini M4 Pro, 64 GB de memoria unificada |
+| Tiempo hasta la primera palabra (mediana, 4 prompts) | 15,80 s |
+| Tiempo hasta finalizar la respuesta (mediana, 4 prompts) | 18,22 s |
+| Peso del repositorio | 15,0 GB (14,73 GB en pesos según el autor) |
+| Tiempo de cuantización | 11 h 10 min 50 s |
 
 ## Requisitos de hardware
 
-- Pesos en disco e inferencia: 14,73 GB en safetensors MLX; el modelo completo ocupa 14.732.760.960 bytes en ficheros.
-- Memoria unificada: debe sumarse al peso del KV cache. En las pruebas con KV INT8 se obtuvieron 67,55 tok/s en un Mac mini con 64 GB; el uso con contexto muy largo exigiría más memoria.
-- Plataforma objetivo: Apple Silicon con la librería MLX. El autor probó en Mac mini M4 Pro con GPU de 20 núcleos.
-- Carga obligatoria de un loader compatible: hace falta soporte de Muse Glimmer con oQh v2 T2 trellis y pesos afines de 3 y 4 bits en el mismo checkpoint. oMLX 0.8.7 de serie rechaza esta arquitectura para oQh v2, según el aviso del README.
-- Descodificación especulativa: se puede usar un draft DFlash-2 INT4 (distribuido aparte), lo que multiplica la tasa de tokens visibles por segundo.
-- Opciones de despliegue: MLX (librería declarada), oMLX 0.8.7 parcheado y el motor propio Splash R6 mencionado por el autor. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- VRAM: no disponible (el repositorio advierte de que no debe inferirse el tamaño de pesos ni la VRAM del recuento de parámetros; el dato fiable es el tamaño de los ficheros).
+- **Memoria**: el autor indica 64 GB de memoria unificada probados en un Mac mini M4 Pro y ~20 GB de espacio libre en disco; el ZIP de ejecución ocupa 133 MB y el modelo 16,51 GB de descarga.
+- **CPU/GPU**: Apple Silicon M3+ con macOS 26.4+; no se documenta ejecución en GPU NVIDIA, AMD ni CPU x86.
+- **Consumer GPU**: no aplica a GPU dedicadas; la plataforma objetivo es la memoria unificada de Apple Silicon. Con 64 GB queda margen para el modelo de 14,73 GB más el sistema.
+- **Despliegue**: librería MLX y ejecutor propio Muse R6.2 (ZIP `Muse-R6.2-macOS-arm64.zip`, Python incluido). Otros ejecutores requieren soporte simultáneo de pesos T2 trellis y afines de 3/4 bits; `LOADING.md` describe esas condiciones. No hay instrucciones para vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- **Latencia**: 15,80 s de mediana hasta la primera palabra y 18,22 s hasta completar respuesta en los cuatro prompts de escritura citados. El throughput en tokens por segundo no está disponible.
+- **Nota de seguridad**: el ZIP de la aplicación no está notarizado por Apple, por lo que macOS puede pedir aprobación manual; el lanzador escucha solo en local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / bits | Tamaño de pesos | Contexto | Licencia | Fidelidad a BF16 (top-1) | Disponibilidad |
+| Modelo | Parametros | Precision | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|---|
-| Esta build (Tyne-kor, 2.98-bit MLX oQh v2) | MLX, 2,98 bits medios | 14,73 GB | 1.048.576 configurados | Apache 2.0 | 90,1% | Repositorio publicado, 0 descargas y 0 likes en el momento del registro |
-| Muse-Glimmer-1.5-30B-Uncensored MLX 4-bit | MLX, 4 bits | 19,51 GB equivalentes (14,73 + 4,78 GB de ahorro) | 1.048.576 configurados | Apache 2.0 | 93,0% | Disponible en mlx-community |
-| Muse-Glimmer-1.5-30B-Uncensored BF16 (OpenUncensored) | BF16 | No disponible | 1.048.576 configurados | Apache 2.0 | Referencia | Disponible en OpenUncensored |
+| Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2 (este) | 30B | 2,98 bpp (oQh v2 trellis) | No disponible | apache-2.0 | MLX / Apple Silicon | 15,0 GB; runtime propio Muse R6.2 |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (base) | 30B | No disponible (pesos originales) | No disponible | No disponible (probablemente apache-2.0 por herencia) | Hugging Face, modelo base | Fuente de esta cuantización; variante uncensored |
+| Modelo Muse-Glimmer-1.5-30B original (repositorio Meta) | 30B | No disponible | No disponible | Apache 2.0 (según el enlace de licencia) | Hugging Face, enlaces de Meta | No se detalla en la información disponible |
+| Otras cuantizaciones MLX afines de 2 bits (conversión estándar) | Según modelo | 2-bit affine | No disponible | Según modelo | MLX | El autor indica que el enfoque oQh v2 trellis es distinto de la conversión afín ordinaria |
 
-No se dispone de datos de otros modelos de 30B comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Fidelidad reducida: el acuerdo top-1 baja del 93,0% (4 bits) al 90,1% y la KL media más que se duplica (0,0560 a 0,1274); en coreano cae al 87,2%. Las métricas miden distribuciones en muestras cortas, no precisión de tareas.
-- La cifra "2,98 bits" no incluye embedding, LM head, normalizaciones ni visión, que se almacenan en 4 bits o BF16; no debe interpretarse como cuantización uniforme.
-- Compatibilidad de runtime: el modelo combina T2 trellis con pesos afines de distinto ancho, y el propio oMLX 0.8.7 de serie lo rechaza. Cualquier intento de importarlo en un loader estándar fallará hasta verificar LOADING.md.
-- Sesgos: al ser una edición abliterated/uncensored, la tasa de rechazo es baja por diseño; también es esperable que aparezca contenido sensible o grosero sin filtro, y que la edición haya degradado ligeramente capacidades de razonamiento o seguridad. No hay evaluación publicada de tasa de rechazo ni de sesgos.
-- Alucinación: sin benchmark de tarea ni evaluación de fiabilidad, no hay datos sobre alucinación; en un modelo sin refuerzo específico de veracidad y de 30B, el riesgo en producción es real.
-- Contexto: aunque se configuran 1.048.576 tokens, el autor advierte explícitamente de que el rendimiento a longitud completa no ha sido probado. Hay que asumir fallos de recuperación con ventanas enormes.
-- Idiomas: la model card declara sólo inglés y coreano; el castellano no está soportado formalmente y la calidad no está verificada.
-- Licencia: Apache 2.0 permite uso comercial, pero el license_link apunta a un fichero de meta-models/Muse-Glimmer-1.5-30B; conviene comprobar los términos y la política de uso admitida antes de desplegar comercialmente.
-- Procedencia y verificación: el modelo tiene 0 descargas y 0 likes, el recuento de parámetros no está verificado y el aviso del repositorio recuerda que los números "según pesos" son el único dato fiable; conviene revisar SHA256SUMS antes de usar los ficheros.
-- Repositorio de 14,8 GB: la descarga y el almacenamiento son un coste relevante, y el conjunto de draft DFlash-2 y los motores personalizados no están incluidos.
+- Modelo **uncensored / abliterated**: no aplica filtros de seguridad típicos, por lo que puede generar contenido sensible o inapropiado; requiere revisión por parte del implementador antes de exponerlo a usuarios finales.
+- Sesgos conocidos: no documentados en la información proporcionada; al ser un modelo derivado de Muse-Glimmer 1.5, hereda los sesgos del base, que no se describen.
+- Riesgo de alucinación: no cuantificado, pero es un modelo de 30B cuantizado a ~3 bits de media, lo que puede degradar la fidelidad frente a los pesos originales.
+- **Limitaciones lingüísticas**: solo inglés y coreano; no se garantiza castellano ni otros idiomas.
+- **Restricciones de licencia**: la model card declara Apache 2.0, pero el campo `license_link` apunta a la licencia del repositorio `meta-models/Muse-Glimmer-1.5-30B`; conviene verificar la compatibilidad de licencias antes de uso comercial.
+- **Compatibilidad del runtime**: solo macOS 26.4+ en Apple Silicon M3 o superior; el ZIP de la aplicación no está notarizado por Apple; el servidor solo escucha en local (no accesible desde la red) sin cambios en el código.
+- La cuantización se realizó en un único Mac mini (11 h 10 min 50 s), por lo que no se ha reproducido en otras máquinas.
+- Existen problemas conocidos de repetición en el razonamiento que R6.2 mitiga cortando y volviendo a intentar; en la salida final, el bucle termina con un error explícito, lo que puede interrumpir peticiones válidas.
+- El tamaño de los pesos (16,51 GB de descarga) implica un uso importante de disco y, en máquinas de 64 GB, deja margen limitado para el sistema y otras aplicaciones.
+- No se dispone de resultados de benchmarks que permitan acreditar calidad frente a alternativas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2
-- Modelo base (BF16): https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/tree/c3dfca9ffb812d77a89ea5976565de8da79242dc
-- Checkpoint MLX 4-bit de origen: https://huggingface.co/mlx-community/Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit/tree/b9b46f683a2a5831612adc0a0f6312454e68ad12
-- Licencia (enlace de la model card): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/LICENSE
-- Notas de carga: https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/LOADING.md
-- Sumas de comprobación SHA256: https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/SHA256SUMS
-- Detalles de cuantización: https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/QUANTIZATION.json
-- Corpus de evaluación FITQ: https://github.com/Morrowmake/fitq/tree/231bc88e20e3c3f49fb6e76bb116a91d6ab42cad/fitq/text
+- [Repositorio en Hugging Face](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2)
+- [Modelo base en Hugging Face](https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored)
+- [Guía de instalación para agentes (INSTALL.md)](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/raw/main/INSTALL.md)
+- [Guía de instalación manual (runtime/README.md)](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/runtime/README.md)
+- [Notas de carga y compatibilidad con otros ejecutores (LOADING.md)](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/LOADING.md)
+- [Ejemplos reales de conversación (EXAMPLES.md)](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/EXAMPLES.md)
+- [Notas de versión R6.2](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/runtime/R6.2.md)
+- [Parche del runtime (splash-r6.2.patch)](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/runtime/splash-r6.2.patch)
+- [Descarga del ZIP Muse R6.2 para macOS arm64](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/resolve/9a331c3eec713e3231c75c8a14f447bcc77e84ad/runtime/Muse-R6.2-macOS-arm64.zip?download=true)
+- [Suma SHA-256 del ZIP](https://huggingface.co/Tyne-kor/Muse-Glimmer-1.5-30B-Uncensored-2.98bit-MLX-oQh-v2/blob/main/runtime/Muse-R6.2-macOS-arm64.zip.sha256)
+- [Enlace de licencia citado en la model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/LICENSE)

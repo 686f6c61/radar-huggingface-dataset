@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/BiomedCLIP-ZeroShot-CXR",
   "created_at": "2026-12-15T10:04:36.000Z",
-  "updated_at": "2026-12-26T13:51:02.000Z",
+  "updated_at": "2026-12-29T12:45:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 774,
+  "downloads_30d": 916,
   "trending_score": 0,
   "parameters": 86206208,
   "parameters_human": "86.2M",

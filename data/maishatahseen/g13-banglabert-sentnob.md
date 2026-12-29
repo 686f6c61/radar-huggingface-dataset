@@ -2,86 +2,89 @@
 
 ## Resumen
 
-g13-banglabert-sentnob es un modelo de clasificación de texto publicado en Hugging Face por el usuario maishatahseen. Según los metadatos del repositorio, se trata de un modelo basado en la arquitectura Electra (la etiqueta del Hub referencia el paper fundacional de ELECTRA, arXiv:1910.09700) y afinado para la tarea de clasificación de texto, presumiblemente análisis de sentimiento en bengalí dado el nombre del identificador ("banglabert", "sent", "nob" podría indicar ausencia de neutral o binario). Cuenta con 110.619.651 parámetros totales según los pesos en safetensors, lo que lo sitúa en el rango de un modelo base tipo BERT/ELECTRA de tamaño base-grande.
+`g13-banglabert-sentnob` es un ajuste fino (fine-tuning) de BanglaBERT —un modelo tipo ELECTRA preentrenado por CSEBUETNLP para bengalí— orientado a clasificación de sentimiento en tres clases (negativo, neutro y positivo) sobre la variante SentNoB del corpus SentNoB. Lo publica el usuario `maishatahseen` como proyecto de curso de la asignatura CSC 4233 Natural Language Processing (AIUB, Sección B, Grupo G13), no como un lanzamiento de una组织 de investigación. El repositorio tiene 66 descargas y 0 «likes» a fecha de la consulta.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card sustantiva (la existente es la plantilla automática de Hugging Face sin rellenar), no declara licencia, idiomas soportados ni datos de entrenamiento, y acumula cero descargas y cero likes en el momento de la consulta. Es, por tanto, un artefacto de investigación o un experimento personal más que un modelo listo para producción. Se documenta aquí con rigor precisamente para dejar constancia de qué información existe y cuál falta.
+El modelo resuelve la tarea de clasificar comentarios de redes sociales en bengalí en negativo, neutro o positivo. Su relevancia práctica es acotada: aporta un punto de partida reproducible para análisis agregado de opinión en bengalí, pero con una métrica de referencia modesta (macro-F1 0,6814 en test) y un conjunto de datos limitado a una única fuente de comentarios públicos.
 
-A pesar de la escasez de documentación, el tamaño del checkpoint (unos 0,4 GB) y la arquitectura Electra permiten inferir un uso típico: clasificación de secuencias cortas en un entorno de recursos moderados, con posibilidad de ejecución en CPU o GPU de gama media. Cualquier evaluación de calidad real requerirá que el usuario realice su propia validación empírica.
+Los pesos ocupan 110.619.651 parámetros y unos 0,9 GB en el repositorio del Hub, en formato safetensors y con arquitectura ELECTRA (encoder). No se especifica la longitud máxima de contexto en los metadatos, aunque el entrenamiento usó `max_length` 88 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Electra (transformer encoder con preentrenamiento estilo discriminador) |
+| Arquitectura | ELECTRA (encoder transformer, base model `csebuetnlp/banglabert`) |
 | Parametros totales | 110.619.651 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no declarada; típicamente 512 tokens en modelos Electra/BERT, sin confirmar) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización a FP16/INT8 posible con herramientas estándar, no documentada por el autor) |
-| Idiomas soportados | no disponible (el nombre sugiere bengalí, sin confirmar) |
+| Longitud de contexto | no disponible (entrenamiento con `max_length` 88) |
+| Tipos de cuantizacion | no disponible en la información proporcionada; depende de conversiones posteriores (safetensors nativo en fp16/bf16) |
+| Idiomas soportados | bengalí (`bn`) según la model card; metadatos del Hub sin idiomas declarados |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 0,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Electra, un transformer encoder que se preentrena con un objetivo de detección de tokens reemplazados (discriminador) en lugar del enmascaramiento clásico de BERT. Los metadatos confirman la etiqueta `electra` y la referencia al paper arXiv:1910.09700, pero no hay información sobre el checkpoint base del que parte el ajuste fino, el corpus de preentrenamiento ni el conjunto de datos de clasificación utilizado.
+El modelo parte de `csebuetnlp/banglabert`, un ELECTRA preentrenado para bengalí, y se ajusta como clasificador de secuencias con tres etiquetas: negative, neutral y positive. El corpus SentNoB (Islam et al., 2021) se agrupó, se deduplicó eliminando comentarios con etiquetas conflictivas y se repartió una sola vez de forma estratificada 70/15/15 con semilla 42, resultando en 8.989 comentarios de entrenamiento, 1.926 de validación y 1.927 de test.
 
-No se han publicado detalles sobre el procedimiento de entrenamiento: ni número de tokens, ni composición del dataset, ni si hubo ajuste con RLHF/DPO (poco probable en un modelo de clasificación), ni hiperparámetros. La model card es la plantilla automática de Hugging Face con todos los campos marcados como "[More Information Needed]". Tampoco se documentan innovaciones técnicas adicionales.
+El preprocesado consistió en limpieza ligera (normalización NFC, eliminación de caracteres de anchura cero y de URL) seguida del normalizador de BanglaBERT, con truncado a 88 tokens. El entrenamiento usó AdamW con tasa de aprendizaje 2e-05 (seleccionada en validación entre 5e-06, 1e-05, 2e-05, 3e-05 y 5e-05), tamaño de lote 32, hasta 5 épocas conservando el checkpoint de mejor macro-F1 en validación (época 5), entropía cruzada ponderada por clase y precisión mixta fp16. Los pesos publicados corresponden a la semilla 42.
 
 ## Capacidades
 
-- Clasificación de texto: la pipeline declarada es `text-classification`, por lo que el modelo emite etiquetas y puntuaciones de probabilidad para una secuencia de entrada.
-- Análisis de sentimiento (inferido del nombre "sentnob"): probablemente clasificación binaria de sentimiento en bengalí, sin confirmar.
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado capacidad de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; el identificador sugiere un ámbito monolingüe (bengalí).
-- No se declaran capacidades especiales como modo thinking, visión o audio.
-- No es un modelo generativo: no produce texto libre, solo etiquetas de clasificación.
+- Clasificación de texto en bengalí en tres clases de sentimiento: negativo, neutro y positivo.
+- Manejo de comentarios de redes sociales con limpieza ligera (NFC, eliminación de caracteres de anchura cero y URL) antes de la inferencia.
+- Pipeline de Hugging Face `text-classification`, compatible con la librería `transformers`.
+- No se reporta soporte de tool calling, function calling, uso como agente, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- No se reporta capacidad multilingüe fuera del bengalí.
 
 ## Casos de uso
 
-- Análisis de sentimiento en redes sociales en bengalí: el modelo podría clasificar tuits o comentarios como positivos o negativos, siempre que se valide primero su calidad con un conjunto de prueba propio, dado que no hay métricas publicadas.
-- Moderación de comentarios: integrado en un pipeline de preprocesado, podría filtrar contenido negativo en plataformas de habla bengalí, aunque la ausencia de licencia clara impide su uso comercial sin aclaración previa.
-- Investigación académica sobre PLN en lenguas de bajos recursos: útil como punto de partida o línea base para comparar con otros modelos bengalíes, dado su tamaño moderado y su formato estándar de transformers.
-- Clasificación de reseñas de productos: si el dominio de entrenamiento coincide, podría etiquetar opiniones de clientes; requiere validación empírica previa.
-- Prototipado rápido en CPU: con 110 M de parámetros y 0,4 GB de pesos, se puede cargar en un portátil para experimentos de clasificación sin GPU.
-- Filtrado de datos en pipelines de curación de corpus: podría usarse para etiquetar grandes volúmenes de texto bengalí por sentimiento antes de un entrenamiento mayor, siempre con revisión humana de los umbrales.
+- Análisis agregado de opinión en redes sociales en bengalí: el modelo se aplica lote a lote sobre comentarios limpios para estimar la proporción de comentarios positivos, neutros y negativos sobre un tema o producto; su métrica de test (accuracy 0,7089) es suficiente para informes de tendencia agregada, no para decisiones individuales.
+- Monitorización de la percepción de marca o de una entidad pública: se clasifican comentarios recogidos de una fuente concreta y se agregan por día o por canal, usando la clase neutra como categoría de comentarios informativos.
+- Investigación académica sobre NLP en bengalí: el checkpoint sirve como línea base reproducible (semilla 42, partición documentada) para comparar frente a otros ajustes de BanglaBERT o modelos multilingües.
+- Educación y proyectos de asignatura: el modelo y su model card documentan el pipeline completo (deduplicación, estratificación, búsqueda de hiperparámetros y evaluación por semillas) y sirven como plantilla de laboratorio.
+- Filtrado de comentarios tóxicos o críticos para revisión humana: se priorizan los comentarios clasificados como negativos para que una persona los revise, sin tomar decisiones automáticas sobre usuarios.
+- Análisis de opinión sobre contenidos locales (noticias, eventos) en bengalí: se etiquetan respuestas de una fuente concreta para resumir la distribución de sentimiento antes de una lectura cualitativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Macro-F1 (test, checkpoint publicado, semilla 42) | 0,6814 |
+| Accuracy (test, checkpoint publicado, semilla 42) | 0,7089 |
+| Macro-F1 medio en semillas [42, 43, 44] | 0,6858 ± 0,0053 |
+
+No se han publicado resultados adicionales de benchmarks (MLU, HumanEval, GSM8K y similares no aplican a este modelo) ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en FP32 (110 M de parámetros × 4 bytes), unos 0,25 GB en FP16 y menos de 0,2 GB en INT8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4090, T4 o A100 funcionan sin problema, aunque el modelo está sobredimensionado para estas GPUs.
-- Cabe en cualquier GPU de consumo actual e incluso en CPU: es un modelo pequeño que se ejecuta en portátiles sin acelerador dedicado.
-- Opciones de despliegue: transformers con pipeline `text-classification`, ONNX Runtime, o exportación a TorchScript; vLLM y TGI no están orientados a clasificación y no aplican directamente. llama.cpp y Ollama no soportan arquitecturas de clasificación de este tipo de forma nativa.
-- Latencia y throughput estimados: no disponibles; para un modelo de 110 M en una GPU moderna se espera un throughput de miles de secuencias por segundo en lotes, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: alrededor de 0,22 GB solo para los pesos (110,6 M de parámetros a 2 bytes), más activaciones y buffers; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: cualquier GPU de consumo (RTX 3060, RTX 4090) o incluso CPU para lotes pequeños; no requiere A100 ni H100.
+- Cabe en GPU de consumo y en CPU; el cuello de botella será el tamaño de lote y la longitud de secuencia (88 tokens), no la memoria.
+- Opciones de despliegue: `transformers` (pipeline de `text-classification`), exportación a ONNX; no se documentan configuraciones específicas para vLLM, llama.cpp, Ollama ni TGI (los tres últimos están orientados a modelos generativos, no a clasificadores ELECTRA).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| g13-banglabert-sentnob | 110,6 M | no disponible | Clasificación de texto | no disponible | Hugging Face (0 descargas) |
-| sagorsarker/bangla-bert-base | ~110 M | 512 | Modelo base bengalí | MIT (según su card) | Hugging Face |
-| csebuetnlp/banglabert | ~110 M | 512 | Modelo base bengalí | MIT (según su card) | Hugging Face |
-| nlptown/bert-base-multilingual-uncased-sentiment | ~178 M | 512 | Sentimiento multilingüe (5 clases) | MIT (según su card) | Hugging Face |
+| `g13-banglabert-sentnob` (este) | 110,6 M | no disponible (entrenado con 88 tokens) | Macro-F1 0,6814, accuracy 0,7089 en SentNoB | no disponible | Hugging Face, 66 descargas |
+| `csebuetnlp/banglabert` (modelo base) | no disponible en la información | no disponible | no disponible | no disponible | Hugging Face |
+| Modelos multilingües tipo XLM-R o mBERT | no disponible en la información | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa es orientativa: los modelos base bengalíes citados no están afinados para sentimiento, y el modelo multilingüe de nlptown no está especializado en bengalí. No hay datos de rendimiento del modelo evaluado que permitan una comparación cuantitativa.
+No se dispone de resultados de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación cuantitativa no es posible.
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay información sobre datos de entrenamiento, sesgos, métricas ni uso previsto, lo que impide evaluar su idoneidad para producción.
-- Sesgos conocidos: no disponibles; al desconocerse el corpus, no se puede descartar sesgo de dominio, de registro o geográfico.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza si el dominio de entrada difiere del de entrenamiento.
-- Limitaciones de contexto e idioma: se desconoce la longitud máxima de entrada y el ámbito lingüístico exacto; el nombre sugiere bengalí, pero no está confirmado.
-- Restricciones de licencia: al no declararse licencia, no se puede asumir uso comercial permitido; en la práctica, la ausencia de licencia implica derechos reservados por defecto en muchas jurisdicciones.
-- Cero descargas y cero likes: no hay evidencia de uso ni de validación por parte de la comunidad.
-- Fecha de creación futura (2026-12-10) en los metadatos: inconsistencia que sugiere que el repositorio puede haber sido creado con metadatos manipulados o erróneos; conviene tratar el artefacto con cautela.
-- Para producción: se recomienda validar con un conjunto de prueba propio, revisar la licencia con el autor y no desplegar sin una evaluación de calidad documentada.
+- El propio autor advierte de que el entrenamiento usa un único conjunto de comentarios de redes sociales (SentNoB), lo que limita la generalización a otros dominios o fuentes.
+- La clase neutra es la más débil; el sarcasmo, las opiniones mixtas, los dialectos y los comentarios muy cortos se clasifican mal con frecuencia.
+- El modelo está pensado para apoyar la lectura humana de opinión agregada, no para tomar decisiones sobre comentarios o personas individuales.
+- Licencia no disponible: sin una licencia explícita no se puede asumir uso comercial ni redistribución; conviene contactar con el autor antes de cualquier uso en producción.
+- No se declaran idiomas en los metadatos del Hub; la model card indica `bn` (bengalí), por lo que no debe esperarse buen rendimiento en otras lenguas.
+- La partición de datos se hizo una sola vez con semilla 42; la variabilidad entre semillas reportada (macro-F1 0,6858 ± 0,0053) es pequeña pero debe tenerse en cuenta al comparar con otros ajustes.
+- Los metadatos del Hub no indican longitud de contexto; el valor de 88 tokens corresponde al `max_length` de entrenamiento y no a una especificación de contexto nativa.
+- Proyecto de curso sin proceso de revisión por pares documentado; 66 descargas y 0 «likes» reflejan una adopción muy baja.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/maishatahseen/g13-banglabert-sentnob
-- Paper de ELECTRA (referenciado en las etiquetas): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental citada en la plantilla: https://mlco2.github.io/impact
+- Hugging Face: https://huggingface.co/maishatahseen/g13-banglabert-sentnob
+- Modelo base: https://huggingface.co/csebuetnlp/banglabert
+- Referencia del corpus SentNoB: Islam et al., 2021 (no se proporciona URL en la información disponible)

@@ -2,116 +2,110 @@
 
 ## Resumen
 
-Florence-2-large-STR es un ajuste fino del modelo vision-language Florence-2-large de Microsoft, publicado por el usuario tysirai en Hugging Face. El sufijo STR hace referencia a Scene Text Recognition (reconocimiento de texto en escena), y el modelo esta especializado en transcribir texto presente en imagenes: rotulos, senalizacion, matriculas, carteles, texto en fotografias o capturas. Se distribuye como un modelo hosted dentro de la libreria tysirai, con pesos en formato safetensors y licencia MIT.
+Florence-2-large-STR es una adaptacion especializada del modelo vision-lenguaje Florence-2 (base large) orientada a reconocimiento de texto en escena (*scene text recognition*, STR). Lo publica el usuario tysirai bajo el identificador `tysirai/Florence-2-large-STR`, con pipeline `image-to-text` y etiquetas que lo clasifican como VLM y `str/recognition`.
 
-El modelo parte de la arquitectura Florence-2-large, un transformer encoder-decoder con componente visual (DaViT) y decoder autorregresivo basado en BART, entrenado originalmente por Microsoft con un enfoque multitarea unificado (captioning, deteccion, OCR, grounding, etc.). Este ajuste concreto reorienta el modelo hacia la tarea STR y publica resultados en un leaderboard propio de reconocimiento de texto en escena, evaluado sobre los conjuntos clasicos del area (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los benchmarks de Union14M-L).
+El modelo resuelve la tarea de transcribir cadenas de texto presentes en imagenes naturales: rotulos, senaletica, matricula de vehiculos o texto en fotografias. Se distribuye como modelo alojado con pesos en formato safetensors y licencia MIT, y su referencia arquitectonica es el paper de Florence-2 (arXiv:2311.06242).
 
-Es relevante porque ofrece una via sencilla de obtener un reconocedor de texto en escena basado en un VLM grande, con licencia permisiva y pesos abiertos, algo poco habitual en un nicho dominado por modelos especializados mas pequenos (CRNN, SVTR, PARSeq). El repositorio tiene un tamano declarado de 0.0 GB, lo que sugiere que los pesos podrian no estar alojados directamente o que la informacion esta incompleta; conviene verificarlo antes de usarlo en produccion.
+Su relevancia actual radica en que los modelos VLM genericos suelen degradarse en STR de gran dificultad (texto curvado, artistico, multi-orientado o de baja resolucion). Esta variante reporta metricas especificas de reconocimiento sobre 11 conjuntos de prueba de la clasica STR y sobre los sub-benchmarks de Union14M-L, lo que permite evaluarla directamente contra baselines de OCR dedicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder vision-language (base Florence-2-large de Microsoft: vision encoder DaViT + decoder tipo BART) |
-| Parametros totales | no disponible (Florence-2-large declara aproximadamente 0.77B en su model card original, no confirmado para este ajuste) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | VLM basada en Florence-2 large (transformer vision-lenguaje; detalles no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas; el entrenamiento STR suele centrarse en texto latino) |
-| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento no divulgados |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (pesos); Apache-2.0 (codigo); datos de entrenamiento: `undisclosed` |
 | Formato de pesos | safetensors |
+| Tamano del repo | 0.0 GB segun la ficha de Hugging Face (dato probablemente no sincronizado) |
+| Pipeline | image-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Florence-2-large: un encoder visual DaViT que procesa la imagen y un decoder transformer autorregresivo que genera secuencias de texto a partir de prompts de tarea. Florence-2 se entreno originalmente con un esquema multitarea unificado en el que cada tarea se expresa como un prompt textual, lo que permite reutilizar el mismo modelo para captioning, deteccion, OCR o grounding. Este ajuste concreto (STR) reorienta ese comportamiento hacia la transcripcion de texto en escena.
+El modelo deriva de Florence-2-large, un modelo vision-lenguaje de un solo componente que unifica tareas de vision (deteccion, segmentacion, captioning, OCR) mediante prompts de texto. La model card solo declara la referencia al paper arXiv:2311.06242 y la tarea `str/recognition`; no se detalla si el encoder visual, el backbone o el decoder fueron modificados respecto al Florence-2 original.
 
-No se dispone de informacion sobre el volumen de tokens, la composicion del dataset de ajuste ni si se aplicaron tecnicas de RLHF o DPO. La model card declara explicitamente que los datos de entrenamiento son "undisclosed" (no divulgados). Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla de las propias de Florence-2. El identificador arxiv:2311.06242 corresponde al paper original de Florence-2 de Microsoft.
+Los datos de entrenamiento se declaran como `undisclosed`: no se especifica el numero de tokens, la composicion del dataset ni si se aplico RLHF, DPO o fine-tuning supervisado con pares imagen-texto de STR. Tampoco se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). La evaluacion declarada procede de la ejecucion `b65649fed250ed4e` del leaderboard «TysirAI str board 2026.6».
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcripcion de palabras y lineas de texto presentes en imagenes, incluyendo texto impreso y, en menor medida, texto curvado o artistico.
-- Generacion image-to-text: el pipeline declarado es image-to-text, por lo que el modelo produce texto a partir de una imagen de entrada.
-- Base VLM multitarea: al derivar de Florence-2, conserva potencialmente capacidades de captioning, deteccion y grounding, aunque el ajuste puede haber degradado el rendimiento en tareas distintas de STR.
-- Soporte de tool calling / function calling: no disponible; no es una capacidad documentada de este modelo.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; los benchmarks publicados son de texto latino (conjuntos clasicos de STR en ingles).
-- Capacidades especiales: no se documentan modos de razonamiento (thinking), vision adicional ni audio.
+- Reconocimiento de texto en escena (*scene text recognition*) sobre imagenes naturales y de documentos.
+- Generacion de texto a partir de imagen (*image-to-text*) bajo el pipeline estandar de Transformers.
+- Evaluacion especifica en escenarios dificiles: texto curvado, artistico, multi-orientado, de baja resolucion (TextZoom) y texto en dominios como senaletica o matricula (SVHN, COCO-Text).
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no disponibles.
+- Capacidades multilingues: no disponibles (no se declara lista de idiomas).
+- Capacidad especial adicional: no disponible.
 
 ## Casos de uso
 
-- Digitalizacion de rotulos y senalizacion: procesar fotografias de carteles o senaletica urbana y extraer el texto para inventarios o mapas de accesibilidad; el modelo esta ajustado especificamente para esta tarea.
-- Lectura de matriculas y placas en imagenes controladas: aunque los benchmarks en escenas no controladas son bajos (IC15 30.67% de word accuracy), en imagenes con texto frontal y bien iluminado el rendimiento es mas solido (IIIT5K 71.33%).
-- Extraccion de texto en capturas de pantalla y documentos escaneados: util para pipelines de digitalizacion donde el texto esta limpio y horizontal, aprovechando la capacidad image-to-text del modelo.
-- Preprocesado para pipelines OCR hibridos: usar el modelo como segundo paso o verificador sobre regiones de texto detectadas por un detector externo, combinando deteccion clasica con reconocimiento basado en VLM.
-- Investigacion en STR: el modelo publica resultados en un leaderboard propio (TysirAI str board 2026.6), por lo que sirve como linea base reproducible para comparar metodos de reconocimiento de texto en escena.
-- Prototipado rapido de aplicaciones de lectura de texto: al tener licencia MIT y pesos safetensors, se puede integrar en demos y pruebas de concepto sin friccion legal.
-- Analisis de imagenes de redes sociales o catalogos: extraer texto de imagenes subidas por usuarios para moderacion o indexacion, aceptando las limitaciones en escenas complejas.
+- Digitalizacion de senaletica urbana: extraer automaticamente el texto de fotografias de carteles y rotulos para construir un indice geolocalizado; el modelo rinde de forma razonable en IC03 (56,94 % de exactitud de palabra) y IC15 (30,67 %).
+- Lectura de matriculas de vehiculo: aplicacion en control de accesos o inventario de flota, dado que el modelo reporta 31,15 % de exactitud de palabra en SVHN, un dataset de digitos y texto en contexto vehicular.
+- Procesado de facturas y tickets fotografados: support para pipelines de captura documental, combinando el modelo en la fase de deteccion/texto corto con reglas posteriores de validacion.
+- Indexacion de imagenes de catalogo: transcribir texto incrustado en imagenes de e-commerce (promociones, etiquetas) para poblar metadatos de busqueda semantica.
+- Accesibilidad: generacion automatica de descripciones textuales del contenido escrito en imagenes para usuarios con discapacidad visual, usando la salida del modelo como texto intermedio.
+- Analisis de escenas artisticas o graffiti: el modelo incluye metricas especificas sobre el benchmark `artistic` de Union14M-L (23,89 % de exactitud de palabra), util para catalogacion cultural o deteccion de marcas.
+- Automatizacion de inventario en almacen: lectura de etiquetas y codigos alfanumericos sobre envases, con verificacion contra un catalogo maestro.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, marcados como `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card (datos no verificados, `verified: false`, procedentes del leaderboard «TysirAI str board 2026.6», run `b65649fed250ed4e`):
 
-| Dataset | Word accuracy (%) | 1 - NED (%) |
-|---|---|---|
-| IIIT5K | 71.33 | 85.61 |
-| SVT | 54.40 | 74.54 |
-| IC03 | 56.94 | 74.87 |
-| IC13 | 62.19 | 79.13 |
-| IC15 | 30.67 | 53.59 |
-| SVTP | 29.77 | 52.82 |
-| CUTE80 | 50.35 | 72.34 |
-| SVHN | 31.15 | 31.19 |
-| COCO-Text-V2 (valid) | 17.71 | 37.62 |
-| TextZoom | 43.40 | 63.65 |
-| Union14M-L curve | 29.35 | 64.64 |
-| Union14M-L multi-oriented | 11.61 | 33.63 |
-| Union14M-L artistic | 23.89 | 58.85 |
+| Dataset | Split | Word accuracy | 1 - NED |
+|---|---|---|---|
+| IIIT5K | test | 71,33 | 85,61 |
+| SVT | test | 54,40 | 74,54 |
+| IC03 | test | 56,94 | 74,87 |
+| IC13 | test | 62,19 | 79,13 |
+| IC15 | test | 30,67 | 53,59 |
+| SVTP | test | 29,77 | 52,82 |
+| CUTE80 | test | 50,35 | 72,34 |
+| SVHN | test | 31,15 | 31,19 |
+| COCO-Text-V2 | valid | 17,71 | 37,62 |
+| TextZoom | test | 43,40 | 63,65 |
+| Union14M-L `curve` | benchmark_curve | 29,35 | 64,64 |
+| Union14M-L `multi-oriented` | benchmark_multi_oriented | 11,61 | 33,63 |
+| Union14M-L `artistic` | benchmark_artistic | 23,89 | 58,85 |
 
-Los resultados son notablemente mejores en conjuntos con texto limpio y horizontal (IIIT5K, IC13) y caen drasticamente en escenas no controladas, multi-orientadas o artisticas (IC15, SVTP, Union14M-L multi-oriented). No se han publicado comparaciones directas con otros modelos en la informacion disponible.
+No se han publicado resultados de comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Para un modelo de la familia Florence-2-large (aproximadamente 0.77B parametros), la inferencia en fp16 requiere del orden de 2-3 GB de VRAM, pero este dato no esta confirmado para este ajuste concreto.
-- GPU recomendadas: no documentadas. Por tamano, cabria en GPUs consumer modernas (RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en consumer GPU: probablemente si, segun el tamano de la familia base, aunque no hay confirmacion oficial.
-- Opciones de despliegue: no documentadas. Al ser safetensors y usar la libreria `tysirai`, el despliegue habitual seria via `transformers` con `trust_remote_code=True` o mediante el runtime propietario de tysirai. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible. Como referencia general, un Florence-2-large en precision completa suele requerir del orden de 1,5-3 GB de VRAM en fp16, pero el dato no se ha confirmado en esta ficha.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo (RTX 3060, RTX 4090): no confirmado en la informacion disponible; en principio, un modelo de la familia Florence-2-large con fp16 se ajusta a GPU de consumo de 8 GB o mas, pero debe verificarse.
+- Opciones de despliegue: Transformers (pipeline `image-to-text`) es la via natural; vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia cualitativa del nicho:
+No se dispone de datos comparativos detallados (parametros, contexto, licencia de terceros) en la informacion proporcionada. Referencias de la misma familia que pueden considerarse:
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/Florence-2-large-STR | VLM ajustado para STR | no disponible (base ~0.77B) | no disponible | MIT | Hugging Face |
-| Florence-2-large (Microsoft) | VLM multitarea | ~0.77B | no disponible | MIT | Hugging Face |
-| Reconocedores STR clasicos (PARSeq, SVTR) | Especializados | decenas de millones | no aplica | variable | Repos abiertos |
+| Modelo | Parametros | Contexto | Licencia | Benchmark declarado |
+|---|---|---|---|---|
+| tysirai/Florence-2-large-STR | no disponible | no disponible | MIT | ver tabla anterior |
+| Florence-2-large (original, Microsoft) | no disponible en esta fuente | no disponible en esta fuente | MIT (pesos) / Apache-2.0 (codigo) | no disponible en esta fuente |
+| Florence-2-base (Microsoft) | no disponible en esta fuente | no disponible en esta fuente | MIT (pesos) / Apache-2.0 (codigo) | no disponible en esta fuente |
 
-La comparacion cuantitativa de rendimiento entre estos modelos no esta disponible en la informacion proporcionada.
+Advertencia: solo se dispone de los resultados del modelo evaluado; no hay cifras publicadas para los comparadores en la informacion recogida.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en escenas no controladas: word accuracy de 30.67% en IC15, 29.77% en SVTP y 11.61% en Union14M-L multi-oriented, lo que lo hace poco fiable para texto curvado, rotado o en escenas complejas.
-- Sesgos conocidos: no documentados, pero al entrenarse sobre conjuntos STR clasicos en ingles, probablemente tenga sesgo hacia texto latino y fallos en alfabetos no latinos.
-- Riesgo de alucinacion: como VLM generativo, puede producir texto plausible que no aparece en la imagen; no hay mecanismo de confianza documentado.
-- Limitaciones de contexto e idioma: no se declara lista de idiomas ni longitud de contexto; el soporte multilingue no esta garantizado.
-- Restricciones de licencia: pesos bajo MIT y codigo bajo Apache-2.0, permisivos para uso comercial; sin embargo, los datos de entrenamiento son "undisclosed", lo que impide verificar su procedencia y puede implicar riesgos legales en algunos contextos.
-- Caveat de produccion: el repositorio declara 0.0 GB de tamano, lo que sugiere que los pesos podrian no estar alojados o que la informacion esta incompleta; verificar la integridad de los archivos antes de desplegar.
-- Resultados no verificados: todos los benchmarks estan marcados como `verified: false` y provienen de un leaderboard propio del autor, por lo que deben tomarse con cautela.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card; los modelos de OCR de escena suelen mostrar peor rendimiento con alfabetos no latinos y con texto artistico o muy inclinado (el propio modelo obtiene 11,61 % de exactitud de palabra en `multi-oriented`).
+- Riesgo de alucinacion: no documentado en la model card; la evaluacion se centra en exactitud de palabra y 1-NED, que penalizan directamente las inserciones y sustituciones.
+- Limitaciones de contexto o idioma: no se declaran idiomas soportados; el entrenamiento no esta documentado (`training_data: undisclosed`).
+- Restricciones de licencia: pesos bajo MIT; codigo declarado Apache-2.0. La licencia de datos de entrenamiento no esta divulgada, lo que puede afectar al cumplimiento en despliegues comerciales estrictos.
+- Caveats para produccion: el modelo se marca como «hosted» (no hay pesos publicados en el repo, que figura con 0.0 GB); esto implica que la inferencia debe hacerse via infraestructura del autor o contactando al mantenimiento. Las metricas estan marcadas como no verificadas (`verified: false`) y proceden de un leaderboard propio («TysirAI str board»), no de un benchmark de terceros.
+- El autor no es la organizacion que desarrollo Florence-2 (Microsoft); se trata de una adaptacion de terceros, con el riesgo de deriva o desalineacion con la documentacion original.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/Florence-2-large-STR
-- Paper original de Florence-2: https://arxiv.org/abs/2311.06242
-- Leaderboard de resultados STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Paper de referencia (Florence-2): https://arxiv.org/abs/2311.06242
+- Leaderboard de resultados del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
 - Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
 - Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
 - Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
-- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
-- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
-- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
-- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
-- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
-- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
-- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
-- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR
+- Datasets Union14M-L-STR (sub-benchmarks curve, multi-oriented, artistic): https://huggingface.co/datasets/tysirai/Union14M-L-STR

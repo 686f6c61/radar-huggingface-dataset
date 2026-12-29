@@ -5,11 +5,11 @@
   "author": "mehmetabak",
   "url": "https://huggingface.co/mehmetabak/meddroid-v9-second-opinion-gguf",
   "created_at": "2026-12-25T16:28:25.000Z",
-  "updated_at": "2026-12-27T13:15:21.000Z",
+  "updated_at": "2026-12-29T06:38:50.000Z",
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "gguf",
   "languages": [
     "en"
   ],
@@ -18,7 +18,10 @@
     "medical",
     "medgemma",
     "meddroid",
+    "meddroid-v9",
     "second-opinion",
+    "clinical-decision-support",
+    "offline-ai",
     "en",
     "base_model:CryptoGod97/meddroid-v9",
     "base_model:quantized:CryptoGod97/meddroid-v9",
@@ -32,10 +35,10 @@
   "trending_score": 0,
   "parameters": 3880263168,
   "parameters_human": "3.88B",
-  "storage_bytes": 7469707968,
-  "storage_human": "7.5 GB",
+  "storage_bytes": 9959610624,
+  "storage_human": "10.0 GB",
   "context_length": 131072,
-  "base_model": "CryptoGod97/meddroid-v9, google/medgemma-4b-it",
+  "base_model": "CryptoGod97/meddroid-v9, CryptoGod97/meddroid-v9-lora, google/medgemma-4b-it",
   "formats": [
     "gguf"
   ],

@@ -2,96 +2,113 @@
 
 ## Resumen
 
-Sarvam-30B INT4 OpenVINO es una conversion no oficial del modelo Sarvam-30B de Sarvam AI al formato OpenVINO IR, con pesos cuantizados en 4 bits. El resultado reduce el tamano de 128,6 GB a 17,8 GB, lo que permite ejecutar un modelo MoE de 30.000 millones de parametros en equipos Intel con GPU integrada y memoria unificada. El autor del repositorio es lagmator22, y el modelo base es sarvamai/sarvam-30b.
+Sarvam-30B INT4 OpenVINO es una conversión no oficial del modelo Sarvam-30B de Sarvam AI a formato OpenVINO IR con pesos cuantizados a 4 bits, publicada por el usuario lagmator22. El objetivo es reducir el peso del modelo de 128,6 GB a 17,8 GB para que pueda ejecutarse en equipos con 32 GB de memoria, como un Intel Core Ultra 7 258V con GPU Arc 140V integrada. Es la primera versión OpenVINO de un modelo de Sarvam disponible en Hugging Face según el autor (comprobado el 26 de diciembre de 2026).
 
-La relevancia de esta ficha radica en que es la primera version OpenVINO de un modelo Sarvam publicada en Hugging Face segun el autor (comprobado el 26 de diciembre de 2026). El objetivo declarado es servir de motor de generacion para Sasayaku, un agente de voz para lenguas indias, y permitir inferencia local en CPU y GPU de Intel sin necesidad de GPU dedicada.
+El modelo base es un transformer de tipo Mixture of Experts (MoE) orientado a generación de texto y conversación, con soporte para once idiomas indios además del inglés. La conversión se realizó con NNCF en cuantización INT4 asimétrica con grupo de 128, manteniendo embeddings y capa de salida en INT8. No se utilizó datos de calibración.
 
-Se trata de una conversion en fase temprana: el autor documenta que funciona en un Intel Core Ultra 7 258V con 32 GB de memoria, pero tambien advierte de un problema conocido de repeticiones en conversaciones largas cuya causa aun no se ha determinado. La licencia del modelo base es Apache 2.0.
+Su relevancia radica en que permite desplegar un modelo de 30.000 millones de parámetros en hardware de consumo con aceleración OpenVINO, algo inviable con los pesos originales en 16 bits. El autor la creó para su proyecto Sasayaku, un agente de voz para lenguas indias, y la libera bajo licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (sarvam_moe), con la implementacion de Sarvam AI; detalles internos no disponibles |
-| Parametros totales | 30.000 millones (segun el nombre del modelo base) |
+| Arquitectura | Transformer MoE (sarvam_moe, según tags y código de conversión) |
+| Parametros totales | 30.000 millones (denominación del modelo base); número exacto no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 asimetrico (INT4_ASYM) con group size 128 para los pesos; embeddings y capa de salida en INT8 |
+| Tipos de cuantizacion | INT4 asimétrico (grupo 128) en pesos; embeddings y capa de salida en INT8 |
 | Idiomas soportados | en, hi, bn, ta, te, mr, gu, kn, ml, pa, or |
-| Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (no safetensors ni GGUF) |
+| Licencia | apache-2.0 |
+| Formato de pesos | OpenVINO IR (17,8 GB); versión GGUF Q4_K_M oficial también existente según la model card |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts (MoE) denominado internamente sarvam_moe y desarrollado por Sarvam AI. Esta version concreta no reentrena el modelo: aplica cuantizacion post-entrenamiento con NNCF en modo INT4_ASYM, con tamano de grupo 128, y mantiene los embeddings y la capa de salida en INT8. No se empleo conjunto de calibracion durante la cuantizacion.
+El modelo base Sarvam-30B emplea una arquitectura transformer de tipo Mixture of Experts (MoE), según los tags `sarvam_moe` y `moe` de la ficha y el hecho de que `optimum-intel` 2.4.1 no incluyera soporte de exportación para esa arquitectura. El número de parámetros activos, la longitud de contexto y los detalles del entrenamiento (tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
-La exportacion se realizo a partir de la revision c4565384b0c451d85d6edc1ec799d960210f97b7 del modelo original. Dado que optimum-intel 2.4.1 no soporta aun la exportacion de sarvam_moe, el autor implemento un exportador personalizado que, sobre un modelo aleatorio diminuto, coincide con el codigo de Sarvam con una precision de aproximadamente 1e-6. La plantilla de chat se modifico en tres puntos para que OpenVINO GenAI 2026.5.1 pudiera procesarla: la funcion tojson se simplifico, una comprobacion endswith se sustituyo por un test in, y la opcion enable_thinking=False inserta etiquetas think vacias al inicio de la respuesta, porque la etiqueta |nothink| por si sola no detenia el razonamiento en las pruebas realizadas. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados ni si el modelo base paso por fases de RLHF o DPO.
+La conversión se realizó sobre la revisión `c4565384b0c451d85d6edc1ec799d960210f97b7` del modelo original. Se aplicó NNCF `INT4_ASYM` con grupo de 128 y sin datos de calibración. Dado que `optimum-intel` no soportaba la arquitectura, el autor escribió un exportador personalizado que, sobre un modelo aleatorio pequeño, coincide con el código de Sarvam con un error aproximado de 1e-6. La plantilla de chat se modificó en tres puntos para que OpenVINO GenAI 2026.5.1 pudiera parsearla, incluyendo la emisión de etiquetas think vacías cuando `enable_thinking=False`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en once idiomas: ingles, hindi, bengali, tamil, telugu, marathi, guyaratí, kannada, malayo, punyabí y oriya.
-- Razonamiento con modo "thinking" configurable: puede gestionarse mediante enable_thinking, aunque la version OpenVINO inserta etiquetas think vacias cuando se desactiva.
-- Soporte de chat multi-turno mediante plantilla Jinja2 (con las modificaciones mencionadas).
-- Tool calling y function calling, con la limitacion de que el motor de plantillas de OpenVINO GenAI escribe las llamadas previas a herramientas en JSON en lugar de en el formato nativo de Sarvam; el autor recomienda renderizar prompts multi-turno con Jinja2.
-- Uso previsto en pipelines de agentes de voz: el autor verifico la seleccion correcta de herramientas en 5 de 5 peticiones de estilo hablado en hindi e ingles.
-- No se documentan capacidades de vision, audio ni generacion de codigo especifica vista en el modelo.
+- Generación de texto y conversación multi-turno en once idiomas: inglés, hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí y oriya.
+- Llamada a herramientas (tool calling) verificado en peticiones en hindi e inglés sobre el hardware de referencia del autor.
+- Modo de razonamiento configurable mediante `enable_thinking`, con etiquetas think en la respuesta cuando se activa.
+- Ejecución en CPU y GPU a través de OpenVINO GenAI.
+- Capacidad de agentes multi-paso mediante encadenamiento de llamadas a herramientas, con la limitación conocida de que OpenVINO GenAI escribe las llamadas previas en JSON en lugar del formato de Sarvam, por lo que conviene renderizar los prompts multi-turno con Jinja2.
+- No se documentan capacidades de visión, audio ni matemáticas avanzadas en la información disponible.
 
 ## Casos de uso
 
-- Agente de voz para lenguas indias: es el caso de uso principal para el que se creo esta conversion (proyecto Sasayaku); anadiendo un ASR y un TTS, el modelo gestiona la comprension y la llamada a herramientas en hindi e ingles en una maquina Intel de 32 GB.
-- Asistente local sin GPU dedicada: con 17,8 GB de pesos en INT4, el modelo puede desplegarse en un Intel Core Ultra 7 258V con memoria unificada de 32 GB, algo inviable con los 128,6 GB del modelo original en 16 bits.
-- Atencion al cliente multilingue en la nube de Intel: el soporte de once lenguas indias permite atender consultas sin enviar datos a terceros, ejecutando la inferencia en equipos con CPU y GPU integrada.
-- Integracion con tool calling en flujos empresariales: el modelo puede invocar funciones para consultar precios, inventario o calendarios, siempre que las llamadas previas se rendericen con Jinja2 y no con el motor de plantillas de OpenVINO.
-- Prototipado de aplicaciones de agentes en entornos de desarrollo Intel: el requisito de openvino-genai 2026.5.1 y la ausencia de GPU dedicada facilitan la iteracion con el nodo del desarrollador.
-- Investigacion sobre cuantizacion MoE en INT4: el chequeo de calidad documentado (92 de 96 tokens siguientes identicos al original y 96 de 96 coincidencias dentro del top 5) sirve como punto de partida para evaluar la perdida de precision de INT4 en arquitecturas MoE.
+- Agentes de voz para lenguas indias: el modelo se creó específicamente para Sasayaku, un agente de voz, y permite ejecutar un modelo de 30.000 millones en un portátil con 32 GB, cubriendo hindi, tamil, bengalí y otras lenguas del subcontinente.
+- Asistentes conversacionales en hindi y inglés con llamada a herramientas: el autor verificó que el modelo invoca herramientas a partir de peticiones en ambos idiomas, lo que permite integrarlo en flujos de reserva, consulta de bases de datos o control de dispositivos.
+- Despliegue en portátiles con Intel Core Ultra: la conversión OpenVINO con INT4 reduce el peso a 17,8 GB y permite ejecución en CPU y GPU integrada con un primer token de 0,22 s en GPU en el benchmark del autor.
+- Prototipado de aplicaciones multilingües para India: con once idiomas cubiertos, sirve para validar interfaces de texto en bengalí, tamil, telugu, maratí, guyaratí, canarés, malabar, panyabí y oriya antes de pasar a producción.
+- Evaluación de modelos MoE cuantizados en hardware de consumo: investigadores pueden comparar el rendimiento de la cuantización INT4 OpenVINO frente al GGUF Q4_K_M oficial con las mismas peticiones, usando los scripts de benchmark publicados por el autor.
+- Inferencia local en entornos sin GPU dedicada: el modelo arranca en CPU con 5,2 s hasta el primer token y 20,5 tokens/s de salida, lo que permite procesar lotes pequeños o asistentes de uso personal sin servicios en la nube.
+- Integración en pipelines con OpenVINO GenAI: para aplicaciones que ya usan `openvino-genai`, el modelo se carga con una llamada a `LLMPipeline` y genera texto con `max_new_tokens` configurable, sin requerir conversión adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible. El autor proporciona un chequeo cualitativo de calidad:
+No se han publicado resultados de benchmarks estándar en la información disponible. El autor incluye una comprobación de calidad y medidas de velocidad en su hardware de referencia:
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Tamano del repositorio | 17,8 GB (frente a 128,6 GB del original en 16 bits) |
-| Consistencia del siguiente token (32 tokens generados en hindi, ingles y tamil) | 92 de 96 identicos al original |
-| Eleccion del original dentro del top 5 | 96 de 96 |
-| Peticiones habladas con llamada a herramienta correcta | 5 de 5 en hindi e ingles |
-| Memoria maxima observada del agente en GPU | aproximadamente 28 GB |
+| Coincidencia de siguiente token frente al original 16 bits (96 tokens, 3 prompts) | 92 de 96 |
+| El top 5 del original contiene la elección del 4 bits | 96 de 96 |
+| Primera respuesta en GPU | 0,22 s |
+| Tokens de salida por segundo en GPU | 14,7 |
+| Tokens de salida por segundo en CPU | 20,5 |
+| Pico de memoria del proceso en GPU | 18,5 GiB |
+| Pico de memoria del proceso en CPU | 26,8 GiB |
 
-El autor indica explicitamente que este chequeo no constituye un benchmark.
+Comparativa de velocidad en Intel Core Ultra 7 258V con Arc 140V (prompt de 256 tokens, 64 de salida, media de 3 ejecuciones, sin caché de prompt):
+
+| Configuración | Prompt tok/s | Salida tok/s | Primer token | Memoria pico |
+|---|---:|---:|---:|---:|
+| Este modelo, GPU | 1.157 | 14,7 | 0,22 s | 18,5 GiB |
+| Este modelo, CPU | 49 | 20,5 | 5,2 s | 26,8 GiB |
+| GGUF llama.cpp, OpenVINO GPU | 1.000 | 12,3 | 0,26 s | 20,5 GiB |
+| GGUF llama.cpp, SYCL + CPU | 105 | 30,0 | 2,5 s | 19,1 GiB |
+| GGUF llama.cpp, CPU | 113 | 26,9 | 2,3 s | 26,7 GiB |
+
+El autor señala que la versión OpenVINO es más rápida para empezar a responder pero más lenta que llama.cpp en respuestas largas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el modelo necesita alrededor de 28 GB de memoria en GPU durante la ejecucion del agente; el autor recomienda un equipo con 32 GB.
-- GPU verificadas: Intel Core Ultra 7 258V (32 GB de memoria unificada) funciona tanto en CPU como en GPU integrada.
-- GPU dedicadas: no se dispone de datos de ejecucion en A100, H100 ni RTX 4090.
-- Opciones de despliegue: OpenVINO GenAI (version 2026.5.1), con API de Python openvino_genai; no se documentan vLLM, llama.cpp, Ollama ni TGI, dado que el formato es OpenVINO IR.
-- Latencia y throughput: no disponibles.
+- Memoria: la ficha indica que requiere una máquina con 32 GB de memoria; el pico medido es de 18,5 GiB en GPU y 26,8 GiB en CPU.
+- GPU integrada verificada: Intel Arc 140V en un Core Ultra 7 258V. No hay datos de rendimiento en GPUs dedicadas.
+- CPU verificada: Intel Core Ultra 7 258V, con 49 tokens/s de prompt y 20,5 tokens/s de salida.
+- Compatibilidad con GPU de consumo: el tamaño de 17,8 GB permitiría cargarlo en GPUs con 24 GB o más, pero no hay medidas publicadas para RTX 4090, A100, H100 ni otras.
+- Motor de despliegue: OpenVINO GenAI 2026.5.1, con `openvino_genai.LLMPipeline`. No se mencionan soporte de vLLM, TGI, Ollama ni llama.cpp para este formato.
+- Latencia y throughput estimados: primera respuesta de 0,22 s en GPU y 5,2 s en CPU en el benchmark del autor; rendimiento de salida de 14,7 tokens/s en GPU y 20,5 tokens/s en CPU.
+- Alternativa GGUF oficial Q4_K_M para comparar: llama.cpp ofrece hasta 30,0 tokens/s en SYCL+CPU con memoria pico de 19,1 GiB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lagmator22/sarvam-30b-int4-ov | 30.000 millones (MoE) | no disponible | OpenVINO IR INT4 | Apache 2.0 | Hugging Face, 0 descargas, 1 like |
-| sarvamai/sarvam-30b | 30.000 millones (MoE) | no disponible | 16 bits (safetensors u otro, no especificado) | Apache 2.0 | Hugging Face, modelo base oficial |
-| Alternativas OpenVINO de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Sarvam-30B INT4 OpenVINO (este) | 30.000 M (activos no disponibles) | no disponible | 14,7 tok/s en Arc 140V; 20,5 tok/s en CPU; calidad 92/96 frente al original | apache-2.0 | Hugging Face, conversión no oficial, 46 descargas |
+| Sarvam-30B GGUF Q4_K_M oficial | 30.000 M | no disponible | 30,0 tok/s en SYCL+CPU; 26,9 tok/s en CPU; mismo comportamiento de repetición | apache-2.0 (heredada) | Hugging Face, distribución oficial de Sarvam |
+| Sarvam-30B original 16 bits | 30.000 M | no disponible | no benchmarkeado; sirve de referencia de calidad | apache-2.0 | Hugging Face, pesos de 128,6 GB |
 
-La unica comparativa documentada en la card es con el modelo base de Sarvam AI: la version cuantizada reduce el tamano 7,2 veces (de 128,6 GB a 17,8 GB) manteniendo una coincidencia del 95,8 % en el siguiente token y del 100 % en top 5 dentro de la muestra de prueba.
+Otros modelos MoE de tamaño comparable o convertidos a OpenVINO no aparecen en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: el autor remite todo el credito a Sarvam AI; no es un lanzamiento oficial de la compania.
-- Fase temprana: en conversaciones largas las respuestas pueden repetir respuestas anteriores; el autor no ha determinado si la causa es el prompt, los ajustes o los pesos en 4 bits.
-- Tool calling multi-turno: OpenVINO GenAI 2026.5.1 escribe llamadas previas a herramientas en JSON en lugar del formato nativo de Sarvam, lo que puede degradar el contexto en agentes; use Jinja2 para renderizar estos prompts.
-- Diferencias de plantilla: al menos tres modificaciones respecto al modelo original pueden alterar el formato exacto de la salida.
-- Sesgos y alucinaciones: no hay informacion publicada sobre sesgos ni de evaluaciones de alucinacion; los riesgos propios del modelo base son los mismos que los del original y no se documentan aqui.
-- Contexto e idiomas: se soportan once lenguas indias e ingles, pero no se documenta la longitud maxima de contexto; lenguas fuera de esa lista no estan cubiertas.
-- Licencia Apache 2.0: permite uso comercial, siempre que se cumplan las condiciones de atribucion de la licencia.
-- Dependencia de version: requiere openvino_genai 2026.5.1; otras versiones no estan verificadas.
-- Sin calibracion en la cuantizacion: la cuantizacion INT4 se hizo sin datos de calibracion, lo que puede afectar a la precision en tareas fuera de la muestra de prueba.
+- Estado temprano: el autor marca la conversión como "early", sin evaluaciones estándar publicadas; la comprobación de calidad se limita a tres prompts y 96 tokens.
+- Repetición en conversaciones largas: el modelo puede repetir respuestas previas en diálogos extensos; el autor indica que también ocurre con el GGUF Q4_K_M oficial y lo mitiga excluyendo turnos antiguos del prompt tras llamadas a herramientas.
+- Formato de herramientas: el motor de plantillas de OpenVINO GenAI escribe llamadas previas en JSON en lugar del formato de Sarvam; para prompts multi-turno con herramientas hay que renderizar con Jinja2.
+- Modo de pensamiento: OpenVINO GenAI 2026.5.1 no puede parsear partes de la plantilla original; la adaptación emite etiquetas think vacías con `enable_thinking=False` porque la etiqueta `<|nothink|>` no funcionaba en las pruebas del autor.
+- Cuantización sin calibración: los pesos INT4 se generaron sin datos de calibración, lo que puede degradar la precisión en tareas delicadas.
+- Memoria: requiere 32 GB de memoria en la máquina de referencia; por debajo de ese umbral no está verificado.
+- Idiomas: cubre once idiomas indios e inglés; no hay datos de soporte para español ni para otras lenguas europeas.
+- Licencia: Apache 2.0 heredada del modelo base; no hay restricciones adicionales indicadas, pero conviene conservar las atribuciones a Sarvam AI por ser una conversión no oficial.
+- Sin datos de contexto: la longitud máxima de contexto no está publicada, lo que limita el diseño de aplicaciones con ventanas grandes.
+- Riesgo de alucinación: no cuantificado; al tratarse de un modelo de 30.000 millones cuantizado a 4 bits, la atención debe centrarse en tareas con verificación.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/lagmator22/sarvam-30b-int4-ov
+- Modelo en Hugging Face: https://huggingface.co/lagmator22/sarvam-30b-int4-ov
 - Modelo base: https://huggingface.co/sarvamai/sarvam-30b
-- Repositorio Sasayaku (agente de voz y codigo de conversion): https://github.com/Lagmator22/sasayaku
-- Codigo de exportacion: https://github.com/Lagmator22/sasayaku/tree/main/convert
+- Proyecto Sasayaku: https://github.com/Lagmator22/sasayaku
+- Código de conversión: https://github.com/Lagmator22/sasayaku/tree/main/convert
+- Benchmarks: https://github.com/Lagmator22/sasayaku/tree/main/benchmarks

@@ -2,109 +2,107 @@
 
 ## Resumen
 
-NAFNet-Compact-Darktable es un modelo de eliminación de ruido (denoising) de imágenes RGB en formato ONNX/FP16 desarrollado por el usuario strangelab, pensado para integrarse en el editor de fotografía open source darktable (versión 5.6.2) y en la aplicación web FilmLab. Se trata de una versión compacta de la arquitectura NAFNet (Nonlinear Activation Free Network para restauración de imágenes) que reduce a la mitad el tamaño del paquete respecto al modelo de referencia de darktable: 54,04 MB frente a 108,41 MB, manteniendo una salida prácticamente idéntica (diferencia máxima de 0,053 niveles de 8 bits antes del redondeo en 18 recortes de prueba).
+NAFNet-Compact-Darktable es un modelo de eliminación de ruido (denoising) de imagen RGB en formato ONNX, empaquetado en un fichero `.dtmodel` apto para el módulo Neural Restore de darktable a partir de la versión 5.6.2 y 5.8.0. Lo publica el usuario `strangelab` y deriva de la arquitectura NAFNet (Non-linear Activation-Free Network), una red de restauración de imagen sin funciones de activación no lineales clásicas, aquí reducida a una variante "Compact" del modelo que darktable distribuye de serie.
 
-El modelo resuelve la eliminación de ruido fotográfico en el flujo de revelado raw después del demosaicing, tanto en escritorio (darktable con ONNX Runtime sobre CPU Apple Silicon) como en navegador (FilmLab con ONNX Runtime Web sobre WebGPU o WASM). Su relevancia radica en que permite denoising neuronal offline en el navegador con un paquete ligero y sin dependencia de servidores, algo poco habitual en el ecosistema de edición fotográfica open source. El repositorio ocupa 0,1 GB y la licencia es MIT.
+El objetivo es sustituir al paquete NAFNet original (108,41 MB) por uno de 54,04 MB, aproximadamente la mitad, manteniendo en el conjunto de prueba de 18 recortes una diferencia máxima de 0,053 niveles de 8 bits respecto al modelo de serie antes del redondeo. Los tensores grandes se almacenan en FP16 y se expanden a FP32 en inferencia.
+
+Es relevante ahora porque permite ejecutar denoising neuronal en darktable y en FilmLab, incluido modo offline en navegador mediante WebGPU o WebAssembly, con tiempos de proceso por recorte de 512 × 512 px de en torno a 1,42 s en CPU de Apple silicon y medianas de 1,58 s (WebGPU) y 6,59 s (WASM) en Chrome sobre un Apple M4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet (Nonlinear Activation Free Network) para restauracion de imagen |
+| Arquitectura | NAFNet (red de restauracion de imagen sin activaciones no lineales), variante Compact orientada a denoising RGB |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo image-to-image) |
-| Tipos de cuantizacion | FP16 (pesos almacenados en FP16, expandidos a FP32 en inferencia) |
-| Idiomas soportados | no aplica (procesamiento de imagen) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen a imagen; los recortes de prueba son de 512 x 512 px y tiles de 768 x 768 px) |
+| Tipos de cuantizacion | pesos en FP16 almacenados y expandidos a FP32 en inferencia |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (empaquetado como `.dtmodel` para darktable y archivado para FilmLab) |
+| Formato de pesos | ONNX (FP16) dentro de un paquete `.dtmodel`; archivo `denoise-nafnet-compact.dtmodel` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura NAFNet, una red de restauración de imágenes que elimina las funciones de activación no lineales tradicionales (ReLU, GELU) en favor de bloques con normalización y puertas simples, lo que reduce coste computacional manteniendo capacidad de representación. En esta variante "Compact" los tensores grandes de pesos se almacenan en FP16 y se expanden a FP32 durante la inferencia, lo que explica la reducción de tamaño del paquete (54,04 MB frente a 108,41 MB del modelo stock) sin penalización medible en tiempo de proceso: ambos tardan aproximadamente 1,42 segundos por recorte de 512 × 512 en CPU Apple Silicon.
+Se trata de una red de restauración de imagen a imagen de tipo NAFNet, una arquitectura convolucional con bloques de eliminación de activaciones no lineales (el bloque NAFNet estándar usa convoluciones simples, normalización de capas y puertas multiplicativas en lugar de ReLU o GELU). La model card no detalla el número de parámetros ni la configuración de bloques de esta variante "Compact": los únicos datos de tamaño son el peso del paquete (54,04 MB, frente a 108,41 MB del paquete de referencia) y el tamaño del repositorio (0,1 GB).
 
-No se dispone de información sobre el conjunto de entrenamiento, el número de tokens o imágenes, la composición del dataset ni si hubo técnicas de ajuste fino específicas. El autor indica que el modelo se ha validado frente al NAFNet de referencia de darktable usando el importador oficial de darktable 5.6.2 y su denoiser RGB por tiles con ONNX Runtime, obteniendo diferencias máximas de 0,053 niveles de 8 bits en 15 pares con ruido de cámara PolyU y tres controles limpios, y de 0,049 niveles en un recorte de 1.152 × 1.152 procesado en cuatro tiles. Se trata de una destilación o compresión de pesos del modelo original, no de un entrenamiento desde cero documentado.
+No se proporciona información sobre el dataset de entrenamiento, el número de tokens o píxeles, la composición de los datos, ni si se empleó refuerzo con retroalimentación o preferencias. La model card sí detalla el proceso de verificación: se comparó darktable 5.6.2 sobre 18 recortes de prueba frente al NAFNet de serie, y se probó el modelo en FilmLab con cuatro recortes para medir latencia y con diez escenas nuevas de PolyU para medir PSNR RGB. La única optimización técnica documentada es el almacenamiento en FP16 con expansión a FP32 en tiempo de inferencia.
 
 ## Capacidades
 
-- Eliminación de ruido RGB en fotografías, orientada a imágenes con ruido de cámara (dataset PolyU Real-World Noisy Images).
-- Procesamiento por tiles: soporta recortes de 512 × 512 y composiciones mayores (probado con 1.152 × 1.152 en cuatro tiles).
-- Integración nativa en darktable 5.6.2 como tarea "denoise" tras el demosaicing, dentro del módulo Neural Restore.
-- Integración en FilmLab (aplicación web) mediante ONNX Runtime Web, con ejecución en WebGPU o CPU WASM.
-- Funcionamiento offline en navegador una vez cacheado el modelo y el runtime.
-- Control de intensidad configurable: en FilmLab se recomienda empezar al 50 % de fuerza; el autor reporta mejora de PSNR en 9 de 10 escenas al 50 % y en 7 de 10 al 100 %.
-- No soporta tool calling, agentes, razonamiento multilingüe ni capacidades de texto: es exclusivamente un modelo image-to-image.
+- Eliminación de ruido en imágenes fotográficas RGB, aplicada tras el demosaicing en darktable (tarea Neural Restore) o en la pestaña Detail de FilmLab (AI denoise).
+- Operación como modelo de imagen a imagen, con entrada y salida en RGB.
+- Integración con darktable 5.6.2 y 5.8.0 (tarea de denoise RGB) y con la tarea de denoise de datos de sensor para ficheros RAW.
+- Ejecución en navegador mediante ONNX Runtime Web: WebGPU y CPU con WebAssembly.
+- Funcionamiento offline en el navegador tras la primera ejecución en línea, ya que FilmLab cachea el paquete de 54 MB.
+- Control de intensidad en FilmLab mediante mezcla (blend) entre la imagen ruidosa y la salida del modelo (50 %, 75 % y 100 %), con el aval de que a 50 % se mejora el PSNR en 9 de 10 escenas.
+- No dispone de capacidades de texto, visión por comprensión, tool calling, agentes ni multilingüismo: es exclusivamente un modelo de restauración de imagen.
 
 ## Casos de uso
 
-- Revelado raw en darktable: el modelo se importa como archivo `.dtmodel` desde Preferencias → AI y se selecciona como modelo activo para la tarea denoise; se aplica en Neural Restore → denoise después del demosaicing, sustituyendo al NAFNet stock con la mitad de espacio en disco y el mismo tiempo de proceso (≈1,42 s por recorte de 512 × 512).
-- Denoising offline en navegador con FilmLab: el usuario abre Detail → AI denoise, el paquete se descarga y cachea en la primera conexión, y a partir de ahí el procesamiento funciona sin red; útil para flujos de edición en portátiles o entornos sin conexión.
-- Procesamiento por lotes en estaciones de trabajo con CPU Apple Silicon: al no requerir GPU dedicada y mantener ~1,42 s por tile de 512 × 512, es adecuado para lotes moderados de fotografías en equipos Mac.
-- Edición fotográfica en dispositivos con GPU integrada vía WebGPU: en Chrome sobre Apple M4 el tiempo mediano por recorte cálido es de 1,58 s, lo que permite denoising interactivo con previsualización razonable.
-- Pipeline de restauración de imágenes en aplicaciones web propias: el archivado contiene `model.onnx` extraíble, por lo que puede integrarse en cualquier frontend que use ONNX Runtime Web sin depender de la interfaz de FilmLab.
-- Comparación y validación de algoritmos de denoising: al estar empaquetado y ser reproducible (el autor verificó píxeles idénticos tras recarga sin red en CPU), sirve como referencia ligera en pruebas de calidad frente a NIND o non-local means de OpenCV.
+- Denoising en flujo de revelado RAW con darktable: se selecciona Neural Restore tras el demosaicing y se aplica el modelo a escenas tomadas con ISO alto, reduciendo ruido cromático y de luminancia con un coste de unos 1,42 s por recorte de 512 × 512 px en CPU.
+- Distribución de un denoiser neuronal de bajo peso: al ocupar 54,04 MB frente a 108,41 MB, encaja en instalaciones de escritorio con espacio o ancho de banda limitados, sin cambios de configuración en darktable (se importa el `.dtmodel` desde Preferencias → AI).
+- Edición fotográfica en navegador: FilmLab descarga el paquete y lo ejecuta con ONNX Runtime Web, dando mediana de 1,58 s por recorte en WebGPU y 6,59 s en WASM sobre Apple M4, lo que permite edición rápida sin instalación local.
+- Flujo offline en localizaciones sin conectividad: tras una primera ejecución en línea, la caché del navegador permite aplicar denoising en campo sin red, útil para trabajo con portátiles en exteriores.
+- Mejora selectiva de detalle: con la mezcla al 50 % el modelo mejora el PSNR RGB en 9 de 10 escenas de PolyU, de modo que actúa como paso intermedio antes de enfoque o aumento de contraste, no como sustituto del retoque fino.
+- Evaluación o integración en pipelines propios: el modelo está en ONNX FP16, por lo que puede cargarse con ONNX Runtime fuera de darktable y FilmLab para procesar lotes de recortes en un servidor de CPU, manteniendo el mismo comportamiento numérico documentado.
+- Comparación de calidad con el modelo de serie: el paquete Compact permite sustituir el NAFNet estándar en instalaciones existentes para reducir el tamaño distribuido sin alterar la salida (diferencia máxima de 0,053 niveles de 8 bits antes del redondeo).
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados por el repositorio, `verified: false`):
-
 | Metrica | Valor |
 |---|---|
-| Tamano del paquete compacto | 54,04 MB |
-| Tamano del paquete de referencia | 108,41 MB |
-| Diferencia maxima absoluta frente al stock (niveles 8-bit, antes de redondeo) | 0,053 |
-| Tiempo mediano por recorte calido en FilmLab WebGPU (s) | 1,58 |
-| Tiempo mediano por recorte calido en FilmLab CPU WASM (s) | 6,59 |
-| Escenas con mejora de RGB PSNR al 50 % de fuerza | 9 de 10 |
-| Escenas con mejora de RGB PSNR al 100 % de fuerza | 7 de 10 |
-| PSNR medio antes del denoising | 34,90 dB |
-| PSNR medio al 50 % de fuerza | 35,70 dB |
-| PSNR medio al 75 % de fuerza | 35,65 dB |
-| PSNR medio al 100 % de fuerza | 35,34 dB |
-| PSNR medio del NAFNet stock en 15 pares PolyU | 38,09 dB |
-| PSNR medio de NIND por defecto | 37,07 dB |
-| PSNR medio de OpenCV non-local means | 38,05 dB |
-| Tiempo por recorte 512 × 512 en darktable (CPU Apple Silicon) | ≈1,42 s (igual que el stock) |
-| Tiempo en imagen de 1.152 × 1.152 en cuatro tiles | ≈6 s |
+| Paquete Compact | 54,04 MB |
+| Paquete de referencia Compact | 108,41 MB |
+| Diferencia absoluta maxima frente al modelo de serie (niveles de 8 bits, antes de redondeo) | 0,053 |
+| Tiempo de proceso por recorte de 512 x 512 px en darktable 5.6.2 (CPU Apple silicon) | ~1,42 s (igual que el modelo de serie) |
+| Mediana WebGPU por recorte caliente en FilmLab (Chrome 158, Apple M4) | 1,58 s |
+| Mediana CPU WebAssembly por recorte caliente en FilmLab (Chrome 158, Apple M4) | 6,59 s |
+| Escenas con mejora de PSNR RGB frente a la entrada ruidosa al 50 % de intensidad | 9 de 10 |
+| Escenas con mejora de PSNR RGB frente a la entrada ruidosa al 100 % de intensidad | 7 de 10 |
+| PSNR RGB medio en 10 recortes de PolyU | 34,90 dB antes del denoising; 35,70 dB al 50 %; 35,65 dB al 75 %; 35,34 dB al 100 % |
 
-Las pruebas de darktable se realizaron con darktable 5.6.2 sobre CPU Apple Silicon; las de FilmLab con Chrome 158/159 en un Mac con Apple M4, excluyendo la primera llamada de cada backend y sin contar decodificación de archivo ni exportación.
+Estos resultados los declara el autor del modelo y no están verificados de forma independiente (`verified: false` en el model-index).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el flujo principal; el modelo corre en CPU (darktable con ONNX Runtime sobre Apple Silicon) o en WebGPU/CPU WASM en navegador. El paquete ocupa 54,04 MB en disco y los tensores se expanden a FP32 en inferencia, por lo que la huella en memoria es del orden de decenas de MB adicionales, no disponible con precisión.
-- GPU recomendadas: no se documentan GPU discretas; el autor solo reporta mediciones en Apple M4 con WebGPU y CPU Apple Silicon. No hay datos para A100, H100 ni RTX 4090 porque el caso de uso no las requiere.
-- Cabe en GPU de consumo: sí, en cualquier GPU con soporte WebGPU en navegador (probado en Apple M4); en darktable se ejecuta en CPU sin GPU.
-- Opciones de despliegue: darktable 5.6.2 (importación de `.dtmodel` vía Preferencias → AI), FilmLab en navegador con ONNX Runtime Web, y cualquier aplicación que cargue el `model.onnx` incluido en el archivo con ONNX Runtime.
-- Latencia y throughput: ≈1,42 s por recorte de 512 × 512 en darktable sobre CPU Apple Silicon; 1,58 s medianos por recorte cálido en FilmLab WebGPU y 6,59 s en CPU WASM (Chrome 158, Apple M4); ≈6 s para una imagen de 1.152 × 1.152 en cuatro tiles.
+- Tamaño de paquete de 54,04 MB en FP16, con expansión a FP32 en inferencia; no se publica el consumo de VRAM ni de RAM. Por el tamaño de los tensores, cabría esperar un consumo bajo, pero no hay cifras confirmadas.
+- Ejecución CPU: verificada en darktable 5.6.2 sobre un Mac con Apple silicon a ~1,42 s por recorte de 512 × 512 px, y en FilmLab con CPU WebAssembly a 6,59 s de mediana por recorte de 768 × 768 px.
+- Ejecución GPU en navegador: verificada con WebGPU en Chrome 158 sobre Apple M4 a 1,58 s de mediana por recorte de 768 × 768 px.
+- Compatibilidad con GPU de escritorio: no disponible en la información proporcionada.
+- Opciones de despliegue: darktable (Neural Restore, importación del `.dtmodel`), FilmLab en navegador con ONNX Runtime Web (WebGPU o WASM) y ONNX Runtime en entornos propios.
+- Latencia estimada: 1,58 s (WebGPU) y 6,59 s (WASM) por recorte de 768 × 768 px en un Apple M4, excluyendo decodificación de archivos y exportación; el primer pase por backend se excluyó de las mediciones.
+- Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano del paquete | Tiempo por 512 × 512 (CPU Apple Silicon) | Diferencia frente a stock | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NAFNet-Compact-Darktable | 54,04 MB | ≈1,42 s | 0,053 niveles 8-bit max | MIT | Hugging Face (strangelab) |
-| NAFNet stock de darktable 5.6.2 | 108,41 MB | ≈1,42 s | referencia | la de darktable | incluido en darktable |
-| NIND (denoiser por defecto de darktable) | no disponible | no disponible | PSNR medio 37,07 dB en 15 pares PolyU | la de darktable | incluido en darktable |
-| OpenCV non-local means | no disponible | no disponible | PSNR medio 38,05 dB en 15 pares PolyU | Apache 2.0 (OpenCV) | libreria OpenCV |
-
-El modelo compacto iguala en calidad al NAFNet stock (diferencia máxima de 0,053 niveles de 8 bits) con la mitad de tamaño y el mismo tiempo de proceso, y supera en PSNR medio al denoiser NIND por defecto de darktable (38,09 dB frente a 37,07 dB en los 15 pares PolyU medidos por el autor).
+| NAFNet-Compact-Darktable | no disponible | Recortes de 512 x 512 px; tiles de 768 x 768 px | Paquete 54,04 MB; diferencia maxima 0,053 niveles frente al modelo de serie; PSNR 35,70 dB al 50 % en 10 escenas | MIT | Hugging Face, paquete `.dtmodel` y archivo ONNX |
+| NAFNet para darktable (modelo de serie) | no disponible | Operacion equivalente en darktable | Paquete 108,41 MB; mismo tiempo de proceso (~1,42 s por 512 x 512 px) | no disponible en la informacion | Incluido en darktable |
+| Otros modelos NAFNet de denoising general | no disponible | no disponible | no disponible | no disponible | No se han encontrado comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en denoising RGB tras demosaicing; no debe usarse para datos raw de sensor (para eso darktable ofrece la tarea raw denoise).
-- El autor recomienda 50 % de fuerza en FilmLab: al 100 % solo 7 de 10 escenas mejoran en PSNR, y el PSNR medio baja de 35,70 dB (50 %) a 35,34 dB (100 %), por lo que el exceso de fuerza puede degradar detalle fino.
-- En navegador, el modo offline requiere ejecutar AI denoise una vez con conexión antes de desconectarse; el runtime de ONNX se cachea por separado del modelo y un borrado selectivo de caché HTTP puede dejar el modelo pero eliminar el runtime.
-- Las mediciones de rendimiento son del autor en un único Mac con Apple M4 y Chrome 158/159; no hay datos de latencia en otras plataformas ni en GPU discretas.
-- No se documenta el dataset de entrenamiento ni el proceso de compresión, por lo que no es posible evaluar sesgos heredados del modelo original ni el impacto de la cuantización a FP16 en dominios distintos al ruido de cámara PolyU.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías sobre resultados en imágenes fuera de la distribución de prueba.
-- El repositorio no tiene descargas ni likes registrados en el momento de la consulta y los resultados de benchmarks están marcados como no verificados.
+- Los resultados de calidad (PSNR, diferencia máxima de 0,053) son mediciones del autor, no verificadas de forma independiente (`verified: false`).
+- Diferencia máxima nula frente al modelo de serie solo en el conjunto de 18 recortes de prueba; no hay garantía de equivalencia exacta en otras imágenes ni resoluciones.
+- El modelo actúa como denoiser generalista: no hay documentación de sesgos, pero los resultados en 10 escenas de PolyU muestran mejora en 9 de 10 al 50 % y solo en 7 de 10 al 100 %, por lo que la intensidad máxima puede degradar calidad en algunos casos (el PSNR medio baja a 35,34 dB).
+- Se recomienda empezar al 50 % de intensidad y comparar detalle fino con el original.
+- No es un modelo de lenguaje: no tiene capacidades multilingües, de razonamiento ni de tool calling, y los campos de idiomas no están disponibles.
+- En darktable, importar el fichero no desactiva un denoiser NIND ya activo: hay que comprobar la columna Enabled tras la importación.
+- Para RAW, darktable requiere la tarea de denoise de datos de sensor; este modelo está orientado a RGB tras el demosaicing.
+- En FilmLab, el runtime ONNX y el modelo se cachean por separado: vaciar la caché HTTP puede romper el modo offline sin borrar el modelo, y es necesario ejecutar una vez en línea para restaurarlo.
+- No se documenta el entrenamiento del modelo (datos, procedencia, posibles derechos de autor sobre las imágenes de entrenamiento), lo que complica la evaluación legal en entornos corporativos aunque la licencia sea MIT.
+- La licencia MIT permite uso comercial sin restricciones documentadas, pero la ausencia de información sobre los datos de entrenamiento es un caveat de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/strangelab/NAFNet-Compact-Darktable
-- Archivo del modelo para darktable: https://huggingface.co/strangelab/NAFNet-Compact-Darktable/resolve/main/denoise-nafnet-compact.dtmodel
-- Datos de benchmark: https://huggingface.co/strangelab/NAFNet-Compact-Darktable/blob/main/benchmark.json
-- FilmLab: https://dwnickerson.github.io/FilmLab/
-- Loader de ONNX Runtime Web en FilmLab: https://github.com/dwnickerson/FilmLab/blob/97164c7412508c8c2801e750a350851d714a7666/js/ai.js#L54-L99
-- Blend de FilmLab: https://github.com/dwnickerson/FilmLab/blob/97164c7412508c8c2801e750a350851d714a7666/js/main.js#L1663-L1675
-- Documentacion de importacion de IA en darktable: https://docs.darktable.org/usermanual/5.6/en/preferences-settings/ai/
-- Dataset PolyU Real-World Noisy Images: https://github.com/csjunxu/PolyU-Real-World-Noisy-Images-Dataset/tree/3af0f2646b267a00446fe4b7113a15e67bc80b4e/CroppedImages
+- Paquete para darktable: https://huggingface.co/strangelab/NAFNet-Compact-Darktable/resolve/main/denoise-nafnet-compact.dtmodel
+- Model card (fuente de mediciones y limitaciones): https://huggingface.co/strangelab/NAFNet-Compact-Darktable/blob/39773b296f706e947cd2aaabd36bd481cce1a485/README.md
+- FilmLab (aplicación web con AI denoise): https://dwnickerson.github.io/FilmLab/
+- Cargador de ONNX Runtime Web en FilmLab: https://github.com/dwnickerson/FilmLab/blob/97164c7412508c8c2801e750a350851d714a7666/js/ai.js#L54-L99
+- Implementación de la mezcla (blend) en FilmLab: https://github.com/dwnickerson/FilmLab/blob/97164c7412508c8c2801e750a350851d714a7666/js/main.js#L1663-L1675
+- Guía de preferencias de IA de darktable 5.8: https://docs.darktable.org/usermanual/5.8/en/preferences-settings/ai/
+- Guía de importación de darktable 5.6: https://docs.darktable.org/usermanual/5.6/en/preferences-settings/ai/
+- Código de importación de modelos de IA en darktable: https://github.com/darktable-org/darktable/blob/f3d053079ad7634bb614d9fa5f51ea6f181600a2/src/common/ai_models.c#L296-L310
+- Conjunto PolyU Real-World Noisy Images: https://github.com/csjunxu/PolyU-Real-World-Noisy-Images-Dataset/tree/3af0f2646b267a00446fe4b7113a15e67bc80b4e/CroppedImages

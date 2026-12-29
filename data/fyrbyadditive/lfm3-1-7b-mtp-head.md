@@ -2,104 +2,105 @@
 
 ## Resumen
 
-LFM3-1.7B-MTP-head es una cabeza de predicción multi-token (MTP) experimental desarrollada por FyrbyAdditive como complemento del modelo LiquidAI/LFM3-1.7B de Liquid AI. No es un modelo completo, sino un adaptador que adivina los tres tokens posteriores al token recién elegido por el modelo base, permitiendo a un motor de inferencia con decodificación voraz procesar esas conjeturas en la misma pasada y conservarlas solo si coinciden con lo que el modelo habría elegido. El texto resultante es idéntico token a token al del modelo original; únicamente cambia el número de pasadas necesarias.
+LFM3-1.7B-MTP-head es una cabeza de predicción multi-token (MTP) experimental desarrollada por FyrbyAdditive como complemento del modelo LFM3-1.7B de Liquid AI. Su función es predecir los tres tokens siguientes al token recién elegido por el modelo base, de modo que un motor de inferencia con decodificación voraz pueda validar esas predicciones en la misma pasada y acelerar la generación sin alterar ni un solo token del texto resultante. Se trata, por tanto, de una técnica de decodificación especulativa empaquetada como adaptador de 79 millones de parámetros sobre el modelo base de 1.700 millones.
 
-La cabeza está diseñada específicamente para entornos de borde sin GPU: se midió en Raspberry Pi 5 con 8 GB y 16 GB de RAM, donde logró entre un 52,4 % y un 52,6 % de aceleración frente a ejecutar el modelo sin la cabeza. La versión 2.3 (rama `main` desde el 25 de diciembre de 2026) es la versión 2.2 entrenada con el doble de filas, manteniendo el mismo formato de tensores y archivos. Incluye vectores de prueba y es compatible con un único motor: `llm.asm-pi5`, un motor bare-metal para Raspberry Pi 5.
+La cabeza está diseñada específicamente para motores sin GPU, en concreto el motor bare-metal llm.asm-pi5 para Raspberry Pi 5. En dos placas Pi 5 (8 GB y 16 GB) se midió una aceleración del 52,4 % y el 52,6 % respectivamente frente a la ejecución sin cabeza, sobre un conjunto de once líneas de prueba (cinco prompts y seis conversaciones, 3.854 tokens decodificados). La versión actual es la 2.3, publicada en diciembre de 2026, y sustituye a la 2.2 en la rama `main` del repositorio.
+
+Es relevante ahora porque demuestra que la decodificación especulativa puede aplicarse en hardware de borde sin GPU con ganancias superiores al 50 %, aunque con una limitación importante: solo un motor la ejecuta. Liquid AI publica sus propios drafters (DSpark y DFlash2) compatibles con llama.cpp, mucho mayores (DFlash2 tiene 339 M de pesos frente a los 79 M de esta cabeza).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque convolucional del propio modelo base con feed-forward de ancho reducido a un tercio |
-| Parametros totales | 79 millones (cabeza MTP); el modelo base LFM3-1.7B tiene 1.700 millones |
-| Parametros activos | No es MoE |
-| Longitud de contexto | No disponible (hereda la del modelo base) |
-| Tipos de cuantizacion | Matrices de la cabeza redondeadas a 4 bits en las evaluaciones; formato GGUF en el modelo base |
+| Arquitectura | Bloque convolucional del propio modelo LFM3, con la parte feed-forward a un tercio de ancho; cabeza de predicción multi-token (MTP) con tabla de puntuación intermedia |
+| Parametros totales | 79 M (cabeza); modelo base LFM3-1.7B de 1,7 B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Matrices de la cabeza redondeadas a 4 bits en las evaluaciones; el repositorio incluye pesos en formato GGUF del modelo base |
 | Idiomas soportados | en, sv, de, fr, es, pl, ru, zh, ja, ko, ar, hi, tr |
-| Licencia | LFM Open License v1.0 (`lfm1.0`) |
-| Formato de pesos | No especificado explícitamente; repositorio de 1,5 GB; el modelo base es GGUF |
+| Licencia | LFM Open License v1.0 (lfm1.0), licencia "other" |
+| Formato de pesos | GGUF (modelo base) y ficheros propios de la cabeza con `tokens.txt`; vectores de prueba en `vectors/` |
 
 ## Arquitectura y entrenamiento
 
-La cabeza MTP es un bloque del mismo tipo convolucional que emplea LFM3-1.7B, con su parte feed-forward reducida a un tercio del ancho. Lee el estado final del modelo base, los flujos de salida después de dos de sus capas, el token recién elegido y el token que una repetición en la conversación pondría a continuación. La predicción se realiza en dos pasos: una tabla estrecha puntúa 32.768 tokens y solo los 64 mejor puntuados se leen de la capa de salida del modelo base.
+La cabeza es un único bloque del mismo tipo convolucional que emplea LFM3, con la sección feed-forward a un tercio del ancho del bloque original. Lee el estado final del modelo, los flujos intermedios tras dos de sus capas, el token recién elegido y el token que introduciría una repetición en la conversación. La predicción se resuelve en dos pasos: una tabla estrecha puntúa 32.768 tokens y solo los 64 mejor puntuados se leen de la capa de salida del modelo.
 
-La versión 2.3 es la versión 2.2 entrenada con el doble de filas de datos, conservando los mismos tensores, disposición de archivos, `tokens.txt` y configuración de envío de conjeturas, de modo que un motor preparado para 2.2 la ejecuta cambiando únicamente el archivo de pesos. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Su acierto medido en texto no visto es del 65,0 % para la primera conjetura (frente al 63,2 % de 2.2), con matrices redondeadas a 4 bits usando los estados propios de llama.cpp. El diseño se optimizó en torno al coste de una conjetura en un motor bare-metal sobre Raspberry Pi 5, priorizando un tamaño reducido (79 M frente a los 339 M de DFlash2 de Liquid AI).
+La versión 2.3 es la cabeza de la versión 2.2 entrenada con el doble de filas de datos: mismos tensores, mismo diseño de ficheros, mismo `tokens.txt` y misma configuración de envío de predicciones. El diseño se optimizó midiendo el coste de una predicción en un motor bare-metal sobre Raspberry Pi 5. Se incluyen vectores de prueba (`vectors/`) con posiciones registradas y las predicciones, ventajas y proporciones que produce una referencia en NumPy. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Decodificación especulativa con predicción multi-token: adivina los tres tokens siguientes al recién generado, con una tasa de acierto del 65,0 % para la primera conjetura.
-- Aceleración de decodificación voraz preservando exactamente la salida del modelo base, token a token.
-- Compatibilidad con decodificación en CPU de borde (Raspberry Pi 5, 8 GB y 16 GB).
-- Predicción asistida por repeticiones de conversación (consulta el token que una repetición pondría a continuación).
-- Multiparlingüe en trece idiomas heredados del modelo base.
-- No es un modelo generativo autónomo: no produce texto por sí misma, solo conjeturas para el modelo base.
+- Predicción multi-token: genera conjeturas para los tres tokens posteriores al token recién elegido por el modelo base.
+- Decodificación especulativa: un motor con decodificación voraz puede validar las conjeturas en la misma pasada y conservarlas solo si coinciden con lo que el modelo elegiría; el texto de salida es idéntico token a token al del modelo base.
+- Integración con el modelo base LFM3-1.7B, del que hereda las capacidades de generación de texto, razonamiento, código y matemáticas.
+- Capacidades multilingües: 13 idiomas (en, sv, de, fr, es, pl, ru, zh, ja, ko, ar, hi, tr).
+- Aceleración orientada a hardware de borde sin GPU (Raspberry Pi 5, 8 GB y 16 GB).
+- No es un modelo autónomo: no genera texto por sí misma ni soporta tool calling, agentes o visión de forma independiente.
 
 ## Casos de uso
 
-- Inferencia en Raspberry Pi 5 sin GPU: la cabeza reduce el número de pasadas de decodificación, con un 52,4–52,6 % más de tokens por segundo frente a ejecutar LFM3-1.7B sin cabeza en los once hilos de prueba del motor.
-- Aplicaciones de borde con requisitos de latencia: en asistentes locales sobre dispositivos sin GPU, la reducción del número de pasadas acelera los tiempos de respuesta.
-- Investigación sobre decodificación especulativa en hardware de bajo consumo: permite experimentar con conjeturas multi-token en un entorno real, con vectores de prueba (`vectors/`) incluidos para validar implementaciones.
-- Evaluación reproducible: los vectores de test registran posiciones con las conjeturas, derivas y cuotas que una referencia NumPy produce fila a fila, útil para comprobar réplicas de implementaciones.
-- Motores bare-metal: integrable en `llm.asm-pi5` mediante el tag `v2.3` del repositorio, con imágenes preconfiguradas (`MODEL=lfm3-mtp`) y logs de benchmark reproducibles.
-- Educación y prototipado: ejemplo documentado de cómo una cabeza MTP pequeña cuantizada a 4 bits puede acelerar decodificación voraz sin alterar la salida del modelo.
+- Aceleración de inferencia en Raspberry Pi 5: integrar la cabeza en el motor llm.asm-pi5 con `MODEL=lfm3-mtp` para obtener hasta un 52,6 % más de velocidad en decodificación voraz sin cambiar el texto generado.
+- Servidores de borde con CPU: desplegar LFM3-1.7B en dispositivos sin GPU donde la latencia de decodificación es el cuello de botella, aprovechando la validación especulativa en la misma pasada.
+- Replicación y verificación de resultados: usar los vectores de prueba (`vectors/`) para validar una implementación propia del algoritmo de conjetura y validación frente a la referencia en NumPy.
+- Investigación en decodificación especulativa: comparar el rendimiento de esta cabeza de 79 M con los drafters de Liquid AI (DSpark y DFlash2) sobre los mismos conjuntos de prueba.
+- Evaluación de coste en hardware de borde: aplicar el modelo de coste descrito en la model card (estimación del 52,0 % sobre las once líneas antes de medir en placa) para predecir ganancias en otros textos.
+- Generación de texto multilingüe en entornos embebidos: los 13 idiomas soportados permiten usar el modelo base con aceleración en aplicaciones de borde, aunque las ganancias varían según el idioma (del +31 % al +70 % estimados en prompts retenidos).
 
 ## Benchmarks y rendimiento
 
-Mediciones de llm.asm-pi5 en dos Raspberry Pi 5 el 25 de diciembre de 2026 (decodificación voraz, igual a llama.cpp token a token; 3.854 tokens decodificados en cinco prompts y seis conversaciones):
+Mediciones en Raspberry Pi 5 con 16 GB (decodificación voraz, tokens por segundo):
 
-| Linea | Sin cabeza tok/s | Version 2.2 tok/s | Version 2.3 tok/s |
-|---|---:|---:|---:|
-| Pregunta de cache, 64 tokens | 16,55 | 23,05 | 23,98 |
+| Línea | Sin cabeza | Versión 2.2 | Esta versión | Frente a sin cabeza | Frente a 2.2 |
+|---|---:|---:|---:|---:|---:|
+| Pregunta de caché, 64 tokens | 16,55 | 23,05 | 23,98 | No disponible | No disponible |
 
-Ganancias globales sobre los once hilos de prueba:
+Resultados agregados sobre las once líneas de prueba (5 prompts, 6 conversaciones, 3.854 tokens decodificados):
 
-| Escenario | Ganancia |
+| Métrica | Valor |
 |---|---|
-| Raspberry Pi 5 8 GB, esta version | +52,4 % frente a sin cabeza |
-| Raspberry Pi 5 16 GB, esta version | +52,6 % frente a sin cabeza |
-| Version 2.2 (8 GB / 16 GB) | +47,4 % / +48,3 % |
-| Estimacion en texto distinto (modelo de coste calibrado con 2.2) | +52,0 % sin medir; +40,8 % en prompts retenidos |
-| Rango estimado en prompts retenidos | +31 % (idioma con menor ganancia) a +70 % (problemas aritmeticos) |
+| Ganancia en Pi 5 con 8 GB | +52,4 % frente a sin cabeza |
+| Ganancia en Pi 5 con 16 GB | +52,6 % frente a sin cabeza |
+| Ganancia de la versión 2.2 | +47,4 % (8 GB) y +48,3 % (16 GB) |
+| Líneas más lentas que la versión 2.2 | 3 de 11: prompt en ruso (-5,5 % a -6,1 %), respuesta concisa (~-1 %), plan de viaje largo (~-1,5 %) |
+| Ganancia estimada en texto retenido | +40,8 % (esta versión) y +38,0 % (2.2) |
+| Acierto de la primera conjetura | 65,0 % en prompts retenidos (63,2 % en 2.2) |
+| Rango estimado por tipo de tarea | De +31 % (idioma con menor ganancia) a +70 % (problemas aritméticos) |
 
-Acierto de la primera conjetura (matrices a 4 bits, texto no visto, estados de llama.cpp): 65,0 % frente al 63,2 % de 2.2. En tres de los once hilos la version 2.3 es algo más lenta que 2.2: el prompt en ruso (5,5–6,1 %), una respuesta concisa (~1 %) y un plan de viaje largo (~1,5 %).
+Las mediciones se realizaron en dos rondas; los totales de ambas rondas coinciden dentro del 0,5 %. Las matriztes de la cabeza se redondearon a 4 bits en las evaluaciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM adicional: peso de la cabeza de 79 M de parámetros; en el repositorio de 1,5 GB (incluye archivos asociados y vectores). Con matrices a 4 bits, la cabeza ocupa el espacio correspondiente a ~40 MB de pesos.
-- GPU recomendadas: no aplica al diseño principal; la cabeza se midió en Raspberry Pi 5 con 8 GB y 16 GB de RAM, sin GPU.
-- Cabe en consumer GPU: la cabeza está pensada para CPU; el modelo base requirió un motor bare-metal en Raspberry Pi 5.
-- Opciones de despliegue: únicamente `llm.asm-pi5` (imagen `MODEL=lfm3-mtp`, tag `v2.3`). llama.cpp no ejecuta esta cabeza. Liquid AI publica DSpark y DFlash2 como drafters compatibles con llama.cpp.
-- Latencia y throughput: entre 16,55 y 23,98 tok/s en el hilo de ejemplo; +52,4 % (8 GB) y +52,6 % (16 GB) de ganancia global en decodificación voraz.
+- VRAM estimada: no disponible. El diseño está orientado a inferencia en CPU sin GPU; el repositorio ocupa 1,5 GB (incluye pesos GGUF del modelo base).
+- GPU recomendadas: no aplica ni se especifican; el motor que la ejecuta es bare-metal para Raspberry Pi 5.
+- Hardware validado: Raspberry Pi 5 con 8 GB y con 16 GB.
+- Opciones de despliegue: únicamente llm.asm-pi5 (imagen `MODEL=lfm3-mtp`), que descarga los ficheros de la etiqueta `v2.3`. No hay soporte en llama.cpp, vLLM, Ollama ni TGI para esta cabeza.
+- Latencia y throughput: 23,98 tokens/s frente a 16,55 tokens/s sin cabeza en la línea de pregunta de caché medido en Pi 5 de 16 GB; el detalle completo de las once líneas no está disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Criterio | LFM3-1.7B-MTP-head (2.3) | LFM3-1.7B-DFlash2 | LFM3-1.7B-DSpark |
-|---|---|---|---|
-| Tipo | Cabeza MTP (adaptador) | Modelo drafter separado | Modelo drafter separado |
-| Parámetros | 79 M | 339 M | No disponible |
-| Motor | Solo llm.asm-pi5 | llama.cpp | llama.cpp |
-| Aceleración medida | +52,4 % / +52,6 % en Pi 5 | No disponible en detalle (medido en los sets del autor) | No medido en los sets del autor |
-| Licencia | LFM Open License v1.0 | No disponible | No disponible |
-| Recomendación del autor | Solo para llm.asm-pi5 | Recomendado en llama.cpp | Recomendado en llama.cpp |
+| Modelo | Parametros | Compatibilidad | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B-MTP-head (esta versión) | 79 M (cabeza) | Solo llm.asm-pi5 | LFM Open License v1.0 | Hugging Face, 135 descargas |
+| LFM3-1.7B-DFlash2 (Liquid AI) | 339 M | llama.cpp | No disponible en la información | Hugging Face |
+| LFM3-1.7B-DSpark (Liquid AI) | No disponible | llama.cpp | No disponible en la información | Hugging Face |
 
-Nota: el propio autor señala que DSpark y DFlash2 son alternativas oficiales de Liquid AI y que "cualquiera que quiera LFM3 más rápido hoy debería mirar primero las del fabricante".
+DFlash2 fue medido sobre los mismos conjuntos que esta cabeza; DSpark no se midió. La model card recomienda a cualquiera que quiera acelerar LFM3 hoy usar primero los drafters del proveedor, porque llama.cpp los ejecuta y esta cabeza solo funciona en un motor.
 
 ## Limitaciones y advertencias
 
-- Experimental a fecha del 25 de diciembre de 2026; no apta para producción sin validación.
-- Compatible con un único motor (llm.asm-pi5); no funciona con llama.cpp ni con otros entornos habituales.
-- En tres de los once hilos de prueba es más lenta que la versión 2.2 (hasta un 6,1 % en el prompt en ruso).
-- El acierto de las conjeturas depende del idioma y el tipo de tarea (+31 % a +70 % de ganancia estimada); en texto no acostumbrado el rendimiento puede caer.
-- Las estimaciones de velocidad en texto distinto proceden de un modelo de coste calibrado con la versión 2.2, no de mediciones directas.
-- La licencia LFM Open License v1.0 es `other`; es obligatorio revisar las restricciones comerciales y conservar el `NOTICE` de cambios derivados.
-- Riesgo de alucinación: mitigado porque las conjeturas se descartan si no coinciden con la elección del modelo base; el texto final es idéntico al greedy del modelo base.
-- El modelo base subyacente LFM3-1.7B puede tener sesgos y limitaciones propias no documentadas en esta ficha.
+- Estado experimental a fecha de 25 de diciembre de 2026.
+- Solo un motor la ejecuta (llm.asm-pi5); no hay soporte en llama.cpp, vLLM, Ollama ni TGI.
+- Tres de las once líneas de prueba son más lentas que la versión 2.2: el prompt en ruso entre un 5,5 % y un 6,1 %, una respuesta concisa alrededor de un 1 % y un plan de viaje largo alrededor de un 1,5 %.
+- Las ganancias sobre texto distinto al de las pruebas son estimaciones obtenidas con un modelo de coste, no mediciones directas en placa.
+- La velocidad varía mucho según el idioma y la tarea (de +31 % a +70 % estimados en prompts retenidos).
+- La licencia LFM Open License v1.0 es "other" y las condiciones de uso comercial no se detallan en la información disponible; debe consultarse el fichero `LICENSE` y el `NOTICE` de la obra derivada.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; el texto generado es idéntico al del modelo base en decodificación voraz, por lo que hereda sus sesgos y riesgo de alucinación.
+- La referencia en NumPy no está publicada (se encuentra con los scripts no publicados); solo se distribuyen los vectores de prueba.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FyrbyAdditive/LFM3-1.7B-MTP-head
+- Modelo en Hugging Face: https://huggingface.co/FyrbyAdditive/LFM3-1.7B-MTP-head
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF
-- Motor bare-metal llm.asm-pi5: https://github.com/FyrbyAdditive/llm.asm-pi5
 - Drafter DFlash2 de Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2
 - Drafter DSpark de Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark
-- Tag de la versión actual: `v2.3` (rama `main`); versión anterior: `v2.2`
+- Motor de inferencia llm.asm-pi5: https://github.com/FyrbyAdditive/llm.asm-pi5
+- Registros de las mediciones en Raspberry Pi 5: `tests/logs/2026-12-25-pi5-*` en el repositorio llm.asm-pi5

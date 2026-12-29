@@ -5,7 +5,7 @@
   "author": "sauravroy34",
   "url": "https://huggingface.co/sauravroy34/qwen3b_100K_tokens",
   "created_at": "2026-12-28T12:26:03.000Z",
-  "updated_at": "2026-12-28T12:30:32.000Z",
+  "updated_at": "2026-12-28T12:54:01.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 233,
   "trending_score": 0,
   "parameters": 8190735360,
   "parameters_human": "8.19B",

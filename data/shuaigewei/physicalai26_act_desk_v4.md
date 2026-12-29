@@ -2,104 +2,101 @@
 
 ## Resumen
 
-`physicalai26_act_desk_v4` es una política robótica basada en Action Chunking Transformer (ACT) publicada por el usuario `shuaigewei` en Hugging Face. Implementa una tarea original de "transferencia segura contra derrames" (*spill-safe transfer*) sobre un brazo Franka Panda: el robot debe colocar una taza de café sobre un posavasos sin pasar nunca por encima de dispositivos electrónicos presentes en la mesa (teclado, portátil, tableta, toalla).
+`shuaigewei/physicalai26_act_desk_v4` es una política robótica basada en Action Chunking Transformer (ACT) desarrollada por el usuario `shuaigewei` sobre la librería LeRobot 0.4.4. Está entrenada para una tarea concreta: que un brazo Franka Panda deposite una taza de café sobre un posavasos sin pasarla por encima de ningún dispositivo electrónico (tarea original denominada "spill-safe transfer", de nivel avanzado).
 
-El modelo se ha entrenado con LeRobot 0.4.4 durante 100.000 pasos sobre el dataset `shuaigewei/physicalai26_desk_v4` y se evalúa en Isaac Sim. La relevancia principal es documental y experimental: incluye protocolo de evaluación con semillas separadas para selección (semilla 7) y reporte (semilla 42), resultados con intervalos de confianza del 95 % y un cambio explícito de hiperparámetro (`n_action_steps` de 50 a 100) tras observar resultados de evaluación.
+El modelo se entrenó durante 100.000 pasos sobre el dataset `desk_v4`, en precisión mixta bf16 con una única NVIDIA L4, y se evaluó en Isaac Sim con el paquete de scripts `eval/`. Con 51.673.736 parámetros y un repositorio de 0,2 GB, es un modelo pequeño centrado en control robótico por imitación, no en generación de texto: no lee instrucciones en lenguaje natural ni procesa idiomas.
 
-Con 51.673.736 parámetros y un repositorio de 0,2 GB, es un modelo pequeño orientado exclusivamente a inferencia en simulación robótica. No es un modelo de lenguaje: no procesa instrucciones en lenguaje natural ni tiene capacidades multilingües.
+Su relevancia es de nicho: sirve como referencia reproducible para replicar un pipeline completo de lerobot-ACT (dataset, entrenamiento, métricas, evaluación con intervalos de confianza de Wilson y scripts de despliegue), aunque su utilidad general es muy limitada fuera de ese entorno de simulación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Action Chunking Transformer (ACT) |
+| Arquitectura | Action Chunking Transformer (ACT), transformer con decodificación por chunks de acciones |
 | Parametros totales | 51.673.736 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos safetensors sin cuantización publicada) |
-| Idiomas soportados | no disponible (modelo de robótica, no procesa lenguaje) |
+| Longitud de contexto | no disponible (entrada de observación por frames; no aplica ventana de texto) |
+| Tipos de cuantizacion | no disponible; pesos en safetensors en bf16 según el entrenamiento en precisión mixta |
+| Idiomas soportados | no disponibles (modelo robótico, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Librería | LeRobot 0.4.4 |
-| Pipeline | robotics |
-| Acciones por predicción (inferencia) | 100 (`n_action_steps`) |
-| Tamaño del repositorio | 0,2 GB |
-| Entorno de evaluación | Isaac Sim |
+| Formato de pesos | safetensors (librería lerobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT (Action Chunking Transformer) es una arquitectura de imitación basada en transformer que predice bloques de acciones futuras (*chunks*) en lugar de acciones individuales, lo que reduce el error de composición acumulado en tareas de manipulación de precisión. En este caso el modelo se entrena de manera supervisada sobre demostraciones del dataset `shuaigewei/physicalai26_desk_v4`.
+ACT (Action Chunking Transformer) es una política de imitación de tipo transformer que predice un bloque (chunk) de acciones futuras a partir de observaciones visuales y de estado del brazo, en lugar de una acción por paso. En esta versión de LeRobot 0.4.4 se ejecutan 100 acciones por predicción (`n_action_steps`), ajuste que se tomó tras comparar con 50 acciones por predicción en versiones anteriores (`act_desk_v3`).
 
-El entrenamiento se realizó con LeRobot 0.4.4 durante 100.000 pasos. La configuración completa está en `train_config.json` y las curvas de pérdida en `metrics.csv`, ambos dentro del repositorio. No se documenta en la información disponible el número de tokens, composición del dataset ni si se aplicó RLHF o DPO (no aplica en imitación robótica). Como innovación operativa destaca el uso de `n_action_steps = 100` en inferencia, ajustado tras la evaluación con la semilla 7.
+El entrenamiento duró 100.000 pasos en una sola NVIDIA L4 con precisión mixta bf16 sobre el dataset `shuaigewei/physicalai26_desk_v4`. Los hiperparámetros están en `train_config.json` y las curvas de pérdida en `metrics.csv`. Se entrenó con una única semilla. No se documenta en la información disponible composición detallada del dataset, número de episodios, número de tokens/transiciones ni procesos de RLHF o DPO (no aplican en este tipo de política supervisada). La selección de modelo se hizo con semilla 7 y la evaluación final con semilla 42.
 
 ## Capacidades
 
-- Ejecución de una tarea robótica específica: transferir una taza de café a un posavasos sin pasar por encima de dispositivos electrónicos.
-- Predicción de chunks de acciones (100 acciones por inferencia) para control continuo del brazo Franka Panda.
-- Generalización a distintos obstáculos en la escena: evaluación separada con `aside`, `free`, `keyboard`, `laptop`, `tablet` y `towel`.
-- Compatible con LeRobot 0.4.4 y con el script `scripts/experiments/evaluate_policy.py` del repositorio de código asociado.
-- No soporta tool calling, ni function calling, ni razonamiento multi-paso en lenguaje natural.
-- No procesa instrucciones verbales: el propio autor indica que "ACT does not read the instruction".
-- No tiene capacidades multilingües ni de visión general; la percepción se limita a las observaciones de la política ACT.
+- Control robótico de manipulación: transporte de una taza y colocación sobre posavasos con una restricción de seguridad (no pasar por encima de dispositivos electrónicos).
+- Política de imitación visuomotora basada en chunks de acción (predice 100 acciones por inferencia).
+- Evaluado en seis configuraciones de obstáculo en Isaac Sim: `aside`, `free`, `keyboard`, `laptop`, `tablet` y `towel`.
+- No soporta tool calling ni function calling.
+- No es un modelo de agentes ni de razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No dispone de modo de razonamiento (thinking), visión generalista ni audio.
+- No interpreta instrucciones en lenguaje natural (la tarea está fijada por el dataset de entrenamiento).
 
 ## Casos de uso
 
-- Investigación en imitación robótica: reproducción del experimento con la configuración del repositorio (`train_config.json`) para validar metodologías de ACT en tareas de manipulación con restricciones espaciales.
-- Evaluación de protocolos de benchmark: el modelo sirve como referencia para estudios sobre protocolos de selección de semillas y reporte con intervalos de confianza del 95 %.
-- Benchmark en Isaac Sim: ejecución de las seis variantes de evaluación (`aside`, `free`, `keyboard`, `laptop`, `tablet`, `towel`) para medir robustez ante distintos obstáculos en la mesa.
-- Estudio de hiperparámetros de ACT: comparar `n_action_steps` (50 frente a 100) y su efecto en la tasa de éxito, tal como documenta el autor.
-- Base para transferencia a robot físico: aunque solo se ha validado en simulación, la política puede servir como punto de partida para experimentos de sim-to-real en Franka Panda, siempre asumiendo el riesgo de brecha de dominio.
-- Docencia y formación en robótica: ejemplo reproducible de pipeline completo con LeRobot (dataset, entrenamiento, evaluación y métricas) con licencia MIT y tamaño manejable de 0,2 GB.
+- Replicación de un pipeline completo lerobot-ACT: el repositorio permite reproducir dataset, entrenamiento, métricas (`metrics.csv`) y evaluación, útil para auditarlo con los scripts de `scripts/experiments/evaluate_policy.py`.
+- Investigación en políticas de imitación con restricciones de seguridad: la tarea "spill-safe transfer" ejemplifica cómo evaluar una política frente a una prohibición geométrica (no sobrevolar dispositivos electrónicos) y medir la tasa de éxito por configuración de obstáculo.
+- Benchmark comparativo en robótica simulada: sus tasas de éxito en Isaac Sim con intervalos del 95 % (entre el 70 % y el 100 % según escenario) sirven como línea base para comparar nuevas variantes de ACT o de otras políticas.
+- Prototipado de flujos de trabajo en LeRobot: el modelo encaja en notebooks y scripts de experimentación con LeRobot 0.4.4 para validar la API de carga de Checkpoint y de inferencia con `n_action_steps=100`.
+- Estudio de estabilidad de chunks de acción: comparar ACT con 100 acciones por predicción frente a configuraciones de 50 para analizar el compromiso entre reactividad y coherencia de trayectoria.
+- Docencia de robótica por aprendizaje por imitación: por su tamaño contenido (51,7 M de parámetros) y su licencia MIT, es manejable en equipos modestos para demostraciones en simulación.
+- Reutilización del dataset `desk_v4`: el modelo viene acompañado de un dataset documentado que puede servir para entrenar variantes y reproducir los experimentos.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluación en Isaac Sim publicados en la model card (semilla 42, 100 acciones por predicción):
+Evaluación en Isaac Sim (semilla 42 para reporte, 100 acciones por predicción):
 
-| Evaluación | Semilla | Acciones por predicción | Éxitos | Intervalo 95 % |
-|---|---|---|---|---|
-| aside | 42 | 100 | 23 / 25 | 75 a 98 % |
-| free | 42 | 100 | 25 / 25 | 87 a 100 % |
-| keyboard | 42 | 100 | 22 / 25 | 70 a 96 % |
-| laptop | 42 | 100 | 46 / 50 | 81 a 97 % |
-| tablet | 42 | 100 | 46 / 50 | 81 a 97 % |
-| towel | 42 | 100 | 24 / 25 | 80 a 99 % |
+| Evaluación | Fichero | Semilla | Acciones por predicción | Éxitos | Intervalo 95 % |
+|---|---|---|---|---|---|
+| aside | `eval/spill_safe_transfer_aside_eval.py` | 42 | 100 | 23 / 25 | 75 a 98 % |
+| free | `eval/spill_safe_transfer_free_eval.py` | 42 | 100 | 25 / 25 | 87 a 100 % |
+| keyboard | `eval/spill_safe_transfer_keyboard_eval.py` | 42 | 100 | 22 / 25 | 70 a 96 % |
+| laptop | `eval/spill_safe_transfer_eval.py` | 42 | 100 | 46 / 50 | 81 a 97 % |
+| tablet | `eval/spill_safe_transfer_tablet_eval.py` | 42 | 100 | 46 / 50 | 81 a 97 % |
+| towel | `eval/spill_safe_transfer_towel_eval.py` | 42 | 100 | 24 / 25 | 80 a 99 % |
 
-No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; este modelo no es de texto ni de código, y las métricas relevantes son las tasas de éxito por escenario mostradas arriba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación. Con 51,7 M de parámetros en fp32 serían unos 207 MB de pesos; en fp16, unos 103 MB. La VRAM total dependerá del entorno de simulación (Isaac Sim) más que del modelo.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con soporte para Isaac Sim y CUDA debería ser suficiente para el modelo en sí.
-- Cabe en GPU de consumo: sí, el tamaño del modelo (0,2 GB de repositorio) es compatible con GPUs de consumo; el cuello de botella será el simulador.
-- Opciones de despliegue: inferencia a través de LeRobot 0.4.4 y el script `scripts/experiments/evaluate_policy.py`. Integración con vLLM, llama.cpp, Ollama o TGI no aplica (no es un LLM).
-- Latencia y throughput estimados: no disponibles.
+- Entrenamiento: una NVIDIA L4 con precisión mixta bf16, 100.000 pasos; se trata de un entrenamiento modesto.
+- Inferencia: el tamaño de pesos es de 51,7 M de parámetros (0,2 GB de repositorio), por lo que cabe sobradamente en cualquier GPU consumer (RTX 3050, 3060, 4060, 4090) e incluso en CPU para la inferencia de la política; la simulación con Isaac Sim es la que exige una GPU con soporte RTX.
+- GPU recomendadas para el simulador: NVIDIA RTX Ada o superior (L4, RTX 4090, L40S, A10) con drivers e Isaac Sim compatibles; el entrenamiento original usó una L4.
+- Opciones de despliegue: los scripts de LeRobot 0.4.4 y el repositorio `physicalai26-verified-demonstrations` (`scripts/experiments/evaluate_policy.py`); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entorno | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| physicalai26_act_desk_v4 | 51,7 M | no aplica | Isaac Sim | MIT | Hugging Face (0 descargas, 0 likes al publicarse) |
-| act_desk_v3 (mencionado en la model card) | no disponible | no aplica | Isaac Sim | no disponible | Referenciado en la model card, no enlazado |
-| Otros modelos ACT en LeRobot | no disponible | no aplica | no disponible | no disponible | No evaluados en la información disponible |
+| act_desk_v4 (este modelo) | 51,7 M | no aplica | 22/25 a 46/50 según escenario en Isaac Sim | MIT | Hugging Face (lerobot) |
+| act_desk_v3 | no disponible | no aplica | primera evaluación de política de escritorio; usaba 50 acciones por predicción | no disponible | mencionado en la model card |
+| Otras variantes de ACT en LeRobot | no disponible | no aplica | no disponible | no disponible | no disponible en la información proporcionada |
 
-La información disponible no incluye comparativas cuantitativas frente a otros modelos de ACT o políticas de manipulación. No disponible.
+No se dispone de datos numéricos de otras políticas comparables en la información proporcionada; la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en simulación: el autor indica explícitamente "Simulation only". No hay evidencia de transferencia a robot físico.
-- ACT no lee la instrucción: el modelo ejecuta una tarea fija y no acepta comandos en lenguaje natural.
-- Cambio de hiperparámetro no ciego: el autor reconoce que `n_action_steps` pasó de 50 a 100 tras observar un resultado en la semilla 42, lo que puede introducir sesgos en la evaluación reportada.
-- Semillas de selección y reporte distintas (7 y 42): el resultado final no está completamente separado del proceso de diseño.
-- Riesgo de alucinación: no aplica como en un LLM, pero sí existe riesgo de ejecución de trayectorias incorrectas o inseguras ante escenas fuera de distribución.
-- Sesgos: no documentados. El modelo puede estar sesgado hacia las configuraciones de la escena del dataset `desk_v4`.
-- Idiomas: no aplica; el modelo no procesa texto.
-- Licencia MIT: permite uso comercial y modificación, pero no hay garantías ni soporte del autor.
-- Al publicarse tenía 0 descargas y 0 likes, sin validación por la comunidad.
+- Solo simulación: entrenado y evaluado en Isaac Sim; no hay evidencia de transferencia a un brazo Franka físico real.
+- Entrenado una única vez y con una sola semilla; no se ha repetido el entrenamiento ni evaluado la varianza entre semillas.
+- El modelo no lee la instrucción: la tarea está fijada por el dataset; no sirve para tareas nuevas sin reentrenamiento.
+- Sesgo de escenario: el rendimiento varía de 70 a 100 % según el obstáculo (peor en `keyboard`, mejor en `free` y `towel`); el intervalo de 95 % inferior llega hasta el 70 % en el peor caso.
+- Decodificación especulativa, cuantización a GGUF/AWQ y otros formatos de despliegue: no disponibles; los pesos son safetensors para lerobot.
+- Riesgo de alucinación: no aplica como modelo generativo de texto, pero sí existe el riesgo de trayectorias erróneas en contextos no vistos por el entrenamiento.
+- Limitaciones de idioma: no aplica, no es un modelo de lenguaje.
+- Licencia MIT: permite uso comercial y modificación; no obstante, el uso comercial real está condicionado a que el modelo se desplegase en un entorno distinto del simulado, cosa no validada.
+- El ajuste de 50 a 100 acciones por predicción se realizó después de observar un resultado con la semilla 42, lo que puede introducir un sesgo de selección en los resultados reportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shuaigewei/physicalai26_act_desk_v4
-- Dataset asociado: https://huggingface.co/datasets/shuaigewei/physicalai26_desk_v4
-- Repositorio de código: https://github.com/kevinlin000/physicalai26-verified-demonstrations
-- Script de evaluación: `scripts/experiments/evaluate_policy.py` (dentro del repositorio anterior)
-- Archivos de configuración y métricas: `train_config.json` y `metrics.csv` (incluidos en el repositorio del modelo)
+- Dataset `desk_v4`: https://huggingface.co/datasets/shuaigewei/physicalai26_desk_v4
+- Repositorio de código de evaluación: https://github.com/kevinlin000/physicalai26-verified-demonstrations
+- Método ACT (Action Chunking Transformer): no disponible en la información proporcionada
+- Librería LeRobot: no disponible en la información proporcionada

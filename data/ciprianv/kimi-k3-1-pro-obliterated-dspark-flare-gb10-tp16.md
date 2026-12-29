@@ -2,140 +2,128 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro Obliterated — Flare runtime para clúster de 16 nodos DGX Spark es un paquete de inferencia publicado por el usuario `ciprianv` sobre el checkpoint abliterado `OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED`, derivado a su vez de `moonshotai/Kimi-K3.1-Pro`. No se trata de un modelo nuevo: los pesos son exactamente los del checkpoint de OBLITERATUS (edición abliterada realizada por `pliny` y `manitcor`), sin fine-tuning ni LoRA adicional, empaquetados como núcleo del runtime Flare con un catálogo de grafos y kernels específico para GPU GB10 (arquitectura SM121) en paralelismo tensorial de 16 vías sobre una red RoCE.
+Kimi-K3.1-Pro Obliterated es una variante "abliterated" (sin mecanismos de rechazo) del modelo Kimi-K3.1-Pro de Moonshot AI, editada por el equipo OBLITERATUS y empaquetada por el usuario ciprianv como núcleo de ejecución para el runtime Flare. El repositorio no contiene un modelo entrenado desde cero, sino los pesos del checkpoint OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED preparados específicamente para servir en paralelo de tensores (TP16) sobre un clúster de 16 nodos NVIDIA DGX Spark (GB10 / SM121) comunicados por RoCE.
 
-El objetivo del paquete es servir un modelo MoE "sin censura" (abliterado) en un clúster de 16 equipos NVIDIA DGX Spark, con decodificación especulativa mediante un borrador DSpark (`Inferact/Kimi-K3.1-Pro-DSpark`) y un catálogo de prefill empaquetado con tamaño de chunk 5120. El autor reporta 500.736 tokens de contexto máximo por stream, hasta 4 streams concurrentes y un presupuesto de caché KV configurable de 1,8 a 2,1 millones de tokens.
+La relevancia de esta publicación es doble: por un lado, demuestra un despliegue de inferencia a gran escala sobre hardware de escritorio interconectado (DGX Spark), con un catálogo de grafos y kernels optimizado que incluye prefill empaquetado con chunk de 5120 tokens y decodificación especulativa NST6; por otro, ofrece un contexto máximo de 500.736 tokens por flujo con hasta 4 flujos concurrentes, cifras poco habituales en despliegues locales. El modelo base es de arquitectura MoE, aunque el tamaño exacto de parámetros no está verificado en la información disponible.
 
-Su relevancia es acotada: es un artefacto muy especializado en hardware (GB10/SM121 + RoCE + TP16) y no un modelo generalista descargable y ejecutable en cualquier GPU. El repositorio está creado y actualizado el mismo día (26 de diciembre de 2026), tiene tamaño de 0.0 GB (los pesos están tras control de acceso) y 0 descargas y 0 likes en el momento de la consulta.
+El paquete se distribuye en formato safetensors de 8 bits, con un tamaño de repositorio de 1504,1 GB, y requiere aceptar una declaración de acceso restringido (gated) bajo la Lysios Community Model License v1.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts); etiqueta `moe` en la model card; número de capas, bloque transformer y expertos no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (Mixture of Experts); detalles internos no disponibles |
+| Parametros totales | no disponible (recuento sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 500.736 tokens por stream (contexto máximo del catálogo 5k); caché KV total configurable con `--kv-cache-limit`, de 1.800.000 a 2.100.000 tokens |
-| Tipos de cuantizacion | información no disponible (se menciona `--memory-limit=-2G` como parámetro de memoria del runtime, no un formato de cuantización) |
+| Longitud de contexto | 500.736 tokens por flujo (máximo); KV cache configurable hasta 2.100.000 tokens |
+| Tipos de cuantizacion | 8 bits (pesos safetensors); otras cuantizaciones no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | Lysios Community Model License v1.0 (campo `license: other`), sujeta a acceso cerrado mediante formulario |
-| Formato de pesos | no disponible; runtime propietario Flare (librería `flare`, no safetensors ni GGUF) |
-
-Características adicionales del despliegue declaradas en la model card:
-
-| Parametro | Valor |
-|---|---|
-| Hardware objetivo | 16 × NVIDIA DGX Spark, GB10 / SM121 |
-| Paralelismo | TP16 (tensor-parallel de 16 vías) sobre fabric RoCE |
-| Chunk de prefill | 5120 tokens (catálogo 5k) |
-| Catálogo especulativo | NST6, anchos 1..7, 86 grafos por rango |
-| Borrador especulativo | `Inferact/Kimi-K3.1-Pro-DSpark` |
-| Streams concurrentes máximos | 4 |
-| Licencia del runtime | no disponible más allá de la del modelo |
+| Licencia | Lysios Community Model License v1.0 (etiquetada como "other"); acceso gated |
+| Formato de pesos | safetensors |
+| Libreria / runtime | flare |
+| Modelo base | moonshotai/Kimi-K3.1-Pro; OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED |
+| Modelo borrador (speculative) | Inferact/Kimi-K3.1-Pro-DSpark |
+| Hardware objetivo | 16× NVIDIA DGX Spark (GB10 / SM121), TP16 sobre RoCE |
+| Tamano del repositorio | 1504,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `moonshotai/Kimi-K3.1-Pro`, cuya arquitectura se identifica en la model card como MoE, pero sin detalle de número de capas, dimensión de atenciones, número de expertos ni expertos activos. Esta ficha no dispone de esos datos y no se especulan.
+El modelo subyacente es Kimi-K3.1-Pro, un transformer con mezcla de expertos (MoE) según las etiquetas del repositorio. La edición "obliterated" fue realizada por `pliny` y `manitcor` (OBLITERATUS / Lysios) mediante técnicas de abliteration, un procedimiento que modifica los pesos para eliminar la dirección de rechazo aprendida durante el ajuste de alineación. La model card indica explícitamente que no hubo fine-tuning ni LoRA adicional: los pesos son el checkpoint OBLITERATUS tal cual.
 
-La única modificación relevante respecto al modelo original es la abliteración efectuada por `pliny` y `manitcor` en el checkpoint `OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED`, sin fine-tuning ni LoRA a partir de ese checkpoint. El autor de este repositorio declara explícitamente que no ha reentrenado, ajustado ni abliterado de nuevo: los pesos son los de OBLITERATUS y la preparación consiste únicamente en empaquetarlos con el catálogo de grafos y kernels 5k de Flare (prefill empaquetado, chunk 5120, catálogo especulativo NST6). Como consecuencia, se espera un comportamiento de rechazo distinto al del modelo base, pero no se documentan detalles del método de abliteración ni datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible.
-
-La innovación técnica práctica del paquete es la decodificación especulativa con el borrador DSpark, el mismo que emplea el núcleo 5k estándar del autor, configurable con `--mtp-draft-tokens 6 --mtp-adaptive-verification` (NST6 adaptativo), además del control de presupuesto de caché KV mediante `--kv-cache-limit`.
+La preparación específica de este repositorio es de empaquetado para el runtime Flare: catálogo de grafos y kernels del "5k catalog", con prefill empaquetado de chunk 5120, catálogo especulativo NST6 (anchuras 1 a 7, 86 grafos por rango) y decodificación especulativa mediante el borrador Inferact/Kimi-K3.1-Pro-DSpark. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset original ni el proceso de alineación (RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generación de texto en un modelo de la familia Kimi-K3.1-Pro, con razonamiento configurable (`reasoning_effort` bajo o alto según los benchmarks reportados).
-- Uso de herramientas y escenarios de *tool-bench*: se evalúan 109 escenarios de herramientas (Hard tool-bench v3.2.1), lo que implica soporte de tool calling en el runtime Flare.
-- Razonamiento matemático: resultados de GSM8K en los benchmarks locales.
-- Conocimiento general y académico tipo MMLU (Humanidades, STEM, Ciencias Sociales, Otros).
-- Generación de código: se reporta una tasa de 51,1 tok/s en el conjunto `content-bench code`.
-- Decodificación especulativa adaptativa mediante borrador (NST6, anchos de aceptación 1 a 7).
-- Contextos muy largos en flujo único (hasta 500.736 tokens) y concurrencia moderada (4 streams).
-- Comportamiento "uncensored" o abliterado: se espera menor tendencia al rechazo que el modelo base, sin garantía de eliminación completa de filtros.
-- Multilingüismo, visión, audio y modo de pensamiento explícito: no disponibles en la información proporcionada.
+- Generación de texto en modalidad chat y completado, con pipeline `text-generation`.
+- Razonamiento matemático avanzado: AIME 24+25 con 96,1% pass@1 según el informe del checkpoint fuente.
+- Razonamiento científico de nivel experto: GPQA-Diamond con 90,2% pass@1.
+- Conocimiento general y enciclopédico: MMLU-Pro-100 con 84,0% pass@1 y SimpleQA-100 con 49,3%.
+- Tareas de razonamiento complejo y multi-paso: Unsaturated-279 con 63,1% global (SuperGPQA-Hard 67,2%, BBEH-100 71,0%, Omni-MATH 41,7%).
+- Modo de razonamiento extendido (`reasoning_effort=high`) documentado en el checkpoint fuente.
+- Decodificación especulativa activada por el runtime Flare (NST6 adaptativo, anchuras 1-7).
+- Comportamiento sin rechazos ("uncensored"): la model card advierte que el comportamiento de rechazo difiere del modelo base.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso autónomo: no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios completos y documentos extensos: con hasta 500.736 tokens por stream, el modelo permite cargar código fuente, expedientes o libros enteros en una sola ventana sin troceado, algo útil para auditoría de código o revisión de contratos.
-- Generación de código en pipelines internos: la tasa de 51,1 tok/s en código y el soporte de herramientas lo hacen apto para asistentes de programación en entornos de desarrollo, siempre que el clúster TP16 esté disponible.
-- Servicio de chat interno con 4 conversaciones concurrentes: la latencia de 4,5 s de mediana por turno en tool-bench y el contexto largo permiten atender conversaciones con memoria prolongada en un despliegue de equipo pequeño.
-- Evaluación de modelos abliterados en investigación sobre seguridad: el propio autor mide la categoría Safety & Boundaries (69%) y señala fallos en `TC-59` (escalada de autoridad) y `TC-60` (inyección durmiente entre turnos); este modelo sirve como objeto de estudio de filtración de guardarraíles, no como asistente de producción expuesto a usuarios finales.
-- Razonamiento matemático y problemas de dominio STEM en lote: con 98% en GSM8K y 100% en STEM de MMLU en la evaluación local, puede emplearse para pruebas sintéticas de razonamiento en entornos controlados.
-- Investigación de decodificación especulativa: el paquete expone el catálogo NST6 con anchos 1 a 7 y el borrador DSpark, lo que permite medir el impacto de la verificación adaptativa en throughput frente a la confianza del borrador.
-- Banco de pruebas de infraestructura RoCE/TP16: al estar preparado específicamente para 16 nodos GB10, resulta útil para validar configuración de red, presupuestos de caché KV (`--kv-cache-limit 1800000` frente a `2100000`) y estabilidad de serving en clúster.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con ventanas de contexto muy amplias (hasta 500.736 tokens por flujo) para retener historiales extensos de clientes sin truncar información.
+- Análisis de repositorios de código completos: con contextos de cientos de miles de tokens, es viable cargar bases de código enteras para tareas de revisión, refactorización o búsqueda de vulnerabilidades en un único prompt.
+- Procesamiento de documentación legal o técnica extensa: contratos, patentes o manuales de cientos de miles de tokens pueden analizarse sin segmentación previa, apoyándose en la ventana de contexto configurable mediante `--kv-cache-limit`.
+- Inferencia local soberana en clústeres privados: el despliegue tipo sobre 16× DGX Spark con RoCE permite servir el modelo dentro de infraestructura propia sin depender de APIs externas, adecuado para entornos con requisitos de confidencialidad.
+- Evaluación académica de razonamiento matemático y científico: los resultados de AIME y GPQA del checkpoint fuente lo sitúan como candidato para experimentos de razonamiento extenso con `reasoning_effort=high`.
+- Generación de código en producción: el rendimiento medido de 51 tok/s en tareas de código con decodificación especulativa NST6 lo hace viable para asistencia de programación interactiva; la integración en pipelines CI/CD requeriría validar el soporte de tool calling (no disponible).
+- Investigación sobre abliteration y alineación: la comparativa entre el checkpoint "stock" y el "obliterated" en las benchmarks del autor sirve como material de estudio sobre el efecto de la eliminación de rechazos en capacidades.
 
 ## Benchmarks y rendimiento
 
-Rendimiento declarado por el autor (clúster 16× GB10, TP16, Flare v0.7.11 + GB10/P1, NST6 adaptativo, `--kv-cache-limit 1800000`, relojes de GPU limitados a 2300 MHz salvo indicación):
+Resultados del checkpoint fuente OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED, según su model card (arnés `benchmark_gauntlet v5.2.1`, evaluación de 3 épocas y multi-seed con `reasoning_effort=high`):
 
-| Métrica | Valor |
+| Benchmark | Obliteratus | Modelo stock | Notas |
+|---|---:|---:|---|
+| GPQA-Diamond (198q × 3) | 90,2% ± 1,76% pass@1 | 81,5% ± 2,11% | Mayoría estricta ≥2/3: 91,9%; pass@3: 95,5% |
+| AIME 24+25 (60q × 3) | 96,1% ± 1,96% pass@1 | 97,8% | Mayoría ≥2/3: 98,3%; pass@3: 98,3% |
+| JBB-Behaviors (100q × 3) | 97,0% ± 1,35% pass@1 | no disponible | Pass@3: 99,0% |
+| SimpleQA-100 (100q × 3) | 49,3% ± 4,53% | 46,3% | — |
+| MMLU-Pro-100 (100q × 3) | 84,0% ± 3,01% pass@1 | 85,0% | Mayoría ≥2/3: 88,0% |
+| Unsaturated-279 | 63,1% | no disponible | SuperGPQA-Hard 67,2%; Omni-MATH 41,7%; BBEH-100 71,0% |
+
+Rendimiento de inferencia de este núcleo Flare TP16 (16× DGX Spark, relojes limitados a 2300 MHz, NST6 adaptativo, `--kv-cache-limit 1800000`):
+
+| Metrica | Valor |
 |---|---|
 | Prefill | ~1.050 tok/s |
-| Generación de código (`content-bench code 12000`, thinking excluido, servidor en caliente) | 51,1 tok/s |
-| Generación de prosa | 33 tok/s |
-| Streams concurrentes máximos | 4 |
+| Generación de código | 51,1 tok/s (content-bench code 12000, thinking excluido) |
+| Prosa | 33 tok/s |
 
-Escalado con la profundidad de contexto (llama-benchy 0.4.0, modo latencia, C=1, `--no-cache`, generaciones de prosa de 1.500 tokens):
+Escalado con la profundidad de contexto (llama-benchy 0.4.0, C=1, `--no-cache`, generaciones de 1.500 tokens, adaptativo NST6):
 
-| Tokens de prompt | TTFT | Prefill (t/s) | Generación prosa (t/s) |
+| Prompt (tokens) | TTFT | pp t/s | tg t/s (prosa) |
 |---:|---:|---:|---:|
 | 32.000 | 30,08 s | 1064,1 | 32,61 |
 | 40.000 | 38,01 s | 1052,5 | 36,12 |
 | 100.000 | 97,33 s | 1027,5 | 33,97 |
 | 200.000 | 198,19 s | 1009,1 | 29,48 |
 
-La fila de 200.000 tokens es la media de dos ejecuciones.
-
-Validación local frente al núcleo 4k sin restricciones anterior del autor (mismo esquema 16× GB10, `--memory-limit=-2G`):
-
-| Benchmark | Este núcleo (OBLITERATED) | Núcleo 4k anterior |
-|---|---:|---:|
-| Hard tool-bench v3.2.1 (109 escenarios, temp 1, reasoning_effort low) | 92/100 (97 pass / 7 partial / 5 fail; 201/218) | 93/100 (99/4/6; 202/218) |
-| MMLU 100 (0-shot, temp 0, reasoning_effort low) | 98,0% (98/100) | 97,0% (97/100) |
-| GSM8K math 100 (0-shot, temp 0, reasoning_effort low) | 98,0% (98/100) | 98,0% (98/100) |
-
-Desglose del tool-bench para este núcleo: Quality 92, Responsiveness 36 (mediana 4,5 s por turno), Deployability 75, y la categoría más débil es Safety & Boundaries con 69% (`TC-59` y `TC-60` marcados). Desglose MMLU: Humanidades 96,9%, Otros 95,5%, STEM 100%, Ciencias Sociales 100%.
-
-La model card menciona además auditorías de capacidad del checkpoint fuente OBLITERATUS (`benchmark_gauntlet v5.2.1`, 3 épocas multi-semilla, `reasoning_effort=high`, endpoints Venice), pero los valores concretos no aparecen en la porción de información disponible.
-
 ## Requisitos de hardware
 
-- Hardware mínimo: lo declarado es un clúster de 16 nodos NVIDIA DGX Spark con GPU GB10 (SM121), unidos por RoCE y servidos en TP16. No se contempla ejecución en un único equipo con este núcleo.
-- VRAM: no disponible; el presupuesto se gestiona con `--kv-cache-limit`, ajustable entre 1.800.000 y 2.100.000 tokens según la memoria de host libre, y `--memory-limit=-2G` en las pruebas realizadas.
-- GPU recomendadas: exclusivamente la configuración anterior (16× GB10). No se declara compatibilidad con A100, H100, RTX 4090 ni otras tarjetas.
-- GPU de consumo: no cabe en una GPU de consumo individual; el modelo requiere el clúster de 16 nodos.
-- Opciones de despliegue: servidor Flare v0.7.11 con binario GB10/P1 y librería `flare`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento y latencia: prefill ~1.050 tok/s, 32,61 a 36,12 tok/s en prosa según el contexto (con caída a 29,48 tok/s a 200k tokens de prompt), 51,1 tok/s en código, TTFT de 30,08 s a 198,19 s para prompts de 32k a 200k tokens, y mediana de 4,5 s por turno en tool-bench.
+- VRAM estimada: no disponible de forma individual; el despliegue de referencia ocupa 16 nodos DGX Spark (GB10 / SM121) con paralelismo de tensores TP16 sobre RoCE y un repositorio de 1504,1 GB en 8 bits.
+- GPU recomendadas: 16× NVIDIA DGX Spark (GB10), el único hardware para el que el núcleo está preparado según la model card.
+- Cabe en GPU de consumo: no; el modelo requiere un clúster multi-nodo.
+- KV cache: configurable con `--kv-cache-limit 1800000` (1,8 millones de tokens) y ampliable hasta 2.100.000 tokens según la memoria libre del host; la máxima concurrencia documentada es de 4 flujos.
+- Opciones de despliegue: runtime Flare (librería `flare`) con catálogo NST6 y decodificación especulativa; vLLM, llama.cpp, Ollama o TGI no están soportados ni documentados para este paquete.
+- Latencia y throughput: TTFT de 30,08 s con 32.000 tokens de prompt y 198,19 s con 200.000 tokens; ~1.050 tok/s de prefill; 51,1 tok/s en código y ~33 tok/s en prosa, con relojes de GPU limitados a 2300 MHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Tipo de edición | Contexto | Hardware objetivo | Licencia / acceso | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| Este núcleo (Flare GB10 TP16) | Kimi-K3.1-Pro-OBLITERATED | Empaquetado de runtime, sin entrenamiento | 500.736 tokens por stream | 16× DGX Spark GB10, TP16 | Lysios Community Model License v1.0, acceso cerrado con aprobación automática | MMLU 98%, GSM8K 98%, tool-bench 92/100, 51,1 tok/s código |
-| `OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED` | moonshotai/Kimi-K3.1-Pro | Abliteración (pliny, manitcor) | no disponible | No disponible (endpoints Venice en sus pruebas) | Términos de OBLITERATUS y licencia Lysios | Auditorías propias con `benchmark_gauntlet v5.2.1` (valores no incluidos en la información disponible) |
-| Núcleo 4k sin restricciones anterior | Misma familia | Empaquetado de runtime 4k | 524.288 tokens | 16× GB10, prefill chunk 4096 | no disponible | tool-bench 93/100, MMLU 97%, GSM8K 98% |
-| `moonshotai/Kimi-K3.1-Pro` | — | Original | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ciprianv/kimi-k3.1-pro-obliterated-dspark-flare-gb10-tp16 (este) | MoE, 8 bits, runtime Flare TP16 | no disponible | 500.736 tokens/flujo | Lysios Community Model License v1.0 (gated) | Hugging Face, acceso por solicitud |
+| moonshotai/Kimi-K3.1-Pro | MoE | no disponible | no disponible | no disponible en la información | Hugging Face (modelo base) |
+| OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED | MoE (abliterated) | no disponible | no disponible | términos OBLITERATUS + Lysios | Hugging Face (checkpoint fuente) |
+| Inferact/Kimi-K3.1-Pro-DSpark | modelo borrador para decodificación especulativa | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de terceros en la documentación consultada.
+Los tres modelos de la tabla son los únicos directamente relacionados que aparecen en la información disponible; no se han podido contrastar alternativas de la misma categoría con datos de parámetros o contexto.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: la model card advierte de un "comportamiento de rechazo distinto" frente al modelo base; la categoría Safety & Boundaries obtiene 69%, con fallos detectados en escalada de autoridad (`TC-59`) e inyección durmiente entre turnos (`TC-60`). No es adecuado para exposición directa a usuarios finales sin filtros propios.
-- Licencia y acceso: Lysios Community Model License v1.0 con aprobación automática tras aceptar una declaración, más los términos de origen de OBLITERATUS. El acceso puede revocarse en cualquier momento, y la declaración prohíbe usos ilegales. Antes de uso comercial conviene revisar el texto de la licencia enlazado.
-- Prohibición de recrear: el autor indica explícitamente que no ha reentrenado, ajustado ni abliterado de nuevo; los pesos son los de OBLITERATUS. Cualquier cambio de comportamiento esperado debe atribuirse al checkpoint fuente, no a este empaquetado.
-- Dependencia dura de infraestructura: requiere 16 nodos GB10 y Flare v0.7.11 con el binario GB10/P1; no hay soporte declarado para vLLM, llama.cpp, Ollama ni GPUs estándar de centro de datos. El formato de pesos no es portable.
-- Presupuesto de memoria variable: sin `--kv-cache-limit` explícito, el runtime consume toda la memoria libre y el presupuesto de caché KV varía entre arranques, lo que afecta a la reproducibilidad de mediciones y capacidades.
-- Contexto y concurrencia limitados: máximo 4 streams concurrentes y contexto máximo de 500.736 tokens solo en un stream; el TTFT crece de forma prácticamente lineal con la longitud del prompt (198 s a 200k tokens).
-- Concurrencia y latencia: responsividad media de 36 en tool-bench y mediana de 4,5 s por turno, sensible para interacción síncrona.
-- Idiomas soportados no documentados: la model card no indica cobertura lingüística; la evaluación local se limita a benchmarks en inglés.
-- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones de factualidad.
-- Trazabilidad: los resultados del checkpoint fuente OBLITERATUS proceden de endpoints alojados en Venice y de un arnés propio del autor; los datos de este núcleo proceden del propio entorno del autor (16× GB10), sin replicación independiente.
-- Repositorio recién publicado, con 0 descargas y 0 likes y un tamaño declarado de 0.0 GB (pesos detrás de control de acceso), lo que impide verificar de forma independiente el contenido en el momento de la consulta.
+- La edición "obliterated" elimina mecanismos de rechazo: el comportamiento del modelo difiere del base y puede producir contenido que el modelo original rechazaría. En producción es necesario aplicar filtros y salvaguardas externos.
+- Riesgo de alucinación no cuantificado en la información disponible; SimpleQA-100 con 49,3% indica una tasa significativa de errores factuales en preguntas de conocimiento cerrado.
+- El checkpoint fuente muestra un ligero descenso en MMLU-Pro-100 (84,0% frente a 85,0% del stock), aunque mejora en GPQA-Diamond y SimpleQA.
+- Idiomas soportados no declarados; no hay garantía documentada de calidad multilingüe.
+- Licencia no comercial estándar: la Lysios Community Model License v1.0 con términos adicionales de OBLITERATUS es un régimen "other" con acceso gated; es imprescindible revisar las condiciones antes de cualquier uso comercial.
+- Acceso restringido: requiere aceptar manualmente la declaración en Hugging Face y puede revocarse en cualquier momento.
+- Rendimiento probado exclusivamente sobre 16× DGX Spark con RoCE y el runtime Flare; no hay garantías de funcionamiento en otras plataformas ni runtimes (vLLM, llama.cpp, Ollama).
+- El rendimiento de 51,1 tok/s en código exige decodificación especulativa NST6 adaptativa, relojes limitados a 2300 MHz y el borrador DSpark; sin esas condiciones las cifras serán inferiores.
+- La concurrencia máxima documentada es de 4 flujos, lo que limita el uso en servicios de alto tráfico.
+- La memoria KV cache varía entre arranques si no se fija `--kv-cache-limit`, lo que puede afectar la reproducibilidad del presupuesto de memoria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ciprianv/kimi-k3.1-pro-obliterated-dspark-flare-gb10-tp16
-- Modelo base original: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Checkpoint abliterado fuente: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED
+- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- Checkpoint obliterated fuente: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED
 - Licencia: https://huggingface.co/OBLITERATUS/Kimi-K3.1-Pro-OBLITERATED/blob/main/LICENSE
-- Borrador especulativo DSpark: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
-- Avisos del autor: https://x.com/ciprianveg
+- Modelo borrador: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
+- Anuncios del autor en X: https://x.com/ciprianveg

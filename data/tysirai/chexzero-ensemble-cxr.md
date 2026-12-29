@@ -2,109 +2,125 @@
 
 ## Resumen
 
-CheXzero-Ensemble-CXR es un modelo de clasificación multilabel de radiografías de tórax desarrollado por el usuario tysirai como un "rebuild" reproducible del trabajo CheXzero (Tiu et al., Nature Biomedical Engineering, 2022). El modelo toma una imagen de rayos X de pecho y devuelve probabilidades para 14 hallazgos radiológicos (atelectasia, cardiomegalia, derrame, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia). La aproximación es de tipo zero-shot: no se entrena con las etiquetas de NIH ChestX-ray14, sino con pares imagen-informe de MIMIC-CXR y scoring mediante prompts contrastivos.
+CheXzero-Ensemble-CXR es un modelo de clasificación multietiqueta de radiografías de tórax publicado por el usuario tysirai dentro del ecosistema TysirAI. Reconstruye un ensemble basado en CheXzero, el método de detección de patologías mediante aprendizaje autosupervisado presentado por Tiu et al. (Nature Biomedical Engineering, 2022, repositorio rajpurkarlab/CheXzero). El modelo recibe una imagen de radiografía de tórax y devuelve probabilidades por etiqueta para 14 hallazgos clínicos (atelectasia, cardiomegalia, derrame, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia).
 
-El artefacto publicado no contiene los pesos: es un wrapper reproducible que reconstruye el ensemble a partir de los 10 checkpoints originales de los autores de CheXzero, verificados por SHA-256. La inferencia se realiza mediante la librería `tysirai` y la salida es un tensor de probabilidades `Tensor(B, K)`.
+Su relevancia práctica es limitada pero concreta: se oferece como un punto de partida reproducible para investigación en clasificación de radiografía de tórax sobre el conjunto NIH ChestX-ray14, con pesos derivados de la colección original de CheXzero y métricas declaradas por el autor con AUROC medio de 69,57. El repositorio no contiene los pesos originales: estos deben regenerarse localmente antes del primer uso. El tamaño del repositorio es de 0,0 GB, lo que confirma que solo se publican metadatos y definiciones, no artefactos binarios.
 
-Su relevancia radica en ofrecer una vía verificable para reproducir el benchmark de CheXzero sobre NIH14 sin depender de pesos redistribuidos, algo relevante dado que los pesos originales se distribuyen por Google Drive y los datos de entrenamiento (MIMIC-CXR) están sujetos a un acuerdo de uso restringido.
+Es un artefacto de nicho, orientado a desarrolladores e investigadores médicos que quieran reproducir o comparar modelos multilabel sobre CXR, no un producto listo para producción clínica. La ausencia de licencia definida y de una model card completa con detalles de arquitectura reduce su utilidad fuera de entornos experimentales controlados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de 10 modelos de visión-lenguaje contrastivos (linaje CheXzero) |
+| Arquitectura | no disponible (ensemble reconstruido a partir de CheXzero, segun la lineage de la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica (entrada de imagen) |
+| Parametros activos | no aplica (no se declara arquitectura MoE) |
+| Longitud de contexto | no aplica (modelo de vision para clasificacion de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin salida de texto libre) |
-| Licencia | Código: Apache-2.0; pesos: unknown; datos de entrenamiento: PhysioNet Credentialed Health Data License 1.5.0 |
-| Formato de pesos | no disponible (los pesos no se publican en el repo; se reconstruyen desde los ficheros originales verificados por SHA-256) |
+| Idiomas soportados | no disponibles (entrada unicamente de imagen) |
+| Licencia | unknown (codigo Apache-2.0; pesos unknown; datos de entrenamiento PhysioNet Credentialed Health Data License 1.5.0) |
+| Formato de pesos | no disponible; no se publican binarios, requiere reconstruccion con `tysirai models rebuild` a partir de 10 ficheros originales alojados en Google Drive |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el linaje CheXzero: un codificador de imagen y un codificador de texto entrenados de forma contrastiva sobre pares (radiografía, informe radiológico) de MIMIC-CXR. En inferencia, cada uno de los 14 hallazgos se puntúa comparando la similitud coseno de la imagen con dos prompts —`"<finding>"` y `"no <finding>"`— y aplicando softmax sobre el par. Las probabilidades finales se obtienen promediando los 10 modelos del release original, replicando el procedimiento del notebook de los autores.
+La model card no detalla la arquitectura interna ni el proceso de entrenamiento del ensemble. Se declara como un artefacto de tipo `rebuild` en el ecosistema TysirAI, que reconstruye el modelo a partir de diez ficheros originales enlazados en Google Drive (coleccion de pesos CheXzero del repositorio rajpurkarlab/CheXzero, commit 5c341db0fe0db2f663a2c136c7120a8b303f1d11). La tarea declarada es clasificacion multietiqueta de imagen medica y el dataset de entrenamiento referenciado es MIMIC-CXR, ademas de la evaluacion sobre NIH ChestX-ray14.
 
-No se entrena con las etiquetas de NIH ChestX-ray14, por lo que la evaluación sobre ese dataset es estrictamente zero-shot. El autor documenta que los pesos no se redistribuyen en este repositorio: se reconstruyen a partir de los 10 ficheros publicados por rajpurkarlab, con SHA-256 registrado en la model card. No se dispone de información sobre número de tokens de entrenamiento, composición exacta del dataset ni detalles de la arquitectura interna de los codificadores.
+Fuera de la lineage, no se indica numero de tokens de entrenamiento, composicion del dataset, ni si hubo ajuste con RLHF/DPO o tecnicas de aprendizaje autosupervisado especificas. La metodologia subyacente de CheXzero (contrastive learning imagen-texto, descrito en el paper de Tiu et al.) es el contexto bibliografico al que apunta la card, pero no se explicita como se construye el ensemble ni que combinacion de modelos originales contiene.
 
 ## Capacidades
 
-- Clasificación multilabel de 14 hallazgos en radiografías de tórax (atelectasia, cardiomegalia, consolidación, edema, derrame, enfisema, fibrosis, hernia, infiltración, masa, nódulo, engrosamiento pleural, neumonía, neumotórax).
-- Scoring zero-shot mediante prompts contrastivos del tipo `"<finding>"` / `"no <finding>"`.
-- Ensemble de 10 modelos promediados para reducir varianza.
-- Salida como tensor de probabilidades `Tensor(B, K)` apto para umbralización aguas abajo.
-- No soporta tool calling, agentes, generación de texto ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (la salida no es texto libre).
+- Clasificacion multietiqueta de radiografias de torax en 14 hallazgos: atelectasia, cardiomegalia, derrame, infiltracion, masa, nodulo, neumonia, neumotorax, consolidacion, edema, enfisema, fibrosis, engrosamiento pleural y hernia.
+- Entrada: imagen RGB (tensor de forma `(1, 3, H, W)`).
+- Salida: `multilabel:probs`, tensor `(B, K)` con probabilidades por etiqueta.
+- Interfaz Python a traves de la libreria `tysirai` y carga por `hf://tysirai/CheXzero-Ensemble-CXR@v1`.
+- Requiere reconstruccion local a partir de los 10 ficheros originales en Google Drive antes del primer uso.
+- No se declaran capacidades de generacion de texto, vision general, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Triage automatizado en servicios de radiología: el modelo puede puntuar cada estudio con probabilidades por hallazgo y priorizar en la cola aquellos con mayor probabilidad de neumotórax, derrame o cardiomegalia.
-- Segunda lectura asistida: integrar las probabilidades como señal adicional a la lectura del radiólogo, aprovechando el carácter zero-shot y la ausencia de entrenamiento sobre etiquetas NIH14.
-- Investigación reproducible en benchmarks: usar el wrapper para replicar exactamente los números de CheXzero sobre NIH14 sin depender de redistribución de pesos.
-- Filtrado y curación de datasets: puntuar grandes volúmenes de radiografías para seleccionar subconjuntos con hallazgos específicos antes de anotación manual.
-- Monitorización de cohortes: aplicar el modelo a series longitudinales de un mismo paciente para detectar cambios en probabilidades de hallazgos como edema o derrame.
-- Validación de pipelines médicos: servir como referencia de baseline en estudios comparativos de clasificadores de tórax, gracias a la fidelidad numérica documentada (atol 1e-5 sobre `multilabel:probs`).
-- Educación y demos: mostrar en entornos controlados cómo funciona el scoring contrastivo de CheXzero con los prompts del notebook original.
+- Investigacion reproducible en clasificacion de CXR: permite reconstruir un ensemble sobre NIH ChestX-ray14 y contrastar resultados con la linea base CheXzero sin partir de cero el pipeline de datos.
+- Benchmarking de modelos multilabel sobre radiografia de torax: el modelo se puede usar como referencia de comparacion frente a otros clasificadores sobre el split `test` de NIH14.
+- Prototipado de un modulo de triaje experimental: integrandolo en notebooks o pipelines de investigacion para generar probabilidades por patologia ante una radiografia frontal PA.
+- Evaluacion de modelos medical/multilabel en entornos academicos: su interfaz estandarizada (imagen de entrada, probabilidades por etiqueta) simplifica la incorporacion en scripts de evaluacion.
+- Estudio de tecnicas de ensemble en vision medica: al ser un ensemble reconstruido a partir de varios pesos CheXzero, permite analizar el efecto del ensamblado sobre las AUROC por patologia.
+- Reproducibilidad y trazabilidad en laboratorios con datos credentialed: la share de lineage (paper, codigo original, pesos originales) facilita citar y auditar el origen experimental del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre NIH14 (split test, revisión v1, dataset `tysirai/NIH-ChestXray14-Cls`), no verificados:
+Resultados declarados por el autor en la model card (`model-index`) sobre el split `test` de NIH14 (dataset `tysirai/NIH-ChestXray14-Cls`, revision v1). Ninguna de las metricas esta verificada (`verified: false`). Se replican tambien en el leaderboard `tysirai/Chest-X-ray-Leaderboard-results` revision 2026.2 (run 46574419f829f7d0).
 
-| Metrica | AUROC |
+| Etiqueta | AUROC |
 |---|---|
-| Media (auroc_mean) | 69,57 |
 | Atelectasis | 71,04 |
 | Cardiomegaly | 83,35 |
+| Consolidation | 70,06 |
+| Edema | 81,98 |
 | Effusion | 79,27 |
+| Emphysema | 56,48 |
+| Fibrosis | 57,00 |
+| Hernia | 68,63 |
 | Infiltration | 69,64 |
 | Mass | 62,63 |
 | Nodule | 60,51 |
+| Pleural thickening | 68,74 |
 | Pneumonia | 68,52 |
 | Pneumothorax | 76,17 |
-| Consolidation | 70,06 |
-| Edema | 81,98 |
-| Emphysema | 56,48 |
-| Fibrosis | 57,00 |
-| Pleural thickening | 68,74 |
-| Hernia | 68,63 |
+| **Media** | **69,57** |
 
-Los mismos valores se reportan también como promedio sobre el leaderboard `tysirai/Chest-X-ray-Leaderboard-results` (revisión 2026.2, run 46574419f829f7d0).
+No se publican resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Al tratarse de un ensemble de 10 modelos de visión, el consumo será sustancialmente mayor que el de un único codificador.
-- GPU recomendadas: no disponible. Por el tamaño del ensemble, se espera que sea necesario al menos una GPU con memoria amplia (A100/H100) para inferencia en lote, aunque no hay cifras oficiales.
-- Cabeza en GPU consumer: no disponible.
-- Opciones de despliegue: la model card solo documenta el uso a través de la librería `tysirai` (`tysirai.load("hf://tysirai/CheXzero-Ensemble-CXR@v1")`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible. El repositorio no publica pesos ni especifica el numero de parametros del ensemble.
+- GPU recomendadas: no disponible en la card. La clase de tarea (clasificacion de imagen CXR) suele ejecutarse en GPUs de gama media, pero no hay datos del autor que lo confirmen.
+- Encaje en GPU consumer: no disponible.
+- Opciones de despliegue: carga via `tysirai.load("hf://tysirai/CheXzero-Ensemble-CXR@v1")` tras reconstruir el modelo con `tysirai models rebuild`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplican a esta tarea).
 - Latencia y throughput: no disponibles.
+- Nota operativa: antes del primer uso hay que descargar 10 ficheros originales desde Google Drive y reconstruir el modelo. No hay binarios alojados en Hugging Face (tamano del repo: 0,0 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | AUROC medio NIH14 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CheXzero-Ensemble-CXR (este) | Ensemble de 10 modelos contrastivos | no disponible | no aplica | 69,57 | Código Apache-2.0; pesos unknown | Wrapper reproducible; pesos reconstruidos |
-| CheXzero original (Tiu et al., 2022) | Modelo contrastivo individual | no disponible | no aplica | no disponible en esta ficha | Pesos publicados por los autores | Google Drive |
-| Otros clasificadores NIH14 | no disponible | no disponible | no aplica | no disponible | no disponible | no disponible |
+No hay comparativas publicadas en la informacion proporcionada. Se indican las alternativas mas cercanas por categoria (clasificacion multilabel de CXR) sin datos cuantitativos verificados:
 
-No se dispone de datos comparativos adicionales en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/CheXzero-Ensemble-CXR | no disponible | no aplica (vision) | AUROC medio 69,57 en NIH14 (autor) | unknown | solo definicion, pesos por reconstruccion |
+| CheXzero (original, rajpurkarlab) | no disponible | no aplica (vision) | no disponible en la informacion | no disponible | pesos en Google Drive enlazados |
+| Otros clasificadores multilabel CXR | no disponible | no aplica (vision) | no disponible | no disponible | no disponible |
+
+La comparativa cuantitativa queda pendiente de datos externos; no se han usado fuentes fuera de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos no especificada ("unknown"), lo que impide asumir uso comercial sin aclaración previa.
-- Los datos de entrenamiento (MIMIC-CXR) están sujetos a PhysioNet Credentialed Health Data License 1.5.0, con acuerdo de uso restringido.
-- Los pesos no se distribuyen en el repositorio; la inferencia depende de reconstruirlos desde los ficheros originales verificados por SHA-256.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`).
-- El modelo no ha sido entrenado con etiquetas NIH14; la evaluación es zero-shot y puede no reflejar el rendimiento tras ajuste fino.
-- Rendimiento desigual entre hallazgos: emphysema (56,48) y fibrosis (57,00) son notablemente inferiores a cardiomegaly (83,35) o edema (81,98).
-- No hay información sobre sesgos demográficos ni sobre robustez frente a distintas fuentes de imagen.
-- Uso clínico: no se documenta validación regulatoria ni clínica; debe tratarse como herramienta de investigación.
-- La salida es probabilística y no debe interpretarse como diagnóstico.
+- Licencia de pesos no definida (`weights: unknown`): no hay autorizacion explicita de uso comercial ni de redistribucion.
+- Ausencia de model card completa: no se especifican arquitectura, parametros, dataset efectivo de entrenamiento ni composicion del ensemble.
+- Metricas no verificadas: el autor marca `verified: false` en todas las AUROC.
+- Riesgo de alucinacion o falsos negativos/positivos relevante en contexto clinico: el ejemplo de la propia card advierte explicitamente que "no es un diagnostico".
+- Benchmarks con valores bajos en emphysema (56,48) y fibrosis (57,00), lo que indica un rendimiento debil en esas patologias dentro de NIH14.
+- El modelo requiere reconstruccion local con ficheros alojados en Google Drive, con riesgo de enlaces ropark o cambios de acceso; no hay copia de pesos en el repositorio de Hugging Face.
+- Datos de entrenamiento bajo PhysioNet Credentialed Health Data License 1.5.0: uso restringido a sujetos con credenciales PhysioNet para los datos originales.
+- Tarea estrictamente de vision: sin soporte de texto, agentes ni tool calling.
+- Sin idiomas declarados (no aplica; la entrada es imagen).
+- No apto para uso clinico real sin validacion externa, recalibracion y supervision profesional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tysirai/CheXzero-Ensemble-CXR
-- Paper: Tiu et al., Expert-level detection of pathologies from unannotated chest X-ray images via self-supervised learning, Nature Biomedical Engineering, 2022
-- Código original: https://github.com/rajpurkarlab/CheXzero/tree/5c341db0fe0db2f663a2c136c7120a8b303f1d11
-- Pesos originales: https://drive.google.com/drive/folders/1makFLiEMbSleYltaRxw81aBhEDMpVwno
-- Dataset de evaluación: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
+- Dataset de evaluacion: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
 - Leaderboard: https://huggingface.co/datasets/tysirai/Chest-X-ray-Leaderboard-results/tree/2026.2
+- Paper: Tiu et al., "Expert-level detection of pathologies from unannotated chest X-ray images via self-supervised learning", Nature Biomedical Engineering, 2022 (rajpurkarlab/CheXzero)
+- Codigo original: https://github.com/rajpurkarlab/CheXzero/tree/5c341db0fe0db2f663a2c136c7120a8b303f1d11
+- Pesos originales (carpeta Google Drive): https://drive.google.com/drive/folders/1makFLiEMbSleYltaRxw81aBhEDMpVwno
+- Ficheros originales para reconstruccion (uno por linea, en orden):
+  - https://drive.google.com/file/d/1bGFF8e--30SLZzDhJAL0qLOLhsq5Ff-7
+  - https://drive.google.com/file/d/1xmCrWThAhq7-nPB77Jgaft_KLYcPMuJ_
+  - https://drive.google.com/file/d/1S1qkcx0XDW0CRUDvZvpt_kChCNZ3VM2E
+  - https://drive.google.com/file/d/1YCV_8fHTBzMMX3DKzhsBLK4Czrp03ju-
+  - https://drive.google.com/file/d/1UptppovinnBS7zl_5OvTj9v7UObCNllA
+  - https://drive.google.com/file/d/1IEdILq06WgbVMBIz2DSyu8oDSJEGlSvh
+  - https://drive.google.com/file/d/1Q2klR1TE6-GxqTR9C8-r5Y3XxygtPRVt
+  - https://drive.google.com/file/d/1ubtwzK0QPXJBMnRpab3pf1VLgOMqBwtA
+  - https://drive.google.com/file/d/1GmsTIzNbICY9yhcVgxUCxXz4dggwbT4F
+  - https://drive.google.com/file/d/1P3D5qukxg3oX88LrAJwRb_03h59O9jdk
+- Ejemplo de imagen de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/cxr/chest-pa.jpg
+- README de ejemplos y licencias: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

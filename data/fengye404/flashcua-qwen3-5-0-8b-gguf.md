@@ -1,101 +1,110 @@
 # fengye404/FlashCUA-Qwen3.5-0.8B-GGUF
 
 ## Resumen
-FlashCUA-Qwen3.5-0.8B-GGUF es un modelo visual-lenguaje de codigo abierto para control de interfaces graficas (computer use / GUI agent), derivado de Qwen/Qwen3.5-0.8B y afinado por fengye404. Su proposito es convertir capturas de pantalla en acciones de bajo nivel ejecutables sobre macOS, Windows y Linux, mediante un lenguaje reducido sin razonamiento explicito (Reduced Instruction Language, RIL) con coordenadas normalizadas de 0 a 999. El modelo cuenta con 752.393.024 parametros y se distribuye exclusivamente en GGUF en cuatro precisiones (F16, Q8_0, Q5_K_M y Q4_K_M), junto con un proyector visual F16 obligatorio.
 
-La relevancia practica reside en su tamaño y latencia: con ~1 GB de memoria activa en 4 bits y unos 112 ms por paso, es viable como daemon local de "reflejo" de interfaz sin depender de API remotas. El post-entrenamiento se realizo sobre FlashCUA-GUI-RIL-Dataset, con 10.360 transiciones SFT auditadas visualmente a 1280x736 y 5.160 prompts de RL online verificables, procedentes de 9.479 capturas unicas.
+FlashCUA-Qwen3.5-0.8B-GGUF es un modelo de vision-lenguaje compacto orientado a la operacion de interfaces graficas (computer use / GUI agent), desarrollado por el usuario fengye404 y publicado en diciembre de 2026. Se obtiene por post-entrenamiento (SFT y RL en linea) del modelo base Qwen/Qwen3.5-0.8B sobre el dataset propio fengye404/FlashCUA-GUI-RIL-Dataset, que contiene 16.879 transiciones SFT auditadas visualmente a 1280x736 y 8.706 prompts de RL verificables, cubriendo macOS, Windows, Linux e interfaces web.
 
-El modelo es util como componente de automatizacion de escritorio, pero debe evaluarse con cautela: aunque su acierto de localizacion de un solo paso es alto (22/24, error mediano de 2,9 px), no completa episodios multi-paso en la configuracion medida (0/8) y falla en tareas web en vivo sin afinado adicional (0/7 hitos).
+Su propuesta diferencial es el "zero-CoT Reduced Instruction Language" (RIL): el modelo no genera cadenas de razonamiento en texto intermedio, sino acciones atomicas como `click!`, `type!`, `key!`, `scroll!`, `done!` o `fail!` en coordenadas unificadas 0..999 sobre la pantalla. Esto reduce la latencia a nivel de milisegundos y permite ejecutar agentes de escritorio en local sin dependencia de APIs externas.
+
+La relevancia practica esta en la distribucion en GGUF multprecision (Q4_K_M, Q5_K_M, Q8_0, F16) junto con un proyector visual separado (mmproj en F16), lo que hace viable el despliegue con llama.cpp, LM Studio o el daemon flashcua en equipos modestos, incluidos portatiles Apple Silicon y GPUs de consumo. El autor mantiene una matriz de tres escalas (0.8B, 2B, 4B) con la misma metodologia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje multimodal (base Qwen/Qwen3.5-0.8B) con torre visual y proyector multimodal (mmproj) |
-| Parametros totales | 752.393.024 (pesos del backbone segun metadatos del Hub); parametros del proyector visual no disponibles |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la ficha; el ejemplo de inferencia usa -c 4096 |
-| Tipos de cuantizacion | F16, Q8_0, Q5_K_M, Q4_K_M (backbone) y proyector visual F16 obligatorio |
+| Arquitectura | Transformer multimodal (modelo base Qwen3.5-0.8B + torre de vision con proyector mmproj) |
+| Parametros totales | 752.393.024 (metadatos del Hub para el backbone) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de CLI usa `-c 4096`) |
+| Tipos de cuantizacion | Q4_K_M (0,53 GB), Q5_K_M (0,58 GB), Q8_0 (0,81 GB), F16 (1,52 GB) + mmproj F16 (0,20 GB) |
 | Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj-FlashCUA-Qwen3.5-0.8B-F16.gguf |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (multimodelo con mmproj separado en F16); repo de 7,3 GB con todos los archivos |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3.5-0.8B, un transformer denso multimodal de aproximadamente 752 millones de parametros. La variante GGUF conserva dos piezas separadas: el backbone de lenguaje cuantizado y un proyector de torre visual en F16 que el autor mantiene sin cuantizar de forma deliberada para preservar bordes finos de interfaz y texto de aproximadamente 11 px. El pipeline declarado es image-text-to-text y el modelo opera en "vision pura", es decir, sin accessibilidad ni arbol de elementos de interfaz como entrada.
 
-El post-entrenamiento se estructura en dos fases: Stage 1 de SFT sobre 10.360 transiciones auditadas visualmente a 1280x736 y Stage 2 de RL online denominado DR-GRPO con 5.160 prompts verificables. El conjunto FlashCUA-GUI-RIL-Dataset procede de 9.479 capturas unicas, con coordenadas unificadas de 0 a 999 y sin solapamiento lexical ni de layout con el conjunto de evaluacion ni con 12306.cn. El autor indica que no existe holdout. La innovacion principal no es arquitectonica sino de representacion de salida: el modelo emite comandos RIL sin cadena de razonamiento (por ejemplo, click, type, noop y done con coordenadas normalizadas), lo que reduce la longitud generada y permite latencias de decenas o centenares de milisegundos. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si hubo RLHF o DPO adicionales mas alla del stage de RL citado.
+El modelo parte de Qwen/Qwen3.5-0.8B como backbone de lenguaje e incorpora una torre de vision cuyo proyector se distribuye sin cuantizar (mmproj-F16.gguf), de forma que la inferencia multimodal combine el backbone cuantizado con un encoder visual a 16 bits. La salida se canaliza a traves del lenguaje de instrucciones reducidas de FlashCUA, en el que cada paso es una accion cerrada con parametros en coordenadas normalizadas 0..999, incluyendo compuestos como `type!"...">key!return`, y los marcadores de fin `done!` y `fail!`. No se emplean etiquetas think: el diseno es explicitamente zero-CoT.
+
+El entrenamiento combina 16.879 transiciones SFT auditadas visualmente a resolucion 1280x736 con 8.706 prompts de RL en linea verificables, procedentes de 29.417 capturas repartidas entre macOS, Windows, Linux y UIs web, todas en el mismo sistema de coordenadas 0..999 y sin solapamiento con el conjunto holdout. El autor declara una medicion de rendimiento realizada en Apple M5 Max con vision pura a 1280x736, tanto para el modelo de 0.8B como para las variantes de 2B y 4B.
 
 ## Capacidades
-- Generacion de imagenes a texto orientada a acciones: dada una captura, emite un comando RIL ejecutable.
-- Localizacion de elementos de interfaz (UI grounding) con coordenadas normalizadas 0..999.
-- Reflejo de un solo paso para clics, escritura de texto, no-op y finalizacion de tarea.
-- Control multiplataforma orientado a macOS, Windows y Linux.
-- Deteccion y correccion visual de errores en modelos superiores de la misma familia (el 4B declara autocorreccion visual).
-- Soporte bilingue chino e ingles.
-- Capacidad multimodal image-text-to-text mediante proyector visual separable.
-- No se documenta soporte de tool calling generico, function calling, agentes multi-paso con planificacion explicita ni modo de razonamiento con etiquetas think.
+
+- Grounding visual de UI: localizacion de botones, iconos y campos de texto a partir de una captura de pantalla en coordenadas 0..999.
+- Ejecucion cerrada de acciones de raton y teclado: `click!`, `double!`, `right!`, `move!`, `drag!`, `scroll!`, `type!`, `key!`, ademas de compuestos y `noop!`.
+- Control de flujo del agente mediante `done!`/`fail!` y encadenamiento de varios pasos en bucle cerrado.
+- Operacion por vision pura (sin DOM ni arbol de accesibilidad), lo que le permite actuar sobre escritorio nativo y paginas web indistintamente.
+- Salida zero-CoT orientada a baja latencia (mediana de 111 ms por paso en 0.8B Q4 sobre Apple M5 Max).
+- Razonamiento multi-paso en formularios y tareas de escritorio y web, con autocorreccion visual observada en la variante 4B.
+- Multilenguaje en idioma de entrada/salida: chino e ingles.
+- Compatibilidad anunciada con puntos de conexion compatibles y formatos conversacionales de llama.cpp; no se documenta tool calling generico ni function calling fuera del esquema RIL propio.
 
 ## Casos de uso
-- Automatizacion de tareas de escritorio repetitivas: el modelo recibe una captura y devuelve un comando de clic o escritura, integrable en un bucle de bajo coste con unos 112 ms por paso y ~1 GB de memoria activa en Q4_K_M.
-- Asistente de accesibilidad por reflejo visual: para usuarios que necesitan ejecutar acciones concretas descritas en lenguaje natural, la localizacion de un paso alcanza 22/24 objetivos con 2,9 px de error mediano, evitando depender de arboles de accesibilidad.
-- RPA de bajo recursos en equipos sin GPU dedicada: al ocupar alrededor de 0,53 GB el fichero Q4_K_M y unos 0,20 GB el proyector, es desplegable en CPUs con llama.cpp y en portatiles con 8 GB de RAM.
-- Clasificacion y enrutado de acciones en pipelines de automatizacion: usar el modelo como capa de decision rapida que decide entre clic, escritura, noop o done antes de invocar un componente de mayor capacidad.
-- Pruebas de humo de interfaz en CI: generar el siguiente paso candidato sobre capturas de una aplicacion y comparar con la accion esperada para detectar regresiones de layout que rompan el grounding.
-- Prototipado de agentes de interfaz en investigacion: usar la salida RIL como etiqueta compacta y sin razonamiento, facilitando datos de supervision a bajo coste computacional.
-- Filtrado previo para agentes web: descartar capturas o pasos no accionables con el modelo 0.8B antes de escalar a variantes de 2B o 4B, dado que su precision de un paso es superior a la de modelos base mas grandes sin post-entrenar.
+
+- Automatizacion de escritorio local en equipos sin GPU dedicada: con Q4_K_M (0,53 GB) y mmproj F16 el agente cabe en cualquier portatil; las acciones RIL de baja latencia permiten bucles de control directo sobre la interfaz del sistema sin servidor externo.
+- Agentes GUI para tareas web repetitivas: introduccion de datos en formularios, navegacion entre pestanas y clics en controles a partir de capturas 1280x736, aprovechando la precision de grounding medida (24/24 objetivos con 2,3 px de error mediano).
+- Automatizacion de QA de interfaces: el modelo puede recorrer flujos y registrar cada accion en RIL como traza reproducible, lo que sirve como script de regresion visual en pipelines de CI.
+- Operacion asistida de aplicaciones de escritorio en macOS, Windows y Linux: la misma politika de acciones sirve para los tres sistemas porque el modelo no depende de conjuntos de selectores propios de cada plataforma.
+- Prototipado rapido de agentes de computer use en investigacion: al ser un modelo pequeno y de licencia Apache-2.0, es una opcion para experimentar con politicas de RL y evaluacion en benchmarks GUI sin coste de API.
+- Agente de accesibilidad o automatizacion industrial en puestos con perfil bajo de memoria: la variante de 0.99 GB de memoria activa permite ejecutar en hardware embebido o de borde, y la salida restringida reduce el riesgo de acciones no reconocidas.
+- Relleno asistido de formularios transaccionales en entornos controlados: el esquema `type!..."">key!return` y `done!` encaja en flujos deterministas donde no se desea texto libre intermedio.
 
 ## Benchmarks y rendimiento
-Datos publicados por el autor para la familia, medidos con vision pura a 1280x736 en 4 bits sobre Apple M5 Max. La fila FlashCUA-0.8B corresponde a este tamano de modelo:
 
-| Modelo | Memoria activa | Paso mediano | UI grounding (24) | Flujos de 5-8 pasos (8) | Aim a 10 objetivos | 12306.cn en vivo (zero-shot) |
-|---|---:|---:|---:|---:|---:|---:|
-| Qwen4-35B-A3B (sin post-entrenar) | 34,71 GB | 690 ms | no disponible | no disponible | 5,43 s (10/10) | 7/7 (13,0 s) |
-| Qwen3.5-4B (sin post-entrenar) | 3,03 GB | 388 ms | 14/24 (58,3 %) | 6/8 | 4,17 s (10/10) | 0/7 |
-| FlashCUA-0.8B (este modelo) | 0,99 GB | 112 ms | 22/24 (91,7 %) | 0/8 | 1,31 s (10/10) | 0/7 |
-| FlashCUA-2B | 2,45 GB | 219 ms | 23/24 (95,8 %) | 4/8 | 2,31 s (10/10) | 3/7 |
-| FlashCUA-4B | 3,03 GB | 319 ms | 24/24 (100 %) | 8/8 (100 %) | 3,35 s (10/10) | 3/7 (autocorreccion visual) |
+Mediciones del autor con vision pura a 1280x736 y cuantizacion de 4 bits sobre Apple M5 Max:
 
-Resumen para el 0.8B: 22 de 24 objetivos de clic con error mediano de 2,9 px, 0 de 8 episodios de flujo cerrado con un 44,4 % de progreso por hitos, 1,31 s en diez clics de reflejo y 0 de 7 hitos en consulta web en vivo de 12 pasos. No se publican MMLU, HumanEval, GSM8K ni resultados textuales equivalentes.
+| Modelo | Memoria activa | Mediana de paso | UI grounding (24) | Flujos de formulario (8) | Escritorio full-action (24) | Aim 10 objetivos | Live 12306.cn zero-shot |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B (sin post-entrenamiento) | 34,71 GB | 690 ms | no disponible | no disponible | no disponible | 5,43 s (10/10) | 7/7 (13,0 s) |
+| Qwen3.5-4B (sin post-entrenamiento) | 3,03 GB | 388 ms | 14/24 (58,3%) | 6/8 | 9/24 (37,5%) | 4,17 s (10/10) | 0/7 |
+| FlashCUA-0.8B (post-entrenado) | 0,99 GB | 111 ms | 24/24 (100,0%) | 2/8 | 14/24 (58,3%) | 1,78 s (10/10) | 0/7 |
+| FlashCUA-2B (post-entrenado) | 2,45 GB | 218 ms | 24/24 (100,0%) | 2/8 | 20/24 (83,3%) | 2,34 s (10/10) | 2/7 |
+| FlashCUA-4B (post-entrenado) | 3,03 GB | 322 ms | 24/24 (100,0%) | 8/8 (100,0%) | 21/24 (87,5%) | 3,49 s (10/10) | 5/7 (autocorreccion visual) |
+
+Datos adicionales del autor para la variante de 0.8B: 24/24 en grounding de botones con error mediano de 2,3 px y 60,8% de progreso en hitos en los 8 episodios de formularios. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Ficheros de pesos: Q4_K_M 0,53 GB, Q5_K_M 0,58 GB, Q8_0 0,81 GB y F16 1,52 GB; mas 0,20 GB del proyector visual F16.
-- VRAM o memoria activa en inferencia: aproximadamente 0,99 GB en configuracion 4 bits segun la medicion del autor (incluye proyector); el repositorio completo ocupa 3,6 GB.
-- GPU: no se publican requisitos especificos; cualquier GPU con al menos 2 GB de memoria libre por encima del modelo y del proyector es suficiente. Una RTX 4090, A100 o H100 ejecutaria la variante F16 con gran margen.
-- Consumer GPU: cabe holgadamente en GPUs integradas y en modelos de gama baja con 4-8 GB de VRAM; en CPU es viable con cuantizacion Q4_K_M o Q5_K_M.
-- Opciones de despliegue: llama.cpp (llama-mtmd-cli, llama-server), LM Studio y el daemon propio flashcua con backend gguf; tambien existen variantes BF16 para Hugging Face y MLX 4 bits para Apple Silicon.
-- Latencia y throughput: 112 ms por paso mediano en 4 bits sobre Apple M5 Max con vision pura a 1280x736; la documentacion de arranque cita entre 150 y 350 ms por reflejo de un solo paso en el daemon local. No se publica throughput en tokens por segundo.
+
+- VRAM/RAM estimada: entre 0,73 GB y 2,0 GB segun la combinacion, contando backbone y proyector; Q4_K_M + mmproj F16 ocupa aproximadamente 0,73 GB en disco, y F16 + mmproj F16 unos 1,72 GB. El autor reporta 0,99 GB de memoria activa en Apple M5 Max con cuantizacion de 4 bits.
+- GPUs recomendadas: no se especifican modelos concretos; por tamano es ejecutable en cualquier GPU de consumo contemporanea (8 GB o mas son holgados) y en iGPU/NPU con backend compatible con llama.cpp.
+- Cabe en GPU de consumo: si, con amplio margen, incluso en equipos sin GPU dedicada al usar residencia en CPU o Apple Silicon con Metal.
+- Opciones de despliegue: llama.cpp (`llama-mtmd-cli`, `llama-server`), LM Studio y el daemon `flashcua` (instalado desde github.com/fengye404/flashcua-mlx) que levanta un servidor multimodal en caliente; el repositorio tambien ofrece variantes MLX 4-bit para Apple Silicon.
+- Latencia y throughput: mediana de paso de 111 ms para 0.8B, 218 ms para 2B y 322 ms para 4B en Apple M5 Max a 4 bits; el daemon declara acciones atomicas de aproximadamente 150-350 ms sobre GGUF. No se documenta throughput de tokens por segundo.
+- Nota de precision: el proyector visual debe mantenerse en F16 para no degradar bordes finos de UI ni texto de 11 px.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Grounding UI (24) | Flujos 5-8 pasos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| FlashCUA-Qwen3.5-0.8B (este) | 752 M | no disponible (ejemplo con 4096) | 22/24 (91,7 %) | 0/8 | Apache 2.0 | GGUF, BF16 y MLX 4 bits |
-| FlashCUA-Qwen3.5-2B | no disponible | no disponible | 23/24 (95,8 %) | 4/8 | no disponible | GGUF, BF16 y MLX 4 bits |
-| FlashCUA-Qwen3.5-4B | no disponible | no disponible | 24/24 (100 %) | 8/8 | no disponible | GGUF, BF16 y MLX 4 bits |
-| Qwen3.5-4B sin post-entrenar | no disponible | no disponible | 14/24 (58,3 %) | 6/8 | no disponible | Hugging Face |
-| Qwen4-35B-A3B sin post-entrenar | MoE, activos no disponibles | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento GUI | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FlashCUA-Qwen3.5-0.8B-GGUF (este) | 752 M | no disponible | 24/24 grounding, 58,3% full-action | Apache-2.0 | GGUF, BF16, MLX 4-bit |
+| FlashCUA-Qwen3.5-2B-GGUF | no disponible | no disponible | 24/24 grounding, 83,3% full-action | Apache-2.0 | GGUF, BF16, MLX 4-bit |
+| FlashCUA-Qwen3.5-4B-GGUF | no disponible | no disponible | 24/24 grounding, 87,5% full-action | Apache-2.0 | GGUF, BF16, MLX 4-bit |
+| Qwen3.5-4B (base sin post-entrenar) | 4 B | no disponible | 58,3% grounding, 37,5% full-action | Apache-2.0 (modelo base) | disponible en Hugging Face |
+| Qwen4-35B-A3B (base sin post-entrenar) | no disponible (MoE) | no disponible | requiere 34,71 GB activos; 7/7 en la tarea web live | no disponible | disponible en Hugging Face |
 
-La comparativa relevante es dentro de la propia familia: el 0.8B supera en grounding de un paso al base de 4B sin post-entrenar (91,7 % frente a 58,3 %) con un octavo de la memoria activa, pero el 4B afinado es el unico que completa flujos multi-paso (8/8). El 2B es el punto intermedio. Para tareas web en vivo, incluso el 4B solo alcanza 3/7 hitos, muy por debajo del modelo MoE de 35B con 7/7.
+Las variantes de mayor tamano del mismo autor mejoran los flujos de formulario (8/8 en 4B frente a 2/8 en 0.8B) y la tarea web en vivo (5/7 frente a 0/7 en 0.8B), a cambio de 3 veces mas memoria activa y practicamente el triple de latencia por paso. Frente a modelos base sin post-entrenar, el 0.8B obtiene mejor grounding (24/24 frente a 14/24 de Qwen3.5-4B) y mejor resultado full-action (14/24 frente a 9/24) pese a ser cuatro veces menor.
 
 ## Limitaciones y advertencias
-- Flujos multi-paso: en las mediciones del autor, este tamano completa 0 de 8 episodios de 5-8 pasos, con solo 44,4 % de progreso por hitos; no es adecuado como controlador autonomo de cadenas largas.
-- Web en vivo: 0 de 7 hitos en la consulta zero-shot a 12306.cn, lo que indica un riesgo alto de alucinacion de coordenadas o de elementos inexistentes fuera de la distribucion de entrenamiento.
-- Salida restringida: emite solo comandos RIL en coordenadas 0..999; no sirve para texto libre, codigo ni razonamiento general. Cualquier cambio de formato de salida exige post-procesado estricto.
-- Dependencia de resolucion: el entrenamiento se realizo a 1280x736; el rendimiento a otras resoluciones o escalas de pantalla no esta documentado y puede degradar el error de grounding.
-- Sin holdout: el autor declara un dataset sin conjunto de retencion, por lo que las metricas de UI grounding pueden estar optimistamente sesgadas.
-- Idiomas: solo chino e ingles; el rendimiento en espanol u otras lenguas no esta soportado ni medido.
-- Cuantizacion del proyector: degradar el mmproj a formatos por debajo de F16 o omitirlo reduce la lectura de etiquetas pequenas y bordes de interfaz.
-- Licencia Apache 2.0: permite uso comercial y modificacion, con las obligaciones habituales de atribucion y aviso; conviene verificar la licencia del modelo base Qwen3.5-0.8B por si impone condiciones adicionales.
-- Seguridad operativa del agente: un agente que emite clics reales sobre el escritorio debe ejecutarse con sandbox, confirmacion humana o limitacion de acciones para evitar efectos irreversibles.
-- Riesgo de sobreajuste al dominio del dataset (9.479 capturas) y de falta de robustez ante ventanas superpuestas, animaciones, desplazamientos y temas visuales no vistos.
+
+- Grounding muy fuerte en un solo paso pero debil en tareas largas y abiertas: 2/8 flujos de formulario y 0/7 hitos en la consulta zero-shot a kyfw.12306.cn; para tareas de varios pasos se recomienda la variante 2B o 4B.
+- Riesgo de accion erronea sobre la interfaz: el modelo emite clics, arrastres y teclas sobre la pantalla real; en produccion debe envolverse con validacion de estado y un bucle de verificacion posterior, dado que no hay traza de razonamiento que auditar.
+- Sesgo de resolucion y de coordenadas: el entrenamiento se hizo a 1280x736 con coordenadas 0..999; otras resoluciones o densidades de pantalla requieren reescalado y pueden degradar la precision.
+- Cobertura linguistica limitada a chino e ingles; el resto de idiomas no esta declarado ni evaluado.
+- El modelo base Qwen3.5-0.8B incluye etiquetas think en su comportamiento generativo; la post-adaptacion busca eliminarlas, pero el autor no documenta una evaluacion sistematica de fugas de ese formato en produccion.
+- Datos no disponibles: contexto maximo documentado, evaluacion de sesgos, tasas de alucinacion en lenguaje natural y throughput. El modelo esta disenado para accion y no para dialogo abierto de alta fidelidad.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion y conservacion de avisos; la responsabilidad sobre acciones ejecutadas sobre sistemas reales recae en quien integra el agente.
+- El repositorio ocupa 7,3 GB por incluir todas las cuantizaciones; para despliegue en produccion conviene descargar solo el par backbone + mmproj elegido.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B-GGUF
+
+- Repositorio GGUF (este modelo): https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset de post-entrenamiento: https://huggingface.co/datasets/fengye404/FlashCUA-GUI-RIL-Dataset
-- Variante BF16 0.8B: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B
-- Variante MLX 4 bits 0.8B: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B-MLX-4bit
+- Dataset de entrenamiento: https://huggingface.co/datasets/fengye404/FlashCUA-GUI-RIL-Dataset
+- Variante 0.8B BF16: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B
+- Variante 0.8B MLX 4-bit: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-0.8B-MLX-4bit
+- Variante 2B BF16: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-2B
+- Variante 2B MLX 4-bit: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-2B-MLX-4bit
 - Variante 2B GGUF: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-2B-GGUF
+- Variante 4B BF16: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B
+- Variante 4B MLX 4-bit: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B-MLX-4bit
 - Variante 4B GGUF: https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B-GGUF
 - Repositorio del daemon flashcua: https://github.com/fengye404/flashcua-mlx
-- Paper, blog o demo: no disponibles en la informacion proporcionada.

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-micro-sam es una familia de modelos de segmentación de imágenes de microscopía desarrollada por el grupo Computational Cell Analytics (Universidad de Gottinga, junto con socios academicos). Recoge dos generaciones: μSAM (basada en Segment Anything de Meta, publicada en Nature Methods en 2025) y μSAM2 (basada en SAM2.1, con preprint en bioRxiv en 2026). El modelo resuelve la segmentacion interactiva y automatica de instancias celulares y subcelulares en imagenes de microscopia optica y electronica, tanto en 2D como en 3D.
+micro-sam es la colección de modelos de segmentación de imágenes de microscopía del grupo Computational Cell Analytics, diseñada para usarse con la librería y plugin de napari `micro-sam`. Incluye dos familias: μSAM2, basada en SAM2.1 de Meta y orientada a segmentación interactiva y automática en 2D y 3D, y μSAM, la generación anterior basada en SAM. El repositorio aloja variantes con backbone Hiera tiny, small, base-plus y large, además de ViT tiny, base y large, finetuneadas sobre datos de microscopía óptica y electrónica.
 
-La relevancia actual estriba en que los modelos fundacionales de segmentacion genericos (SAM, SAM2) tienen un rendimiento pobre sobre imagenes biologicas de alta densidad, ruido y modalidades especiales (fluorescencia, electronica, tejidos). micro-sam los ajusta finamente sobre datos de microscopia y anade un decodificador Hiera-U para segmentacion automatica de instancias (AIS y APG), algo que los SAM originales no ofrecen. El repositorio agrupa multiples variantes de backbone (ViT tiny/base/large y SAM2.1 Hiera tiny/small/base-plus/large) en unos 10,3 GB.
+El problema que resuelve es la segmentación de instancias en bioimagen, donde los modelos genéricos de Segment Anything tienen un rendimiento inferior al reentrenarlos con dominios específicos. Cada modelo incorpora, además del encoder-decodificador SAM original, un decodificador Hiera-U adicional para segmentación automática de instancias (AIS y APG), lo que permite pasar de la anotación interactiva con prompts a la generación automática de máscaras.
+
+Su relevancia ahora radica en que la versión 2 (μSAM2) actualiza la base a SAM2.1, mejora el soporte 3D y publica un preprint en bioRxiv en 2026, mientras que los modelos siguen bajo licencia MIT, lo que facilita su integración en pipelines de análisis de imagen y en herramientas de anotación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo ViT (SAM) y Hiera (SAM2.1) con decodificador de mascaras y decodificador adicional Hiera-U para segmentacion automatica de instancias |
-| Parametros totales | No disponible de forma individual; repositorio de 10,3 GB con 6 backbones distintos (ViT tiny/base/large; Hiera tiny/small/base-plus/large) |
+| Arquitectura | SAM2.1 (μSAM2) y SAM (μSAM), con backbones Hiera (tiny, small, base-plus, large) y ViT (tiny, base, large); decodificador adicional Hiera-U para segmentación automática |
+| Parametros totales | No disponible de forma agregada; el repo ocupa 10.3 GB e incluye 5 modelos μSAM2 y 6 modelos μSAM con sus decodificadores |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision); resolucion de imagen dependiente del backbone |
-| Tipos de cuantizacion | No disponible (checkpoints en precision completa `.pt`) |
-| Idiomas soportados | No aplica (modelo de imagen); documentacion en ingles |
-| Licencia | MIT (modelos); Apache 2.0 para los modelos base SAM/SAM2.1 de Meta; ver LICENSE-SAM.txt |
-| Formato de pesos | PyTorch `.pt` (dos ficheros por modelo: `<model>.pt` y `<model>_decoder.pt`) |
+| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de imagen, sin capacidades lingüísticas) |
+| Licencia | MIT |
+| Formato de pesos | `.pt` (PyTorch), un fichero por modelo más un `<model>_decoder.pt` |
 
 ## Arquitectura y entrenamiento
 
-μSAM2 parte de SAM2.1 de Meta (backbones Hiera tiny, small, base-plus y large) y se ajusta finamente sobre conjuntos de datos de microscopia. Cada modelo consta de dos piezas: el checkpoint SAM2 ajustado para segmentacion interactiva (prompts de puntos, cajas o mascaras) y un decodificador Hiera-U adicional entrenado para segmentacion automatica de instancias (AIS y APG). μSAM, la generacion anterior, se basa en Segment Anything (ViT-B/ViT-L) y en MobileSAM para el backbone tiny (ViT-T). En ambos casos el modo de uso es el mismo: el modelo interactivo responde a prompts del usuario y el decodificador produce mascaras de instancia sin prompts.
+μSAM2 parte de SAM2.1 de Meta y añade un decodificador Hiera-U entrenado específicamente para segmentación automática de instancias. Los backbones disponibles son Hiera tiny (`hvit_t_cells`), small (`hvit_s_cells`), large (`hvit_l_cells`) y base-plus (`hvit_b_cells`, sin decodificador y por tanto sin soporte de AIS/APG). Hay además dos variantes small especializadas en microscopía electrónica: `hvit_s_em_mito` para mitocondrias y `hvit_s_em_nuclei` para núcleos. Los modelos μSAM de la generación anterior usan backbones ViT tiny, base y large con variantes para microscopía óptica (`lm`) y electrónica (`em_organelles`), y en el caso de `vit_b` y `vit_l` derivan de Segment Anything de Meta, mientras que `vit_t` se basa en MobileSAM.
 
-El entrenamiento se realizo sobre datos de microscopia descritos en el preprint de μSAM2 (bioRxiv, 2026) y en la publicacion de μSAM (Nature Methods, 2025). Los modelos de microscopia optica de μSAM se reentrenaron sobre un conjunto mayor que el descrito en la publicacion original. No se ha publicado en la informacion disponible el numero exacto de imagenes, tokens/pixeles ni la composicion detallada del dataset. No consta el uso de RLHF/DPO, algo esperable en un modelo de segmentacion. Los modelos de histopatologia y de imagen medica se distribuyen por separado en los repositorios `patho-sam` y `medico-sam`.
+El finetune se realizó sobre datos de microscopía cuyo detalle se describe en el preprint de μSAM2 (bioRxiv, 2026) y en el artículo de μSAM (Nature Methods, 2025); los modelos de microscopía óptica de la familia `micro_sam` son posteriores a la publicación de μSAM y se entrenaron con un conjunto de datos mayor. No se detalla en la información disponible el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO, algo poco habitual en modelos de segmentación de imagen.
 
 ## Capacidades
 
-- Segmentacion interactiva de instancias en microscopia optica (celulas, nucleos, neuritas) y electronica (mitocondrias, nucleos).
-- Segmentacion automatica de instancias (AIS) y generacion automatica de prompts (APG) mediante el decodificador Hiera-U (salvo en `hvit_b_cells`, que no tiene decodificador).
-- Segmentacion en 2D y 3D (el backbone y el pipeline admiten imagenes volumetricas).
-- Segmentacion guiada por prompts: puntos positivos/negativos, cajas delimitadoras y mascaras.
-- Integracion con napari como plugin interactivo.
-- Interfaz de linea de comandos y biblioteca Python `micro-sam` (subpaquetes `micro_sam.v1` y `micro_sam.v2`).
-- Descarga automatica de los modelos por nombre (`model_type`) a traves de Hugging Face Hub.
-- No dispone de generacion de texto, razonamiento linguistico, tool calling, agentes ni capacidades multilingues.
+- Segmentación de instancias interactiva en 2D y 3D mediante prompts (puntos, cajas y máscaras).
+- Segmentación automática de instancias (AIS) y generación automática de prompts (APG) mediante el decodificador Hiera-U.
+- Segmentación de células y núcleos en microscopía óptica con los modelos `*_cells`.
+- Segmentación de mitocondrias y núcleos en microscopía electrónica con `hvit_s_em_mito`, `hvit_s_em_nuclei` y los modelos `*_em_organelles`.
+- Segmentación de neuritas en microscopía electrónica con los modelos `*_cells`.
+- Segmentación de objetos y clasificación de píxeles con `hvit_b_cells` (sin AIS/APG).
+- Integración directa con la librería `micro-sam`, su plugin de napari y su interfaz de línea de comandos.
+- Descarga automática por nombre de modelo a través de `micro-sam` (`model_type="hvit_t_cells"`).
 
 ## Casos de uso
 
-- Segmentacion interactiva en napari para anotacion de celulas y nucleos: el usuario coloca puntos o cajas sobre la imagen y el modelo (por ejemplo `hvit_s_cells` o `vit_b_lm`) devuelve la mascara de instancia, acelerando la creacion de anotaciones de entrenamiento para modelos supervisados.
-- Segmentacion automatica de instancias en grandes lotes de imagenes de fluorescencia: usando `automatic_instance_segmentation` con el decodificador Hiera-U (modo `ais`), se pueden procesar stacks de imagenes sin intervencion manual, algo adecuado para pipelines de cribado de alto contenido.
-- Analisis de mitocondrias en microscopia electronica: `hvit_s_em_mito` y `vit_b_em_organelles` estan ajustados especificamente para ese organulo, evitando el pobre rendimiento de SAM generico sobre imagenes de electrones.
-- Segmentacion 3D de volumenes de microscopia: el pipeline admite imagenes con `ndim=3`, util en reconstrucciones de tejidos y cultivos volumetricos.
-- Integracion en linea de comandos para reproducibilidad: el CLI de micro-sam permite ejecutar segmentaciones automaticas desde scripts, lo que encaja en flujos de analisis reproducibles (Nextflow, Snakemake).
-- Extraccion de rasgos morfologicos para analisis cuantitativo: las mascaras generadas se pueden pasar a librerias como scikit-image o ilastik para medir area, intensidad y forma por objeto.
-- Generacion de prompts automaticos (APG) para inicializar segmentaciones interactivas en datasets nuevos: el decodificador Hiera-U propone puntos de partida que el usuario solo tiene que aceptar o corregir.
-- Preprocesado en pipelines de clasificacion de objetos: como explica la model card, `hvit_b_cells` sin decodificador se ofrece para tareas de clasificacion de objetos y pixeles dentro de las herramientas de anotacion.
+- Anotación asistida de datos de microscopía: el modelo ofrece segmentación interactiva con prompts para que un biólogo acelere el etiquetado de células y núcleos, reduciendo el tiempo frente a la anotación manual.
+- Segmentación automática en pipelines de análisis: `hvit_t_cells` con AIS permite procesar lotes de imágenes 2D o 3D sin intervención humana, integrándose en librerías Python o en la CLI de `micro-sam`.
+- Análisis de cultivos celulares en alta densidad: los modelos `*_cells` con backbones más grandes (small y large) mejoran la precisión en segmentación automática cuando las células están muy juntas, a costa de más recursos.
+- Cuantificación de mitocondrias en microscopía electrónica: `hvit_s_em_mito` segmenta mitocondrias para estudiar morfología y distribución, usando 2D o 3D según el volumen adquirido.
+- Análisis de núcleos en EM: `hvit_s_em_nuclei` permite contar y medir núcleos en volúmenes de microscopía electrónica, útil en estudios de ultraestructura.
+- Trazado de neuritas en EM: los modelos `*_cells` cubren neuritas, facilitando la reconstrucción de circuitos neuronales con ayuda de prompts interactivos.
+- Herramientas de anotación en napari: el plugin de `micro-sam` expone los modelos dentro de un flujo visual de anotación con segmentación interactiva y automática.
+- Segmentación de objetos y clasificación de píxeles con `hvit_b_cells`: útil cuando se necesita un backbone SAM2.1 base-plus para tareas de clasificación sin los modos AIS/APG.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita en la informacion. Como orientacion general para backbones SAM/SAM2, los modelos tiny caben en GPUs de consumo de 6-8 GB, los small/base en 8-12 GB y los large requieren 16-24 GB; estas cifras son estimaciones no confirmadas por la model card.
-- GPUs recomendadas: la model card no las lista. Los backbones tiny y small son los indicados si se dispone de recursos limitados; los large ofrecen mas exactitud a mayor coste.
-- Uso en GPU de consumo: los backbones tiny (SAM2.1 Hiera tiny, MobileSAM ViT-T) son los candidatos razonables para GPUs de consumo; los demas no se confirman.
-- Despliegue: la biblioteca `micro-sam` (Python) con integracion napari; CLI; descarga via `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de vision de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada; la model card solo indica que `hvit_t_cells` es el modelo mas rapido.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, la familia SAM2.1 con backbones Hiera va de tiny a large, por lo que las variantes `hvit_t` son las más ligeras y las `hvit_l` las más exigentes; el repositorio completo ocupa 10.3 GB, aunque solo se necesita descargar el modelo y el decodificador elegidos.
+- GPU recomendadas: no especificadas en la información disponible. Por tamaño de backbone, las variantes tiny y small son aptas para GPU de consumo; las variantes large requerirán GPU profesionales (A100, H100 o similares) para volúmenes 3D grandes.
+- Cabe en GPU de consumo: previsiblemente sí para `hvit_t_cells` y `hvit_s_cells` (Hiera tiny y small), aunque no hay datos oficiales de VRAM en la información proporcionada.
+- Opciones de despliegue: librería Python `micro-sam` (`micro_sam.v2` y `micro_sam.v1`), plugin de napari, CLI de `micro-sam` y descarga desde Hugging Face Hub con `hf_hub_download`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Familia base | Licencia | Uso principal | Segmentacion automatica | Disponibilidad |
-|---|---|---|---|---|---|
-| micro-sam (este) | SAM + SAM2.1 ajustados | MIT | Microscopia optica y electronica | Si (decodificador Hiera-U) | Hugging Face, biblioteca micro-sam |
-| SAM2.1 (Meta) | Hiera | Apache 2.0 | Segmentacion generica de video e imagen | No (requiere prompts) | GitHub / weights publicos |
-| Segment Anything (Meta) | ViT | Apache 2.0 | Segmentacion generica de imagen | No (requiere prompts) | GitHub / weights publicos |
-| patho-sam (mismo autor) | SAM/SAM2.1 ajustados | MIT | Histopatologia | Si (mismo esquema) | Hugging Face |
-| medico-sam (mismo autor) | SAM/SAM2.1 ajustados | MIT | Imagen medica | Si (mismo esquema) | Hugging Face |
+| Modelo | Backbone base | Contexto / modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| μSAM2 (`micro-sam`) | SAM2.1 de Meta (Hiera tiny a large) | Segmentación 2D y 3D de microscopía, con decodificador Hiera-U para AIS/APG | MIT (pesos); Apache 2.0 (base SAM2.1) | Hugging Face, librería `micro-sam`, napari |
+| μSAM (generación anterior) | SAM de Meta (ViT tiny, base, large) y MobileSAM (`vit_t`) | Segmentación 2D de microscopía óptica y electrónica | MIT (pesos); Apache 2.0 y licencias base | Mismo repositorio, subpaquete `micro_sam.v1` |
+| SAM2.1 (Meta) | Hiera tiny, small, base-plus, large | Segmentación genérica de imágenes y vídeo, sin finetune en microscopía | Apache 2.0 | Facebook Research / Hugging Face |
+| `patho-sam` y `medico-sam` | — | Segmentación de histopatología y imagen médica | No disponible en la información proporcionada | Repositorios separados del mismo autor |
+| Segment Anything (SAM v1) | ViT base, large, huge | Segmentación genérica de imágenes | Apache 2.0 | Facebook Research |
 
-No se dispone de datos numericos de comparacion publicados en la informacion disponible.
+Los modelos especializados en microscopía (μSAM2 y μSAM) están finetuneados para su dominio y añaden decodificadores para segmentación automática, algo que SAM2.1 genérico no incluye de serie.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de segmentacion especializado en microscopia; no es un modelo de lenguaje y no responde a tareas generativas.
-- La exactitud depende en gran medida del dominio: los modelos `*_cells` estan entrenados para celulas y nucleos en microscopia optica y neuritas en electronica, y los `*_em_*` para mitocondrias y nucleos en electronica. Usarlos fuera de su dominio reduce el rendimiento.
-- `hvit_b_cells` carece de decodificador, por lo que no soporta segmentacion automatica (AIS ni APG).
-- No se detalla la composicion del dataset de entrenamiento, lo que impide evaluar sesgos por modalidad, resolucion o tipo de muestra.
-- La comparativa con SAM/SAM2 generica no se aporta con cifras en la informacion disponible.
-- Licencia MIT para los modelos finetuneados, pero los modelos base son Apache 2.0 y su licencia original se incluye en LICENSE-SAM.txt; conviene revisarla antes de redistribuir pesos.
-- No se documenta el comportamiento sobre imagenes fuera de distribucion, con ruido extremo o resoluciones muy distintas del entrenamiento.
-- Requiere instalar la biblioteca `micro-sam` (y napari para el flujo interactivo); no hay soporte directo en vLLM ni herramientas de inferencia generica.
-- No se detalla el idioma de las interfaces; la documentacion esta en ingles.
+- Sesgos conocidos: no se detallan sesgos específicos en la información disponible; al estar entrenados con datos de microscopía, el rendimiento fuera de ese dominio no está garantizado.
+- Riesgo de alucinación: en segmentación se traduce en máscaras incorrectas o fragmentadas en imágenes con poco contraste, artefactos o dominios distintos a los del entrenamiento; se recomienda revisión humana en flujos críticos.
+- Limitaciones de contexto o idioma: no aplica en el sentido lingüístico; el modelo es puramente visual. El rendimiento depende de la modalidad (óptica frente a electrónica) y de la resolución de la imagen.
+- Restricciones de licencia: los modelos se distribuyen bajo MIT; los modelos base (SAM2.1 y SAM) están bajo Apache 2.0, por lo que se deben respetar las condiciones de ambas licencias al redistribuir. `vit_t` en `micro_sam` se basa en MobileSAM, cuya licencia no se detalla en la información disponible.
+- Caveats para producción: `hvit_b_cells` no incluye decodificador, por lo que no soporta segmentación automática (AIS/APG); solo se ofrece para clasificación de objetos y píxeles. Los modelos grandes (`large`) aumentan la precisión en segmentación automática pero requieren más recursos. Para imágenes 3D y backbones grandes la VRAM puede ser limitante en GPU de consumo.
+- Los modelos `micro_sam` de microscopía óptica son más recientes que la publicación de μSAM y se entrenaron con más datos, pero la documentación avisa de que el detalle de los datos está en el preprint y el artículo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/computational-cell-analytics/micro-sam
-- Repositorio GitHub de micro-sam: https://github.com/computational-cell-analytics/micro-sam
-- Documentacion: https://computational-cell-analytics.github.io/micro-sam/
-- Documentacion de modelos ajustados: https://computational-cell-analytics.github.io/micro-sam/micro_sam.html#finetuned-models
+- Repositorio Hugging Face: https://huggingface.co/computational-cell-analytics/micro-sam
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/computational-cell-analytics/micro-sam
+- Librería y documentación: https://github.com/computational-cell-analytics/micro-sam
+- Documentación de modelos finetuneados: https://computational-cell-analytics.github.io/micro-sam/micro_sam.html#finetuned-models
 - Preprint μSAM2 (bioRxiv, 2026): https://doi.org/10.64898/2026.11.12.766082
-- Publicacion μSAM (Nature Methods, 2025): https://www.nature.com/articles/s41592-024-02580-4
+- Artículo μSAM (Nature Methods, 2025): https://www.nature.com/articles/s41592-024-02580-4
 - Preprint μSAM (bioRxiv, 2023): https://doi.org/10.1101/2023.08.21.554208
-- SAM2 (Meta): https://github.com/facebookresearch/sam2
-- Segment Anything (Meta): https://github.com/facebookresearch/segment-anything
-- MobileSAM: https://github.com/ChaoningZhang/MobileSAM
 - Repositorio patho-sam: https://huggingface.co/computational-cell-analytics/patho-sam
 - Repositorio medico-sam: https://huggingface.co/computational-cell-analytics/medico-sam
+- SAM2 (Meta): https://github.com/facebookresearch/sam2
+- Segment Anything (Meta): https://github.com/facebookresearch/segment-anything
+- MobileSAM: https://github.com/ChaoningZhang

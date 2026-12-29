@@ -2,107 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2 es un retrofit del modelo base `meta-models/Muse-Glimmer-1.5-30B-INT4` de Meta Superintelligence Labs, publicado por Altena Works bajo el identificador `4ltena`. Se trata de un transformer causal denso de unos 29.600 millones de parámetros con codificador de percepción ViT-G/14, orientado a tareas image-text-to-text (multimodal), al que se le acopla la arquitectura de memoria jerárquica Noesis-Halo v2 (`O1-Std` / `TBCR_Base` + `EpisodeGist`). Los pesos troncales INT4 del backbone se mantienen bit a bit idénticos al upstream (SHA-256 verificado, `all_shards_0bit_verified = true`), mientras que el adaptador adicional `noesis_halo.safetensors` (8,21 MiB, 2.146.305 parámetros) añade la capa de gestión de memoria.
+Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2 es un retrofit del modelo multimodal de Meta Superintelligence Labs `Muse-Glimmer-1.5-30B-INT4` publicado por 4ltena (Altena Works). Mantiene los pesos del backbone INT4 sin modificar bit a bit (SHA-256 idéntico al modelo base) y añade encima la arquitectura de memoria jerárquica Noesis-Halo v2, un adaptador de 2,14 millones de parámetros que gestiona el contexto largo con memoria de tamaño constante.
 
-El problema que resuelve es el coste cuadrático en memoria KV de modelos de contexto largo: sobre las 13 capas Global NoPE del backbone fija un "Working Desk" en GPU de 101,20 MiB (97,56 MiB de KV + 3,63 MiB de máscara compartida) con 0 B de crecimiento de 4K a 64K y más allá, lo que supone una compresión de 132× frente a los 13,0 GiB de KV global en BF16 a 1M de tokens. En host fija una pirámide de 301,46 MiB (Tier-R/M/L/D + `BoundedIdentifierDict` + `EpisodeGistBank`), también con 0 B de crecimiento y 0 B de derrame a disco.
+El modelo resuelve el problema del coste de la ventana de contexto en modelos de 30.000 millones de parámetros: en lugar de escalar la caché KV con la longitud de la secuencia, fija un escritorio de GPU de 101,20 MiB para las 13 capas Global NoPE y un banco en RAM de 301,46 MiB, con crecimiento cero de 4K a 1M+ tokens. Esto permite ejecutar un modelo de 30B en INT4 con contexto de hasta un millón de tokens en una única GPU de consumo de 16 GB.
 
-Es relevante porque permite ejecutar ventanas de contexto extensas en una única GPU de consumo: la verificación v2.4 se realizó de extremo a extremo en una RTX 5070 Ti de 16 GB, con un pico de VRAM híbrida de 12,528 GiB repartiendo 34 de las 52 capas en GPU. El modelo está etiquetado como multilingüe con soporte declarado de inglés y japonés, y su licencia combinada es MITNC-1.0 para las adiciones de Noesis-Halo junto con Apache-2.0 y una política de uso (`USAGE_POLICY.md`) para los pesos base.
+Es relevante ahora porque combina tres tendencias: cuantización INT4 nativa con QAT, arquitecturas híbridas de atención local/global (39 capas SWA-2048 y 13 capas Global NoPE) y técnicas de memoria externa jerárquica que evitan el coste cuadrático de la atención en contextos muy largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso + codificador de percepcion ViT-G/14; 52 capas (39 locales SWA-2048 + 13 globales NoPE en las capas 3, 7, ..., 51); atencion GQA 32Q / 2KV (`d_h = 128`), `d_model = 6656` |
-| Parametros totales | ~29,6B (backbone) + 2.146.305 del adaptador `neural_topic_gist` |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Entrenamiento/operacion verificada hasta 1M+ tokens mediante la pila Noesis-Halo (ventana nativa del backbone no disponible) |
-| Tipos de cuantizacion | INT4 fraccional nativo (`group_size = 256`, escalas y ceros FP16), 4-bit con QAT; KV del piramide en INT8 asimetrico estilo KIVI (Key por canal, Value por token) |
-| Idiomas soportados | Ingles, japones y multilingue (segun la model card) |
-| Licencia | MITNC-1.0 (`LicenseRef-MITNC-1.0`) para las adiciones Noesis-Halo y el paquete derivado; pesos base bajo Apache-2.0 mas `USAGE_POLICY.md` |
-| Formato de pesos | `safetensors` (4 shards en el repo base: `model-00001` a `model-00004`); `noesis_halo.safetensors` (8,21 MiB) para el adaptador; peso total del repo 14,4 GB |
+| Arquitectura | Transformer causal denso + codificador de percepción ViT-G/14; 52 capas (39 SWA-2048 locales + 13 Global NoPE en capas 3, 7, ..., 51); GQA 32Q/2KV, d_h=128, d_model=6656 |
+| Parametros totales | ~29,6B (backbone) + 2.146.305 (adaptador topic gist) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 1M+ tokens con memoria O(1) de 101,20 MiB en GPU y 301,46 MiB en RAM (sin crecimiento de 4K a 1M+) |
+| Tipos de cuantizacion | INT4 nativo fraccional (group_size=256, escalas/ceros FP16); GGUF Q4_1 disponible en repo separado |
+| Idiomas soportados | Inglés, japonés y multilingüe |
+| Licencia | MITNC-1.0 para las adiciones Noesis-Halo; pesos base bajo Apache-2.0 con USAGE_POLICY.md |
+| Formato de pesos | safetensors (4 shards, 14,4 GB total); GGUF Q4_1 en repo separado |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer causal denso con patron hibrido de atencion local/global: 39 capas con sliding window attention de 2048 tokens y 13 capas globales con atencion NoPE (sin codificacion posicional rotatoria) intercaladas a razon de una cada cuatro capas. La atencion usa GQA con 32 cabezas de consulta y 2 de clave/valor (dimension de cabeza 128) y una dimension oculta de 6656. Encima se apoya un codificador de vision ViT-G/14 propio de la pipeline image-text-to-text del modelo base.
+El backbone es un transformer causal denso de 52 capas con un patrón híbrido: 39 capas de atención local con ventana deslizante de 2048 tokens y 13 capas Global NoPE (sin positional encoding) situadas en las capas 3, 7, ..., 51. Usa GQA con 32 cabezas de query y 2 de key/value (d_h=128) sobre un d_model de 6656, e incorpora un codificador ViT-G/14 para entrada de imagen. El backbone está cuantizado en INT4 nativo con group_size=256 y escalas/ceros en FP16.
 
-Sobre ese backbone se añade Noesis-Halo v2: una arquitectura de memoria jerarquica desacoplada. En la GPU mantiene un desk fijo `[Sink(4) | Recall(512) | RecentRing(1024)]` de 101,20 MiB que consume el espacio de las 13 capas globales; en host mantiene una piramide Tier-R/M/L/D de `N_tot = 2.048` bloques, un diccionario RAM de 16.384 claves y 256 episodios. Los KV almacenados se cuantizan en INT8 asimetrico con esquema KIVI (Key por canal, Value por token), se aplica un coarsening de RoPE alineado por fase en FP32 y se preserva la multiplicidad exacta mediante `+log(m_r)` posterior al softcap.
-
-El adaptador `NeuralTopicGistEncoder` tiene `d_gist = 256` y se entrena sobre estados ocultos al 70 % de profundidad con whitening isotropico descontaminado y residuo de bajo rango, usando exclusivamente texto general (`WikiText-2` + `OpenFrontier-10K` sin Claude), sin datos de dialogos ni de benchmarks QA. Las novedades de v2 frente a v1 son la abstencion ante contradicciones expresadas en lenguaje natural (`nl_counterfactual_swap` / `nl_majority_absent_swap`), el `Superseded-Code Shield` para codigo obsoleto, y mayor durabilidad en dialogos multi-turno y de mas de 100 MiB. No se indica informacion sobre numero total de tokens de preentrenamiento, composicion completa del dataset ni sobre RLHF/DPO.
+Noesis-Halo v2 añade un adaptador de topic gist (`noesis_halo.safetensors`, 8,21 MiB, 2.146.305 parámetros, d_gist=256) entrenado exclusivamente con texto general (WikiText-2 más texto web/técnico) sobre estados ocultos al 70% de profundidad, sin datos de diálogo ni de benchmarks de QA. La memoria se organiza en dos niveles: Tier-0 en GPU con 101,20 MiB fijos (97,56 MiB KV + 3,63 MiB de máscara scratch compartida; estructura Sink(4) | Recall(512) | RecentRing(1024)) y Tier-1/2/2.5 en RAM con 301,46 MiB fijos (2.048 bloques, diccionario de 16.384 claves, 256 episodios). Las mejoras de v2 sobre v1 incluyen abstención por contradicción en lenguaje natural, protección de código obsoleto, cuantización jerárquica INT8 asimétrica por canal para claves y por token para valores, coarsening de RoPE FP32 alineado por fase y preservación exacta de multiplicidad con +log(m_r) post-softcap. No se documenta el número de tokens de entrenamiento del backbone ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con memoria persistente entre sesiones.
-- Procesamiento multimodal image-text-to-text: entrada de imagenes via ViT-G/14 y descripcion o razonamiento sobre ellas.
-- Recuperacion de informacion en contexto extenso (hasta 1M+ tokens) con coste de memoria constante gracias a la pila Noesis-Halo.
-- Razonamiento de contexto largo y tareas que requieren recuperar hechos del inicio de la conversacion.
-- Multilinguismo declarado con foco en ingles y japones.
-- Abstencion ante contradicciones expresadas en lenguaje natural y proteccion ante codigo reemplazado (`Superseded-Code Shield`).
-- Compatible con endpoints (tag `endpoints_compatible`) y con la libreria `transformers`.
-- No se informa de soporte explicito de tool calling, function calling ni de modo de razonamiento con etiquetas think; no disponible.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Comprensión de imagen y texto (pipeline image-text-to-text mediante ViT-G/14).
+- Memoria jerárquica de contexto largo con crecimiento cero hasta 1M+ tokens.
+- Recuperación multi-sesión y durabilidad de diálogo temporal >100 MiB.
+- Protección de código obsoleto y abstención ante contradicciones en lenguaje natural.
+- Capacidad multilingüe con soporte principal de inglés y japonés.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible`).
+- No se documenta soporte explícito de tool calling ni de modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente multi-turno con memoria persistente: el modelo mantiene un desk fijo de 101,20 MiB para KV y una piramide de 301,46 MiB en host, lo que permite conservar el historial de clientes en conversaciones de cientos de turnos sin aumentar la VRAM con la longitud.
-- Analisis de documentos largos (contratos, informes, expedientes) en un unico pase: al operar con contexto de hasta 1M+ tokens y 0 B de crecimiento de memoria, se pueden analizar documentos extensos sin truncar ni recurrir a chunking agresivo.
-- Revision de repositorios de codigo completos con `Superseded-Code Shield`: la proteccion contra codigo obsoleto permite incorporar commits, parches y versiones nuevas sin que el modelo responda con APIs eliminadas.
-- Servicio multimodal de diagnostico visual o descripcion de imagenes con historial: al combinar el codificador ViT-G/14 con la memoria jerarquica, se pueden encadenar consultas sobre la misma imagen y sesiones previas.
-- Asistentes conversacionales en produccion sobre una unica GPU de consumo: con 12,528 GiB de pico en una RTX 5070 Ti de 16 GB, es viable levantar el servicio sin infraestructura de centro de datos.
-- Investigacion en mecanismos de memoria y contexto largo: el repo incluye `noesis_halo_verification.json` y un informe tecnico con benchmarks, util para reproducir y auditar el comportamiento del retrofit frente al backbone original.
-- Evaluacion comparativa de cuantizacion INT4 con QAT: el backbone es bit a bit identico al upstream, lo que permite aislar el efecto del retrofit frente a otras cuantizaciones del mismo modelo base.
+- Asistentes de código en repositorios extensos: la memoria O(1) permite mantener en contexto miles de líneas sin CRECIMIENTO de VRAM, con protección de código obsoleto y abstención ante contradicciones.
+- Análisis de documentos largos con imágenes: el pipeline image-text-to-text y el contexto de 1M+ tokens permiten procesar informes con gráficos y texto en una sola pasada.
+- Atención al cliente multi-sesión: la durabilidad temporal >100 MiB y el banco de 256 episodios permiten recordar conversaciones anteriores en un único modelo de 30B.
+- Investigación en japonés-inglés: soporte nativo de ambos idiomas con un modelo cuantizado que cabe en GPU de consumo.
+- Evaluación de técnicas de memoria jerárquica: el retrofit con backbone congelado permite comparar Noesis-Halo v1 y v2 sin reentrenar pesos base.
+- Despliegue en estación de trabajo con 16 GB VRAM: verificado end-to-end en una RTX 5070 Ti con 12,528 GiB de pico en modo híbrido (34 de 52 capas en GPU).
+- Procesamiento de registros o transcripciones de larga duración: contexto de un millón de tokens con latencia estable por el coste O(1) de la memoria.
 
 ## Benchmarks y rendimiento
 
-| Medida | Valor |
-|---|---|
-| Verificacion de integridad del backbone | `all_shards_0bit_verified = true` (SHA-256 identico a `meta-models/Muse-Glimmer-1.5-30B-INT4`) |
-| Pico de VRAM hibrida en RTX 5070 Ti 16 GB | 12,528 GiB (34 de 52 capas en GPU) |
-| Working Desk GPU fijo (Tier-0) | 101,20 MiB (97,56 MiB KV + 3,63 MiB mascara compartida) |
-| Crecimiento del Working Desk de 4K a 1M+ | 0 B |
-| Compresion frente a KV global BF16 a 1M | 132x (frente a 13,0 GiB) |
-| Piramide host (Tier-R/M/L/D + dict + EpisodeGistBank) | 301,46 MiB fijos, 0 B de crecimiento, 0 B de derrame a disco |
-
-No se han publicado en la informacion disponible resultados numericos de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). La model card remite al informe tecnico de `Altena-Works/Noesis-Halo` para los benchmarks completos multi-modelo (1.5B / 3B / 30B) y los limites conocidos, pero los valores no aparecen en el material proporcionado.
+La model card remite los benchmarks completos a `Altena-Works/Noesis-Halo/docs/technical_report.md` (en japonés), pero no se incluyen resultados numéricos en la información proporcionada. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 12,528 GiB en modo hibrido out-of-core con 34 de 52 capas en GPU segun la verificacion oficial; el backbone completo en INT4 tiene un repo de 14,4 GB, por lo que cargado integramente en GPU excede los 16 GB.
-- GPU recomendadas: la verificacion end-to-end se hizo en una RTX 5070 Ti de 16 GB en modo hibrido; con el modelo completo en GPU se requiere una gama profesional (A100/H100 de 40-80 GB) para margen amplio, aunque no se documentan cifras concretas para esas tarjetas.
-- Cabe en GPU de consumo: si, en modelo de ejecucion hibrido OOC sobre una GPU de 16 GB (RTX 5070 Ti). Para tarjetas de 8-12 GB no hay datos verificados.
-- Opciones de despliegue: libreria `transformers`, tag `endpoints_compatible` de Hugging Face, y un motor opcional nativo C++17 / CUDA / GGUF en `Altena-Works/llama.cpp-noesis`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada.
-- Memoria de sistema: ~301,46 MiB de piramide host fijos, mas el espacio para stages de las capas fuera de GPU y el adaptador de 8,21 MiB.
+- VRAM estimada en GPU: 12,528 GiB de pico verificados en modo híbrido (34 de 52 capas en GPU) sobre una RTX 5070 Ti de 16 GB.
+- Escritorio Tier-0 en GPU: 101,20 MiB fijos para la caché KV de las 13 capas Global NoPE.
+- RAM de host: 301,46 MiB fijos para el banco jerárquico, sin spill a disco.
+- GPU recomendadas: RTX 5070 Ti (verificada), GPUs consumer de 16 GB o más; no se documentan recomendaciones para A100/H100.
+- Cabe en GPU consumer: sí, en una única tarjeta de 16 GB con el offload híbrido de Noesis-Halo.
+- Opciones de despliegue: transformers (librería declarada), GGUF Q4_1 vía llama.cpp-noesis (motor C++17/CUDA opcional de Altena Works), endpoints compatibles.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque de memoria | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria KV | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2 | ~29,6B (backbone) + 2,15M adaptador | 1M+ verificados | Desk GPU fijo 101,20 MiB + piramide host 301,46 MiB, 0 B de crecimiento | MITNC-1.0 + Apache-2.0 base | HF `4ltena`, 0 descargas por el momento |
-| Muse-Glimmer-1.5-30B-INT4-noesis-halo (v1) | ~29,6B | 1M+ | Desk fijo y piramide de v1, sin las novedades de v2 (abstencion NL, superseded-code shield, KIVI INT8 del piramide) | MITNC-1.0 sobre version previa | HF `4ltena`, disponible |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 (base) | ~29,6B | No disponible | KV convencional; en BF16 a 1M consume 13,0 GiB solo en las 13 capas globales | Apache-2.0 + USAGE_POLICY.md | HF `meta-models`, disponible |
+| Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2 | ~29,6B denso | 1M+ tokens, O(1) | 101,20 MiB GPU + 301,46 MiB RAM fijos | MITNC-1.0 (adiciones) + Apache-2.0 (base) | Hugging Face, 102 descargas |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 (base) | ~29,6B denso | Limitado por KV estándar (13,0 GiB BF16 Global KV @ 1M) | Escala con la secuencia | Apache-2.0 + USAGE_POLICY.md | Hugging Face |
+| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo (v1) | ~29,6B denso | 1M+ con Noesis-Halo v1 | Similar, pero sin mejoras de cuantización INT8 jerárquica ni abstención | MITNC-1.0 | Hugging Face |
+| 4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF | ~29,6B denso | Igual que v2 | Igual que v2 | MITNC-1.0 | Hugging Face, formato GGUF Q4_1 |
 
-No se han proporcionado otros modelos comparables de la misma categoria en la informacion disponible. Las cifras de v1 frente a v2 son mejoras cualitativas descritas por el autor; no se aportan resultados numericos comparativos entre las dos versiones en el material disponible.
+La ventaja principal frente al base es la compresión de 132× en la caché KV global (101,20 MiB frente a 13,0 GiB BF16 a 1M) y la capacidad de caber en 16 GB VRAM.
 
 ## Limitaciones y advertencias
 
-- El adaptador `NeuralTopicGistEncoder` se entrena solo con texto general (`WikiText-2` y `OpenFrontier-10K` sin Claude), sin datos de dialogos ni de benchmarks; su dominio de aplicacion es acotado y las mejoras en QA conversacional no estan verificadas externamente.
-- La verificacion oficial es autoinformada por el autor (Altena Works); no hay evaluacion independiente publicada en la informacion disponible.
-- El repo lleva licencia MITNC-1.0 (no es MIT estandar) para las adiciones de Noesis-Halo y el paquete derivado; las condiciones comerciales exactas deben consultarse en el fichero de licencia y en `USAGE_POLICY.md`, ya que el upstream adicionalmente aplica una politica de uso.
-- La informacion disponible declara soporte para ingles, japones y multilingue, pero no detalla el comportamiento en castellano ni su evaluacion.
-- Los benchmarks numericos de calidad (MMLU, HumanEval, GSM8K, etc.) no figuran en el material proporcionado, por lo que no hay evidencia publicada de rendimiento frente al base ni frente a otros modelos de 30B.
-- La operacion hibrida out-of-core en 16 GB requiere un runtime especifico (transformers con el adaptador Noesis-Halo o el motor `llama.cpp-noesis`); no se ha verificado con los runners habituales (vLLM, TGI, Ollama).
-- El contexto de 1M+ se soporta mediante la capa de memoria jerarquica, no por la ventana nativa del backbone, que no se especifica; conviene validar en el caso de uso concreto la fidelidad de la recuperacion.
-- El repo no registra descargas ni likes en la fecha de los metadatos, por lo que es un modelo reciente y poco validado por la comunidad.
-- Riesgo de alucinacion: no se aportan mediciones, pero como modelo generativo con cuantizacion INT4, el riesgo existe y recomienda validacion sistematica en produccion.
+- Licencia dual: las adiciones Noesis-Halo usan MITNC-1.0, con términos no estándar que conviene revisar antes de uso comercial; los pesos base siguen bajo Apache-2.0 con un USAGE_POLICY.md adicional.
+- El adaptador topic gist se entrenó sin datos de diálogo ni de QA, por lo que su generalización a dominios especializados no está verificada.
+- Los benchmarks completos solo están disponibles en el informe técnico en japonés y no se han reproducido numéricamente en la información proporcionada.
+- Riesgo de alucinación inherente a un modelo de 30B sin datos publicados de RLHF/DPO; la abstención por contradicción mitiga pero no elimina este riesgo.
+- El soporte multilingüe se centra en inglés y japonés; otros idiomas no están verificados.
+- La cuantización INT4 nativa implica pérdida de precisión frente a BF16, aunque el QAT está declarado.
+- El despliegue en GPU de 16 GB requiere el modo híbrido offload de Noesis-Halo; sin él, el modelo completo (14,4 GB en disco) puede no caber junto con la caché KV.
+- Uso de las etiquetas think no documentado; no asumir modo de razonamiento explícito.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2
-- Version anterior (v1): https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo
+- Hugging Face: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Repositorio Noesis-Halo: https://github.com/Altena-Works/Noesis-Halo
-- Informe tecnico (japones): https://github.com/Altena-Works/Noesis-Halo/blob/main/docs/technical_report.md
-- Motor C++17 / CUDA / GGUF: https://github.com/Altena-Works/llama.cpp-noesis
-- Verificacion de integridad: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/noesis_halo_verification.json
+- Versión GGUF: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2-GGUF
+- Versión anterior v1: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo
+- Implementación oficial: https://github.com/Altena-Works/Noesis-Halo
+- Informe técnico: https://github.com/Altena-Works/Noesis-Halo/blob/main/docs/technical_report.md
+- Motor de inferencia llama.cpp-noesis: https://github.com/Altena-Works/llama.cpp-noesis
 - Licencia MITNC-1.0: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/LICENSE
-- Licencia Apache-2.0 de los pesos base: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/LICENSE-APACHE-2.0
-- Politica de uso: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/USAGE_POLICY.md
+- Licencia Apache-2.0: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/LICENSE-APACHE-2.0
+- Política de uso: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/USAGE_POLICY.md
+- Verificación de integridad: https://huggingface.co/4ltena/Muse-Glimmer-1.5-30B-INT4-noesis-halo-v2/blob/main/noesis_halo_verification.json

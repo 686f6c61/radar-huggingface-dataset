@@ -1,93 +1,83 @@
 # mradermacher/Llama-3.1-70B-Coherent-i1-GGUF
 
 ## Resumen
+Llama-3.1-70B-Coherent-i1-GGUF es la version cuantizada en formato GGUF, generada por mradermacher con calibracion imatrix (metodo i1), del modelo base sylvestris/Llama-3.1-70B-Coherent. Este ultimo es un ajuste del Llama 3.1 de 70.553.706.560 parametros desarrollado por Meta, adaptado por sylvestris mediante tecnicas de entrenamiento unlikelihood (etiqueta "unlikelihood-training" y "loom") para mejorar la coherencia en generacion narrativa y escritura creativa sobre contexto largo.
 
-Llama-3.1-70B-Coherent-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo Llama-3.1-70B-Coherent, publicada por el usuario mradermacher en Hugging Face. El modelo base deriva de la familia Llama 3.1 de 70.000 millones de parametros (concretamente 70.553.706.560 segun los metadatos del Hub) y ha sido ajustado por sylvestris para mejorar la coherencia de sus respuestas. Esta publicacion no contiene pesos originales en safetensors, sino conversiones a formato GGUF generadas con el metodo de cuantizacion con imatrix y un conjunto amplio de niveles de precision.
+La release es relevante porque permite ejecutar un modelo de 70B en hardware de consumo o servidores modestos mediante cuantizacion en 26 variantes GGUF (desde IQ1_S de 15,4 GB hasta Q6_K de 58,0 GB), con ficheros imatrix adicionales para generar cuantizaciones propias. La familia Llama 3.1 aporta una ventana de contexto de 128.000 tokens en el modelo original, aunque la cuantizacion no la reduce; el uso principal perseguido es la generacion de textos largos coherentes en ingles.
 
-El interes de esta ficha radica en que ofrece una via de despliegue local de un modelo de 70B en hardware de consumo o servidores modestos mediante cuantizacion agresiva, con una horquilla de niveles que va desde Q2_K hasta Q6_K, pasando por formatos intermedios IQ1, IQ2, IQ3, IQ4 y Q4/Q5. El repositorio ocupa 58,4 GB en total, lo que refleja la suma de todas las variantes publicadas.
-
-La arquitectura subyacente es la de Llama 3.1 70B, un transformer denso con 70.000 millones de parametros activos en cada pasada, ventana de contexto nativa de 128.000 tokens (segun la especificacion oficial de Llama 3.1, aunque no se confirma en la informacion disponible de esta ficha) y soporte multilingue declarado por Meta. Como la model card del repositorio es practicamente vacia, muchos campos de especificacion se marcan como no disponibles.
+El repo tiene 753,2 GB y acumula 6.309 descargas desde su publicacion el 26 de diciembre de 2026. La libreria declarada es transformers, con pesos en GGUF y licencia llama3.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Llama 3.1 70B, inferida del nombre y del recuento de parametros) |
+| Arquitectura | Transformer decodificador denso (derivado de Llama 3.1 70B) |
 | Parametros totales | 70.553.706.560 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion del repositorio (la especificacion de Llama 3.1 70B es de 128.000 tokens) |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, IQ4_NL (small), IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | No disponibles en el repositorio (Llama 3.1 declara 8 idiomas oficiales: ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes) |
-| Licencia | No disponible en el repositorio (el modelo base Llama 3.1 usa Llama 3.1 Community License) |
-| Formato de pesos | GGUF (generado con convert_type hf, quantize_version 2, output_tensor_quantised 1) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128.000 tokens en Llama 3.1 70B (no verificada en la cuantizacion) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, mas fichero imatrix |
+| Idiomas soportados | en (segun la model card; el resto no disponible) |
+| Licencia | llama3.1 |
+| Formato de pesos | GGUF (multiparte, varias tallas); el modelo base puede estar en safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Llama 3.1 70B de Meta, un transformer decodificador denso de 70.553.706.560 parametros, con atencion agrupada por cabezas (GQA), y soporte nativo de contexto de 128.000 tokens en la version original. Las etiquetas de la model card indican que sylvestris/Llama-3.1-70B-Coherent fue entrenado como "base-model" con "unlikelihood-training", "loom" y orientado a "long-context", "narrative-generation" y "creative-writing". No se proporcionan detalles del dataset, numero de tokens de apropiacion ni si hubo DPO/RLHF en la informacion disponible.
 
-El modelo base es Llama 3.1 70B, un transformer denso con atencion por grupos (GQA), activacion SwiGLU y normalizacion RMSNorm, disenado por Meta AI para contextos largos de hasta 128.000 tokens. La variante "Coherent" fue ajustada por el usuario sylvestris sobre esos pesos, presumiblemente mediante fine-tuning supervisado o preferencias para mejorar la consistencia de las respuestas; no se dispone de detalles sobre el dataset, el numero de tokens de entrenamiento, la composicion de datos ni si se empleo RLHF, DPO u otra tecnica.
-
-La aportacion concreta de mradermacher es la cuantizacion a GGUF usando pesos de imatrix (importance matrix), una tecnica que calcula la importancia de cada tensor a partir de un conjunto de calibracion y permite reducir el error de cuantizacion en niveles muy bajos de bits (IQ1 a IQ3). Este proceso se aplica sobre el modelo convertido desde Hugging Face (convert_type: hf) y produce las 25 variantes listadas en la model card. No se documentan innovaciones arquitectonicas adicionales, ni decodificacion especulativa, ni atencion lineal: es una conversion pura de pesos.
+La contribucion de mradermacher es puramente de cuantizacion: genera versiones i1 (imatrix) de los pesos con distintas precisiones y perfiles de calidad/tamano, partiendo del repositorio base y publicando un fichero imatrix.gguf de 0,2 GB para que otros usuarios puedan crear sus propias cuantizaciones. No hay innovaciones de arquitectura propias en esta release.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles y, segun la especificacion de Llama 3.1, en otros siete idiomas oficiales (no confirmado en este repositorio).
-- Razonamiento y respuesta a instrucciones heredados del ajuste Coherent del modelo base.
-- Generacion de codigo y matematicas basicas, capacidades tipicas de Llama 3.1 70B (no verificadas en esta publicacion).
-- Soporte de tool calling y function calling heredado de Llama 3.1, aunque no se documenta en la model card.
-- Capacidad de contexto largo (hasta 128.000 tokens en la especificacion oficial) sujeta a la ventana configurada en el runtime GGUF.
-- No se declaran capacidades multimodales (vision, audio) ni modo de razonamiento explicito con etiquetas think.
+- Generacion de texto autoregresiva en ingles a partir de pesos cuantizados GGUF.
+- Escritura creativa y generacion narrativa de contexto largo, objetivo declarado del ajuste "Coherent".
+- Inferencia con ventana amplia gracias a la base Llama 3.1 (128.000 tokens teoricos; la cuantizacion no amplia ni reduce esta cifra, pero la practica depende del runtime).
+- Ejecucion en CPU/GPU mediante llama.cpp, Ollama, LM Studio u otros backends GGUF.
+- Capacidad multilingue limitada: la model card solo declara "en".
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
-
-- Inferencia local de un modelo de 70B en una estacion de trabajo con una o dos GPU de consumo: las variantes Q2_K o IQ2 permiten cargar el modelo en torno a 25-30 GB, lo que cabe en configuraciones con 2x RTX 4090 (48 GB) o una RTX 6000 Ada (48 GB) usando llama.cpp u Ollama.
-- Servidor de chat privado sin conexion: al ser un GGUF autocontenido, puede desplegarse con llama.cpp server en una maquina con 64 GB de RAM y GPU opcional, evitando enviar datos a APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 25 niveles de precision, lo que permite medir la degradacion de calidad (perplejidad, MMLU) frente al modelo original en safetensors en un mismo entorno.
-- Fine-tuning ligero con LoRA sobre la variante Q4_K_M o Q5_K_M en pipelines de investigacion que requieren un modelo base de 70B sin acceso a pesos completos en BF16.
-- Generacion de codigo asistida en entornos con restricciones de red: integrable como backend de extensiones tipo Continue o similar mediante la API compatible con OpenAI que expone llama.cpp.
-- Prototipado de agentes con tool calling en local: si el runtime soporta plantillas de chat de Llama 3.1, el modelo puede emitir llamadas a funciones, aunque la calidad en cuantizaciones muy bajas (Q2, IQ1) puede degradarse notablemente.
-- Analisis de documentos largos en modo offline: aprovechando la ventana de contexto de Llama 3.1 (hasta 128K tokens) en variantes de mayor calidad como Q5_K_M o Q6_K, siempre que la VRAM o RAM lo permitan.
+- Generacion de novelas y relatos largos: el ajuste "Coherent" con entrenamiento unlikelihood busca mitigar deriva de estilo y repeticion en textos extensos; el modelo de 70B mantiene consistencia de personajes a lo largo de miles de tokens.
+- Escritura creativa asistida en local: para escritores que quieren un LLM de calidad 70B en su propia estacion de trabajo, la variante Q4_K_M (42,6 GB) ofrece un equilibrio razonable calidad/tamano.
+- Prototipado en entornos sin GPU de datacenter: las variantes IQ2/IQ3 (19–32 GB) permiten ejecutar el modelo en una RTX 4090 o incluso en configuraciones con memoria unificada, para pruebas de prompt engineering.
+- Investigacion sobre cuantizacion: el fichero imatrix y las 26 variantes son utiles para comparar degradacion de perplejidad entre metodos (IQ vs K-quant) en un modelo de 70B.
+- Generacion de guiones y dialogos: uso de la ventana de 128.000 tokens para mantener continuidad entre escenas y notas de produccion.
+- Fine-tuning previo de dominio: al estar basado en Llama 3.1 70B con licencia Llama 3.1, se puede usar como punto de partida para LoRA sobre generacion creativa en ingles.
+- Evaluacion de despliegue con llama.cpp: servir el GGUF con el servidor integrado (llama-server) para jugar con contextos largos y medir memoria.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas de perplejidad entre cuantizaciones; solo se enlaza un grafico externo de ikawrakow sobre calidad de tipos de cuantizacion.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada segun cuantizacion (para 70.553 millones de parametros, aproximando bits por peso):
-  - IQ1_S / IQ1_M: en torno a 14-18 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M / Q2_K: en torno a 20-26 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: en torno a 28-34 GB.
-  - IQ4_XS / IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: en torno a 38-44 GB.
-  - Q5_K_S / Q5_K_M: en torno a 46-50 GB.
-  - Q6_K: en torno a 54-58 GB.
-  - El repositorio completo ocupa 58,4 GB, por lo que el almacenamiento necesario para descargar todas las variantes es de al menos esa cifra.
-- GPU recomendadas: A100 80 GB, H100 80 GB o 2x A6000/RTX 6000 Ada (48 GB cada una) para cuantizaciones Q4 y superiores. Para Q2 e IQ2 basta una GPU de 24-32 GB o repartir entre GPU y RAM del sistema.
-- Cabe en GPU de consumo: si, en configuraciones multi-GPU (2x RTX 4090 con 48 GB combinados) para Q4_K_M y superiores; en una sola RTX 4090 (24 GB) solo caben variantes IQ1 e IQ2.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (mediante Modelfile importando el GGUF), LM Studio, text-generation-webui y vLLM con backend GGUF experimental. TGI no soporta GGUF de forma nativa para 70B sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM para Q6_K: ~58 GB; Q5_K_M: ~50 GB; Q4_K_M: ~42,6 GB; Q4_K_S: ~40,4 GB; Q3_K_M: ~34,4 GB; IQ2_XS: ~21,2 GB; IQ1_S: ~15,4 GB.
+- GPU recomendadas: H100 80 GB o A100 80 GB para cuantizaciones superiores a Q4_K_M con contexto largo. Dos RTX 4090 (48 GB en total) para Q4_K_M con contexto moderado. Una RTX 4090 24 GB solo puede con IQ2/IQ3 parcialmente offloaded o en contexto corto.
+- Consumidor: las variantes IQ2_S (22,3 GB), IQ2_M (24,2 GB) y, con mas compression, IQ1_S (15,4 GB) caben en una GPU consumer de 24 GB. Para Q4_K_S/Q4_K_M se requiere multi-GPU o memoria unificada (por ejemplo, Apple Silicon con 64 GB o mas).
+- Despliegue: llama.cpp, llama-server, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no aceptan GGUF directamente; requerusian el modelo base en safetensors.
+- Latencia y throughput: no disponible en la informacion proporcionada. Como referencia general de un 70B denso, la latencia depende de la variante de cuantizacion y del numero de GPU; no hay datos medidos publicados por mradermacher.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Llama-3.1-70B-Coherent-i1-GGUF (este) | 70,55B | No disponible (base: 128K) | GGUF (25 cuantizaciones) | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Llama-3.1-70B-Instruct (Meta) | 70,55B | 128K | safetensors, GGUF (terceros) | Llama 3.1 Community License | Hugging Face, ampliamente usado |
-| Llama-3.1-70B-Coherent (sylvestris, origen) | 70,55B | No disponible | safetensors (presumiblemente) | No disponible | Hugging Face |
-| Qwen2.5-72B-Instruct | ~72,7B | 128K | safetensors, GGUF (terceros) | Apache 2.0 (segun publicacion de Qwen) | Hugging Face, muy usado |
-
-La principal diferencia con el Llama 3.1 70B original es el ajuste Coherent y la disponibilidad de 25 cuantizaciones GGUF con imatrix, orientadas a despliegue local. Frente a Qwen2.5-72B, la licencia de este repositorio no esta declarada, mientras que Qwen usa Apache 2.0.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Llama-3.1-70B-Coherent-i1-GGUF (esta) | 70,55 B | 128.000 tokens (base) | llama3.1 | GGUF, 26 cuants, 753 GB repo |
+| sylvestris/Llama-3.1-70B-Coherent (base) | 70,55 B | 128.000 tokens (base) | llama3.1 | safetensors, origen del ajuste |
+| mradermacher/Llama-3.1-70B-Coherent-GGUF | 70,55 B | 128.000 tokens (base) | llama3.1 | cuantizaciones estaticas (sin imatrix) |
+| Llama-3.1-70B-Instruct | 70,55 B | 128.000 tokens | llama3.1 | safetensors + GGUF de terceros |
 
 ## Limitaciones y advertencias
-
-- Licencia no declarada en el repositorio: aunque hereda la del modelo base (Llama 3.1 Community License), conviene verificar los terminos antes de uso comercial, ya que la Llama 3.1 Community License impone restricciones de atribucion y de uso por encima de umbrales de usuarios mensuales.
-- La model card es practicamente vacia: no se documentan idiomas, contexto, ni comportamiento del ajuste Coherent, por lo que las capacidades declaradas deben validarse empiricamente.
-- La cuantizacion a niveles bajos (IQ1, IQ2, Q2, Q3) introduce perdida de calidad apreciable en modelos de 70B, especialmente en tareas de codigo y razonamiento de varios pasos.
-- Riesgo de alucinacion inherente a la familia Llama 3.1, no evaluado en este repositorio.
-- No es un modelo multimodal ni tiene modo de razonamiento explicito con etiquetas think.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de calidad ni de reproducibilidad.
-- Requiere un runtime GGUF actualizado que soporte las variantes IQ1/IQ2/IQ3 con imatrix; versiones antiguas de llama.cpp pueden no cargar correctamente estos archivos.
+- Sesgos: al derivar de Llama 3.1, hereda los sesgos de su corpus; no hay evaluacion de sesgo en la informacion.
+- Alucinacion: es un modelo base ajustado para coherencia narrativa; no tiene alineamiento de chat ni instrucciones, por lo que puede inventar hechos con fluidez.
+- Idioma: la model card solo declara ingles; el rendimiento en castellano no esta verificado y presumiblemente es menor.
+- Licencia: llama3.1 impone politicas de uso aceptable de Meta y clausulas para uso comercial; revisar antes de produccion.
+- Calidad de cuantizaciones bajas: IQ1_S (15,4 GB), Q2_K_S (24,6 GB) y Q2_K (26,5 GB) degradan notablemente la perplejidad; usar solo si la memoria es critica.
+- Contexto real: aunque la base soporta 128.000 tokens, las cuantizaciones de baja precision y los runtimes GGUF pueden degradar la calidad en ventanas muy largas.
+- Formato GGUF: no es compatible directamente con pipelines transformers ni con vLLM/TGI en su forma actual; requiere llama.cpp u Ollama.
+- Repo muy grande (753,2 GB) por alojar todas las variantes; conviene descargar solo el fichero deseado.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Llama-3.1-70B-Coherent-i1-GGUF
-- Modelo base (referencia de la model card): https://huggingface.co/sylvestris/Llama-3.1-70B-Coherent
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion proporcionada.
+- Pagina de conveniencia del autor: https://hf.tst.eu/model#Llama-3.1-70B-Coherent-i1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Llama-3.1-70B-Coherent-GGUF
+- Modelo base: https://huggingface.co/sylvestris/Llama-3.1-70B-Coherent
+- Guia de uso de GGUF (ejemplo TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

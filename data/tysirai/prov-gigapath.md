@@ -2,86 +2,91 @@
 
 ## Resumen
 
-Prov-GigaPath es un modelo fundacional para patología digital desarrollado por el Providence Genomics Institute y Microsoft Research (Xu et al., Nature 2024). En el Hub aparece empaquetado bajo el identificador `tysirai/Prov-GigaPath`, un grafo "hosted" de TysirAI que no aloja los pesos, sino que carga en tiempo de ejecución el `pytorch_model.bin` del repositorio original `prov-gigapath/prov-gigapath` en el commit `64f9e26c`, verificando su SHA-256.
+Prov-GigaPath es un modelo fundacional de patología digital desarrollado por Microsoft Research y socios académicos, publicado en Nature en 2024. Se trata de un ViT-gigante (ViT-g) preentrenado sobre millones de imágenes de portaobjetos completos (whole-slide images, WSI) procedentes de datos del mundo real, y se compone de dos etapas: un codificador de mosaicos (tile encoder) y un codificador de diapositivas completas. La entrada `tysirai/Prov-GigaPath` empaqueta únicamente el tile encoder como modelo alojado de extracción de características para histogramas H&E, devolviendo el token de clase de 1536 dimensiones.
 
-El artefacto expone únicamente el codificador de teselas (tile encoder): recibe recortes H&E de 224 x 224 píxeles y devuelve un vector de características de 1536 dimensiones (el token de clase). Es un ViT-g con parches de 16 x 16 y aproximadamente 1100 millones de parámetros. El codificador de laminas completas (slide encoder) del modelo original no se incluye.
-
-Su relevancia es práctica: permite obtener representaciones densas de histopatología para clasificación mediante sondas lineales o para recuperación por similitud, sin necesidad de reentrenar el backbone. El autor advierte que el uso previsto es exclusivamente de investigación y que no está destinado a diagnóstico clínico.
+La relevancia de esta entrada radica en que expone el codificador ViT-g (1.100 millones de parámetros, parches de 16 x 16) a través de la librería `tysirai`, cargando los pesos originales desde el repositorio `prov-gigapath/prov-gigapath` (commit `64f9e26c`) sin copiarlos. El modelo está pensado para investigación: no produce diagnósticos y su uso en producción, comercial o no, queda fuera del alcance según la model card original, pese a que la licencia de código y pesos figure como Apache-2.0. Con solo 46 descargas y 0 likes, es una entrada reciente (creada el 21 de diciembre de 2026) orientada a desarrolladores que necesitan extraer embeddings de patología digital de forma reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-g (Vision Transformer de gran tamaño) con parches de 16 x 16 |
-| Parametros totales | ~1100 millones (1.1 B) |
+| Arquitectura | Vision Transformer gigante (ViT-g), parches de 16 x 16 |
+| Parametros totales | 1.100 millones (tile encoder) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija: tesela de 224 x 224 píxeles) |
-| Tipos de cuantizacion | no se documentan cuantizaciones; pesos en float32, inferencia con autocast en float16 |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: no divulgados |
-| Formato de pesos | `pytorch_model.bin` en el repositorio original (descarga externa, repo con acceso restringido) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 224 x 224 tras recorte central) |
+| Tipos de cuantizacion | float32 (pesos), ejecución con autocast float16; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible (no aplica: modelo de imagen) |
+| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento no revelados |
+| Formato de pesos | pytorch_model.bin (float32, cargado externamente desde prov-gigapath/prov-gigapath); safetensors en el repo de la entrada |
 
 ## Arquitectura y entrenamiento
 
-El componente expuesto es el codificador de teselas de Prov-GigaPath, un Vision Transformer gigante (ViT-g) que divide cada imagen de 224 x 224 píxeles en parches de 16 x 16 píxeles. La salida es el token de clase, un vector de 1536 valores que sirve como embedding de la tesela. El preprocesado especificado es: redimensionado bicúbico a 256 píxeles, recorte central a 224 y normalización con media y desviación estándar de ImageNet. Sobre este embedding se añade una sonda lineal para clasificación.
+El modelo es un ViT-g con parches de 16 x 16 y 1.100 millones de parámetros, que actúa como tile encoder de la arquitectura Prov-GigaPath publicada por Xu et al. en Nature (2024). La entrada de imágenes se preprocesa redimensionando (bicúbico) a 256, aplicando un recorte central a 224 y normalizando con la media y desviación estándar de ImageNet, tal como indica el README original. La salida `features` corresponde al token de clase de 1536 valores; el codificador de diapositivas completo (slide encoder) no se incluye en esta entrada.
 
-El modelo original se entrenó, según el artículo de Nature 2024, sobre datos de patología del mundo real a escala de miles de millones de imágenes; sin embargo, la composición exacta del conjunto de entrenamiento no está divulgada en la información disponible. Tampoco se documentan en la ficha el procedimiento de ajuste por instrucciones ni fases de RLHF o DPO. El grafo de TysirAI ejecuta el codificador bajo `torch.autocast` en float16 manteniendo los pesos en float32, con la opción de forzar float32 estableciendo el `dtype` del nodo `enc`.
+Los datos de entrenamiento no están revelados en la información disponible (`training_data: undisclosed`). La entrada no documenta número de tokens, composición del dataset ni etapas de RLHF/DPO (no aplica a un modelo de visión). La fidelidad de la implementación se verificó sobre 8 parches sintéticos de 224 x 224: las características coinciden con las del modelo original (timm hf-hub:prov-gigapath/prov-gigapath con las transforms del README) con una tolerancia atol de 0.0e+00 en float32 y 9.3e-03 en float16, y un umbral de fidelidad de atol 0.05, rtol 0 respecto a la salida de la ruta `features`.
 
 ## Capacidades
 
-- Extracción de características de teselas histopatológicas H&E: entrada de imagen, salida de tensor `[B, 1536]`.
-- Representaciones de 1536 dimensiones del token de clase, utilizables como base para sondas lineales de clasificación.
-- Recuperación por similitud entre teselas mediante distancia coseno o producto escalar en el espacio de características.
-- Empaquetado como nodo de grafo `tysirai` con interfaz tipada (entrada `images` de tipo image, salida `features` de tipo Tensor).
-- Inferencia en precisión reducida (float16 con autocast) para acelerar el procesado por lotes en GPU.
-- No soporta generación de texto, razonamiento, tool calling, agentes, visión general ni multimodalidad: es un codificador puro de imágenes.
+- Extracción de características de mosaicos de histopatología H&E (tile embeddings) de 1536 dimensiones mediante el token de clase.
+- Generación de representaciones visuales para downstream tasks de patología mediante linear probing (receta probe/1 con clasificador lineal).
+- Procesamiento de imágenes individuales de 224 x 224 (parches) en lotes (salida `Tensor(B, F)`).
+- Ejecución en float16 con autocast (pesos en float32) o en float32 puro configurando el dtype del nodo `enc`.
+- Verificación de integridad de pesos mediante SHA-256 al cargar desde el repositorio externo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión sin lenguaje).
+- No incluye el codificador de diapositivas completas; el diagnóstico patológico no está soportado.
 
 ## Casos de uso
 
-- Clasificación de subtiipos tumorales mediante sonda lineal: se congelan los embeddings de 1536 dimensiones y se entrena un clasificador ligero sobre las características extraídas de miles de teselas, aprovechando la naturaleza fundacional del codificador.
-- Recuperación de teselas morfológicamente similares: indexar los vectores de 1536 dimensiones en una base vectorial para buscar casos histológicamente parecidos en archivos de patología.
-- Control de calidad de preparaciones: detectar automáticamente teselas con artefactos, tejido necrótico o zonas sin tejido comparando sus embeddings con prototipos de referencia.
-- Agrupamiento no supervisado de regiones tisulares: aplicar clustering (k-means, HDBSCAN) sobre los embeddings para segmentar de forma aproximada distintos compartimentos morfológicos en una lámina.
-- Preprocesado para pipelines de aprendizaje débilmente supervisado: generar representaciones por tesela que alimenten modelos de atención múltiple a nivel de lámina.
-- Investigación en sesgos y robustez: analizar cómo varían las representaciones frente a cambios de tinción o de escáner antes de decidir su uso en un estudio.
+- Investigación en patología computacional: extracción de embeddings de parches H&E para entrenar clasificadores lineales (linear probe) que discriminen tejido tumoral frente a sano en cohortes de estudio.
+- Búsqueda por similitud de imágenes histológicas: indexar los vectores de 1536 dimensiones en una base vectorial para recuperar parches morfológicamente parecidos en un corpus de portaobjetos.
+- Clustering no supervisado de tejidos: agrupar miles de parches por similitud de embedding para descubrir subpoblaciones morfológicas sin etiquetas.
+- Preprocesamiento de pipelines de WSI: como primer eslabón que convierte mosaicos H&E en representaciones vectoriales reutilizables por modelos posteriores o agregadores de diapositiva.
+- Validación de reproducibilidad: comparar embeddings frente al modelo original (timm hf-hub) con las tolerancias documentadas (atol 0.05 en float16) para auditar pipelines de investigación.
+- Prototipado de herramientas de análisis asistido por IA en laboratorio: servir embeddings en una API interna de I+D, siempre con estado de "solo investigación" y sin uso diagnóstico.
+- Benchmarking de modelos de patología: usar los embeddings como línea base para comparar futuros codificadores de mosaicos en las mismas tareas de clasificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo documentado es la fidelidad frente a la implementación original: sobre 8 teselas sintéticas de 224 x 224, las características coinciden con tolerancia 0.0e+00 en float32 y 9.3e-03 en float16, con una tolerancia declarada de 0.05 (atol) para productos en float16 en otros dispositivos.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica documentada es la fidelidad frente al modelo original sobre 8 parches sintéticos: desviación máxima de 0.0e+00 en float32 y 9.3e-03 en float16, con umbral de aceptación atol 0.05 y rtol 0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: aproximadamente 4.4 GB solo para los pesos (1100 M de parámetros), más activaciones; con autocast en float16 los pesos permanecen en float32, por lo que el ahorro de memoria es limitado.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para lotes pequeños; A100, H100 o L40S para procesado masivo de teselas por lotes.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares con 8-12 GB o más.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no es un modelo de lenguaje). El único camino documentado es el runtime `tysirai` con `tysirai.load("hf://tysirai/Prov-GigaPath@v1")`, que depende de un token de Hugging Face por el acceso restringido del repositorio original.
-- Latencia y throughput: no disponibles. Sí se advierte que en CPU el autocast en float16 fue unas 10 veces más lento que float32 y que algunos núcleos de torch en precisión reducida han provocado instrucciones ilegales en ciertas CPU; en CPU debe fijarse `dtype` a float32.
+- VRAM estimada para inferencia: con 1.100 millones de parámetros en float32, los pesos ocupan aproximadamente 4,4 GB, más la activaciones del lote (los parches de 224 x 224 tienen una activación moderada); en autocast float16 la memoria efectiva durante el cómputo se reduce, aunque los pesos permanecen en float32.
+- GPU recomendadas: se indica que el modelo está pensado para GPU; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentación.
+- Cabe en GPU de consumo: sí, un ViT-g de 1.100 M en float32 (aprox. 4,4 GB de pesos) entra en GPUs de consumo con 8-12 GB de VRAM, aunque el dato exacto de pico de memoria no está documentado.
+- Opciones de despliegue: la librería `tysirai` (`tysirai.load("hf://tysirai/Prov-GigaPath@v1")`); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión en este formato).
+- Latencia y throughput: no disponibles. Como referencia de advertencia, en CPU con autocast float16 el modelo resultó unas 10 veces más lento que en float32 (medido con timm ViT-B/16 y torch 2.15); en CPU conviene fijar el dtype del nodo `enc` a float32.
+- Requisito de acceso: el repositorio `prov-gigapath/prov-gigapath` está restringido (gated), por lo que hay que aceptar sus términos en el Hub y configurar un token de Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Prov-GigaPath (tile encoder, empaquetado tysirai) | ~1.1 B | Tesela de 224 x 224 px, salida 1536-d | Apache-2.0 (pesos y código); datos no divulgados | Repo original con acceso restringido; grafo hosted en el Hub |
-| H-optimus-0 | no disponible en la información proporcionada | no disponible | no disponible | Referenciado en la ficha como guía de autocast en float16 |
-| Modelos ViT-B/16 de timm (referencia de velocidad) | ~86 M | 224 x 224 px | no disponible | Usado solo como punto de comparación de rendimiento en CPU |
+| Modelo | Parámetros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/Prov-GigaPath (esta entrada) | 1.100 M (ViT-g) | imagen 224 x 224 (parches) | embedding de patología | Apache-2.0 (uso solo investigación según README original) | Hub, pesos externos gated |
+| prov-gigapath/prov-gigapath (original) | 1.100 M (tile encoder) + slide encoder | parches y WSI | tile + slide embedding | Apache-2.0 | Hub, gated |
+| H-optimus-0 | no disponible | no disponible | embedding de patología | no disponible | Hub (referenciado en la documentación) |
 
-Comparativa de rendimiento entre estos modelos: no disponible, no se aportan métricas comparativas en la información de la ficha.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigación: la model card indica que cualquier despliegue, comercial o no, queda fuera del alcance previsto, y explícitamente que no es para diagnóstico.
-- Los pesos no los aloja TysirAI: el grafo descarga `pytorch_model.bin` del repositorio `prov-gigapath/prov-gigapath` en el commit `64f9e26c` y verifica su SHA-256. El repositorio está restringido, por lo que hay que aceptar sus términos en el Hub y configurar un token de Hugging Face, lo que introduce una dependencia externa en producción.
-- Solo se incluye el codificador de teselas: el codificador de láminas completas no forma parte del artefacto, de modo que tareas a nivel de lámina requieren agregar los embeddings por tesela por cuenta propia.
-- La composición de los datos de entrenamiento está sin divulgar, lo que impide evaluar sesgos demográficos, de tinción o de origen de escáner.
-- Riesgo de degradación fuera de distribución: el preprocesado asume teselas H&E normalizadas con media y desviación estándar de ImageNet; otros tipos de tinción o resoluciones pueden producir representaciones poco fiables.
-- Ejecución en CPU problemática: rendimiento hasta 10 veces peor con autocast en float16 y riesgo de fallos por instrucción ilegal; debe usarse float32 en CPU.
-- La ficha no documenta cuantización ni formatos alternativos, por lo que el despliegue en entornos con poca memoria depende de la gestión de precisión del runtime.
-- Reputación del paquete: pocas descargas (36) y ninguna valoración en el momento de la consulta; conviene verificar la integridad frente al repositorio original.
+- Uso exclusivamente de investigación: el README original indica "research use only" y que cualquier uso desplegado, comercial o no, queda fuera del alcance; no debe emplearse para diagnóstico clínico.
+- Datos de entrenamiento no revelados (`training_data: undisclosed`), lo que impide evaluar sesgos de composición ni trazabilidad de las cohortes.
+- Sesgos conocidos: no documentados en la información disponible; al tratarse de datos del mundo real, pueden existir sesgos demográficos o de institución no cuantificados.
+- Riesgo de alucinación: no aplica en el sentido generativo (no produce texto), pero los embeddings pueden ser poco fiables en dominios fuera de la distribución de entrenamiento (otras tinciones o tejidos no representados).
+- Limitaciones de contexto/dominio: solo procesa parches H&E de 224 x 224 tras redimensionado y recorte; no incluye el codificador de diapositivas, por lo que no genera representaciones de WSI completas.
+- Advertencia de rendimiento en CPU: con autocast float16 la ejecución puede ser unas 10 veces más lenta y los kernels de precisión reducida de torch han provocado excepciones de instrucción ilegal en algunas CPUs; fijar float32 en CPU.
+- Dependencia de pesos externos gated: la entrada no aloja los pesos; requiere aceptar los términos del repositorio `prov-gigapath/prov-gigapath` y disponer de token de Hugging Face.
+- Repo de tamaño 0.0 GB: los pesos no están copiados en el repositorio de la entrada, sino que se cargan desde el commit fijado.
+- Tolerancia de fidelidad limitada: en float16 la desviación puede llegar a 9.3e-03 y el umbral de aceptación es 0.05, por lo que pequeños cambios de precisión pueden alterar resultados en tareas sensibles.
+- La entrada es un artefacto reciente (46 descargas, 0 likes); no hay evidencia de uso en producción ni de mantenimiento a largo plazo.
 
 ## Enlaces
 
-- Hugging Face (paquete): https://huggingface.co/tysirai/Prov-GigaPath
-- Pesos originales (repo restringido): https://huggingface.co/prov-gigapath/prov-gigapath
-- Commit concreto de los pesos: https://huggingface.co/prov-gigapath/prov-gigapath/resolve/64f9e26c15019f2d4f6d9113c6822f88bb16b01b/pytorch_model.bin
+- Hugging Face (esta entrada): https://huggingface.co/tysirai/Prov-GigaPath
+- Hugging Face (pesos originales, gated): https://huggingface.co/prov-gigapath/prov-gigapath
+- Pesos originales (commit fijado): https://huggingface.co/prov-gigapath/prov-gigapath/resolve/64f9e26c15019f2d4f6d9113c6822f88bb16b01b/pytorch_model.bin
 - Código original: https://github.com/prov-gigapath/prov-gigapath
-- Artículo: Xu et al., A whole-slide foundation model for digital pathology from real-world data, Nature 2024
+- Paper: Xu et al., "A whole-slide foundation model for digital pathology from real-world data", Nature 2024
+- Ejemplo de entrada (histo/colon.png): https://github.com/tysirai/examples/blob/samples-v1/samples/histo/colon.png
+- Fuente y licencia del ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

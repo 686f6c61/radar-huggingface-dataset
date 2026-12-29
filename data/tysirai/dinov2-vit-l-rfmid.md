@@ -2,125 +2,113 @@
 
 ## Resumen
 
-DINOv2-ViT-L-RFMiD es un modelo de clasificación multilabel de imágenes médicas de retina publicado por Tysirai (usuario `tysirai`) el 23 de diciembre de 2026. Se construye sobre el backbone DINOv2 ViT-Large (ViT-L, patch 14) preentrenado de forma auto-supervisada por Meta AI sobre el conjunto LVD-142M y se ajusta específicamente sobre el dataset RFMiD (Retinal Fundus Multi-disease Image Dataset) para predecir simultáneamente hasta 29 patologías oculares a partir de fotografías de fondo de ojo.
+DINOv2-ViT-L-RFMiD es un modelo de clasificación de imágenes retinales desarrollado por TysirAI (tysirai) y publicado en Hugging Face con licencia Apache-2.0. Se trata de un modelo de la familia DINOv2 con backbone ViT-L (Vision Transformer Large) ajustado para clasificación multietiqueta de patologías oculares sobre el conjunto de datos RFMiD (Retinal Fundus Multi-Disease Image Dataset). El modelo se distribuye como modelo alojado en el ecosistema `tysirai`, con pesos en formato safetensors.
 
-El modelo se distribuye como un artefacto "hosted" de la librería propietaria `tysirai`, con pesos en formato safetensors y licencia Apache-2.0 tanto para código como para pesos. La tarea declarada es `medical/classification/multilabel`, con una interfaz de entrada de imagen y salida de tensores `multilabel:logits` y `multilabel:probs` de forma `(B, K)`.
+El problema que resuelve es la detección simultánea de múltiples enfermedades retinales a partir de una imagen de fondo de ojo, una tarea clínica en la que un paciente puede presentar varias patologías a la vez. Su relevancia actual reside en que reporta resultados de AUROC por patología sobre el split de test de RFMiD, con un AUROC medio de 86,73 y valores superiores al 95 en varias condiciones (DR: 95,75; MH: 97,22; MyA: 99,04; CSr: 96,86; EDN: 97,68; RS: 97,11).
 
-Es relevante porque combina un backbone de visión auto-supervisado de última generación (DINOv2 ViT-L) con ajuste fino en una tarea clínica concreta (detección multi-enfermedad en retinografía), reportando un AUROC medio de 86,73 en el split de test del RFMiD. Su adopción práctica está limitada por la dependencia de la librería propietaria `tysirai` y por la ausencia de verificación independiente de las métricas declaradas.
+El modelo tiene tags de `medical/classification/multilabel` e `image-classification`, con 339 descargas registradas y actualizado el 29 de diciembre de 2026. La información pública sobre arquitectura interna, datos de entrenamiento y proceso de ajuste es muy limitada: la model card deriva de un YAML generado por la propia plataforma y no detalla hiperparámetros ni procedimiento de fine-tuning.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-Large (DINOv2, patch size 14) con cabeza de clasificación multilabel |
-| Parámetros totales | no disponible (recuento sin verificar en el repo; no se infiere) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; no aplica ventana de texto) |
-| Tipos de cuantización | no disponible (pesos safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (tarea de visión, sin componente lingüístico) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento: no públicos, RFMiD con CC-BY-4.0 |
+| Arquitectura | DINOv2 con backbone ViT-L (Vision Transformer Large); la arquitectura exacta de la cabeza de clasificación multietiqueta no está detallada |
+| Parametros totales | no disponible (tamaño del repo 0.0 GB; no se infiere de la etiqueta) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; resolución de entrada no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin idioma natural asociado) |
+| Licencia | Apache-2.0 (código y pesos) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone es el ViT-Large de DINOv2 (Oquab et al., TMLR 2024), un Vision Transformer auto-supervisado entrenado sin etiquetas sobre el dataset LVD-142M. Sobre este backbone preentrenado, Tysirai añade una cabeza de clasificación multilabel y la ajusta sobre el RFMiD, un conjunto de retinografías etiquetadas con múltiples patologías oculares (retinopatía diabética, degeneración macular asociada a la edad, oclusión venosa, etc.).
+El modelo emplea como backbone DINOv2 con un Vision Transformer Large (ViT-L), una arquitectura de extracción de características visuales auto-supervisada. Sobre esa base se ha añadido una cabeza de clasificación multietiqueta orientada a patologías retinales del dataset RFMiD. La model card no especifica la dimensión de la salida, el número exacto de etiquetas, la resolución de entrada ni si se aplicó alguna técnica de aumento de datos o regularización concreta.
 
-La información disponible no detalla el número de tokens de ajuste, la composición exacta del dataset de entrenamiento (más allá de la referencia al RFMiD y a `tysirai/RFMiD-Cls`), ni si se emplearon técnicas de regularización, pérdida focal, ponderación por clase, RLHF/DPO u otras. Tampoco se documentan innovaciones técnicas específicas más allá del propio preentrenamiento auto-supervisado de DINOv2.
+No hay información pública sobre el número de tokens/imágenes de entrenamiento, la composición del dataset de ajuste, ni sobre el uso de técnicas como RLHF, DPO o aprendizaje contrastivo específico. La propia model card indica que los datos de entrenamiento no son públicos, mientras que el dataset RFMiD original se distribuye bajo CC-BY-4.0. Los pesos y el código se publican bajo Apache-2.0. Tampoco se documentan innovaciones técnicas destacables (atención lineal, decodificación especulativa, etc.).
 
 ## Capacidades
 
-- Clasificación multilabel de imágenes de fondo de ojo (retinografías) en hasta 29 clases de patología.
-- Salida de logits y probabilidades por clase (`multilabel:logits`, `multilabel:probs`), apta para umbralización independiente por patología.
-- Aprovechamiento de las representaciones visuales densas de DINOv2 ViT-L, que capturan estructura y textura retinal sin necesidad de anotaciones durante el preentrenamiento.
-- Inferencia por lotes (forma `(B, K)` en las salidas).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un modelo de clasificación de imagen.
-- Capacidades multilingües: no aplica (modelo de visión).
-- Capacidades especiales (thinking mode, audio, vídeo): no disponibles.
+- Clasificación multietiqueta de imágenes retinales del dataset RFMiD, devolviendo logits y probabilidades por etiqueta (`multilabel:logits`, `multilabel:probs`).
+- Detección simultánea de múltiples patologías oculares en una misma imagen.
+- Inferencia a través de la librería `tysirai`, cargando el modelo con `tysirai.load("hf://tysirai/DINOv2-ViT-L-RFMiD@v1")`.
+- Entrada de tipo imagen en formato tensor (1, 3, H, W) RGB.
+- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un clasificador de visión.
+- Sin capacidades multilingües documentadas (no aplica a texto).
 
 ## Casos de uso
 
-- Cribado automatizado de retinopatía diabética: el modelo produce una probabilidad por imagen para `dr` (AUROC declarado 95,75 en test RFMiD), utilizable como primera fase de triaje para priorizar revisiones oftalmológicas.
-- Sistemas de ayuda al diagnóstico en oftalmología: al emitir probabilidades independientes para 29 patologías, permite resaltar hallazgos concurrentes (patología múltiple en el mismo ojo) y derivar el caso a especialistas.
-- Investigación epidemiológica: procesar lotes de retinografías de un estudio de cohortes para estimar prevalencia por patología usando los logits/probs por clase, con un AUROC medio de 86,73.
-- Integración en pipelines de imagen médica: encaja como cabeza de clasificación sobre fotografías de fondo de ojo ya segmentadas o normalizadas, mediante la API `tysirai.load(...)`.
-- Validación comparativa de modelos oftalmológicos: útil como referencia en un leaderboard interno (el autor lo reporta contra el tablero `TysirAI retina-rfmid board 2026.1`).
-- Auditoría y monitorización de equidad: al exponer probabilidades por clase, permite ajustar umbrales por patología según la prevalencia local y analizar curvas ROC en subpoblaciones.
-- Prototipado de aplicaciones clínicas de bajo coste: al partir de un backbone DINOv2 ViT-L ampliamente estudiado, se puede reutilizar la representación para otras tareas retinianas mediante fine-tuning ligero.
+- Cribado automatizado de retinopatía diabética: el modelo reporta AUROC de 95,75 para DR sobre el test de RFMiD, lo que permite priorizar revisiones oftalmológicas en programas de cribado masivo.
+- Detección de múltiples patologías en un único estudio: al ser multietiqueta, puede señalar la presencia simultánea de varias condiciones (por ejemplo, DR, MH y EDN) en una misma retinografía, reduciendo el número de inferencias necesarias.
+- Triage en consultas de oftalmología: integrar el modelo en un pipeline previo a la revisión humana para clasificar retinografías por riesgo según las probabilidades devueltas.
+- Investigación clínica retrospectiva: aplicar el modelo a cohortes de imágenes retinales anonimizadas para etiquetar automáticamente casos y acelerar estudios epidemiológicos.
+- Control de calidad de datasets: usar las etiquetas predichas para detectar imágenes mal etiquetadas o inconsistentes en conjuntos propios antes de entrenar otros modelos.
+- Prototipado con la librería `tysirai`: el ejemplo oficial de la model card (cargar una imagen de muestra y obtener logits/probs) sirve como base para integrar el modelo en cuadernos de experimentación de forma rápida.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de RFMiD (revisión v1), sin verificación independiente (`verified: false`):
+Resultados declarados por el autor del modelo sobre el split `test` (revisión v1) del dataset `tysirai/RFMiD-Cls` (no verificados; `verified: false`). El model-index también referencia la fuente `TysirAI retina-rfmid board 2026.1, run 9bbc3a03c60e5133`.
 
-| Métrica | Valor |
+| Métrica (AUROC) | Valor |
 |---|---|
-| AUROC medio (`auroc_mean`) | 86,73 |
-| `auroc_mya` | 99,04 |
-| `auroc_edn` | 97,68 |
-| `auroc_mh` | 97,22 |
-| `auroc_rs` | 97,11 |
-| `auroc_csr` | 96,86 |
-| `auroc_dr` | 95,75 |
-| `auroc_crvo` | 95,62 |
-| `auroc_st` | 93,81 |
-| `auroc_armd` | 92,97 |
-| `auroc_ls` | 92,71 |
-| `auroc_tsln` | 92,60 |
-| `auroc_ah` | 91,87 |
-| `auroc_brvo` | 91,35 |
-| `auroc_ode` | 89,55 |
-| `auroc_crs` | 88,11 |
-| `auroc_odp` | 87,66 |
-| `auroc_pt` | 87,50 |
-| `auroc_rp` | 86,83 |
-| `auroc_ms` | 86,64 |
-| `auroc_mhl` | 81,00 |
-| `auroc_dn` | 80,59 |
-| `auroc_tv` | 77,82 |
-| `auroc_rpec` | 77,36 |
-| `auroc_odc` | 77,10 |
-| `auroc_aion` | 74,57 |
-| `auroc_rt` | 74,14 |
-| `auroc_erm` | 67,62 |
-| `auroc_other` | 57,43 |
+| auroc_mean | 86,73 |
+| auroc_dr | 95,75 |
+| auroc_armd | 92,97 |
+| auroc_mh | 97,22 |
+| auroc_dn | 80,59 |
+| auroc_mya | 99,04 |
+| auroc_brvo | 91,35 |
+| auroc_tsln | 92,60 |
+| auroc_erm | 67,62 |
+| auroc_ls | 92,71 |
+| auroc_ms | 86,64 |
+| auroc_csr | 96,86 |
+| auroc_odc | 77,10 |
+| auroc_crvo | 95,62 |
+| auroc_tv | 77,82 |
+| auroc_ah | 91,87 |
+| auroc_odp | 87,66 |
+| auroc_ode | 89,55 |
+| auroc_st | 93,81 |
+| auroc_aion | 74,57 |
+| auroc_pt | 87,50 |
+| auroc_rt | 74,14 |
+| auroc_rs | 97,11 |
+| auroc_crs | 88,11 |
+| auroc_edn | 97,68 |
+| auroc_rpec | 77,36 |
+| auroc_mhl | 81,00 |
+| auroc_rp | 86,83 |
+| auroc_other | 57,43 |
 
-Fuente: `https://huggingface.co/datasets/tysirai/Retina-RFMiD-Leaderboard-results/tree/2026.1`, ejecución `9bbc3a03c60e5133`. No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un ViT-L con pesos safetensors sin cuantizar, el autor no publica el tamaño del artefacto (repo de 0.0 GB reportado, lo que sugiere que los pesos no están realmente subidos o su tamaño es despreciable, probablemente porque es un modelo "hosted").
+- VRAM estimada: no disponible; el tamaño del repo se registra como 0.0 GB y la etiqueta de parámetros está sin verificar, por lo que no se puede inferir con fiabilidad.
 - GPU recomendadas: no disponibles.
-- Cabe en GPU de consumo: no confirmado; dependerá del tamaño real de los pesos, que no está disponible.
-- Opciones de despliegue: la documentada es la librería `tysirai` (`tysirai.load("hf://tysirai/DINOv2-ViT-L-RFMiD@v1")`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (modelo de visión, no de texto).
+- Compatibilidad con GPU de consumo: no determinada con los datos publicados; al ser un ViT-L, cabría esperar requisitos de memoria relativamente altos, pero no hay confirmación oficial.
+- Opciones de despliegue: la model card solo documenta la carga mediante la librería `tysirai` (`tysirai.load("hf://tysirai/DINOv2-ViT-L-RFMiD@v1")`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado comparativas publicadas en la información disponible. Como referencia estructural, el backbone DINOv2 ViT-L es el mismo que el de `facebook/dinov2-large` o `timm/vit_large_patch14_dinov2.lvd142m`, pero este checkpoint está ajustado específicamente a RFMiD y no se dispone de sus métricas comparadas con modelos alternativos de clasificación retiniana.
-
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/DINOv2-ViT-L-RFMiD | no disponible | no aplica | Clasificación multilabel retiniana (29 clases) | Apache-2.0 | Hosted en TysirAI |
-| facebook/dinov2-large (backbone) | ~300M aprox. según arquitectura ViT-L (no reportado en la ficha) | no aplica | Extracción de características visuales | Apache-2.0 (repo oficial) | Hugging Face / GitHub |
-| timm/vit_large_patch14_dinov2.lvd142m | no disponible | no aplica | Backbone visual | Apache-2.0 | Hugging Face |
+No disponible. La información proporcionada no incluye datos de comparación con otros modelos de clasificación retinal (por ejemplo, otros backbones ViT o CNN ajustados sobre RFMiD), ni el leaderboard referenciado incluye una tabla de comparativas en el material disponible.
 
 ## Limitaciones y advertencias
 
-- Métricas auto-declaradas y sin verificación independiente (`verified: false`); el AUROC medio de 86,73 no ha sido reproducido por terceros.
-- Rendimiento muy desigual por clase: mientras que `mya` alcanza 99,04 y `edn` 97,68, clases como `other` (57,43), `erm` (67,62) o `rt` (74,14) son claramente débiles y poco fiables para cribado clínico.
-- Dependencia de la librería propietaria `tysirai`: no se documenta exportación a formatos estándar como ONNX, TransformerScript o torchscript, lo que puede limitar la portabilidad.
-- Tamaño del repositorio reportado como 0.0 GB, lo que sugiere que los pesos no están incluidos directamente y que la inferencia requiere el servicio alojado; esto plantea dudas sobre reproducibilidad offline.
-- Dataset de entrenamiento no público (salvo la referencia a `tysirai/RFMiD-Cls`), lo que impide auditar sesgos, composición demográfica o posibles fugas entre splits.
-- No hay información sobre sesgos por etnia, edad o tipo de cámara retinal, factores críticos en modelos oftalmológicos.
-- El dataset RFMiD está bajo CC-BY-4.0 y requiere atribución si se reutiliza.
-- Es un modelo exclusivamente de visión: no procesa texto ni mantiene conversación.
-- No debe usarse como herramienta de diagnóstico clínico sin validación regulatoria adicional; es un componente de investigación o apoyo, no un dispositivo médico certificado.
-- No se documentan restricciones comerciales adicionales más allá de las de Apache-2.0, pero conviene revisar las condiciones del servicio hosted de TysirAI si se utiliza en producción.
+- Los resultados de benchmark están marcados como no verificados (`verified: false`); deben tratarse como declarados por el autor y no validados de forma independiente.
+- Rendimiento desigual por patología: el AUROC medio es 86,73, pero desciende a 57,43 en `aoROC_other` y 67,62 en `erm`, lo que indica clases con muy baja fiabilidad.
+- Modelo clínico: cualquier uso en contexto médico requiere validación externa y supervisión profesional; no está documentado ningún proceso de certificación regulatoria.
+- No se han documentado sesgos, tasas de falsos positivos/negativos ni calibración de probabilidades.
+- La información sobre datos de entrenamiento es pública; la composición del dataset de ajuste no se detalla, lo que impide evaluar posibles riesgos de fuga o de sesgos de dominio.
+- Licencia Apache-2.0 permite uso comercial, pero el dataset de origen RFMiD se distribuye bajo CC-BY-4.0 y los datos de entrenamiento no son públicos; conviene revisar condiciones de atribución en productos derivados.
+- La model card está generada automáticamente desde un YAML (`tysirai_card.yaml`); puede carecer de detalles técnicos esenciales para producción.
+- No hay soporte de texto, generación ni agentes: el modelo es estrictamente una cabeza de clasificación sobre DINOv2.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-RFMiD
-- Dataset de resultados del leaderboard: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Leaderboard-results/tree/2026.1
-- Dataset de clasificación: https://huggingface.co/datasets/tysirai/RFMiD-Cls
-- Paper DINOv2: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024
-- Código original DINOv2: https://github.com/facebookresearch/dinov2
-- Pesos originales del backbone (timm): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m/resolve/4741e1cafbf45415e77074bb0cb42dba76c8684a/model.safetensors
+- Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-RFMiD
+- Leaderboard de resultados referenciado: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Leaderboard-results/tree/2026.1
+- Ejemplo de imagen de entrada (retina/diabetic-retinopathy.jpg): https://github.com/tysirai/examples/blob/samples-v1/samples/retina/diabetic-retinopathy.jpg
+- Repositorio de ejemplos y licencias: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

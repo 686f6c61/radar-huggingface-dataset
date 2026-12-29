@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-35b-a3b-GGUF",
   "created_at": "2026-12-07T21:12:59.000Z",
-  "updated_at": "2026-12-26T00:37:43.000Z",
+  "updated_at": "2026-12-28T17:16:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11824,
+  "downloads_30d": 13269,
   "trending_score": 0,
   "parameters": 20480458752,
   "parameters_human": "20.48B",

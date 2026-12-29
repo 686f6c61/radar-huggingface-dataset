@@ -5,7 +5,7 @@
   "author": "moganai",
   "url": "https://huggingface.co/moganai/MoganBERT-Embed",
   "created_at": "2026-08-27T15:22:08.000Z",
-  "updated_at": "2026-12-25T16:47:42.000Z",
+  "updated_at": "2026-12-28T14:57:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 176,
+  "downloads_30d": 173,
   "trending_score": 0,
   "parameters": 148768512,
   "parameters_human": "148.8M",

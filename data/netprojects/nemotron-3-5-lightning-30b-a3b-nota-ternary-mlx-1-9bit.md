@@ -1,96 +1,106 @@
 # netprojects/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1.9bit
 
 ## Resumen
-Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1.9bit es una redistribucion en formato ternario MLX de 1.9 bits del modelo ternario de Nota AI, que a su vez deriva del Nemotron 3.5 Lightning 30B-A3B de NVIDIA. Lo publica netprojects (otro nombre de NetProjects, de Paris Michalas) y su objetivo concreto es reducir el espacio de descarga y residencia en memoria en equipos Mac con Apple Silicon, pasando de 10,24 GB a 7,86 GB sin recuantizar los pesos. La modificacion clave es empaquetar cinco pesos ternarios en un byte junto con la escala compartida, lo que da 1,875 bits por peso en lugar de los codigos de 2 bits con escala y sesgo (2,5 bits por peso) del checkpoint original.
 
-Arquitectonicamente hereda el diseno hibrido Mamba y mezcla de expertos del modelo base, con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Segun la ficha del autor, la version ternaria conserva alrededor del 89 % del promedio del modelo completo en siete benchmarks en ingles y coreano (83,8 frente a 93,8), por lo que se posiciona como un compromiso entre huella de memoria minima y calidad cercana al modelo original. Es relevante ahora porque permite ejecutar un MoE de 30B en memoria unificada de Mac con un rendimiento de decodificacion de 214 tokens por segundo en un MacBook Pro M5 Max, frente a 65 tokens por segundo del empaquetado 2 bits.
+Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1.9bit es un empaquetado (repack) de precisión ternaria de 1.9 bits del modelo ternario de Nota AI, que a su vez deriva de NVIDIA Nemotron 3.5 Lightning 30B-A3B. Lo publica el usuario `netprojects` (NetProjects) para Macs con Apple Silicon, con la librería MLX y el runtime `mlx-ternary-pack`. El problema que resuelve es doble: reduce el peso de descarga de 10,24 GB a 7,86 GB sin recuantizar ningún peso, y acelera la decodificación de 65 tok/s (modo `stock`) a 215-233 tok/s según el modo.
 
-La distribucion se orienta a la inferencia local en Apple Silicon mediante MLX, con soporte para el kernel empaquetado mlx-ternary-pack o mlx-lm 0.32.2 en adelante. No aporta capacidades nuevas de modelos, solo un formato de almacenamiento y un kernel de ejecucion mas eficientes.
+La arquitectura es híbrida Mamba y mezcla de expertos (MoE), con unos 30.000 millones de parámetros totales de los que se activan aproximadamente 3.000 millones por token. Nota AI lo describe como un checkpoint intermedio que conserva alrededor del 89 % del rendimiento medio del modelo completo en siete benchmarks de inglés y coreano (83,8 frente a 93,8). La licencia es OpenMDW-1.1 y los idiomas soportados que declara la card son inglés y coreano.
+
+Es relevante porque demuestra que el empaquetado ternario (5 pesos por byte, 1,875 bits por peso con la escala) permite ejecutar un MoE de 30B en un portátil Apple Silicon con 11,7 GB de pico de memoria de proceso, sin perder calidad respecto al build original, y multiplicar por más de tres la velocidad de decodificación frente al camino 2-bit estándar de MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba y mezcla de expertos (MoE), con el tipo de modelo `nemotron_h` en MLX |
-| Parametros totales | 30B (segun nombre y descripcion) |
-| Parametros activos | Aproximadamente 3B por token |
+| Arquitectura | Híbrida Mamba + mixture-of-experts (MoE), formato MLX; 128 expertos según la card |
+| Parametros totales | 30B (etiqueta del modelo, aproximadamente 30.000 millones) |
+| Parametros activos | A3B: aproximadamente 3.000 millones de parámetros activos por token |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Ternario empaquetado de 1,875 bits por peso en capas ternarias (cinco pesos por byte mas escala); embeddings de tokens en 4 bits; cabeza de salida en 8 bits; router y normas sin cuantizar. El checkpoint original es de 2 bits con escala y sesgo |
-| Idiomas soportados | Ingles y coreano |
+| Tipos de cuantizacion | Ternaria, 1,875 bits/peso (5 pesos por byte más escala compartida cada 64 pesos); embeddings en 4 bits, cabeza de salida en 8 bits, router y normas sin cuantizar; el build de origen usaba 2 bits con escala y sesgo (2,5 bits/peso) |
+| Idiomas soportados | Inglés (en) y coreano (ko) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors (MLX, repositorio de 7,9 GB; 7,86 GB de descarga) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura `nemotron_h` de NVIDIA, que combina capas recurrentes tipo Mamba con capas de mezcla de expertos. El checkpoint ternario de Nota AI convierte los pesos de las capas pertinentes a valores -1, 0 o +1 multiplicados por una escala compartida cada 64 pesos, mientras que las capas no ternarias (embeddings de tokens, cabeza de salida, router y normas) permanecen en mayor precision. El repack de netprojects no modifica los valores: reempaqueta cinco pesos ternarios en cada byte, reduciendo los 2,5 bits por peso del formato original (codigo de 2 bits mas escala y sesgo) a 1,875 bits por peso contando la escala, con verificacion de todos los tensores byte a byte (cero diferencias). El checkpoint de Nota AI es un punto intermedio con aproximadamente el 89 % de la media del modelo completo en siete benchmarks en ingles y coreano; no se detallan en la ficha disponible los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO.
 
-La innovacion practica del repositorio es el kernel `mlx-ternary-pack`: en el MLX original, cada paso convierte las escalas de los 128 expertos desde un formato de 16 bits a otro de computo, aunque el token solo use unos pocos. El kernel empaquetado convierte solo las escalas de los expertos que el token necesita, lo que explica el salto de 65 a 214 tokens por segundo en decodificacion, con un coste de lectura de prompt practicamente igual (2.768 frente a 2.784 tokens por segundo). Existe un modo `small` (por defecto) que mantiene los pesos empaquetados en memoria y un modo `fast` que descomprime a 2 bits al cargar (64 tokens por segundo, 10,2 GB y texto identico al original). El orden de suma en el modo `small` difiere del MLX de 2 bits, por lo que en respuestas largas puede elegir una palabra distinta cuando dos son practicamente en empate.
+El modelo base de NVIDIA es un Nemotron 3.5 Lightning 30B-A3B de arquitectura híbrida Mamba y mezcla de expertos: los pesos se distribuyen en 30.000 millones de parámetros y el router activa unos 3.000 millones por token. Nota AI produce la versión ternaria, donde cada peso toma el valor -1, 0 o +1 multiplicado por una escala compartida por cada 64 pesos. Este repositorio no reentrena ni recuantiza: reempaqueta esa versión ternaria en un formato de 5 pesos por byte (1,875 bits por peso, con la escala), manteniendo embeddings (4 bits), cabeza de salida (8 bits), router y normas tal cual. Cada capa empaquetada se verificó valor a valor contra el original con 0 diferencias, de modo que las métricas de calidad del build de Nota AI se aplican sin cambios.
+
+La innovación técnica del repack está en los kernels: el modelo original almacena las escalas en un formato de 16 bits distinto del que usa para calcular, y el MLX estándar convierte las escalas de los 128 expertos en cada paso. Los kernels de `mlx-ternary-pack` leen solo los expertos que usa cada token, lo que explica la mejora de 65 a 215-233 tok/s. El repositorio ofrece tres modos sobre los mismos archivos: `small` (pesos empaquetados en memoria, 11,7 GB, 215 tok/s), `fast` (desempaquetado a 2 bits al cargar con kernels propios, 15,2 GB, 233 tok/s) y `stock` (capas 2-bit nativas de MLX, texto idéntico al original, 16,8 GB, 65 tok/s). Los detalles de entrenamiento del modelo de NVIDIA (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
-- Generacion de texto y conversacion multigiro en ingles y coreano.
-- Razonamiento y generacion de codigo heredados del modelo base (no se detallan performances especificas en la ficha disponible).
-- Inferencia local eficiente en Apple Silicon con MLX, mediante `mlx-ternary-pack` o `mlx-lm`.
-- Servidor compatible con la API de OpenAI (`mlx-ternary-pack server --port 8080`).
-- Verificacion de integridad de la descarga con sumas de comprobacion de cada fichero y tensor (`mlx-ternary-pack verify`).
-- Ejecucion con aproximadamente 7,9 GB de memoria para los pesos, apta para equipos Apple Silicon de gama alta.
-- No se indica soporte de tool calling, modo de razonamiento explicito ni capacidades multimodales en la informacion disponible.
+
+- Generación de texto conversacional y continuación de prompt.
+- Razonamiento y matemáticas según las capacidades inherentes del modelo base; no hay benchmarks específicos en la información disponible.
+- Mezcla de expertos con 128 expertos y aproximadamente 3.000 millones de parámetros activos por token.
+- Soporte de inglés y coreano.
+- Despliegue como servidor compatible con la API de OpenAI mediante `mlx-ternary-pack server`.
+- Modo `thinking`/etiquetas think: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
+- Verificación de integridad del descarga con checksums de cada archivo y tensor (`mlx-ternary-pack verify`).
 
 ## Casos de uso
-- Prototipado de agentes conversacionales en local en Mac: un MoE de 30B con unos 7,9 GB residentes permite mantener un asistente de chat con contexto de conversacion multigiro sin depender de la nube, aunque la longitud exacta de contexto no esta disponible.
-- Demos y pruebas de evaluacion en Apple Silicon: tener el checkpoint empaquetado en 7,86 GB reduce el tiempo de descarga y el espacio en disco, lo que facilita pruebas repetidas de prompts en portatiles con memoria unificada de 32 GB o mas.
-- Servidor de inferencia personal compatible con OpenAI: el modo `server` expone un endpoint que se puede conectar a clientes existentes (plugins de IDE, interfaces de chat) en una red local, con el rendimiento declarado de 214 tokens por segundo.
-- Asistentes bilingues ingles-coreanos en local: los dos idiomas declarados cubren uso de soporte o documentacion en entornos que deban permanecer en el dispositivo.
-- Experimentacion con cuantizacion extrema en investigacion: sirve como caso de estudio reproducible de empaquetado ternario de 1,875 bits y de kernel de escalas perezosas para MoE, con verificacion byte a byte de la reconstruccion.
-- Generacion de codigo y borradores tecnicos en oficina sin GPU: al caber en la memoria unificada de un MacBook Pro M5 Max, permite asistencia de codigo y redaccion offline, aunque con la perdida de calidad aproximada del checkpoint intermedio (según el autor, 89 % de la media del original).
-- Analisis de la calidad del modo de decodificacion: el modo `fast` ofrece texto identico al checkpoint original de 2 bits, lo que permite comparar en igualdad de condiciones la variante empaquetada `small`.
+
+- Asistente conversacional local en MacBook con Apple Silicon: con 11,7 GB de pico de memoria en modo `small` y 215 tok/s de decodificación, se puede mantener un asistente de chat en un portátil con 24 o 32 GB de RAM unificada, sin GPU dedicada.
+- Servidor OpenAI-compatible en red local: `mlx-ternary-pack server --port 8080` expone una API compatible con OpenAI, útil para integrar el modelo en aplicaciones existentes que ya hablan ese protocolo sin cambiar el código de cliente.
+- Evaluación y experimentación con cuantización ternaria: investigadores que comparan comportamientos de modelos 2-bit y 1,875-bit pueden usar los modos `small`, `fast` y `stock` sobre los mismos pesos para medir diferencias de memoria, velocidad y texto generado.
+- Generación de texto en inglés y coreano: los dos idiomas declarados permiten usarlo en tareas de redacción, resumen o traducción asistida en esas combinaciones, que es el ámbito de evaluación de Nota AI.
+- Prototipado de pipelines de inferencia MoE en Apple Silicon: los kernels que leen solo los expertos activos sirven como referencia para medir latencia de prefill y decodificación con distintos chunk sizes (la card indica 512 tokens por bloque en modo `small`).
+- Despliegue con requisitos estrictos de huella de disco: 7,86 GB de descarga frente a 10,24 GB del build original permiten distribuir el modelo en entornos con almacenamiento limitado y verificar la integridad con `mlx-ternary-pack verify`.
+- Comparación de calidad frente al modelo completo: al conservar aproximadamente el 89 % de la media de siete benchmarks de inglés y coreano (83,8 frente a 93,8), sirve para decidir si el ahorro de memoria y latencia justifica la pérdida de calidad en una tarea concreta.
 
 ## Benchmarks y rendimiento
-La ficha proporcionada solo incluye el promedio del checkpoint ternario frente al modelo completo en siete benchmarks en ingles y coreano, sin la tabla desglosada de benchmarks individuales (MMLU, HumanEval, GSM8K, etc.):
 
-| Metrica | Valor |
-|---|---|
-| Media en siete benchmarks (ingles y coreano, original completo) | 93,8 |
-| Media en siete benchmarks (checkpoint ternario de Nota AI) | 83,8 (aproximadamente 89 % del original) |
-| Decodificacion, modo `small`, MacBook Pro M5 Max | 214 tokens por segundo |
-| Decodificacion, modo `fast` y MLX 2 bits original | 64-65 tokens por segundo |
-| Lectura de prompt, `small` | 2.784 tokens por segundo |
-| Lectura de prompt, MLX 2 bits original | 2.768 tokens por segundo |
-| Tamano de descarga | 7,86 GB (frente a 10,24 GB del original) |
-| Memoria para los pesos | 7,9 GB (frente a 10,2 GB del original) |
+Datos publicados en la model card (MacBook Pro M5 Max, mlx-ternary-pack 0.3.0, MLX 0.33.0, mlx-lm 0.32.2; decodificación greedy de 128 tokens tras un prompt de unos 2.000 tokens, mediana de tres ejecuciones):
 
-Mediciones declaradas por el autor en un MacBook Pro M5 Max con MLX 0.33 y mlx-lm 0.32.2, generacion codiciosa, tras un prompt de 2.048 tokens, mediana de tres ejecuciones. No se han publicado en la informacion disponible resultados individuales por benchmark.
+| Metrica | Original 2-bit MLX | Repack `small` | Repack `fast` | Repack `stock` |
+|---|---|---|---|---|
+| Descarga | 10,24 GB | 7,86 GB | 7,86 GB | 7,86 GB |
+| Memoria, proceso completo | 16,8 GB | 11,7 GB | 15,2 GB | 16,8 GB |
+| Decodificacion | 65 tok/s | 215 tok/s | 233 tok/s | 65 tok/s |
+| Prefill de prompt | referencia | ~25 % mas lento | no disponible | referencia |
+
+| Metrica de calidad | Modelo completo | Version ternaria de Nota AI |
+|---|---|---|
+| Media de 7 benchmarks (ingles y coreano) | 93,8 | 83,8 (~89 %) |
+
+No se han publicado resultados de benchmarks individuales (MMLU, HumanEval, GSM8K, etc.) en la información disponible; la card de Nota AI remite a su propia tabla.
 
 ## Requisitos de hardware
-- Memoria: aproximadamente 7,9 GB para los pesos en modo `small`; 10,2 GB en modo `fast`, mas el estado de contexto y overhead de la aplicacion (la longitud de contexto no esta disponible).
-- Plataforma: Apple Silicon con MLX (probado en MacBook Pro M5 Max). No es un formato para CUDA ni para GPUs NVIDIA.
-- GPU de consumo: no aplica en el sentido de GPUs dedicadas; cabe en Mac con memoria unificada suficiente, aunque el minimo exacto no esta disponible. Los 7,9 GB mas overhead sugieren configuraciones de 16 GB en adelante, y el rendimiento medido corresponde a un equipo de gama alta con M5 Max.
-- Despliegue: `mlx-ternary-pack` (generate, chat, server compatible con OpenAI) o `mlx-lm` 0.32.2 o superior con `--trust-remote-code` usando el runtime incluido `mlx_ternary_pack_model.py`. No aplica vLLM, llama.cpp ni TGI.
-- Latencia y throughput: 214 tokens por segundo de decodificacion y 2.784 tokens por segundo de lectura de prompt en modo `small` sobre MacBook Pro M5 Max; 64 tokens por segundo en modo `fast`.
+
+- Memoria: 11,7 GB de pico de proceso completo en modo `small`, 15,2 GB en `fast` y 16,8 GB en `stock`. El build original de 2 bits necesita hasta 1 GB menos porque no desempaqueta nada al cargar.
+- Hardware objetivo: Macs con Apple Silicon y MLX; la medición de referencia se hizo en un MacBook Pro M5 Max.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas por este repositorio, que depende de MLX; requieren el build de NVIDIA o de Nota AI en otro formato.
+- Cabe en equipos de consumo Apple Silicon con 16 GB de RAM unificada en modo `small`, y con 24-32 GB para trabajar con contexto y cabecera del sistema con holgura.
+- Opciones de despliegue: `mlx-ternary-pack` (comandos `generate`, `chat` y `server` compatible con OpenAI) con Python y `pip install git+https://github.com/internet-projects/mlx-ternary-pack`; o `mlx-lm` 0.32.2 o superior con `--trust-remote-code`, ya que el runtime se incluye como `mlx_ternary_pack_model.py`.
+- Latencia y rendimiento: 215 tok/s (`small`) y 233 tok/s (`fast`) en decodificación; el modo `small` lee el prompt aproximadamente un cuarto más despacio que el build original.
+- Almacenamiento: 7,9 GB de repositorio, con verificación de checksums disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Plataforma | Tamano en memoria |
-|---|---|---|---|---|---|---|
-| netprojects/...Nota-Ternary-MLX-1.9bit (este) | 30B totales, ~3B activos | Ternaria 1,875 bits (mas embeddings 4 bits y cabeza 8 bits) | No disponible | openmdw-1.1 | Apple Silicon, MLX | 7,9 GB |
-| nota-ai/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1014 | 30B totales, ~3B activos | Ternaria 2 bits con escala y sesgo (2,5 bits por peso) | No disponible | openmdw-1.1 (heredada) | Apple Silicon, MLX | 10,2 GB |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B totales, ~3B activos | BF16 | No disponible | No disponible en la ficha | GPU NVIDIA | No disponible (pesos sin cuantizar) |
-
-El checkpoint de netprojects conserva el 89 % del promedio del modelo completo que indica la ficha de Nota AI, reduce el espacio de disco en un 23 % respecto al empaquetado 2 bits y multiplica por mas de tres la velocidad de decodificacion. El modo `fast` devuelve texto identico al de Nota AI, por lo que la eleccion entre ambos es un intercambio entre velocidad, memoria y empates de decodificacion puntuales.
+| Modelo | Parametros | Arquitectura | Cuantizacion | Descarga | Memoria de proceso | Decodificacion | Licencia |
+|---|---|---|---|---|---|---|---|
+| netprojects/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1.9bit | 30B totales, ~3B activos | Mamba + MoE (MLX) | Ternaria 1,875 bits/peso | 7,86 GB | 11,7 GB (`small`) | 215-233 tok/s | openmdw-1.1 |
+| nota-ai/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1014 | 30B totales, ~3B activos | Mamba + MoE (MLX) | 2 bits con escala y sesgo (2,5 bits/peso) | 10,24 GB | 16,8 GB | 65 tok/s | no disponible en la informacion disponible |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B totales, ~3B activos | Mamba + MoE | BF16 | no disponible | no disponible | no disponible | no disponible en la informacion disponible |
 
 ## Limitaciones y advertencias
-- El modelo es un checkpoint intermedio con una perdida de calidad reconocida: aproximadamente 83,8 frente a 93,8 en la media de siete benchmarks, segun la ficha del autor.
-- El modo `small` puede elegir una palabra distinta de la del MLX 2 bits cuando dos candidatas son practicamente en empate, por el distinto orden de suma; no es una copia bit a bit del comportamiento de inferencia.
-- La cobertura linguistica declarada se limita a ingles y coreano; no hay datos de rendimiento en castellano.
-- La longitud de contexto no esta publicada en la ficha disponible, lo que impide dimensionar aplicaciones con contexto largo.
-- Licencia openmdw-1.1: debe revisarse el texto de la licencia para confirmar las condiciones de uso comercial y redistribucion; no se han verificado aqui las obligaciones concretas.
-- Dependencia de plataforma: solo funciona con MLX en Apple Silicon; no hay versiones para CUDA, ROCm ni CPU en este repositorio.
-- Es un proyecto de terceros no afiliado a Nota AI ni a NVIDIA, con cero descargas y cero likes en el momento del registro; conviene verificar la integridad con `mlx-ternary-pack verify` antes de usarlo en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion ternaria extrema; no se proporcionan evaluaciones de seguridad ni de sesgo.
-- El recuento de parametros procede del nombre y la ficha y no esta verificada; no debe usarse para inferir tamano de pesos o VRAM al margen de los datos explicitos.
+
+- Sesgos conocidos: no hay información sobre sesgos en la documentación disponible.
+- Riesgo de alucinación: es un modelo de lenguaje de 30B con cuantización ternaria; los modos `small` y `fast` suman en distinto orden que las capas 2-bit de MLX y pueden elegir una palabra distinta cuando dos están prácticamente empatadas en respuestas largas. El modo `stock` reproduce el texto del original.
+- Calidad: el checkpoint ternario conserva aproximadamente el 89 % del rendimiento medio del modelo completo en siete benchmarks de inglés y coreano (83,8 frente a 93,8); no es equivalente al modelo BF16 de NVIDIA.
+- Idiomas: solo inglés y coreano; no hay soporte declarado de español.
+- Contexto: la longitud máxima de contexto no está disponible en la información proporcionada.
+- Licencia: OpenMDW-1.1, con el archivo LICENSE del original incluido; revisar las condiciones de uso comercial antes de producción. No se ha verificado si el build de Nota AI impone restricciones adicionales.
+- Dependencia de Apple Silicon: no es ejecutable en GPU NVIDIA o AMD mediante este repositorio; el autor indica no estar afiliado a Nota AI ni a NVIDIA.
+- Requiere `--trust-remote-code` con `mlx-lm` o el paquete `mlx-ternary-pack` específico; conviene verificar la descarga con los checksums publicados.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/netprojects/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1.9bit
-- Modelo base ternario de Nota AI: https://huggingface.co/nota-ai/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1014
-- Modelo original de NVIDIA en BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Repositorio del kernel de empaquetado: https://github.com/internet-projects/mlx-ternary-pack
-- Coleccion de modelos ternarios MLX del autor: https://huggingface.co/collections/netprojects/175-bit-ternary-mlx-6b280f204ebe9eb3b7331397
-- Sitio del autor: https://netprojects.com
+- Modelo base ternario: https://huggingface.co/nota-ai/Nemotron-3.5-Lightning-30B-A3B-Nota-Ternary-MLX-1014 (revisión `85889ce1`)
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Repositorio y runtime: https://github.com/internet-projects/mlx-ternary-pack
+- Informe técnico: https://doi.org/10.5281/zenodo.25680871
+- Colección de modelos en formato ternario: https://huggingface.co/collections/netprojects/175-bit-ternary-mlx-6b280f204ebe9eb3b7331397
+- Autor del repack: https://netprojects.com

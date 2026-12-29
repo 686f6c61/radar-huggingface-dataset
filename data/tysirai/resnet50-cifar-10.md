@@ -2,100 +2,94 @@
 
 ## Resumen
 
-`tysirai/ResNet50-CIFAR-10` es una réplica de grafos computacionales publicada por TysirAI que expone, como modelo alojado (hosted) para la tarea `image-classification`, una ResNet-50 entrenada sobre CIFAR-10 por Eduardo Dadalto (usuario `edadaltocg` en Hugging Face). No entrena pesos nuevos: la grafo de ejecución descarga `pytorch_model.bin` del repositorio original `edadaltocg/resnet50_cifar10` en el commit `057f6b2e8bfe5330818f3478389e87d7721bbb3a` y verifica su SHA-256, por lo que las preguntas sobre calidad, datos y rendimiento se responden por referencia a ese modelo.
+ResNet50-CIFAR-10 es un modelo de clasificacion de imagenes publicado por el usuario tysirai en Hugging Face bajo el identificador `tysirai/ResNet50-CIFAR-10`. Se trata de un envoltorio ("hosted") de la arquitectura ResNet-50 entrenada especificamente sobre el conjunto CIFAR-10 (32 x 32 pixeles, 10 clases) por Eduardo Dadalto (edadaltocg). El modelo original procede del paper de He et al. "Deep Residual Learning for Image Recognition" (CVPR 2016, arXiv:1512.03385), y las pesos se cargan desde el repositorio `edadaltocg/resnet50_cifar10` en un commit fijado, sin copiarse en este repositorio.
 
-Es una variante adaptada de la ResNet-50 de He et al. (CVPR 2016, arXiv:1512.03385) para entradas de 32x32 píxeles: la primera convolución es 3x3 con *stride* 1 y se elimina el *max pooling* inicial, lo que reduce la submuestreo agresivo que la red original asume para entradas de 224x224. La salida es un vector de logits de diez clases (CIFAR-10) y, opcionalmente, probabilidades y etiqueta predicha.
+Resuelve el problema de clasificacion de imagenes de baja resolucion en 10 categorias (avion, coche, pajaro, gato, ciervo, perro, rana, caballo, barco y camion). Su relevancia es practica: permite invocar un clasificador ResNet-50 entrenado en CIFAR-10 mediante una API declarativa (`tysirai.load("hf://tysirai/ResNet50-CIFAR-10@v1")`) con salidas tipadas (`cls:logits`, `cls:probs`, `cls:label`), lo que simplifica la integracion en pipelines de inferencia y reproduce fielmente los logits del codigo original.
 
-Su relevancia es la de una referencia reproducible y ligera (unos 23,5 millones de parámetros, entrenamiento desde cero sobre 50.000 imágenes de 32x32) para pipelines de clasificación de imágenes de baja resolución y para comparar implementaciones: la tarjeta reporta una fidelidad de logits de 0,0e+00 frente a una red construida según el código original sobre 8 imágenes sintéticas. No obstante, el repositorio de TysirAI ocupa 0.0 GB, no tiene descargas ni *likes* y depende de una librería (`tysirai`) aún no publicada en su versión estable.
+La arquitectura es una ResNet-50 adaptada a imagenes de 32 x 32: primera convolucion 3 x 3 con stride 1 y sin max pooling, segun indica la model card. No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso. Su interes esta en servir de referencia reproducible para tareas de clasificacion de imagenes pequenas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (CNN con conexiones residuales), adaptada a 32x32: primera convolución 3x3, stride 1, sin max pooling inicial |
-| Parametros totales | No disponible en la informacion proporcionada (ResNet-50 estandar: ~25,6 M; la variante CIFAR suele rondar 23,5 M) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; entrada de imagen redimensionada a 32 y recorte central a 32) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje; las "clases" de salida son las 10 categorias de CIFAR-10) |
-| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento: no declarada ("none stated") |
-| Formato de pesos | PyTorch (`pytorch_model.bin`) alojado externamente en `edadaltocg/resnet50_cifar10`; el repo de TysirAI solo contiene el grafo (safetensors listado en tags, tamano 0.0 GB) |
+| Arquitectura | ResNet-50 (CNN residual, variante para 32 x 32: conv 3 x 3 stride 1 sin max pooling) |
+| Parametros totales | no disponible (ResNet-50 estandar ronda los 25,6 M, pero la model card no lo declara) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 32 x 32) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de clasificacion de imagenes); el repo no declara idiomas |
+| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento "none stated" |
+| Formato de pesos | safetensors en el repo (tags); los pesos reales se cargan como `pytorch_model.bin` desde `edadaltocg/resnet50_cifar10` en el commit `057f6b2e8bfe5330818f3478389e87d7721bbb3a` con verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una ResNet-50 clasica basada en bloques residuales con *bottleneck* (1x1, 3x3, 1x1) y conexiones de identidad. Respecto a la ResNet-50 de ImageNet, el *stem* se modifica para 32x32: convolución 3x3 con *stride* 1 en lugar de 7x7 con *stride* 2, y ausencia de *max pooling*, de modo que se preserva la resolución espacial en las primeras capas. La entrada se preprocesa redimensionando a 32 (interpolación bilineal), recorte central a 32 y normalización según el `config.json` del repositorio original.
+ResNet-50 es una red convolucional residual con bloques de atajos (skip connections) que mitiga el problema de desvanecimiento del gradiente en redes profundas. En esta variante para CIFAR-10, la primera capa es una convolucion 3 x 3 con stride 1 y sin max pooling, en lugar de la configuracion 7 x 7 stride 2 + max pooling del ImageNet original, para no reducir en exceso una entrada de 32 x 32. La salida es un vector de 10 logits, uno por clase de CIFAR-10.
 
-El entrenamiento corresponde al modelo original de Eduardo Dadalto, publicado en `edadaltocg/resnet50_cifar10` y en el proyecto `edadaltocg/detectors`, sobre el conjunto CIFAR-10 (50.000 imágenes de entrenamiento y 10.000 de test, 10 clases, 32x32). La tarjeta no documenta número de épocas, composición del dataset, hiperparámetros, aumentos de datos ni el uso de técnicas como RLHF (no aplicable en visión). Una caveat relevante está explícitamente declarada: el script de entrenamiento del autor (`scripts/train.py`) valida sobre el split de test de CIFAR-10 y selecciona el *checkpoint* con mejor precisión en ese split, por lo que la precisión reportada está sesgada al alza.
-
-La aportación propia de TysirAI es la reempaquetación como nodo de grafo (`cls.HubTimmClassifier@1`) con una interfaz tipada de entrada `images` y salidas `cls:logits` (`Tensor(B, C)`), `cls:probs` y `cls:label` (`Tensor(B) int64`), ambas opcionales. La fidelidad numérica se comprueba con tolerancias `atol=0.001`, `rtol=0` sobre `fidelity` y 8 imágenes sintéticas de 32x32; la tarjeta reporta coincidencia exacta (0,0e+00) frente a una red reconstruida según el código original.
+El preprocesado, segun la configuracion del repositorio original, redimensiona la imagen a 32 (interpolacion bilineal), aplica un center crop a 32 y normaliza. El entrenamiento se hizo sobre CIFAR-10 (conjunto de entrenamiento y validacion `tysirai/CIFAR-10@v1`) por Eduardo Dadalto con el codigo del repo `edadaltocg/detectors`. Un detalle importante: el script de entrenamiento del autor valida sobre el split de test de CIFAR-10 y conserva los pesos con mejor precision en test, por lo que la metrica reportada es optimista. La model card reporta una fidelidad de logits de 0,0e+00 frente a una red construida segun el codigo original sobre 8 imagenes sinteticas de 32 x 32, y tolerancias de fidelidad de atol 0,001 / rtol 0 para `cls:logits` y `cls:probs`.
 
 ## Capacidades
 
-- Clasificación de imágenes en 10 clases de CIFAR-10: `airplane`, `automobile`, `bird`, `cat`, `deer`, `dog`, `frog`, `horse`, `ship`, `truck` (no listadas en la tarjeta, inferibles por el dataset).
-- Entrada de imagen en formato "image"; salida por lote (`B`) con logits `Tensor(B, C)` y, opcionalmente, probabilidades `cls:probs` y etiqueta predicha `cls:label`.
-- Inferencia sobre imágenes de baja resolución (32x32); es necesario redimensionar y recortar en el *preprocesado* previo.
-- Capacidad de ejecución remota ("hosted"): el modelo se carga con `tysirai.load("hf://tysirai/ResNet50-CIFAR-10@v1")` y el grafo resuelve los pesos en el repositorio externo en un commit fijo.
-- No se documenta en la información proporcionada: detección de objetos, segmentación, OCR, *tool calling*, capacidades de agentes, razonamiento multi-paso, capacidades multilingües, audio o visión generalista.
-- Capacidad de verificación de integridad: el grafo comprueba el SHA-256 del `pytorch_model.bin` descargado.
+- Clasificacion de imagenes en 10 clases de CIFAR-10: avion, coche, pajaro, gato, ciervo, perro, rana, caballo, barco y camion.
+- Salidas tipadas: logits (`cls:logits`, `Tensor(B, C)`), probabilidades opcionales (`cls:probs`) y etiqueta predicha opcional (`cls:label`, int64).
+- Procesado por lotes (dimenson B en los tensores de salida) y ejecucion en CPU, segun el ejemplo de la model card (tysirai 0.1.8).
+- Carga declarativa de pesos externos desde `edadaltocg/resnet50_cifar10` en un commit fijado con verificacion SHA-256.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo thinking, vision de alta resolucion, audio ni deteccion de objetos (solo clasificacion de imagen completa).
 
 ## Casos de uso
 
-- Clasificación rápida de conjuntos de imágenes de etiquetas únicas a baja resolución: el modelo consumiría lotes (`images` -> `cls:label`) para etiquetar miniaturas de 32x32 en pipelines de filtrado o triaje, con la salvedad de que las 10 clases quedan restringidas al vocabulario de CIFAR-10.
-- Reproduccion de experimentos de investigacion sobre CIFAR-10: sirve como referencia fija (commit `057f6b2e`) para comparar splittings de datos, preprocesado o implementaciones de ResNet-50, ya que la fidelidad de logits frente al código original es de 0,0e+00 en el conjunto sintético.
-- Validacion de infraestructura de grafos y reproducibilidad: al verificar el SHA-256 y resolver los pesos por commit, es adecuado para probar despliegues de modelos "hosted" con trazabilidad de artefactos y firmas, sin copiar pesos en el repositorio.
-- Clasificacion binaria o de 10 clases en entornos educativos: el tamaño reducido (repo de 0.0 GB más un `pytorch_model.bin` de ResNet-50) y la licencia MIT permiten montar demos en portátiles y notebooks, incluyendo CPU.
-- Prototipado de clasificadores de imagenes de baja resolucion (sensores, satelites de baja definicion, camaras de muy baja calidad): el *stem* adaptado a 32x32 evita el coste de reentrenar desde una ResNet-50 de ImageNet cuando la resolucion real es minima.
-- Extraccion de etiquetas para construccion de datasets de auditoria: al exponer logits y probabilidades (`cls:probs`), permite generar puntuaciones de confianza con las que seleccionar muestras para reetiquetado manual.
-- Deteccion de falsos positivos en conjuntos con 10 clases conocidas: combinando `cls:label` y `cls:probs`, se puede filtrar por umbral y derivar casos dudosos a revision, siempre dentro del dominio CIFAR-10.
+- Clasificacion rapida de imagenes de baja resolucion en prototipos: el modelo acepta tensores `(1, 3, H, W)`, redimensiona a 32 x 32 y devuelve la clase predicha, adecuado para validar pipelines de vision con datos tipo CIFAR-10.
+- Referencia reproducible para investigacion: los logits coinciden con el codigo original dentro de 0,0e+00 sobre un conjunto de fidelidad, por lo que sirve para comparar implementaciones o reentrenamientos contra una linea base estable.
+- Docencia y ejemplos de CNN residuales: al ser ResNet-50 con una licencia permisiva MIT en pesos y Apache-2.0 en codigo, es util para ensenar aprendizaje profundo con un modelo pequeno y bien conocido.
+- Integracion en APIs de inferencia declarativas: la API `tysirai.load(...)` con slots de entrada/salida definidos permite incorporar el clasificador a un grafo de inferencia sin gestionar manualmente la carga de pesos.
+- Validacion de datos y control de calidad visual: clasificar miniaturas de 32 x 32 en conjuntos etiquetados para detectar errores de etiquetado o duplicados antes de entrenar modelos mas grandes.
+- Clasificacion en dispositivos con recursos limitados: un ResNet-50 sobre imagenes de 32 x 32 se ejecuta en CPU con latencia baja, segun demuestra el ejemplo de la model card, aunque no se publican cifras concretas de throughput.
+- Benchmark de pipelines de vision: usar la precision de referencia (0,9465 en test de CIFAR-10, protocolo cls/cifar-10@v1 con 10.000 imagenes) como metrica para comprobar el correcto funcionamiento de un entorno de despliegue.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Valor | Notas |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| CIFAR-10 test (protocolo `cls/cifar-10@v1`, 10.000 imágenes) | 0,9465 (*accuracy*) | Valor tomado de la model card original; el *checkpoint* se selecciona sobre el propio split de test, por lo que es una cota optimista |
-| Fidelidad de logits | `atol=0,001`, `rtol=0`; diferencia observada 0,0e+00 | Sobre 8 imágenes sintéticas de 32x32 frente a una red construida según el código original |
-| Fidelidad de probs | `atol=0,001`, `rtol=0` | Idem |
-| MMLU, HumanEval, GSM8K y similares | No aplican | Modelo de clasificación de imágenes |
+| CIFAR-10 test set (protocolo cls/cifar-10@v1, 10.000 imagenes) | Accuracy 0,9465 | Valor de la model card original; el checkpoint se selecciono sobre el split de test, por lo que la cifra es optimista |
+| Fidelidad de logits (8 imagenes sinteticas 32 x 32) | Diferencia maxima 0,0e+00 | Frente a una red construida segun el codigo original |
 
-No se han publicado resultados adicionales de comparación con otros modelos (por ejemplo, frente a ResNet-18, ResNet-50 de ImageNet preentrenado y ajustado o ViT-Base/16 en CIFAR-10) en la información proporcionada.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no son aplicables a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Para referencia, una ResNet-50 con salida de 10 clases en precisión FP32 ocupa del orden de centenas de megabytes de memoria de modelo; la tarjeta no indica precisión de ejecución ni cuantización.
-- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU reciente con varios GB de VRAM es suficiente; en CPU la inferencia es viable en stos altos, pero no se publican cifras de latencia.
-- Cabe en GPU consumer: si (por el tamaño típico de una ResNet-50); no se especifica el detalle.
-- Opciones de despliegue: la librería propietaria `tysirai` con `tysirai.load("hf://tysirai/ResNet50-CIFAR-10@v1")`; además, los pesos son un `pytorch_model.bin` estándar en `edadaltocg/resnet50_cifar10`, ejecutable con PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican o no están documentados para este modelo).
-- Aviso de dependencia: el nodo `cls.HubTimmClassifier@1` solo está disponible en `tysirai` posterior a la v0.1.6; la propia tarjeta recomienda instalar la rama `main` hasta la siguiente publicación.
-- Latencia y throughput estimados: no disponibles.
-- Nota sobre el repositorio: tamano de 0.0 GB, ya que los pesos no se copian y se cargan bajo demanda desde el repositorio externo en el commit fijado.
+- VRAM estimada para inferencia: no disponible en la model card; un ResNet-50 en precision completa ocupa del orden de decenas de MB en pesos, pero el dato no esta declarado.
+- GPU recomendadas: no disponibles; el ejemplo de la model card se ejecuto en CPU con tysirai 0.1.8.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU moderna con al menos 2 GB de memoria, aunque la informacion disponible no lo confirma explicitamente.
+- Opciones de despliegue: libreria `tysirai` (version 0.1.8 en el ejemplo, con la advertencia de que el nodo `cls.HubTimmClassifier@1` requiere la rama main hasta la siguiente release); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles; la model card solo indica una ejecucion de ejemplo en CPU sin cifras de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `tysirai/ResNet50-CIFAR-10` | No disponible en la ficha (ResNet-50 adaptada a 32x32) | Imagen 32x32, 10 clases | 0,9465 en CIFAR-10 test (sesgo al alza declarado) | MIT (pesos), Apache-2.0 (codigo) | Modelo "hosted"; pesos externos en `edadaltocg/resnet50_cifar10`; 0 descargas, 0 likes |
-| `edadaltocg/resnet50_cifar10` | No disponible en la informacion proporcionada | Imagen 32x32, 10 clases | 0,9465 en CIFAR-10 test | MIT | Pesos `pytorch_model.bin` en Hugging Face, commit `057f6b2e` |
-| ResNet-50 de ImageNet (torchvision) | ~25,6 M | Imagen 224x224, 1000 clases | No evaluado en CIFAR-10 | BSD-3-Clause (torchvision) | Amplia disponibilidad, pero no aplica el mismo vocabulario de clases |
-| ViT-Base/16 para CIFAR-10 | No disponible en la informacion proporcionada | Imagen 32x32 (con parcheo adaptado), 10 clases | No disponible | Variable | No disponible en la informacion proporcionada |
+| Modelo | Parametros | Entrada | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tysirai/ResNet50-CIFAR-10 | no disponible (ResNet-50) | Imagen 32 x 32 | no aplica | Accuracy CIFAR-10 0,9465 (optimista) | MIT (pesos), Apache-2.0 (codigo) | Hugging Face, 256 descargas, 0 likes |
+| edadaltocg/resnet50_cifar10 | no disponible (ResNet-50) | Imagen 32 x 32 | no aplica | Accuracy CIFAR-10 0,9465 | MIT | Hugging Face (repositorio original de pesos) |
+| Otras CNN pequenas para CIFAR-10 (ResNet-18, VGG) | no disponible | Imagen 32 x 32 | no aplica | no disponible | variable | Hugging Face |
 
-La tabla muestra que el valor diferencial de esta publicacion no es la precision, sino el empaquetado como grafo verificable; el modelo original `edadaltocg/resnet50_cifar10` contiene las mismas funcionalidades con pesos directos. No se conocen resultados comparativos publicados en la información disponible.
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada; el unico comparable documentado es el repositorio original de pesos `edadaltocg/resnet50_cifar10`, del que este modelo depende.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo procede de CIFAR-10, un dataset con 10 clases, imagenes de 32x32 y una distribucion muy concreta; fuera de ese dominio las etiquetas carecen de validez y no hay detector de "desconocido".
-- Riesgo de alucinacion: inherente a la clasificacion, el modelo siempre devuelve una clase y una probabilidad aunque la imagen no corresponda a ninguna de las 10 categorias; es necesario aplicar umbrales sobre `cls:probs`.
-- Limitaciones de contexto o idioma: no aplica idioma (modelo de vision); la resolucion de entrada es exclusivamente 32x32 y requiere redimensionado y recorte central segun el `config.json` original, por lo que imagenes de mayor resolucion pierden informacion.
-- Evaluacion sesgada: la tarjeta original declara que el *checkpoint* se selecciona sobre el split de test de CIFAR-10 (el script `scripts/train.py` valida sobre test), de modo que el 0,9465 reportado no es una estimacion imparcial; cualquier comparacion con otros modelos debe tenerlo en cuenta.
-- Licencia: pesos MIT y codigo Apache-2.0, uso comercial permitido con atribucion; los datos de entrenamiento no tienen licencia declarada ("none stated"), lo que puede generar dudas de trazabilidad.
-- Dependencias y disponibilidad: el nodo `cls.HubTimmClassifier@1` exige `tysirai` > v0.1.6 o la rama `main`; la libreria no tiene aun version estable documentada, el repo ocupa 0.0 GB y no registra descargas ni likes, por lo que no hay evidencia de uso en produccion.
-- Integridad y reproducibilidad: el grafo depende de la disponibilidad de `edadaltocg/resnet50_cifar10` en el commit `057f6b2e`; si ese repositorio cambia o se retira, el modelo deja de cargar (solo se verifica el SHA-256, no se replica).
-- No se documentan los parametros totales exactos, la cuantizacion ni las cifras de latencia, por lo que cualquier dimensionamiento de produccion debe medirse sobre el propio entorno.
+- Precision optimista: el checkpoint se selecciono sobre el split de test de CIFAR-10, por lo que el 0,9465 reportado no es una estimacion imparcial de generalizacion.
+- Dependencia de pesos externos: los pesos no se alojan en el repositorio `tysirai/ResNet50-CIFAR-10`; se cargan desde `edadaltocg/resnet50_cifar10` en un commit fijado y se verifica su SHA-256, lo que introduce una dependencia de red y de disponibilidad del repositorio original.
+- Licencia de datos de entrenamiento no declarada ("none stated"): conviene revisar los terminos de CIFAR-10 antes de usos comerciales.
+- Ambito muy restringido: solo clasifica imagenes de 32 x 32 en 10 clases; no es adecuado para imagenes de alta resolucion ni para tareas fuera de CIFAR-10.
+- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- Sin datos de sesgo ni de robustez: la model card no documenta sesgos conocidos ni evaluaciones de alucinacion (no aplica alucinacion textual, pero si errores de clasificacion).
+- Versiones de libreria: el nodo `cls.HubTimmClassifier@1` solo esta en la rama main de TysirAI despues de la version 0.1.6, por lo que en produccion hay que fijar versiones o instalar desde main hasta la siguiente release.
+- Tamano del repo reportado como 0.0 GB, coherente con que los pesos no se copian en el repositorio; no se debe interpretar como ausencia de pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: <https://huggingface.co/tysirai/ResNet50-CIFAR-10>
-- Repositorio de pesos originales: <https://huggingface.co/edadaltocg/resnet50_cifar10>
-- Commit de pesos: `057f6b2e8bfe5330818f3478389e87d7721bbb3a` (archivo `pytorch_model.bin`)
-- Codigo original del modelo: <https://github.com/edadaltocg/detectors>
-- Paper: He et al., Deep Residual Learning for Image Recognition, CVPR 2016: <https://arxiv.org/abs/1512.03385>
-- Dataset de entrenamiento y validacion: `tysirai/CIFAR-10@v1` (entrenamiento y validacion)
+- Hugging Face: https://huggingface.co/tysirai/ResNet50-CIFAR-10
+- Repositorio original de pesos: https://huggingface.co/edadaltocg/resnet50_cifar10
+- Commit de pesos: https://huggingface.co/edadaltocg/resnet50_cifar10/resolve/057f6b2e8bfe5330818f3478389e87d7721bbb3a/pytorch_model.bin
+- Paper: https://arxiv.org/abs/1512.03385
+- Codigo original: https://github.com/edadaltocg/detectors
+- Ejemplo de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/cifar/cat.jpg
+- Fuente y licencia del ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

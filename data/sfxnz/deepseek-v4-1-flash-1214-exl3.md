@@ -1,102 +1,115 @@
 # sfxnz/DeepSeek-V4.1-Flash-1214-EXL3
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-EXL3 es una cuantizacion de 3 bits (2,78 bits por peso) del modelo DeepSeek-V4.1-Flash-1214 publicado por sfxnz en Hugging Face. No es un modelo entrenado desde cero: es un repack EXL3 del checkpoint BF16 original de DeepSeek, re-codificado mediante trellis MCG con precision mixta por experto (K en {2, 3, 4}). El objetivo es reducir los ~510,3 GB del formato nativo MXFP4/MXFP8 a unos 411,1 GB de repositorio para que el modelo quepa en un nodo doble de NVIDIA DGX Spark (GB10) con tensor-parallel 2.
 
-La relevancia practica es la inferencia local de un MoE de ~307,6 mil millones de parametros totales en hardware de escritorio de gama alta (dos Spark con memoria unificada), manteniendo una ventana de KV en FP8 sin perdida de mas de 2,27 millones de tokens. La model card reporta un KL de 0,018067 nats/token frente al modelo nativo, lo que indica que la cuantizacion introduce una deriva pequena pero medible.
+DeepSeek-V4.1-Flash-1214-EXL3 es un pack cuantizado en formato EXL3 (3 bits efectivos, 2.780 bpw de media) del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario sfxnz en Hugging Face. Se trata de un modelo Mixture-of-Experts multimodal (image-text-to-text) con 307.617.885.394 parámetros totales en sus pesos, reencodificado específicamente para poder ejecutarse en dos nodos NVIDIA DGX Spark (GB10) con tensor-parallel 2.
 
-El pack esta pensado para vLLM con una imagen personalizada (ExLlamaV3 no carga packs EXL3 con K mixto por experto en sus wheels estandar) y para servir como API compatible con OpenAI en `http://<head>:8000/v1`.
+La relevancia de este pack está en el ajuste de hardware: el modelo original en MXFP4/MXFP8 ocupa unos 510,3 GB y no cabe en la memoria unificada (UMA) de dos DGX Spark. Al recuantizar únicamente los expertos MoE enrutados (capas backbone 0-39, 384 expertos por capa) a EXL3 MCG con K entero por experto en {2, 3, 4}, el autor consigue que el modelo quepa manteniendo más de 2,27 millones de tokens de caché KV FP8 sin pérdida. El repositorio ocupa 411,1 GB y la licencia es MIT, lo que facilita su uso comercial y su integración en despliegues locales.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (decodificacion especulativa MTP/DSpark; 40 capas backbone, 384 expertos por capa) |
-| Parametros totales | 307.617.885.394 (~307,6 B) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), multimodal image-text-to-text; pesos reencodificados con EXL3 MCG |
+| Parametros totales | 307.617.885.394 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card menciona ventanas de KV empaquetadas de 4x500K y pruebas de 65K y 128K) |
-| Tipos de cuantizacion | EXL3 MCG trellis, 3 bits, 2,78 bpw medios (K por experto en {2, 3, 4}); cabezal LM preservado en BF16 y servido como MXFP8 online por defecto |
+| Longitud de contexto | no disponible (el pack documenta presupuestos de KV de hasta 3.038.615 tokens en 8,0 GiB) |
+| Tipos de cuantizacion | EXL3 MCG 3 bits (media 2,779991 bpw, K por experto en {2, 3, 4}); MXFP8, MXFP4 y BF16 en tensores no enrutados; MXFP8 opcional para lm_head |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3); repo de 411,1 GB |
+| Formato de pesos | safetensors (formato vLLM, EXL3) |
 
 ## Arquitectura y entrenamiento
-El modelo base DeepSeek-V4.1-Flash-1214 es un transformer de mezcla de expertos con 40 capas de backbone y 384 expertos por capa, mas un cabezal `lm_head` en BF16. La cuantizacion EXL3 de sfxnz solo re-codifica los expertos enrutados (backbone), dejando el resto de tensores no enrutados en sus tipos originales MXFP8/MXFP4/BF16, y los expertos del drafter DSpark/MTP intactos. Las tablas Engram se mantienen en NVMe en tiempo de servicio.
 
-El proceso de cuantizacion usa ExLlamaV3 v1.7.4 con `scaled_hessian=True` y `sigma_reg=0.010`, sobre 534.456 tokens de calibracion en dos etapas: las capas 20-39 se calibran a traves de las capas 0-19 ya cuantizadas (Hessians en manifold). El resultado son 2,779991 bpw medios en los expertos enrutados. No se indica en la informacion disponible si el modelo base fue entrenado con RLHF, DPO u otro metodo de alineamiento posterior.
+El modelo subyacente es DeepSeek-V4.1-Flash-1214, una arquitectura Mixture-of-Experts con 307.617.885.394 parámetros totales y capacidades multimodales (pipeline image-text-to-text). Sobre las 40 capas backbone (0-39) se distribuyen 384 expertos enrutados por capa. Este pack concreto no entrena el modelo: reencoda exclusivamente los expertos MoE enrutados a formato EXL3 MCG (`cb=1`) en trellis, asignando a cada experto un entero `K` en {2, 3, 4} tanto para las matrices gate-up (`K_gu`) como para la matriz down (`K_d`). El resultado es una media de 2,779991 bpw (routed_bpw = 2,780), codificado con ExLlamaV3 v1.7.4 (`scaled_hessian=True`, `sigma_reg=0.010`).
+
+La cuantización se realizó con Hessianos de activación on-manifold en dos etapas: la etapa 2 (capas 20-39) se capturó atravesando las capas 0-19 ya cuantizadas en la etapa 1, sobre 534.456 tokens de calibración. El `head.weight` (lm_head) en BF16 original se conserva en disco y por defecto se sirve como MXFP8 cuantizado en línea (`DSV41_LMHEAD_MXFP8=1`) o en BF16 sin pérdida (`DSV41_LMHEAD_MXFP8=0`). Los expertos drafter DSpark/MTP y el resto de tensores no enrutados conservan sus dtypes originales MXFP8/MXFP4/BF16, y las tablas Engram permanecen en NVMe durante el servicio.
 
 ## Capacidades
-- Generacion de texto conversacional y razonamiento, con modo de pensamiento activado en las pruebas de rendimiento (Thinking On).
-- Matemáticas y resolución de problemas: 97% en GSM8K segun el model-index.
-- Tool calling y function calling: 24/24 argumentos exactos en la verificacion declarada.
-- Recuperacion en contexto largo: needle retrieval 9/9 y 4/4 en pruebas concurrentes a 65K.
-- Capacidades de vision: el pipeline es image-text-to-text y la card menciona warmup de vision y un resultado "vision PASS"; los detalles de arquitectura de vision no estan disponibles.
-- Multilingue: no disponible.
-- Servicio como API compatible con OpenAI via gateway DeepSeek.
+
+- Generacion de texto conversacional multi-turno (pipeline conversational).
+- Razonamiento y matematicas: el model-index reporta 97 % en GSM8K y 94,74 % en MMLU (panel 4x57).
+- Tool calling / function calling con argumentos exactos: verificacion de 24/24 Tools Exact Args en pruebas del autor.
+- Recuperacion en contexto largo (needle retrieval): 9/9 en la verificacion declarada y 4/4 en needle concurrente a 65K segun las mediciones del pack.
+- Capacidades multimodales image-text-to-text: el pack incluye verificacion de vision (PASS) en el arranque en caliente.
+- Modo de razonamiento (Thinking On) documentado en las mediciones de serving.
+- El pack esta pensado para servir con vLLM y permite almacenar las tablas Engram en NVMe mientras el resto del modelo permanece en memoria.
+- Idiomas concretos: no disponible (no se listan en los metadatos).
 
 ## Casos de uso
-- Atencion al cliente automatizada en entorno on-premise: el pack permite desplegar un MoE de 307 B con ventana de KV empaquetada de hasta 3,0 millones de tokens (con 8 GiB de KV FP8), suficiente para historiales multi-turno muy largos sin salir del nodo local.
-- Asistente con acceso a herramientas en produccion interna: los 24/24 en exact-args y el soporte de tool calling lo hacen adecuado para orquestar llamadas a APIs internas con argumentos estrictos.
-- Analisis de documentos extensos: recuperacion needle 9/9 y pruebas de contexto 65K/128K permiten tareas de busqueda sobre contratos, informes o codigo con ventanas de un solo digito de cientos de miles de tokens.
-- Codigo y matematicas en pipelines de revision: 97% en GSM8K y el ir de razonamiento lo hacen util para verificacion de pasos logicos y pruebas de comportamiento en CI/CD interno.
-- Despliegue en hardware de escritorio de gama alta: el caso de diseno explicito es servir en 2x NVIDIA DGX Spark (GB10) con arranque frio de 50,7-54,8 s y decodificacion de 39,6 tok/s en C1.
-- Inferencia local en entornos con requisitos de confidencialidad: licencia MIT y pesos descargables permiten ejecutar sin enviar datos a terceros, aunque el modelo base hereda las consideraciones de DeepSeek.
-- Investigacion sobre cuantizacion de MoE: el pack documenta el metodo per-expert mixed-K con metricas KL frente al modelo nativo, util como referencia reproducible.
+
+- Razonamiento matematico y analisis cuantitativo en entornos con privacidad de datos: el modelo obtiene 97 % en GSM8K y se puede desplegar en dos DGX Spark locales sin salida a Internet, adecuado para equipos que no pueden enviar datos a APIs externas.
+- Asistentes conversacionales multi-turno de contexto largo: el pack soporta presupuestos de KV de hasta 3.038.615 tokens en 8,0 GiB, lo que permite mantener conversaciones o documentos de muy largo alcance sin reanudar la sesion.
+- Automatizacion con tool calling en pipelines internos: la verificacion de 24/24 Tool Exact Args sugiere que las llamadas a funciones emiten argumentos precisos, integrables en flujos de trabajo automatizados.
+- Recuperacion sobre corpus extensos: con needle retrieval 9/9 y 4/4 a 65K concurrente, el modelo puede actuar como motor de Q&A sobre documentacion tecnica o legal larga.
+- Analisis multimodal de imagenes y texto: al ser image-text-to-text y verificar vision en el arranque, sirve para tareas como extraccion de datos de capturas, diagramas o documentos escaneados.
+- Evaluacion de cuantizacion y serving en hardware Blackwell: la ficha documenta KL de 0,018067 nats/token frente al modelo nativo, lo que convierte al pack en una referencia para equipos que quieran auditar el impacto de EXL3 en produccion.
+- Despliegue local de un modelo de 307.000 millones de parametros: constituye una de las pocas vias documentadas para servir un modelo de esta escala en dos nodos DGX Spark con mas de 2,27 millones de tokens de KV.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor (model-index; no verificados):
 
-| Benchmark | Metrica | Valor | Verificado |
-|---|---|---|---|
-| GSM8K | Accuracy | 97,0% | no |
-| MMLU (4x57 panel) | Accuracy | 94,74% | no |
-| Tool calling y contexto largo | Tools exact args | 24/24 | no |
-| Tool calling y contexto largo | Needle retrieval | 9/9 | no |
-| Tool calling y contexto largo | Teacher-forced NLL | 0,147926 | no |
+Resultados declarados por el autor del modelo en el model-index de la model card (no verificados de forma independiente):
 
-Rendimiento de servicio medido en 2x DGX Spark (Round 48, preset sm_121a):
-
-| Metrica | Round 48 | Baseline e23-1214 |
+| Dataset / Tarea | Metrica | Valor |
 |---|---|---|
-| Decode C1 (T=0,8, Thinking On) | 39,6 tok/s, TTFT 317,8 ms | pendiente |
-| Decode C2 / C3 / C4 (agregado) | 59,6 / 69,7 / 73,1 tok/s | pendiente |
-| Cold prefill 4K / 16K / 64K / 128K | 2.951,2 / 4.398,4 / 4.999,5 / 4.960,8 tok/s | 2.711,1 / 3.721,0 / 4.272,8 tok/s, 128K N/A |
-| Short-prompt TTFT | 172,5 ms mediana | 138-170 ms |
-| Packed KV pool (4x500K) | 3,50-3,75 GiB (swap=0) | 6,0 GiB (2,28M tokens) |
-| Cold startup (incluye vision) | 50,70-54,82 s | 100,1 s |
-| KL servido vs nativo 1214 (n=102.503) | 0,018067 nats/token; dnll +0,003078; top1 0,9598 | mismo pack |
+| GSM8K | Accuracy | 97 % |
+| MMLU (panel 4x57) | Accuracy | 94,74 % |
+| Tool Calling (custom) | Tools Exact Args | 24/24 |
+| Long-Context (custom) | Needle Retrieval | 9/9 |
+| Verificacion de calidad | Teacher-Forced NLL | 0,147926 |
+
+Mediciones de serving del pack en 2x DGX Spark (Round 48 default sobre la imagen `e23-1214`, reloj 2.177-2.200 MHz, swap=0):
+
+| Metrica | Round 48 default | Baseline stock e23-1214 |
+|---|---|---|
+| Decode C1 (T=0,8, Thinking On) | 39,6 tok/s (TTFT 317,8 ms) | pendiente de la medicion Non-Greedy Prose |
+| Decode C2 / C3 / C4 agregado | 59,6 / 69,7 / 73,1 tok/s (30,4 / 24,4 / 20,1 tok/s por stream) | pendiente de la medicion Non-Greedy Prose |
+| Cold Prefill (4K / 16K / 64K / 128K) | 2.951,2 / 4.398,4 / 4.999,5 / 4.960,8 tok/s | 2.711,1 / 3.721,0 / 4.272,8 tok/s / N/A |
+| Short-Prompt TTFT (:8000 gateway) | 172,5 ms mediana | 138-170 ms |
+| Packed KV Pool (4x500K) | 3,50-3,75 GiB (swap=0) | 6,0 GiB (2,28M tokens) |
+| Cold Startup (incluye vision) | 50,70-54,82 s | 100,1 s |
+| KV por defecto verificado | 8,0 GiB, 3.038.615 tokens (6,08x @ 500K) | — |
+
+Impacto de la cuantizacion (KL frente a nativo DeepSeek-V4.1-Flash-1214, n=102.503): 0,018067 nats/token, dnll=+0,003078, top-1=0,9598.
 
 ## Requisitos de hardware
-- Dos nodos NVIDIA DGX Spark (GB10) en tensor-parallel 2, unidos por cable directo ConnectX RoCE (por defecto `HEAD_IP=10.100.8.1`, `WORKER_HOST=spark2`, interfaz `enp1s0f1np1`).
-- ~450 GB de disco libre por nodo: los dos shards Engram ocupan ~95 GiB cada uno.
-- 8 GiB de KV en FP8 recomendados por la receta, suficientes para 3.038.615 tokens; en las pruebas se uso un pool de 6,0 GiB.
-- No cabe en GPU consumer (RTX 4090, etc.): con 307,6 B de parametros y 411,1 GB de pesos, es inviable con 24-48 GB de VRAM.
-- Opciones de despliegue: vLLM con la imagen `dsv41-flash-exl3-sm121:e23-1214` (obligatoria; las wheels estandar no cargan EXL3 con K mixto por experto). No hay soporte documentado para llama.cpp, Ollama o TGI.
-- Latencia y throughput reportados: ver seccion de benchmarks.
-- Variables relevantes: `DSV41_LMHEAD_MXFP8=1` (por defecto) o `0` para BF16 sin perdida; `KV_CACHE_MEMORY=8589934592`; `HF_XET_HIGH_PERFORMANCE=1` con Hugging Face xet activado.
+
+- VRAM / memoria unificada: el despliegue de referencia utiliza dos nodos NVIDIA DGX Spark (GB10) con tensor-parallel 2; repositorio de 411,1 GB, con aproximadamente 450 GB de disco libre por nodo. Los shards Engram ocupan unos 95 GiB cada uno.
+- GPU recomendadas: dos DGX Spark (GB10) enlazados por cable directo ConnectX RoCE, con `HEAD_IP`, `WORKER_HOST`, `IFACE` y `HCA` configurados. No se documenta soporte para A100, H100 ni RTX 4090 en la informacion disponible.
+- Cabeza en consumer GPU: no disponible; el pack esta pensado para UMA de DGX Spark, no para GPUs consumer.
+- Opciones de despliegue: vLLM con la imagen de receta `dsv41-flash-exl3-sm121:e23-1214`, tensor-parallel 2, gateway de API DeepSeek en `http://<head>:8000/v1`. Los wheels estandar de vLLM y ExLlamaV3 no cargan packs EXL3 con K mixto por experto.
+- Requisitos de sistema: Docker y el CLI `hf` en ambos nodos, SSH sin contraseña del head al worker, `HF_XET_HIGH_PERFORMANCE=1` habilitado (no definir `HF_HUB_DISABLE_XET`).
+- Throughput y latencia medidos: decode C1 de 39,6 tok/s, TTFT de 317,8 ms, cold prefill de 2.951,2 tok/s a 4K y 4.960,8 tok/s a 128K, arranque en frio de 50,70-54,82 s.
+- Memoria de cache KV: 8,0 GiB verificados para 3.038.615 tokens; con 6,0 GiB la prueba Round 48 mantuvo un pool de 4x500K.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base, MXFP4/MXFP8 nativo) | 307,6 B | no disponible | Referencia KL 0 (nativo); MMLU 94,74, GSM8K 97 | MIT | Hugging Face `deepseek-ai/DeepSeek-V4.1-Flash-1214` |
-| DeepSeek-V4.1-Flash-1214-EXL3 (este) | 307,6 B (2,78 bpw en expertos enrutados) | no disponible (hasta 3,0M tokens de KV) | KL 0,018067 nats/token frente al nativo | MIT | Hugging Face, 411,1 GB |
-| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de otros desarrolladores no esta disponible en la informacion suministrada.
+| Modelo | Parametros totales | Cuantizacion | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (nativo) | 307,6B | MXFP4 / MXFP8 / BF16 (~510,3 GB) | no disponible | no disponible | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1214-EXL3 (este pack) | 307,6B | EXL3 2,780 bpw + no enrutados en MXFP8/MXFP4/BF16 (411,1 GB) | no disponible (hasta 3.038.615 tokens de KV) | MIT | Hugging Face (sfxnz) |
+
+No se dispone en la informacion proporcionada de modelos alternativos con los que comparar parametros, contexto o rendimiento, por lo que la comparativa se limita al pack frente a su modelo base nativo.
 
 ## Limitaciones y advertencias
-- Cuantizacion a 3 bits: la KL de 0,018067 nats/token y el dnll de +0,003078 suponen una perdida de calidad medible aunque baja; los benchmarks declarados no estan verificados.
-- El pack solo carga con la imagen vLLM personalizada del autor; las wheels oficiales de vLLM y ExLlamaV3 no soportan K mixto por experto.
-- Los pesos de vision y los tensores no enrutados dependen del checkpoint base, con requisitos de disco y memoria en NVMe (Engram shards de ~95 GiB).
-- Restricciones geograficas y de accesibilidad de la ruta Zero Data Retention (no disponible en la informacion); la licencia MIT permite uso comercial, pero el modelo base y la verificacion de la cuantizacion son responsabilidad del desplegador.
-- Riesgo de alucinacion no cuantificado; el model-index no incluye pruebas de fidelidad factual.
-- Idiomas soportados no documentados; no hay garantia de rendimiento en castellano.
-- Sesgos conocidos: no disponibles.
-- Los resultados de rendimiento se midieron con un preset especifico (sm_121a, Round 48, `swap=0`); otros entornos pueden dar cifras inferiores.
-- No se proporciono enlace a benchmark independiente ni a paper del pack; los datos proceden de la model card del autor.
+
+- La cuantizacion EXL3 a 2,780 bpw introduce divergencia frente al modelo nativo: KL de 0,018067 nats/token y top-1 de 0,9598 segun las mediciones del autor. Aunque el autor la describe como de baja perdida, no es exacta.
+- El pack requiere una imagen de vLLM modificada (`dsv41-flash-exl3-sm121:e23-1214`); los wheels estandar de vLLM y ExLlamaV3 no cargan este formato, lo que limita la portabilidad.
+- Hardware muy especifico: solo se documenta ejecucion en 2x NVIDIA DGX Spark con tensores paralelos 2 via ConnectX RoCE; no hay instrucciones para otros entornos.
+- Las tablas Engram permanecen en NVMe durante el servicio, lo que puede penalizar la latencia en consultas que las requieran y exige almacenamiento de disco rapido.
+- Licencia MIT del pack, pero el modelo base (deepseek-ai/DeepSeek-V4.1-Flash-1214) tiene condiciones propias no detalladas en la informacion proporcionada; conviene revisar la licencia del modelo base antes de uso comercial.
+- No se listan idiomas soportados, lo que impide verificar el rendimiento en castellano u otros idiomas no ingleses.
+- No se detallan sesgos conocidos ni riesgos de alucinacion especificos; al igual que otros modelos de lenguage de gran escala, puede generar contenido incorrecto.
+- Los benchmarks del model-index no estan verificados (`verified: false`); las mediciones de serving provienen de la propia receta del autor.
+- La disponibilidad de descargas del pack es muy baja (360 descargas, 3 likes), lo que limita la validacion comunitaria.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/sfxnz/DeepSeek-V4.1-Flash-1214-EXL3
+
+- Hugging Face del modelo: https://huggingface.co/sfxnz/DeepSeek-V4.1-Flash-1214-EXL3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio de despliegue (receta 2x DGX Spark): https://github.com/sfxnz/DeepSeek-V4.1-Flash-1214-EXL3-2.78bpw-vLLM-2x-DGX-Spark
-- Revision del pack: 72eafca558ce82ae241ee81e9937a64e843ce26c
-- Revision del modelo base: 8108c1f477ea07125394e8be34696f6f9b13cfe
+- Fit Explorer: https://huggingface.co/spaces/sfxnz/dgx-spark-fit-explorer
+- Recetas (Spark Recipes): https://github.com/sfxnz/spark-recipes
+- Sparkline: https://github.com/sfxnz/sparkline
+- Receta de despliegue 2x DGX Spark: https://github.com/sfxnz/DeepSeek-V4.1-Flash-1214-EXL3-2.78bpw-vLLM-2x-DGX-Spark
+- Perfil X del autor: https://x.com/sfxnz
+- Comando de descarga: `hf download sfxnz/DeepSeek-V4.1-Flash-1214-EXL3 --revision 72eafca558ce82ae241ee81e9937a64e843ce26c`

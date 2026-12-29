@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "atrafate/romy-engine-v2-data",
+  "slug": "atrafate-romy-engine-v2-data",
+  "author": "atrafate",
+  "url": "https://huggingface.co/atrafate/romy-engine-v2-data",
+  "created_at": "2026-12-21T20:27:46.000Z",
+  "updated_at": "2026-12-29T15:34:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 10,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 30536140840,
+  "storage_human": "30.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

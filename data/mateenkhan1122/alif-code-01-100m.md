@@ -1,83 +1,105 @@
 # Mateenkhan1122/alif-code-01-100m
 
 ## Resumen
-alif-code-01-100m (identificado en su model card como MSSE-100M-Code-1) es un modelo de lenguaje causal de tipo Mixture-of-Experts (MoE) disperso, desarrollado desde cero por Abdul Mateen (usuario de Hugging Face Mateenkhan1122) dentro de la familia MSSE (Multi-scale Sparse Expert). Con 98.550.272 parámetros totales y unos 61 millones activos por token, está especializado en generación de texto de código y se distribuye como modelo base preentrenado, sin etapas de ajuste por instrucciones ni alineamiento de seguridad.
 
-El modelo emplea 12 capas con tamaño oculto de 512, atención con 8 cabezas de consulta y 2 de clave-valor (GQA), ventana deslizante local de 4096 tokens en la mayoría de capas y atención global en las capas 3, 7 y 11. Se entrenó con secuencias de 2048 tokens y un objetivo de 500 millones de tokens sobre el dataset MSSE-Dataset-Code, con una pérdida final aproximada de 2.
+alif-code-01-100m (denominado MSSE-100M-Code-1 en su model card) es un modelo de generacion de texto especializado en codigo, de tipo causal language model con arquitectura Mixture-of-Experts dispersa. Lo desarrolla Abdul Mateen (usuario Mateenkhan1122) dentro de la familia MSSE (Multi-scale Sparse Expert) y se distribuye en Hugging Face bajo licencia CC-BY-4.0. Cuenta con 98.550.272 parametros totales, de los cuales unos 61 millones se activan por token, un vocabulario de 48.000 tokens y una longitud de entrenamiento de 2048 tokens.
 
-Su relevancia es acotada pero clara: es un ejemplo reproducible y ligero de arquitectura MoE con enrutado top-2 más experto compartido, útil para investigar escalado disperso, para docencia y como punto de partida de fine-tuning. No obstante, al ser un modelo base de menos de 100 millones de parámetros y con 0 descargas y 0 likes en el Hub, debe tratarse como un artefacto experimental y no como un modelo listo para producción.
+Es un modelo base preentrenado desde cero, sin etapa de instruction tuning ni de alineamiento de seguridad, con un objetivo de entrenamiento de 500 millones de tokens sobre el dataset MSSE-Dataset-Code. Su relevancia es principalmente academica y experimental: sirve como banco de pruebas para investigacion sobre MoE pequenos con atencion multi-escala (combinacion de capas de atencion local con ventana deslizante y capas de atencion global) y como punto de partida para fine-tuning en tareas de generacion de codigo.
+
+El modelo no es directamente comparable en calidad a modelos de codigo de produccion: su perdida reportada es aproximadamente 2 (cifra aproximada del autor) y no publica resultados de benchmarks. Su utilidad practica se limita a experimentacion, educacion y pipelines de investigacion con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con MoE disperso (12 capas, hidden size 512, GQA 8/2, RMSNorm pre-norm, RoPE theta 500.000, embeddings de entrada y salida compartidos) |
+| Arquitectura | Transformer causal con MoE dispersa y atencion multi-escala (sliding window local + global) |
 | Parametros totales | 98.550.272 |
 | Parametros activos | Aproximadamente 61 millones por token |
-| Longitud de contexto | 2048 tokens de entrenamiento; 8192 configurado como máximo (no entrenado más allá de 2048); ventana deslizante local de 4096 y atención global en capas 3, 7 y 11 |
-| Tipos de cuantizacion | No disponible (los pesos se publican en FP16 safetensors; no se documentan cuantizaciones oficiales como GGUF o INT8) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | Entrenado con 2048 tokens; maximo configurado 8192 (sin entrenar mas alla de 2048) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16 safetensors; no se documentan cuantizaciones GGUF ni otras) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (FP16), con código de modelo propio en `model.py`; no compatible con `AutoModelForCausalLM` |
+| Formato de pesos | safetensors (FP16); requiere codigo propio (model.py), no carga con AutoModelForCausalLM |
+
+Detalles adicionales de la arquitectura:
+
+| Componente | Parametros |
+|---|---|
+| Expertos (todas las capas) | 66.060.288 |
+| Embedding de tokens (tied) | 24.576.000 |
+| Atencion | 7.864.320 |
+| Routers | 36.864 |
+| Normalizacion | 12.800 |
+| Total | 98.550.272 |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal con mezcla de expertos dispersa. Cada capa dispone de un experto compartido que se ejecuta siempre y de 6 expertos enrutados de los que se activan los 2 mejores por token. El bloque de experto usa SwiGLU con tamaño intermedio de 512, y el enrutador se regulariza con una pérdida auxiliar de balanceo de carga con coeficiente 0,01. La atención combina capas con ventana deslizante local de 4096 tokens y tres capas (3, 7 y 11, contando desde 0) con atención global, lo que da al modelo un patrón multi-escala de contexto. El vocabulario es de 48.000 tokens, con tokenizer propio (MSSE-Tokenizer) y embeddings de entrada y salida compartidos.
 
-El desglose de parámetros publicado por el autor es el siguiente: 66.060.288 en expertos (todas las capas), 24.576.000 en el embedding de tokens compartido, 7.864.320 en atención, 36.864 en enrutadores y 12.800 en normalización, sumando 98.550.272. El entrenamiento usó AdamW con betas (0,9; 0,95), tasa de aprendizaje máxima 6e-4, 200 pasos de warmup seguidos de decaimiento coseno hasta el 10 % del máximo, weight decay 0,1, recorte de gradiente 1,0, 131.072 tokens por paso de optimización, unas 3.815 iteraciones planificadas, precisión mixta (bfloat16 o float16) y semilla de inicialización 1234, común a toda la familia. El procesado de datos extrae el texto de cada registro, une los campos de instrucción y respuesta con saltos de línea, tokeniza cada documento terminándolo con `</s>` y empaqueta las secuencias a longitud fija. No se documenta ningún uso de RLHF, DPO ni ajuste por instrucciones.
+El modelo tiene 12 capas con tamano oculto de 512. La atencion usa GQA (grouped-query attention) con 8 cabezas de consulta y 2 cabezas de clave-valor. La atencion es multi-escala: las capas locales usan una ventana deslizante de 4096 tokens y las capas 3, 7 y 11 (indexadas desde 0) son de atencion global. Dado que el entrenamiento se hizo con secuencias de 2048 tokens, la ventana deslizante nunca se supero durante el entrenamiento. Cada capa incluye un experto compartido que siempre se ejecuta y 6 expertos enrutados de los que se seleccionan los 2 mejores por token, con bloque experto SwiGLU de tamano intermedio 512. El enrutador se entrena con una perdida auxiliar de balanceo de carga con coeficiente 0.01. Otros detalles: RMSNorm (pre-norm), embeddings posicionales rotatorios con theta 500.000, embeddings de entrada y salida compartidos (tied) y capas lineales sin sesgo.
+
+El entrenamiento se realizo desde cero con AdamW (betas 0.9 y 0.95), tasa de aprendizaje maxima de 6e-4, 200 pasos de warmup seguidos de decaimiento coseno hasta el 10% del pico, weight decay 0.1, gradient clipping 1.0 y 131.072 tokens por paso de optimizador, con un plan de unos 3.815 pasos (objetivo de 500 millones de tokens) en precision mixta (bfloat16 o float16). La semilla de inicializacion es 1234, compartida en toda la familia. El procesamiento de datos toma el texto de cada registro y une campos como instruction y answer con saltos de linea; cada documento se tokeniza, termina con el token `</s>` y se empaqueta en secuencias de longitud fija. El tokenizador es MSSE-Tokenizer. No hubo RLHF, DPO ni instruction tuning.
 
 ## Capacidades
-- Generación de texto de código en inglés: completado de funciones, fragmentos y continuaciones de código a partir de un prefijo.
-- Modelado causal de lenguaje a nivel de token con secuencias de hasta 2048 tokens (8192 configurado, pero no entrenado por encima de 2048).
-- Patrón de atención multi-escala: ventana deslizante local de 4096 tokens combinada con capas de atención global, lo que permite capturar dependencias de mayor alcance dentro de los 2048 tokens de entrenamiento.
-- No incluye soporte de tool calling ni function calling (es un modelo base sin post-entrenamiento).
-- No incluye capacidad de agentes, razonamiento multi-paso guiado por instrucciones ni modo de razonamiento explícito.
-- No dispone de capacidades de visión, audio ni multimodales.
-- Capacidad multilingüe limitada al inglés; el autor advierte de rendimiento débil fuera de la categoría de código.
+
+- Generacion de texto autoregresiva en ingles, orientada a contenido de codigo.
+- Generacion y continuation de codigo a partir de prompts o prefijos (por ejemplo, iniciar una funcion y dejar que el modelo continue).
+- Capacidad de modelado de lenguaje general limitada por su tamano (98,6 millones de parametros) y por un entrenamiento de 500 millones de tokens.
+- No soporta tool calling ni function calling de forma nativa: es un modelo base sin formatos de chat ni plantillas de herramientas.
+- No capacidades de agente ni razonamiento multi-paso entrenado.
+- No capacidades de vision ni audio.
+- No hay modo de pensamiento (thinking) ni etiquetas think documentadas.
+- Multilingue: solo ingles.
 
 ## Casos de uso
-- Investigación sobre escalado disperso en MoE: el modelo sirve como referencia reproducible con 98,5 M de parámetros totales y ~61 M activos, con un desglose paramétrico detallado por componente que permite estudiar el impacto del ratio de activación (top-2 sobre 6 enrutados más 1 compartido).
-- Docencia y experimentación en arquitecturas transformer: la implementación propia en `model.py` con GQA, RMSNorm pre-norm, RoPE y atención multi-escala ofrece un ejemplo didáctico de fácil lectura y carga en GPU de consumo.
-- Punto de partida para fine-tuning: al ser un modelo base preentrenado en código con 0,2 GB de pesos en FP16, es razonable como inicialización para experimentos de ajuste supervisado sobre tareas concretas de generación de código, siempre con autorización del autor (licencia CC-BY-4.0).
-- Pruebas de infraestructura de inferencia MoE: sus 12 capas y 6 expertos enrutados permiten validar implementaciones de enrutado top-2, pérdidas de balanceo de carga y decodificación autoregresiva en entornos de recursos reducidos.
-- Completado de fragmentos de código en pipelines de evaluación interna: la API de ejemplo permite continuar prefijos como `def fibonacci(n):` con temperatura 0,8 y parada en `</s>`; es útil para comparar configuraciones de muestreo, no para producción.
-- Generación sintética de continuaciones de código para datasets de investigación: el modelo puede producir continuaciones a partir de prefijos extraídos de repositorios, siempre que se filtre y revise manualmente el resultado.
-- Evaluación de degradación con contexto largo: permite comparar el comportamiento de las capas de atención global (3, 7 y 11) frente a las locales dentro de los 2048 tokens entrenados.
+
+- Investigacion sobre arquitecturas MoE pequenas: util para experimentar con enrutadores, balanceo de carga, numero de expertos y atencion multi-escala a escala reducida (menos de 100 millones de parametros) con coste de entrenamiento bajo.
+- Educacion y formacion: permite a estudiantes inspeccionar, modificar y reentrenar un MoE causal completo implementado en codigo propio (model.py), con todos los hiperparametros documentados.
+- Punto de partida para fine-tuning en tareas de codigo: al ser base, se puede ajustar con datos especificos de un dominio de programacion concreto antes de evaluar su utilidad en produccion.
+- Experimentacion con cuantizacion y despliegue en entornos limitados: los 98,6 millones de parametros en FP16 ocupan aproximadamente 0,2 GB, lo que permite prototipado local en CPU o GPU modesta.
+- Generacion de completado de codigo en entornos de investigacion: con prompts de prefijo (como "def fibonacci(n):") se pueden estudiar patrones de generacion y comparar contra otros modelos pequenos.
+- Estudio de longitud de contexto: la configuracion de ventana deslizante de 4096 con capas globales y contexto configurado a 8192 permite investigar extrapolacion de contexto, aunque el modelo no fue entrenado por encima de 2048 tokens.
+- Base para evaluacion comparativa de familias: al compartir semilla y receta con la familia MSSE (variantes Urdu), sirve para estudios controlados sobre el efecto del dominio de datos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de evaluación reportado por el autor es una pérdida aproximada de 2, que él mismo describe como una cifra aproximada y que no permite medir la utilidad o exactitud del modelo.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta una perdida aproximada de 2, sin detallar metodologia. No hay datos de MMLU, HumanEval, GSM8K ni otras metricas.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en FP16: aproximadamente 0,2 GB para los pesos, más KV cache y activaciones; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más de VRAM en FP16.
-- VRAM estimada cuantizando a INT8 o INT4: aproximadamente 0,12 GB y 0,07 GB respectivamente; al tener solo ~61 M de parámetros activos por token, el ahorro en cómputo respecto a un modelo denso equivalente es notable.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte de bfloat16/float16 como A100, H100, RTX 4090, RTX 3090 o incluso GPUs de portátil como RTX 3060; también es viable en CPU para pruebas puntuales.
-- Cabe en GPUs de consumo sin ninguna restricción, incluidas GPUs integradas de 4-8 GB si se ejecuta en FP32.
-- Opciones de despliegue: no disponibles de forma estándar, ya que el modelo requiere el código propio `model.py` (clase `ALIF` y `Cfg`) y no es compatible con `AutoModelForCausalLM`; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI. La vía documentada es cargar `model.safetensors` con `safetensors.torch.load_file` y `huggingface_hub`, y el tokenizer con la librería `tokenizers`.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: los pesos en FP16 ocupan aproximadamente 0,2 GB; el pico de memoria depende del contexto (hasta 2048 tokens) y de las activaciones, pero cabe holgadamente en cualquier GPU con mas de 1-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer (por ejemplo RTX 3060, RTX 4090) o incluso CPU; no se requiere A100 ni H100.
+- Cabe en GPU consumer: si, practicamente en todas, y en modo CPU.
+- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el autor indica que AutoModelForCausalLM no carga el modelo y que es necesario usar su codigo propio (model.py) con torch, safetensors, tokenizers y huggingface_hub. Para usar frameworks estandar seria necesario escribir adaptaciones.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alif-code-01-100m (MSSE-100M-Code-1) | 98.550.272 (~61 M activos) | 2048 entrenado, 8192 configurado | Pérdida ~2; sin benchmarks | CC-BY-4.0 | Hugging Face, requiere `model.py` propio |
-| MSSE-100M-Urdu-1 a 8 | ~100 M (misma familia) | 2048 entrenado | No disponible en la información | CC-BY-4.0 (según familia) | Hugging Face |
-| Modelos densos de ~100 M parámetros | ~100 M | Variable | No disponible en la información | Variable | Hugging Face |
+No hay resultados de benchmarks que permitan una comparativa cuantitativa rigurosa. Comparativa estructural con modelos conocidos de tamano similar (datos publicos estandar; contextos y licencias segun sus model cards):
 
-No se dispone de datos de benchmarks ni de otros modelos directamente comparables en la información proporcionada. La única comparación documentada es dentro de la propia familia MSSE, donde los modelos Urdu-1 a Urdu-8 comparten arquitectura y semilla de inicialización (1234) pero se entrenaron con un objetivo de 625 M de tokens frente a los 500 M del modelo de código.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Rendimiento en benchmarks |
+|---|---|---|---|---|---|
+| MSSE-100M-Code-1 (este modelo) | 98.550.272 totales, ~61M activos | Entrenado 2048; configurado 8192 | MoE dispersa, atencion multi-escala | CC-BY-4.0 | No disponible |
+| SmolLM2-135M | 135 millones | 2048 | Transformer denso | Apache-2.0 | No comparable (este modelo no publica metricas) |
+| Qwen2.5-Coder-0.5B | 0,49 mil millones | 32.768 | Transformer denso | Apache-2.0 | No comparable (este modelo no publica metricas) |
+
+La comparativa se incluye solo a nivel arquitectonico y de disponibilidad; cualquier afirmacion sobre calidad relativa requiriria evaluar el modelo en los mismos benchmarks.
 
 ## Limitaciones y advertencias
-- Es un modelo base preentrenado sin ajuste por instrucciones ni alineamiento de seguridad: puede no seguir instrucciones y no responde con formato conversacional esperado.
-- Riesgo alto de alucinación, texto repetitivo o incoherente: el propio autor lo advierte explícitamente para un modelo base de este tamaño.
-- Sesgos potenciales: puede reflejar sesgos, errores o contenido ofensivo presentes en los datos de entrenamiento (MSSE-Dataset-Code).
-- Entrenado solo para la categoría de código y solo en inglés; se esperan resultados débiles en otros dominios e idiomas.
-- Cobertura de contexto: la longitud de entrenamiento es de 2048 tokens; aunque se configura un máximo de 8192, el autor advierte que no se entrenó más allá de 2048, por lo que el comportamiento con secuencias más largas no está garantizado.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero no se documentan condiciones adicionales. Las solicitudes de uso responsable del autor no añaden condiciones a la licencia.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en HumanEval, MBPP u otras tareas de código, por lo que no es adecuado para producción sin evaluación propia.
-- Fuera de alcance declarado: decisiones médicas, legales, financieras o de seguridad, y cualquier uso donde una respuesta errónea pueda causar daño.
-- Sin soporte estándar de ecosistema (no funciona con `AutoModelForCausalLM`), lo que complica la integración en herramientas habituales de despliegue.
-- El repositorio no muestra descargas ni likes, lo que indica ausencia de validación por la comunidad.
+
+- Modelo base pequeno: puede producir texto falso, repetitivo o incoherente.
+- Puede no seguir instrucciones, al no tener instruction tuning ni alineamiento.
+- Riesgo de alucinacion: amplio, derivado de un entrenamiento de solo 500 millones de tokens y de su tamano.
+- Sesgos: puede reflejar sesgos, errores o contenido ofensivo presentes en los datos de entrenamiento.
+- Solo ingles y solo categoria Code: se esperan resultados debiles fuera del dominio.
+- Contexto: entrenado con 2048 tokens; el maximo configurado de 8192 no tiene garantia de funcionamiento fuera de distribucion.
+- Licencia CC-BY-4.0: permite uso comercial y modificaciones con atribucion; no impone restricciones adicionales, pero el autor publica recomendaciones de uso responsable (no usar para malware, fraude, acoso, desinformacion, etc.) que no anaden condiciones a la licencia.
+- Integracion: no es compatible con AutoModelForCausalLM ni con los pipelines estandar de transformers; requiere el codigo del autor.
+- No apto para decisiones medicas, legales, financieras o de seguridad.
+- Repositorio con pocas senales de adopcion (147 descargas, 0 likes) y fecha de creacion muy reciente; ecosistema y soporte limitados.
+- Debe informarse a los usuarios cuando esten leyendo texto generado por maquina.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/Mateenkhan1122/alif-code-01-100m
-- Tokenizer: https://huggingface.co/mateenkhan1122/MSSE-Tokenizer
-- Dataset de código: https://huggingface.co/datasets/mateenkhan1122/MSSE-Dataset-Code
-- Modelos de la familia MSSE: https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-1 (y variantes Urdu-2 a Urdu-8 en el mismo perfil)
+- Tokenizador MSSE-Tokenizer: https://huggingface.co/mateenkhan1122/MSSE-Tokenizer
+- Dataset MSSE-Dataset-Code: https://huggingface.co/datasets/mateenkhan1122/MSSE-Dataset-Code
+- Familia MSSE (ejemplo, variante Urdu): https://huggingface.co/mateenkhan1122/MSSE-100M-Urdu-1

@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/XRV-ResNet50-512-All-CXR",
   "created_at": "2026-12-15T11:01:00.000Z",
-  "updated_at": "2026-12-21T15:29:58.000Z",
+  "updated_at": "2026-12-29T14:36:41.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 718,
+  "downloads_30d": 854,
   "trending_score": 0,
   "parameters": 23591762,
   "parameters_human": "23.6M",

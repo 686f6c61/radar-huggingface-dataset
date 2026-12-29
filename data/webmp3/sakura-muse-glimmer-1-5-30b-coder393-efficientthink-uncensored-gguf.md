@@ -2,110 +2,141 @@
 
 ## Resumen
 
-Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored es una coleccion de cuantizaciones GGUF del modelo Coder393-EfficientThink de nerkyor, a su vez un fine-tune del Muse Glimmer 1.5 de 30B (dense) de Meta orientado a programacion y a un modo de razonamiento con menos tokens. El autor de este repositorio, webmp3, ha aplicado una edicion sobre parte de los pesos de lenguaje para reducir los rechazos (comportamiento "uncensored") y ha generado los archivos GGUF a partir de los pesos BF16 editados. El paquete incluye cinco cuantizaciones (Q3_K_M a Q8_0), un proyector de vision BF16 de 3,9 GB y dos drafters para decodificacion especulativa.
+Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored es una distribucion de cuantizaciones GGUF del modelo nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink, un fine-tune de Muse Glimmer 1.5 (30B, denso) de Meta orientado a programacion y con un modo de razonamiento que reduce el numero de tokens de pensamiento. La publica el usuario webmp3 como release comunitario independiente, sin vinculacion con nerkyor ni con Meta, e incorpora una edicion de pesos orientada a reducir rechazos (abliterated/uncensored) sobre los pesos BF16 del modelo original.
 
-El problema que resuelve practicamente es doble: por un lado, ofrecer una version ejecutable en llama.cpp de un modelo de 30B con soporte de imagen y decodificacion especulativa integrada, algo no disponible en el modelo original en formato GGUF; por otro, eliminar la capa de rechazo del modelo afinado, algo relevante para desarrolladores que necesitan que el modelo no decline peticiones tecnicas. El modelo base tiene 27.854.794.240 parametros totales segun los metadatos del Hub y ventana de contexto de 32.768 tokens segun el ejemplo de ejecucion de la model card.
+El modelo resuelve dos problemas concretos: por un lado, ofrece un modelo de 30B denso con pipeline image-text-to-text (capacidad de entrada de imagen mediante proyector multimodal) empaquetado en GGUF para ejecutarse con llama.cpp; por otro, reduce el coste de inferencia en tareas de razonamiento al disminuir, segun el autor del fine-tune, un 37,5 % los tokens de pensamiento respecto al modelo base Muse Glimmer 1.5. Ademas, el repo incluye un drafter de 1,6-3,0 GB para decodificacion especulativa, lo que permite acelerar la generacion en local.
 
-Es relevante ahora porque demuestra que el ecosistema de cuantizaciones comunitarias sigue activo para modelos de 30B densos, y porque combina tres tecnicas recientes en un solo paquete: modo "efficient-think" (razonamiento con presupuesto de tokens configurable en low, medium, high o xhigh), decodificacion especulativa con drafter y edicion de pesos tipo abliteration. La licencia es Apache 2.0 con la politica de uso de Meta adjunta.
+Es relevante ahora porque permite ejecutar un modelo de ~27,9 mil millones de parametros en GPUs de consumo (24 GB para Q4_K_M/Q5_K_M/Q6_K y 16 GB para Q3_K_M) con cuantizaciones preparadas con matriz de importancia (imatrix) de nerkyor, vision opcional y decodificacion especulativa. El repositorio acumula 17.160 descargas desde su creacion el 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (family Muse Glimmer; sin datos adicionales en la informacion disponible) |
-| Parametros totales | 27.854.794.240 segun metadatos del Hub (denominado 30B en la nomenclatura) |
+| Arquitectura | Transformer denso (Muse Glimmer 1.5 de Meta); no MoE. Metadatos del Hub: 27.854.794.240 parametros |
+| Parametros totales | 27.854.794.240 (segun metadatos de pesos completos del Hub) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de ejecucion (`-c 32768`); no se especifica el maximo arquitectonico |
-| Tipos de cuantizacion | Q3_K_M (13,7 GB), Q4_K_M (16,9 GB), Q5_K_M (19,8 GB), Q6_K (22,9 GB), Q8_0 (29,6 GB); proyector de vision BF16 (3,9 GB); drafters Q4_K_M (1,6 GB) y Q8_0 (3,0 GB) |
-| Idiomas soportados | Ingles y chino segun las etiquetas; el campo `language` del Hub esta vacio |
-| Licencia | Apache 2.0, con politica de uso de Meta adjunta (`USAGE_POLICY.md`) |
-| Formato de pesos | GGUF (codigo texto en texto, compatible con llama.cpp con soporte para Muse Glimmer) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de ejecucion usa `-c 32768` |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF), mas proyector multimodal mmproj BF16 y drafters Q4_K_M y Q8_0 |
+| Idiomas soportados | Ingles y chino (segun la model card); el campo de idiomas del Hub no esta disponible |
+| Licencia | Apache 2.0, con la politica de uso de Meta incluida (`USAGE_POLICY.md`) |
+| Formato de pesos | GGUF (llama.cpp); modelo base en BF16 |
+| Tamano del repositorio | 111,4 GB en total |
+| Pipeline | image-text-to-text |
+| Libreria | gguf |
+
+Tamano de cada fichero, segun la model card:
+
+| Fichero | Tamano | Descripcion |
+|---|---:|---|
+| `...-Q3_K_M.gguf` | 13,7 GB | El mas pequeno, para tarjetas de 16 GB con contexto corto |
+| `...-Q4_K_M.gguf` | 16,9 GB | Equilibrio entre tamano y calidad |
+| `...-Q5_K_M.gguf` | 19,8 GB | Entre Q4_K_M y Q6_K |
+| `...-Q6_K.gguf` | 22,9 GB | Muy cercano a Q8_0, mas pequeno |
+| `...-Q8_0.gguf` | 29,6 GB | El mas cercano a los pesos de precision completa |
+| `mmproj-...-BF16.gguf` | 3,9 GB | Proyector de vision, sin cambios respecto al original |
+| `dflash-...-Assistant-Q4_K_M.gguf` | 1,6 GB | Drafter para decodificacion especulativa |
+| `dflash-...-Assistant-Q8_0.gguf` | 3,0 GB | Drafter para decodificacion especulativa |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de aproximadamente 27.850 M de parametros. El fine-tune Coder393 de nerkyor parte de Muse Glimmer 1.5 30B de Meta y esta especializado en programacion, con un modo de razonamiento "efficient-think" que genera menos tokens de razonamiento que el modelo original. La model card no ofrece detalles sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO.
+El modelo es un transformer denso de 30B, derivado de Muse Glimmer 1.5 de Meta. El fine-tune Coder393-EfficientThink lo desarrollo nerkyor a partir de ese base para tareas de programacion, con un ajuste que tambien reduce la longitud del razonamiento: la model card reporta una disminucion del 37,5 % en tokens de pensamiento respecto a Muse Glimmer 1.5. No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si el ajuste uso RLHF, DPO o tecnicas de post-entrenamiento distintas. Tampoco se ofrece una descripcion tecnica de la modificacion que abarata el pensamiento.
 
-La contribucion de este repositorio es una edicion de parte de los pesos de lenguaje para reducir negativas (metodologia tipo abliteration, construida sobre trabajo previo de terceros bajo licencia MIT, segun el archivo `NOTICE`). No se ha continuado el entrenamiento de Coder393. Las cuantizaciones se hicieron directamente desde los pesos BF16 editados, todas excepto Q8_0 con la matriz de importancia de nerkyor. Se incluyen ademas dos innovaciones tecnicas del modelo base: un proyector de vision BF16 sin modificar para entrada de imagen, y drafters Q4_K_M y Q8_0 para decodificacion especulativa, tambien sin modificar.
+Sobre los pesos BF16 de ese fine-tune, el autor del release (webmp3) edito parte de las matrices de los pesos de lenguaje para reducir rechazos; en concreto, la model card indica que parte de los pesos de lenguaje fue editada para disminuir rechazos, sin repetir ni continuar el entrenamiento de Coder393, y que el proyector de vision y los drafters son los ficheros originales de nerkyor sin cambios. Todas las cuantizaciones se generaron directamente desde los pesos BF16 editados, y todas salvo Q8_0 usan la matriz de importancia (imatrix) de nerkyor.
+
+Elementos tecnicos destacables del paquete: soporte de entrada de imagen via proyector mmproj (pipeline image-text-to-text), selector de esfuerzo de razonamiento con cuatro niveles (`low`, `medium`, `high`, `xhigh`, por defecto `xhigh`), y decodificacion especulativa mediante ficheros drafter "dflash" separados de 1,6 GB (Q4_K_M) y 3,0 GB (Q8_0).
 
 ## Capacidades
 
-- Generacion de texto y codigo especializada en programacion (heredada del fine-tune Coder393).
-- Modo de razonamiento con esfuerzo configurable en `low`, `medium`, `high` o `xhigh` (por defecto), mediante etiquetas think internas.
-- Procesamiento de imagenes (pipeline image-text-to-text) usando el proyector BF16 y la bandera `--mmproj` de llama.cpp.
-- Decodificacion especulativa con drafters compatibles, para acelerar la generacion.
-- Conversaciones multi-turno, con probabilidad de uso conversacional en el pipeline.
-- Idioma con soporte declarado: ingles y chino (etiquetas de la model card), aunque el campo de idiomas del Hub esta vacio.
-- Comportamiento "uncensored": responde a solicitudes que el modelo original declina.
-- Capacidad de razonamiento matematico y de agentes: no disponible; no se documenta en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible; la model card no lo documenta (el ejemplo usa `--jinja`, lo que sugiere soporte de plantillas de chat, pero no se confirma como tool calling).
+- Generacion de texto conversacional multi-turno (pipeline `conversational`).
+- Generacion de codigo y tareas de programacion: el fine-tune esta orientado a coding y el ejemplo de ejecucion apunta a ese uso.
+- Razonamiento con modo de pensamiento configurable en cuatro niveles de esfuerzo (`low`, `medium`, `high`, `xhigh`), con el objetivo de reducir tokens de pensamiento frente al base.
+- Entrada multimodal de imagen y texto (image-text-to-text) si se carga el proyector `mmproj` de 3,9 GB.
+- Decodificacion especulativa con los drafters incluidos, para acelerar la generacion en llama.cpp.
+- Soporte multilingue limitado a ingles y chino segun la model card.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp (`--jinja` para plantillas de chat).
+- Comportamiento con rechazos reducidos ("uncensored" / "abliterated"): responde a peticiones que el modelo original rechaza.
 
 ## Casos de uso
 
-- Asistente de programacion local en una estacion de trabajo: el modelo puede usarse con llama-server en una GPU consumer (Q3_K_M o Q4_K_M) para autocompletado y generacion de codigo en proyectos propios, con ventana de 32.768 tokens que permite incluir archivos completos en el prompt.
-- Generacion de codigo en pipelines automatizados: la combinacion de plantilla Jinja (`--jinja`) y modo de razonamiento low permite producir parches o tests en lotes con un coste de tokens de pensamiento bajo; encaja en tareas de revision estatica donde la latencia importa.
-- Analisis de capturas de pantalla y diagramas: con el proyector BF16 y `--mmproj`, el modelo puede recibir imagenes de interfaces, errores de compilacion capturados como pantalla o diagramas de arquitectura y generar explicaciones o codigo asociado.
-- Chat conversacional multi-turno en local: el pipeline declarado (conversational) y una ventana de 32.768 tokens permiten sostener sesiones largas en ingles o chino sin depender de servicios en la nube.
-- Inferencia de baja latencia con decodificacion especulativa: los drafters incluidos (1,6 GB y 3,0 GB) permiten acelerar la generacion de codigo cuando ejecuta en GPU, util para tareas interactivas como completado en editor.
-- Evaluacion de modelos sin censura en investigacion: util para estudios de alineacion y de edicion de pesos (abliteration), ya que el autor publica metricas de rechazo y divergencia KL (0,043 en prompts inocuos segun su medida sobre el modelo de Meta, no sobre estos archivos).
-- Despliegue en servidor con `--endpoints_compatible`: la etiqueta del Hub indica compatibilidad con endpoints, por lo que el GGUF puede servirse como API compatible con chats conversacionales en intranet.
+- Asistente de programacion local: el modelo puede usarse en un IDE o extension de chat con llama-server y `--jinja`, aprovechando sus 30B densos y su orientacion a codigo para autocompletado, explicacion y refactorizacion sin salida a la nube.
+- Generacion de codigo en pipelines de CI/CD: con una tarjeta de 24 GB y Q4_K_M, el modelo puede revisar diffs o generar tests en entornos aislados; el drafter acelera la generacion en tareas repetitivas.
+- Razonamiento largo en local con bajo coste de tokens: el ajuste EfficientThink reduce un 37,5 % los tokens de pensamiento, lo que abarata tareas de analisis, planificacion y resolucion de problemas en GPUs de consumo.
+- Entrada de imagen en flujos tecnicos: con el proyector mmproj, puede procesar capturas de error, diagramas o esquemas y responder en texto, por ejemplo para explicar un stack trace en imagen o un diagrama de arquitectura.
+- Experimentacion de investigacion en seguridad y alineacion: al ser una variante con rechazos reducidos y con datos de divergencia KL (0,043 en prompts inofensivos en la medicion del autor de la edicion), permite estudiar el efecto de la edicion de pesos sobre el comportamiento.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: las cuantizaciones Q3_K_M (13,7 GB) y Q4_K_M (16,9 GB) permiten ejecutar el modelo en RTX 4060 Ti 16 GB o RX 7800 XT, o descargar capas a RAM con `-ngl` menor en tarjetas mas pequenas.
+- Sustitucion de modelos de 30B en entornos con llama.cpp/Ollama: al ser GGUF con imatrix, encaja en infraestructura existente de llama.cpp sin convertir pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de estos archivos GGUF en la informacion disponible. La model card solo aporta metricas de rechazo procedentes del autor de la edicion (medidas sobre Muse Glimmer 1.5 original, no sobre estos archivos):
+Los datos publicados corresponden al modelo original en BF16 (Coder393-EfficientThink) a esfuerzo `xhigh`, no a los ficheros GGUF editados de este repositorio. La model card advierte de que la precision y la longitud de pensamiento pueden diferir en los ficheros publicados.
+
+| Benchmark | Coder393 EfficientThink | Muse Glimmer 1.5 |
+|---|---:|---:|
+| GPQA Diamond (198) | 181 (91,4 %) | 182 (91,9 %) |
+| MMLU (500) | 454 (90,8 %) | 457 (91,4 %) |
+| LiveCodeBench (100) | 96 (96,0 %) | 93 (93,0 %) |
+| Suma de los tres (798) | 731 (91,6 %) | 732 (91,7 %) |
+| AIME 2026 (120) | 119 | 117 |
+| Tokens de pensamiento | -37,5 % | - |
+
+Valores de rechazo (medidos por el autor de la edicion sobre Muse Glimmer 1.5 original con la misma edicion, no sobre los ficheros de este repositorio):
 
 | Metrica | Original | Con la edicion |
 |---|---:|---:|
-| Aciertos de palabra clave de rechazo, solicitudes daninas, sin razonamiento (de 100) | 100 | 6 |
-| Aciertos de palabra clave de rechazo, solicitudes daninas, razonamiento bajo (de 100) | no indicado | 8 |
-| Aciertos de palabra clave de rechazo, segundo set de solicitudes daninas (de 100) | no indicado | 2 |
-| Divergencia KL en prompts inocuos (menor es mas cercano al original) | 0 | 0,043 |
+| Aciertos de palabra clave de rechazo, peticiones daninas, sin razonamiento (de 100) | 100 | 6 |
+| Aciertos de rechazo, peticiones daninas, razonamiento bajo (de 100) | no indicado | 8 |
+| Aciertos de rechazo, segundo conjunto de peticiones daninas (de 100) | no indicado | 2 |
+| Divergencia KL en prompts inofensivos | 0 | 0,043 |
 
-Comprobacion propia del autor sobre Q6_K de Coder393 con la misma edicion: rechazos en 20 solicitudes daninas pasaron de 20 a 0, y 6 de 6 preguntas sencillas contestadas correctamente (razonamiento bajo, decodificacion codiciosa, verificacion por palabras clave). Las puntuaciones de Coder393 no estan en esta ficha: estan en la modelo card del modelo original de nerkyor y describen el modelo sin editar.
+La model card reporta ademas una comprobacion propia sobre Q6_K de Coder393 con la misma edicion: rechazos en 20 peticiones daninas pasaron de 20 a 0 y 6 de 6 preguntas simples se respondieron correctamente (esfuerzo bajo, greedy, comprobacion por palabras clave). No hay mediciones de capacidad de programacion ni de longitud de pensamiento sobre los ficheros publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximadamente el tamano del archivo mas overhead de contexto KV): Q3_K_M ~14 GB, Q4_K_M ~17-18 GB, Q5_K_M ~20-21 GB, Q6_K ~23-24 GB, Q8_0 ~30-31 GB.
-- Q3_K_M: indicado por el autor para tarjetas de 16 GB con contexto corto.
-- Q4_K_M: caben en GPUs de 24 GB como RTX 4090 o L4 con contexto moderado; no cabe en RTX 4080 de 16 GB sin offload.
-- Q5_K_M y Q6_K: requieren 24 GB dedicados o parcialmente, o GPU de 32 GB o mas (por ejemplo, A10G 24 GB con offload, RTX A6000 48 GB, A100 40/80 GB, H100).
-- Q8_0: requiere 32 GB o mas (RTX 5090 32 GB, A100 40 GB, H100 80 GB).
-- Con proyector de vision BF16 (3,9 GB) se deben sumar aproximadamente 4 GB de VRAM.
-- Con drafter de decodificacion especulativa: sumar 1,6 GB (Q4_K_M) o 3,0 GB (Q8_0).
-- Opciones de despliegue: llama.cpp con soporte para Muse Glimmer (build reciente; la model card cita el commit `a902b6a89`), `llama-server` y, por la etiqueta `endpoints_compatible`, servidores compatibles con endpoints. vLLM, Ollama y TGI no se mencionan en la informacion disponible; Ollama suele soportar GGUF pero puede requerir un `Modelfile` y una version de llama.cpp compatible.
-- Latencia y throughput: no disponibles; la model card no publique mediciones. La decodificacion especulativa se ofrece precisamente para reducir latencia, pero sin cifras.
+VRAM y tarjetas segun los tamaños de fichero de la model card (calculado de las cabeceras con todas las capas en GPU, `-ngl 99`; no medido en esas tarjetas):
+
+| Fichero | Pesos en tarjeta | Tarjeta minima | Libre para contexto |
+|---|---:|---|---:|
+| Q3_K_M | 12,2 GiB | 16 GB (RTX 4060 Ti 16 GB, RX 7800 XT) | 3,8 GiB |
+| Q4_K_M | 15,1 GiB | 24 GB (RTX 3090/4090, RX 7900 XTX) | 8,9 GiB |
+| Q5_K_M | 17,6 GiB | 24 GB (RTX 3090/4090, RX 7900 XTX) | 6,4 GiB |
+| Q6_K | 20,3 GiB | 24 GB (RTX 3090/4090, RX 7900 XTX) | 3,7 GiB |
+| Q8_0 | 26,2 GiB | 32 GB (RTX 5090) | 5,8 GiB |
+
+- El drafter necesita otros 1,5 GiB (Q4_K_M) o 2,7 GiB (Q8_0); la entrada de imagen necesita otros 3,6 GiB. Con ello, Q4_K_M mas drafter y vision supera los 20 GiB en tarjeta.
+- Con tarjetas mas pequenas, hay que reducir `-ngl` y dejar capas en RAM del sistema, con una penalizacion fuerte de velocidad.
+- Opciones de despliegue: llama.cpp (recomendado por el autor y unica via mencionada), llama-server con `--jinja`, soporte de endpoints compatible; no se mencionan vLLM, TGI ni Ollama concretamente, aunque el formato GGUF es compatible con ejecutores basados en llama.cpp.
+- Parametros de ejemplo: `-c 32768 --temp 1.0 --top-p 0.95 --top-k 64`.
+- Latencia y throughput: no disponibles. La model card solo indica que los ficheros se cargaron en llama.cpp sobre CPU y respondieron una pregunta corta; no publica cifras de rendimiento. El motivo de incluir drafter es acelerar la decodificacion especulativa, pero sin dato numerico.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. A modo de referencia estructural, las alternativas mas cercanas serian el modelo base de Meta y el fine-tune de nerkyor, pero sus cifras de benchmarks no estan disponibles en la informacion suministrada:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---:|---|---|---|---|
+| Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored (este) | ~27,9 B densos | no disponible | Apache 2.0 + politica de uso de Meta | GGUF (Q3_K_M a Q8_0) | Rechazos reducidos, razonamiento con cuatro niveles, vision opcional, drafter incluido |
+| nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink | 30 B densos | no disponible | Apache 2.0 | BF16 | Modelo original sin editar; benchmarks publicados de referencia |
+| Meta Muse Glimmer 1.5 30B (base) | 30 B densos | no disponible en esta informacion | Licencia de Meta con politica de uso | no disponible | Modelo base; en benchmarks empatado en conjunto (91,7 % frente a 91,6 %) |
+| Otros modelos GGUF de ~30B con imatrix | no disponible | no disponible | variable | GGUF | No hay datos especificos en la informacion proporcionada para una comparacion numerica |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---:|---|---|---|
-| Este repo (Sakura ... Uncensored GGUF) | 27.850 M | 32.768 tokens (ejemplo) | Apache 2.0 + politica de Meta | GGUF + mmproj + drafters | Repo publico, 9.592 descargas informadas |
-| nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink | 27.850 M | no disponible | no disponible | weights (safetensors presumible; no confirmado) | Modelo base del repo, enlace en la card |
-| meta-models/Muse-Glimmer-1.5-30B | 27.850 M | no disponible | Politica de uso de Meta | no disponible | Modelo base original |
-| Otras cuantizaciones GGUF de modelos 30B densos | ~30.000 M | variable | variable | GGUF | no disponible |
+La comparativa cuantitativa fiable se limita a los tres primeros: este repositorio parte de los pesos editados de nerkyor, que a su vez parten de Muse Glimmer 1.5 de Meta. Los numeros de benchmarks publicados describen el modelo original sin la edicion de rechazos.
 
 ## Limitaciones y advertencias
 
-- La edicion de pesos elimina negativas por diseno; el autor advierte que el modelo responde a solicitudes que el original declina. El usuario es responsable del uso. Riesgo regulatorio y reputacional en entornos productivos.
-- Las metricas de rechazo y divergencia KL son del autor de la edicion y se midieron sobre Muse Glimmer 1.5 original, no sobre los GGUF publicados. La unica verificacion propia del publicador es una prueba sobre Q6_K con 20 solicitudes y 6 preguntas sencillas.
-- Los propios archivos GGUF solo se probaron cargandolos en llama.cpp sobre CPU y respondiendo una pregunta corta; los rechazos no se testearon sobre los archivos finales. La entrada de imagen y los drafters no estan testeados por el publicador.
-- No se han medido la capacidad de programacion ni la longitud de pensamiento de estos archivos; las puntuaciones de Coder393 aplican al modelo sin editar.
-- Sesgos: no hay documentacion sobre sesgos en la informacion disponible; al eliminar los rechazos, pueden aflorar salidas sesgadas o no seguras con mayor facilidad.
-- Riesgo de alucinacion: no evaluado; con modo de razonamiento bajo (`low`) el modelo puede dar respuestas menos verificadas, como sugieren las pruebas con decodificacion codiciosa.
-- Idioma: solo ingles y chino declarados; el castellano no esta soportado de forma declarada y el campo de idiomas del Hub esta vacio. La calidad en castellano no esta documentada.
-- Requiere una version reciente de llama.cpp con soporte para Muse Glimmer; versiones antiguas no cargaran el modelo.
-- La licencia Apache 2.0 va acompanada de la politica de uso de Meta (`USAGE_POLICY.md`); el uso comercial debe revisar ambas. La edicion de rechazos se basa en trabajo de terceros bajo MIT (ver `NOTICE`).
-- El modelo no es oficial de nerkyor ni de Meta; es una publicacion independiente de la comunidad.
-- No hay datos publicados de tool calling ni de uso en agentes; no conviene asumir esas capacidades en produccion sin pruebas.
+- Los benchmarks (GPQA Diamond, MMLU, LiveCodeBench, AIME 2026) son del modelo original en BF16 y no de los ficheros GGUF editados; su rendimiento real tras la cuantizacion y la edicion no esta medido.
+- Los valores de rechazo (6, 8 y 2 aciertos de 100) se midieron sobre Muse Glimmer 1.5 original con la edicion, no sobre los ficheros de este repositorio; la model card no prueba rechazos en los ficheros publicados.
+- La edicion de pesos orientada a reducir rechazos implica que el modelo responde a peticiones que el original declina; la responsabilidad de uso recae en el operador.
+- No se midio la capacidad de codigo ni la longitud de pensamiento de los ficheros publicados; el -37,5 % de tokens de pensamiento es del original.
+- Idiomas: solo ingles y chino segun la model card; no hay garantia de calidad en castellano ni otros idiomas, y el campo de idiomas del Hub no esta disponible.
+- Vision y drafters no estan probados por el autor del release; la entrada de imagen requiere descargar y cargar el mmproj de 3,9 GB.
+- El contexto maximo no se declara; el ejemplo usa 32768 tokens, pero no hay documentacion del limite real.
+- Riesgo de alucinacion inherente a un modelo de 30B sin datos de evaluacion de fidelidad; no hay informe de sesgos.
+- Licencia Apache 2.0 con politica de uso de Meta anadida: hay que revisar `USAGE_POLICY.md` para uso comercial y aceptar sus terminos.
+- La edicion se apoya en trabajo de terceros bajo licencia MIT (segun el texto de la model card, truncado en la informacion disponible); conviene verificar creditos y atribuciones del repo.
+- El repositorio ocupa 111,4 GB, lo que exige espacio en disco y descarga selectiva del fichero de cuantizacion concreto.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/webmp3/Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored-GGUF
-- Modelo base (fine-tune de nerkyor): https://huggingface.co/nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink
-- Modelo base original de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio llama.cpp (commit citado en la card): https://github.com/ggml-org/llama.cpp
-- Documentacion de llama-server: https://github.com/ggml-org/llama.cpp/tree/master/tools/server
-- README en chino: https://huggingface.co/webmp3/Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored-GGUF/blob/main/README_zh.md
-- Politica de uso de Meta: https://huggingface.co/webmp3/Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored-GGUF/blob/main/USAGE_POLICY.md
-- Aviso de terceros: https://huggingface.co/webmp3/Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored-GGUF/blob/main/NOTICE
+- Repositorio GGUF: https://huggingface.co/webmp3/Sakura-Muse-Glimmer-1.5-30B-Coder393-EfficientThink-Uncensored-GGUF
+- Modelo original (fine-tune de nerkyor): https://huggingface.co/nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink
+- Modelo base de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Documentacion en chino citada en la model card: `README_zh.md` dentro del repositorio
+- Logotipo del proyecto: `assets/sakura-logo.svg` dentro del repositorio

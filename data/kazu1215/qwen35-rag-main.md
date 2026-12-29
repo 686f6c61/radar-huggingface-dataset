@@ -2,51 +2,51 @@
 
 ## Resumen
 
-qwen35-rag-main es un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.5-0.8B, integrado posteriormente en los pesos del modelo original. Lo desarrolla el usuario kazu1215 en el contexto del proyecto final del curso de LLM del laboratorio Matsuo (Universidad de Tokio), centrado en recuperacion aumentada de generacion (RAG). El modelo resuelve la tarea de responder preguntas en japones a partir de documentos de contexto recuperados, es decir, un escenario tipico de question answering sobre corpus documentales.
+kazu1215/qwen35-rag-main es un ajuste fino del modelo Qwen/Qwen3.5-0.8B, un transformer denso de aproximadamente 853 millones de parametros, entrenado mediante LoRA e integrado de vuelta en el modelo base. Lo publica el usuario kazu1215 en Hugging Face como un modelo orientado a tareas de generacion aumentada por recuperacion (RAG) en japones, entrenado con pares pregunta-respuesta derivados de JSQuAD y JEMHopQA a los que se anadio, de forma mecanica, la documentacion recuperada por el mismo sistema de busqueda usado en produccion.
 
-El modelo parte de una arquitectura Qwen3.5 de 0,8 mil millones de parametros (852.985.920 parametros totales segun los pesos en safetensors) y se ha especializado con datos de JSQuAD y JEMHopQA, ambos corpus de comprension lectora y QA multi-salto en japones. El resultado es un modelo pequeno, orientado a inferencia economica, que prioriza el anclaje a la evidencia documental frente a la generacion libre.
+Su relevancia practica es acotada pero clara: demuestra un flujo completo de adaptacion de un modelo pequeno (menos de 1000 millones de parametros) a un dominio RAG concreto, con datos abiertos y una licencia compatible (CC BY-SA 4.0), de modo que otros equipos pueden reproducir la pipeline o reutilizarlo como componente barato de un sistema de preguntas y respuestas sobre documentacion. El repositorio pesa 6,8 GB, un tamano llamativamente grande para 853 millones de parametros en pesos completos en bf16/fp16 (que rondarian 1,7 GB), lo que sugiere que contiene artefactos adicionales de entrenamiento o cuantizaciones, pero la informacion disponible no detalla su composicion.
 
-Su relevancia practica reside en que demuestra un flujo completo de especializacion de un modelo compacto para RAG con datos abiertos y licencia compatible (CC BY-SA 4.0), lo que facilita su reproduccion y su uso en entornos con restricciones de recursos. No obstante, la informacion publicada sobre el modelo es muy limitada: no hay model card detallada, ni resultados de benchmarks, ni especificaciones de contexto o cuantizacion.
+No hay resultados de evaluacion, descripcion de arquitectura interna ni datos sobre el proceso de entrenamiento (tokens, epocas, hiperparametros) en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5, segun tag `qwen3_5`) |
+| Arquitectura | Transformer denso (tags del Hub: safetensors, qwen3_5); detalles internos no disponibles |
 | Parametros totales | 852.985.920 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repo solo con safetensors) |
-| Idiomas soportados | no disponible en la model card; los datos de entrenamiento son en japones |
-| Licencia | cc-by-sa-4.0 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (los datasets de entrenamiento son en japones) |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen3.5-0.8B, un transformer decoder-only de pequeno tamano. El autor aplico LoRA sobre el modelo base y fusiono los adaptadores en los pesos finales, de modo que el repositorio contiene un unico conjunto de pesos safetensors sin adaptadores separados. No se detalla la configuracion del entrenamiento (rango de LoRA, tasa de aprendizaje, numero de pasos, tokens vistos ni si hubo etapas de alineacion adicionales como RLHF o DPO).
+El modelo hereda la arquitectura del base Qwen/Qwen3.5-0.8B, un transformer denso de 0,853 mil millones de parametros. Sobre ese base se aplico un ajuste fino con LoRA (low-rank adaptation) y posteriormente se fusionaron los adaptadores con los pesos del modelo original para producir un checkpoint unico en safetensors. La model card no especifica rango, modulos objetivo del LoRA, epocas, tasa de aprendizaje ni composicion exacta del corpus, por lo que estos detalles no estan disponibles.
 
-Los datos de entrenamiento son JSQuAD, obtenido a traves de JGLUE, y JEMHopQA (corpus_ver1.2 de aiishii/JEMHopQA), ambos con licencia CC BY-SA 4.0. El autor indica que los ejemplos se construyeron de forma mecanica: para cada pregunta de esos conjuntos se recuperaron documentos con el mismo sistema de busqueda que se usa en produccion y se seleccionaron como contexto aquellos documentos que contenian la cadena de respuesta. Este procedimiento ensena al modelo a responder condicionado a evidencia recuperada, pero tambien puede introducir un sesgo hacia contextos que contienen literalmente la respuesta, lo que conviene tener en cuenta al desplegarlo con recuperadores distintos.
+Los datos de entrenamiento son el elemento mas destacado de la ficha: se construyeron mecanica y automaticamente a partir de las preguntas de JSQuAD (obtenido via JGLUE) y JEMHopQA (corpus ver 1.2, repositorio aiishii/JEMHopQA), ambas con licencia CC BY-SA 4.0. Para cada pregunta se anadio la documentacion recuperada por el mismo sistema de busqueda que se usa en produccion, y se selecciono como contexto la documentacion que contenia la cadena de respuesta. Es decir, el modelo se entrena para responder preguntas extractivas sobre pasajes recuperados, alineando la distribucion de entrenamiento con la del despliegue real. No se menciona RLHF, DPO ni una fase de instruction tuning independiente de este proceso.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas en japones condicionada a contexto documental (RAG).
-- Comprension lectora sobre pasajes: extraccion y formulacion de respuestas a partir de evidencia incluida en el prompt.
-- QA multi-salto, gracias a la inclusion de JEMHopQA en el entrenamiento.
-- Capacidades heredadas del modelo base Qwen3.5-0.8B en la medida en que el ajuste no las haya degradado; no se documenta cuales se conservan.
-- Soporte de tool calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el entrenamiento especifico es en japones.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en japones orientada a responder preguntas sobre contexto recuperado (grounded generation).
+- Respuesta extractiva a partir de pasajes que contienen la evidencia, el formato exacto con el que se construyo el conjunto de entrenamiento.
+- Manejo de preguntas de distintos niveles de complejidad, ya que se usan tanto JSQuAD (preguntas sobre un unico documento) como JEMHopQA (preguntas multihop).
+- Adaptado a la distribucion de pasajes que devuelve un indice de busqueda concreto, por lo que puede integrarse mejor en ese pipeline que en otros.
+- Tool calling y function calling: no disponible.
+- Razonamiento multi-paso agente: no disponible.
+- Capacidades multilingues: no disponibles (el entrenamiento se limita a japones).
+- Modo de razonamiento, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Question answering sobre documentacion interna en japones: el modelo recibe el pasaje recuperado y la pregunta, y devuelve una respuesta anclada a ese pasaje; su entrenamiento con contextos recuperados por un buscador real lo hace adecuado para este flujo.
-- Busqueda semantica con respuesta extractiva: integrado tras un recuperador (por ejemplo, BM25 o embeddings) para transformar los fragmentos recuperados en una respuesta concisa, reduciendo la carga de un modelo mayor.
-- Asistente de soporte en japones con base de conocimiento: al ser un modelo de 0,8B, permite desplegar el servicio con coste de GPU bajo y latencia reducida en comparacion con modelos de mayor tamano.
-- Extraccion de respuestas en pipelines de procesamiento documental: por ejemplo, responder preguntas sobre contratos, manuales o normativa a partir de fragmentos indexados.
-- Prototipado y evaluacion de sistemas RAG: sirve como componente de referencia para medir la calidad del recuperador, ya que el modelo esta entrenado para ceñirse a la evidencia proporcionada.
-- Educacion e investigacion: reproduccion del flujo LoRA + RAG con datos abiertos (JSQuAD, JEMHopQA) para experimentos docentes o academicos.
-- Filtrado y verificacion de respuestas: usar el modelo para comprobar si un pasaje dado contiene la respuesta a una pregunta, como paso previo a la generacion con un modelo mayor.
+- Preguntas y respuestas sobre documentacion interna en japones: el modelo recibe como contexto los pasajes devueltos por un motor de busqueda y se ha entrenado especificamente con ese formato, por lo que puede usarse como generador de respuestas grounded con 853 millones de parametros y coste de inferencia muy bajo.
+- Pipeline RAG de extremo a extremo con control de citas: al haberse entrenado con pasajes etiquetados mecanicamente como "documentacion que contiene la respuesta", el modelo tiende a apoyarse en el contexto recuperado; es util para generar respuestas extractivas con el pasaje citado en un sistema de soporte documental.
+- Clasificacion de FAQ sobre corpus fijo: para conjuntos de preguntas conocidas sobre JSQuAD o JEMHopQA, el ajuste permite respuestas directas sin necesidad de un modelo mayor y, al estar registrado con licencia CC BY-SA 4.0, se puede integrar en publicaciones derivadas manteniendo la misma licencia.
+- Asistente de busqueda para catálogos y documentacion tecnica en japonés: el modelo puede recibir los 3-5 fragmentos top-k de un retriever y producir una respuesta concisa en un nodo con poca VRAM.
+- Base para experimentos academicos sobre RAG: sirve como punto de partida reproducible (arquitectura Qwen3.5-0.8B, datos publicos JGLUE/JEMHopQA, licencia permisiva) para comparar estrategias de recuperacion sobre un modelo pequeno.
+- Proteccion de datos sensibles en entornos locales: al ser un modelo de 0,85B, se puede ejecutar en una workstation sin GPU dedicada (via llama.cpp u Ollama una vez convertido) y procesar documentos con restricciones de confidencialidad.
+- Generacion de respuestas para motores de QA en intranet japoneses: la alineacion con un retriever concreto reduce la brecha entre entrenamiento y despliegue frente a usar el base Qwen3.5-0.8B sin ajustar.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 1,7 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 2-3 GB.
-- VRAM estimada en cuantizacion de 8 bits: en torno a 0,9-1,2 GB; en 4 bits: en torno a 0,5-0,8 GB (estimaciones a partir del numero de parametros, no verificadas para este modelo).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarias y estarian sobredimensionadas.
-- Cabe en GPU consumer: si, con amplio margen, incluidas GPUs de gama de entrada y en CPU con llama.cpp u Ollama.
-- Opciones de despliegue: transformers, vLLM, TGI, llama.cpp y Ollama, siempre que exista soporte para la arquitectura Qwen3.5 en la version correspondiente; no se documenta compatibilidad verificada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16/fp16: ~1,7 GB de pesos mas overhead de activaciones (orientativamente 3-4 GB en ventanas moderadas).
+- Cuantizacion de 8 bits: ~1 GB; de 4 bits: ~0,5-0,7 GB.
+- GPU recomendadas: RTX 3060 (12 GB), RTX 4060 Ti, RTX 4090; también cabria en A10/L4 si se quiere mayor throughput. El modelo cabe en cualquier GPU consumer reciente con 8 GB o mas, e incluso en integradas con 8 GB de memoria compartida en cuantizacion 4 bits.
+- Opciones de despliegue: vLLM o TGI para servido en GPU; llama.cpp u Ollama para CPU o consumer GPU tras conversion a GGUF; tambien es posible cargarlo con la libreria transformers de Hugging Face.
+- Con 853 millones de parametros, el throughput esperado es alto (decenas a cientos de tokens por segundo en GPU consumer) y la latencia de primera respuesta es baja, pero no hay cifras medidas publicadas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
 |---|---|---|---|---|
-| kazu1215/qwen35-rag-main | 0,85B | no disponible | CC BY-SA 4.0 | Ajuste LoRA para RAG en japones sobre Qwen3.5-0.8B |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | no disponible en esta ficha | Modelo base sin especializar; capacidades generales |
-| Modelos QA japoneses de tamano similar | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar |
+| kazu1215/qwen35-rag-main | 852.985.920 | no disponible | CC BY-SA 4.0 | Ajuste LoRA para RAG en japones sobre Qwen3.5-0.8B |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | no disponible | no disponible | Modelo generalista sin ajuste a un retriever concreto |
+| Otros modelos RAG pequeños en japones | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion suficiente para comparar rendimiento con alternativas de la misma categoria; la comparativa se limita a parametros y licencia.
+Datos comparativos de rendimiento frente a modelos similares: no disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeno (0,85B): su capacidad de razonamiento y de conocimiento general es limitada en comparacion con modelos de mayor tamano.
-- Entrenado con contextos que contienen literalmente la respuesta; puede degradarse si el recuperador devuelve fragmentos sin la respuesta o con ruido.
-- Riesgo de alucinacion cuando la evidencia del contexto es insuficiente; no se documenta ningun mecanismo de absteccion.
-- Idiomas: el ajuste esta orientado al japones; el comportamiento en castellano no esta evaluado ni documentado.
-- Sesgos: no documentados, pero pueden heredarse del modelo base y de los corpus JSQuAD y JEMHopQA.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribuir y a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Ausencia de model card detallada: no hay informacion sobre contexto maximo, cuantizaciones validadas, ni evaluacion de calidad; no se recomienda su uso en produccion sin una evaluacion propia.
-- El repositorio tiene 84 descargas y ningun like, y no hay evidencia de mantenimiento o soporte por parte del autor.
+- Modelo entrenado exclusivamente en japones (datasets JSQuAD y JEMHopQA), por lo que los idiomas de salida y la calidad fuera del japones no estan garantizados.
+- Es probable que responda restringiendose a la distribucion de pasajes de un retriever concreto usado en produccion; fuera de ese entorno puede degradarse el estilo de respuesta o la capacidad de citar correctamente.
+- Posible sesgo de "contexto presente": al haberse construido las respuestas a partir de pasajes que contienen la respuesta, el modelo puede verse sesgado hacia responder incluso cuando el contexto recuperado no contiene la evidencia (riesgo de alucinacion en entornos RAG).
+- Licencia CC BY-SA 4.0: cualquier obra derivada debe compartirse bajo la misma licencia y con atribucion, lo que puede ser incompatible con productos propietarios.
+- El modelo base Qwen/Qwen3.5-0.8B no tiene licencia indicada en la informacion disponible; conviene revisar la licencia del base antes de uso comercial.
+- El repositorio de 6,8 GB es desproporcionado para 853 millones de parametros, por lo que conviene inspeccionar los archivos incluidos antes de descargar.
+- No hay evaluacion publicada: no existen garantias cuantificadas de calidad frente al modelo base.
+- Riesgo de sobreajuste a los datasets JSQuAD y JEMHopQA; el comportamiento en dominios distintos no ha sido medido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kazu1215/qwen35-rag-main
+- Modelo en Hugging Face: https://huggingface.co/kazu1215/qwen35-rag-main
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Dataset JEMHopQA: https://huggingface.co/datasets/aiishii/JEMHopQA
+- Dataset JEMHopQA (aiishii/JEMHopQA, corpus ver 1.2): https://huggingface.co/datasets/aiishii/JEMHopQA
 - JGLUE (incluye JSQuAD): https://github.com/yahoojapan/JGLUE
+- No se han encontrado otros enlaces (paper, blog, demo o repositorio del adaptador) en la informacion disponible.

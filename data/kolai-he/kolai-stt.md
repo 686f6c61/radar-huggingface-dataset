@@ -2,100 +2,108 @@
 
 ## Resumen
 
-KolAI-STT (nombre interno HebSTT v11) es un modelo de reconocimiento automático del habla (ASR) en hebreo, desarrollado por kolai-he y afinado a partir de ivrit-ai/whisper-large-v3-turbo. Su especialización es el audio telefónico real: dictados de buzón de voz a 8 kHz y comandos de voz cortos, un dominio donde los modelos Whisper genéricos pierden precisión por la baja calidad de la señal y el ruido de línea.
+KolAI-STT es un modelo de reconocimiento automatico del habla (ASR) en hebreo desarrollado por kolai-he, obtenido por fine-tuning de `ivrit-ai/whisper-large-v3-turbo` sobre llamadas telefonicas reales de 8 kHz. Resuelve el problema especifico de transcribir audio telefonico de baja calidad (buzon de voz, dictados, respuestas y comandos de voz cortos), un regimen donde los modelos Whisper genericos degradan su precision de forma notable.
 
-El modelo se distribuye en formato CTranslate2 en float16 (~1,6 GB) y está pensado para ejecutarse con faster-whisper. Según la model card, es el mismo modelo que opera en producción un servicio de buzón de voz telefónico en hebreo, sin variante privada distinta. La relevancia actual radica en que reduce el error de carácter (CER) un 28 % en dictados telefónicos reales y un 56 % en dictados cortos (< 5 s) frente al modelo base oficial, manteniendo un rendimiento equivalente en el conjunto de evaluación general de ivrit.ai.
+El modelo se distribuye en formato CTranslate2 en float16 (~1,6 GB) y esta pensado para ejecutarse con faster-whisper, de modo que la misma version (v16A85) utilizada en produccion es la publicada en abierto. Incluye una mezcla de pesos 85% fine-tuned / 15% base para preservar generalizacion fuera de dominio, y la version actual reduce los errores de caracteres en llamadas reales entre un 14% y un 33% respecto a la version anterior v11.
+
+Su relevancia actual radica en que cubre un nicho poco atendido (ASR hebreo telefonico de 8 kHz) con una licencia permisiva Apache-2.0, un modelo base ampliamente conocido y metricas publicas comparadas frente al modelo base oficial de ivrit.ai.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) convertido a CTranslate2 |
-| Parametros totales | no disponible (repo de 1,6 GB en float16; base whisper-large-v3-turbo) |
+| Arquitectura | Whisper large-v3-turbo (encoder-decoder transformer), convertido a CTranslate2 |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio estándar de Whisper, 30 s) |
-| Tipos de cuantizacion | float16 (formato publicado); CTranslate2 admite otras cuantizaciones en conversión |
-| Idiomas soportados | hebreo (he) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | CTranslate2 (model.bin), con config.json, preprocessor_config.json, tokenizer.json, vocabulary.json |
+| Longitud de contexto | no disponible (ventana de audio Whisper de 30 s; el autor recomienda `without_timestamps=True` en clips de hasta 28 s) |
+| Tipos de cuantizacion | float16 (CTranslate2); otras cuantizaciones via CTranslate2 no documentadas en la informacion disponible |
+| Idiomas soportados | he (hebreo) |
+| Licencia | apache-2.0 |
+| Formato de pesos | CTranslate2 (`model.bin`, ~1,6 GB, float16) y `tokenizer.json`, `vocabulary.json`, `config.json`, `preprocessor_config.json` |
 
 ## Arquitectura y entrenamiento
 
-KolAI-STT parte de ivrit-ai/whisper-large-v3-turbo, un modelo Whisper large-v3-turbo (arquitectura transformer encoder-decoder con decodificador reducido) afinado para hebreo. Sobre esa base, kolai-he realizó un fine-tuning específico para audio telefónico de 8 kHz: aproximadamente 75 horas de audio telefónico en hebreo, compuestas por 14.669 dictados y 7.500 comandos de voz, con transcripciones verificadas dos veces, más 1.173 muestras de silencio para que el modelo permanezca callado ante ruido de línea puro. Los datos de audio y transcripciones son privados y no se publican; solo se libera el modelo.
+El modelo hereda la arquitectura de Whisper large-v3-turbo (encoder-decoder transformer especializado en reconocimiento del habla) y parte de los pesos de `ivrit-ai/whisper-large-v3-turbo`. El autor aplica un fine-tuning dirigido a audio telefonico real de 8 kHz, seguido de una mezcla de pesos consistente en 85% modelo fine-tuned y 15% modelo base, para no perder generalizacion en dominios fuera del conjunto de entrenamiento telefonico.
 
-La conversión a CTranslate2 en float16 permite inferencia eficiente con faster-whisper. La model card menciona que el modelo se usa en producción desde el 12 de diciembre de 2026 y que los ficheros son idénticos byte a byte a los de showf/hebstt-he-v11-ct2 (SHA-256 de model.bin: 7d29eaa050fb791b03790bb00a9220dcec84f7fffa5223a3f28763bbd6b08d36). No se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento se realizo con aproximadamente 110 horas de audio telefonico hebreo real (dictados de buzon de voz, respuestas, comandos de voz y clips de silencio), con revision de calidad de etiquetas y sin datos de clientes liberados: solo se publican los pesos resultantes bajo Apache-2.0. No se documentan en la informacion disponible las tecnicas de alineacion (RLHF/DPO) ni el uso de decodificacion especulativa; el autor recomienda parametros concretos de decodificacion (`beam_size=5`, `vad_filter=True`, `temperature=0.0`, `condition_on_previous_text=False`) para reproducir los resultados medidos.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en hebreo para audio telefónico de 8 kHz (dictados de buzón de voz y comandos de voz cortos).
-- Transcripción de audio en tiempo real o por lotes mediante faster-whisper con beam search y filtro VAD.
-- Detección de silencio y ruido de línea: el modelo no inventa texto ante ruido puro (0 invenciones en 200 clips de prueba).
-- Manejo de nombres propios y expresiones hebreas que el modelo base fallaba (por ejemplo, רבי עקיבא, ויז'ניץ, תודה רבה).
-- Soporte de estimación de confianza mediante la log-probabilidad media del resultado (umbral de producción sugerido: -0,30).
-- No dispone de capacidades multimodales, tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente ASR.
+- Reconocimiento automatico del habla en hebreo sobre audio telefonico de 8 kHz (buzon de voz, dictados, respuestas y comandos de voz cortos).
+- Manejo especifico de silencios y ruido de linea: en 200 clips de ruido o silencio puro no se produjeron transcripciones inventadas.
+- Gestion de puntuacion y de marcas de salto de linea habladas (`מעבר שורה`), cuya tasa de acierto sube del 55% al 99,1% en la version v16A85 frente a v11.
+- Compatible con faster-whisper y CTranslate2, con soporte de filtro VAD (`vad_filter=True`) y decodificacion por haz (`beam_size`).
+- Funciona en clips largos (dictados de mas de 30 s) y en clips cortos (llamadas de menos de 10 s y comandos breves).
+- No se documentan capacidades de vision, audio general, tool calling ni agentes: la informacion disponible se limita a ASR.
 
 ## Casos de uso
 
-- Buzón de voz telefónico automatizado: transcribir dictados de 8 kHz de llamadas reales con un CER del 5,31 % en el conjunto de dictados telefónicos, frente al 7,33 % del modelo base; el modelo está diseñado exactamente para este escenario y se usa en producción en un servicio de voicemail.
-- Atención al cliente por voz: procesar comandos de voz cortos (menús telefónicos) con un CER del 5,37 % en 753 clips de comandos, lo que permite enrutar llamadas y detectar intenciones en sistemas IVR.
-- Dictado de notas breves (< 5 s): transcribir mensajes cortos con un CER del 2,18 % (frente al 4,96 % del base), adecuado para asistentes de voz y formularios dictados.
-- Filtrado de ruido y silencio en centralitas: el modelo no genera texto ante ruido de línea puro, por lo que puede integrarse en pipelines que descartan llamadas vacías o grabaciones sin voz.
-- Enrutamiento con umbral de confianza: usar la log-probabilidad media (< -0,30) para derivar transcripciones dudosas a un segundo motor o pedir repetición al usuario, una práctica documentada por el autor en producción.
-- Despliegue en servidor propio con GPU modesta: al ocupar ~1,6 GB en float16 y caber en una RTX 3060 de 12 GB, es viable para servicios de transcripción autoalojados con faster-whisper.
-- Evaluación comparativa de ASR hebreo: servir como referencia afinada para medir mejoras en dominios telefónicos frente a Whisper large-v3-turbo.
+- Transcripcion de buzon de voz: el modelo esta entrenado expresamente sobre dictados de buzon de voz a 8 kHz, por lo que transcribe mensajes largos (incluidas grabaciones de mas de 30 s) con un CER del 3,47% en el conjunto de prueba de dictados largos del autor.
+- Comandos de voz cortos en IVR: en llamadas de menos de 10 s con telefonos no vistos reduce el CER al 2,91% con cero alucinaciones, lo que lo hace adecuado para desviar llamadas y respuestas de menu.
+- Atencion al cliente telefonica automatizada: integrado mediante faster-whisper en un pipeline de transcripcion en tiempo cercano con VAD, permite convertir llamadas reales a texto para analitica o asistencia al agente.
+- Generacion de actas y resumenes de llamadas: la mejora en puntuacion y en marcas de salto de linea habladas (99,1% de acierto) facilita pasar la transcripcion a un modelo de lenguaje para resumir conversaciones.
+- Sistemas de accesibilidad para hablantes de hebreo: dictado telefónico o de voz convertido a texto con pesos Apache-2.0 y despliegue local sin dependencia de servicios en la nube.
+- Filtrado de ruido y silencios en produccion: los 200 clips de ruido de linea y silencio sin transcripciones inventadas permiten usarlo como etapa previa de deteccion de llamadas vacias o buzoneos sin mensaje.
+- Transcripcion de audios de WhatsApp y llamadas simuladas a 8 kHz: en los benchmarks publicos `eval-d1`, `eval-whatsapp` y FLEURS he_il obtiene WER de 7,01%, 8,51% y 20,80% respectivamente, por lo que sirve para evaluar y desplegar ASR en audios de mensajeria de baja calidad.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos el 11 de diciembre de 2026 con `beam_size=5, vad_filter=True`, mismo audio para ambos modelos. Métrica: CER (menor es mejor).
+Resultados medidos el 2026-12-28 con los mismos ajustes (`beam_size=5`, `vad_filter=True`, `temperature=0.0`) en todos los modelos.
 
-| Conjunto de prueba | Clips | ivrit.ai turbo oficial | KolAI-STT (v11) | Cambio |
+Benchmarks publicos con evaluacion humana (simulacion telefonica a 8 kHz):
+
+| Benchmark | Clips | ivrit.ai turbo oficial | v11 anterior | KolAI-STT (v16A85) |
 |---|---:|---:|---:|---:|
-| Dictados telefónicos reales, todos | 1.374 | 7,33 % | 5,31 % | -28 % |
-| Dictados cortos (< 5 s) | 63 | 4,96 % | 2,18 % | -56 % |
-| Dictados largos (>= 5 s) | 558 | 7,51 % | 5,37 % | -28 % |
-| Comandos de voz (10 menús) | 753 | 6,80 % | 5,37 % | -21 % |
-| Evaluación humana de ivrit.ai, 8 kHz | 71 | 3,53 % | 3,46 % | aproximadamente igual |
-| Ruido de línea puro (sin voz) | 200 | 0 inventados | 0 inventados | - |
+| `ivrit-ai/eval-d1` (8 kHz) WER | 71 | 7,22% | 7,22% | 7,01% |
+| `ivrit-ai/eval-whatsapp` WER | 54 | no disponible | 9,09% | 8,51% |
+| `google/fleurs` he_il (8 kHz) WER | 792 | no disponible | 21,89% | 20,80% |
 
-La model card advierte que los conjuntos de prueba telefónicos son privados y no se publican, y que las mayores ganancias se dan en audio telefónico real; en el conjunto de referencia general de ivrit.ai ambos modelos son equivalentes.
+Llamadas telefonicas reales a 8 kHz (conjuntos privados de test, interlocutores no vistos):
+
+| Conjunto de test | Clips | v11 anterior | KolAI-STT (v16A85) | Cambio frente a v11 |
+|---|---:|---:|---:|---:|
+| Auditoria de produccion en GPU (modo solo texto) CER | 438 | 4,45% | 3,06% | -31% |
+| Dictados largos (> 30 s) CER | 515 | 5,15% | 3,47% | -33% |
+| Comandos de voz cortos WER | 372 | 18,29% | 14,53% | -21% |
+| Dictados recientes held-out WER | 445 | 8,34% | 7,09% | -15% |
+| Llamadas cortas (< 10 s, 500 telefonos no vistos) CER | 864 | 3,37% | 2,91% | -14% (p = 0,0015, 0 alucinaciones) |
+| Ruido de linea / silencios puros | 200 | 0 inventados | 0 inventados | no aplica |
+
+Los conjuntos privados de llamadas telefonicas no estan publicados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,6 GB de pesos en float16 más overhead de inferencia; el autor indica que funciona en una GPU de 12 GB (RTX 3060) con margen sobrado.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos ~2-3 GB de VRAM libre; RTX 3060 12 GB es el caso citado por el autor. GPU de gama alta (A100, H100) no son necesarias para este tamaño.
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores; también en GPUs de portátil con VRAM suficiente.
-- Opciones de despliegue: faster-whisper (librería principal, con backend CTranslate2), servidor HebSTT del autor (autoalojado, con demo en Google Colab), y cualquier runtime compatible con CTranslate2. No se mencionan vLLM, llama.cpp ni TGI, que no aplican a este formato.
-- Latencia y throughput: no se publican cifras concretas de latencia ni de throughput en la información disponible.
+- VRAM estimada para inferencia: aproximadamente 2 GB en float16 para los pesos (~1,6 GB); con margen de trabajo, el autor indica que funciona con holgura en una GPU de 12 GB.
+- GPU recomendadas: el autor reporta ejecucion fluida en una RTX 3060 de 12 GB, con un tiempo de carga de ~0,99 s. No se documentan pruebas en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, al menos en RTX 3060 de 12 GB segun el autor; no se detalla en GPUs con 8 GB o menos.
+- Opciones de despliegue: faster-whisper sobre CTranslate2 (ruta oficial, con parametros `device="cuda"`, `compute_type="float16"`), servidor autoalojado HebSTT del autor y demo publica en Google Colab.
+- Latencia y throughput: no disponible de forma numerica; el autor comenta que pasar `without_timestamps=True` en clips de hasta 28 s acelera la inferencia unas 1,5 veces. El tiempo de carga medido es de ~0,99 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base / arquitectura | Contexto de audio | CER telefónico (dictados) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en hebreo telefonico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KolAI-STT (v11) | Whisper large-v3-turbo, CTranslate2 float16 | 30 s (Whisper) | 5,31 % | Apache-2.0 | Hugging Face, ~1,6 GB |
-| ivrit-ai/whisper-large-v3-turbo | Whisper large-v3-turbo, hebreo | 30 s (Whisper) | 7,33 % | Apache-2.0 | Hugging Face |
-| Whisper large-v3-turbo (OpenAI) | Whisper large-v3-turbo multilingüe | 30 s (Whisper) | no disponible en la información | MIT (según OpenAI) | Hugging Face / API |
-
-La comparativa directa disponible es frente al modelo base ivrit-ai: KolAI-STT mejora el CER telefónico un 28 % en dictados y un 56 % en dictados cortos, con rendimiento equivalente en evaluación general. No se han publicado comparaciones con otros modelos ASR hebreos en la información proporcionada.
+| KolAI-STT (v16A85) | no disponible (deriva de whisper-large-v3-turbo) | ventana de audio de 30 s | WER 7,01% en `eval-d1`, CER 3,06% en auditoria telefonica | Apache-2.0 | Hugging Face (CTranslate2) |
+| `ivrit-ai/whisper-large-v3-turbo` | no disponible | ventana de audio de 30 s | WER 7,22% en `eval-d1`; sin datos reportados en el resto de conjuntos | no disponible en la ficha | Hugging Face |
+| KolAI-STT v11 (version anterior) | no disponible | ventana de audio de 30 s | WER 7,22% en `eval-d1`, CER 4,45% en auditoria telefonica | Apache-2.0 | reemplazada por v16A85 |
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: está afinado para hebreo telefónico de 8 kHz (dictados y comandos cortos); su rendimiento en otros dominios o idiomas no está documentado.
-- Los conjuntos de prueba telefónicos son privados y no se publican, por lo que las cifras de mejora no son reproducibles de forma independiente.
-- Los datos de entrenamiento (audio y transcripciones) son privados y no se liberan; solo se publica el modelo.
-- Riesgo de alucinación en audio no telefónico o con ruido atípico no está caracterizado más allá de los 200 clips de ruido de línea puro (donde no hubo invenciones).
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las condiciones heredadas del modelo base.
-- El modelo está pensado para faster-whisper/CTranslate2; usarlo en otros runtimes requeriría conversión.
-- La confianza del resultado debe monitorizarse (log-probabilidad media < -0,30 se considera incierta según el autor), lo que implica lógica adicional en producción.
-- No dispone de funcionalidades de razonamiento, tool calling ni multimodalidad; es exclusivamente ASR.
+- Modelo monoidioma: solo soporta hebreo (`he`); no esta entrenado ni evaluado para otros idiomas.
+- Especializado en audio telefonico a 8 kHz: su comportamiento en audio de banda ancha (16 kHz o superior) no se reporta en la informacion disponible, y el fine-tuning sobre datos telefonicos puede degradar ligeramente otros dominios, motivo por el que el autor mezcla un 15% del modelo base.
+- Los conjuntos privados de llamadas reales no se han publicado, por lo que las mejoras del 14%-33% en CER frente a v11 no son verificables de forma independiente.
+- Rendimiento aun moderado en algunos escenarios: WER del 20,80% en FLEURS he_il a 8 kHz y del 14,53% en comandos de voz cortos, lo que exige revision o post-procesado en tareas sensibles.
+- No se documentan analisis de sesgos por acento, edad, genero ni ruido de fondo, ni evaluaciones de alucinacion fuera de los 200 clips de silencio y ruido.
+- La model card no detalla la composicion exacta del dataset de entrenamiento ni los parametros totales o activos, lo que limita la reproducibilidad del entrenamiento.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `ivrit-ai/whisper-large-v3-turbo`, cuya licencia no figura en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kolai-he/KolAI-STT
 - Modelo base: https://huggingface.co/ivrit-ai/whisper-large-v3-turbo
-- Repositorio original de los ficheros: https://huggingface.co/showf/hebstt-he-v11-ct2
-- Servidor HebSTT: https://github.com/showf68/hebstt
-- Demo en Google Colab: https://colab.research.google.com/github/showf68/hebstt/blob/main/colab/HebSTT_demo.ipynb
 - faster-whisper: https://github.com/SYSTRAN/faster-whisper
-- Portal del autor: https://showf68.github.io/
-- Modelo hermano KolAI-Nikud: https://huggingface.co/kolai-he/KolAI-Nikud
-- Modelo hermano KolAI-Voice: https://huggingface.co/kolai-he/KolAI-Voice
+- Servidor autoalojado HebSTT: https://github.com/showf68/hebstt
+- Demo en Google Colab: https://colab.research.google.com/github/showf68/hebstt/blob/main/colab/HebSTT_demo.ipynb
+- Modelo KolAI-Nikud (G2P / nikud hebreo, ONNX, Apache-2.0): https://huggingface.co/kolai-he/KolAI-Nikud
+- Modelo KolAI-Voice (estilo de voz hebreo, MIT): https://huggingface.co/kolai-he/KolAI-Voice
+- Portal del proyecto: https://showf68.github.io/

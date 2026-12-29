@@ -1,88 +1,102 @@
 # pldeveloper/gemma-3-270m-shan-cleanup-GGUF
 
 ## Resumen
-El modelo `pldeveloper/gemma-3-270m-shan-cleanup-GGUF` es un fine-tuning de `google/gemma-3-270m-it` desarrollado por el usuario pldeveloper, orientado a la limpieza de transcripciones de dictado en shan (shn). Convierte texto shan "oído" por un reconocedor de voz —sin espacios, con muletillas, tartamudeos, autocorrecciones y arranques falsos— en texto shan limpio, con espacios, puntuación y correcciones aplicadas. Es relevante porque aborda una tarea muy concreta de post-procesado para una lengua de bajos recursos, empaquetada en GGUF para su uso con llama.cpp tanto en CLI como en Python.
 
-El modelo hereda la arquitectura de Gemma 3 270M, por lo que es extremadamente ligero: el Hub reporta 435.870.336 parámetros en sus metadatos. Se ofrece en dos cuantizaciones GGUF (Q8_0 y F16) y se distribuye bajo los términos de uso de Gemma. Su utilidad práctica está acotada al idioma shan y a la tarea de limpieza de dictado, pero se ajusta muy bien a entornos locales o aplicaciones de dictado donde no se quiere depender de modelos grandes.
+Gemma 3 270M Shan Dictation Cleanup es un ajuste fino de `google/gemma-3-270m-it` desarrollado por el usuario pldeveloper, orientado a la limpieza de transcripciones de dictado en shan (idioma tai de Birmania, código `shn`). El modelo recibe texto "escuchado" por un sistema de reconocimiento de voz (sin espacios entre palabras, con muletillas habladas, tartamudeos, autocorrecciones y falsos inicios) y devuelve texto shan limpio, con espacios entre palabras y puntuación restaurados (`။` y `၊`).
 
-Dado que se trata de un modelo de 270M y de un fine-tune especializado, sus resultados deben interpretarse como un asistente de limpieza que requiere validación en producción, especialmente con ortografía, nombres propios y terminología fuera del dominio del diccionario de entrenamiento.
+La relevancia del modelo radica en su nicho: el shan es un idioma de bajos recursos con ortografía compleja y convenciones de espaciado poco triviales, y este ajuste fino aborda un problema práctico concreto, el postprocesado de ASR, con un modelo de solo 435 millones de parámetros de pesos en el Hub (270M nominales) que puede ejecutarse en hardware muy modesto mediante llama.cpp. Se distribuye únicamente en formato GGUF, con cuantizaciones Q8_0 (unos 456 MB) y F16 (unos 846 MB).
+
+El modelo está pensado para un único turno de usuario con decodificación voraz (`--temp 0`), y su autor advierte explícitamente de que el muestreo introduce ruido en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 3 270M); no se detalla la configuración interna en la información proporcionada |
-| Parametros totales | 435.870.336 (según metadatos del Hub) |
-| Parametros activos | No es MoE; no disponible |
-| Longitud de contexto | No disponible en la model card (el ejemplo de uso emplea `n_ctx=1024`) |
-| Tipos de cuantizacion | Q8_0 y F16 |
-| Idiomas soportados | Shan (`shn`) |
-| Licencia | Gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (safetensors de origen convertidos con llama.cpp) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3; el autor no detalla capas ni dimensiones) |
+| Parametros totales | 435.870.336 según metadatos del Hub (denominado "270M" por el autor y por el modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No especificada en la model card; el ejemplo de Python usa `n_ctx=1024`; el entrenamiento empleó longitud máxima de secuencia 320 |
+| Tipos de cuantizacion | Q8_0 y F16 (solo GGUF) |
+| Idiomas soportados | Shan (`shn`); el modelo base es multilingüe pero el ajuste se orienta exclusivamente al shan |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF (llama.cpp); conversión desde pesos HF fusionados mediante `convert_hf_to_gguf.py` y `llama-quantize` |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `google/gemma-3-270m-it`, un transformer de Gemma 3 de 270M parámetros. El autor realizó un fine-tuning completo de todos los pesos en MLX sobre Apple Silicon, en `bf16`, enmascarando los tokens de prompt. El conjunto de entrenamiento es sintético: se construyeron pares `(heard → clean)` a partir de unos 60.792 entradas y aproximadamente 46.396 frases limpias de *The Tai Learner's Dictionary*; las frases se dividieron en 43.382 de entrenamiento, 1.159 de validación y 1.855 de test, y luego se corrompieron para generar el texto "oído" mediante eliminación de espacios, espaciado incorrecto aleatorio, inserción de muletillas, tartamudeos, autocorrecciones y arranques falsos.
 
-El entrenamiento usó 24.000 pares de entrenamiento y 1.000 de validación con longitud máxima de secuencia 320, durante 5.000 pasos de optimizador AdamW (LR 1e-5 y posteriormente 8e-6) con tamaño de lote efectivo 8. La exportación a GGUF se realizó desde pesos fusionados de HF a F16 y luego a Q8_0; se corrigió el tipo de token de los byte-fallback de Gemma 3 270M (marcando `<0xXX>` como `BYTE`) en el conversor para que caracteres como `ႊ` se decodifiquen correctamente en llama.cpp.
+El modelo parte de `google/gemma-3-270m-it`, un transformer decoder-only de la familia Gemma 3, y se ha sometido a un ajuste fino completo de todos los pesos (no LoRA) con MLX sobre Apple Silicon, en precisión bf16, enmascarando los tokens del prompt en la función de pérdida. El entrenamiento se ha realizado en tres fases sucesivas: una fase inicial solo con diccionario (24.000 pares sintéticos derivados de *The Tai Learner's Dictionary*, 60.792 entradas convertidas en 46.396 frases limpias, 5.000 pasos con AdamW, LR 1e-5 y pulido a 8e-6, batch efectivo 8); una fase de refinamiento con diccionario más Wikipedia (2.500 pasos adicionales a LR 6e-6 sobre 60.000 pares construidos con 43.382 frases de diccionario y 17.791 de Wikipedia en shan); y una fase final con noticias y novelas (5.000 pasos a LR 6e-6 sobre 70.000 pares usando 43.382 frases de diccionario, 17.791 de Wikipedia y 7.388 de noticias y novelas, longitud máxima 320 y batch efectivo 8).
+
+Las fuentes adicionales proceden de cinco conjuntos de datos de Hugging Face (`NorHsangPha/shan-news-shanhumanrights_org`, `shan-news-shannews_org`, `shan-news-taifreedom_com`, `shan-news-ssppssa_org` y `shan-novel-tainovel_com`), filtrados con reglas de frase limpia, deduplicados y divididos a nivel de artículo (7.388 de entrenamiento, 338 de desarrollo y 373 de prueba). Cada frase fuente se dividió de forma determinista y las frases retenidas nunca aparecen en el entrenamiento. Los datos de entrenamiento son pares sintéticos: la entrada contiene ruido controlado (espacios perdidos, espaciado incorrecto, muletillas como `ဢူမ်`, `ဢႃး`, `ဢႃႈ`, `မိုဝ်ႈ` y `ဢိုဝ်ႈ`, tartamudeos por repetición, autocorrecciones del tipo `X ဢမ်ႇၸႂ်ႈ W` → `W` y falsos inicios marcados con `ဢၼ်ၼႆ့ မွတ်ႇပႅတ်ႈ`) y la salida es la frase limpia. Como detalle técnico destacable, en la conversión a GGUF se corrigió en el convertidor el tipo de los tokens de reserva de bytes de Gemma 3 270M (marcando `<0xXX>` como `BYTE`), de modo que caracteres como `ႊ` se decodifican correctamente en llama.cpp. No hay información sobre RLHF, DPO u otros métodos de alineación posteriores al ajuste supervisado.
 
 ## Capacidades
-- Limpieza de transcripciones de dictado en shan: restaura espacios entre palabras a partir de texto sin separar o mal separado.
-- Restauración de puntuación shan: `။` como fin de oración y `၊`.
+
+- Limpieza de transcripciones de dictado en shan: restauración de espacios entre palabras a partir de texto sin espacios o mal espaciado.
+- Restauración de puntuación shan: marca de fin de frase `။` y coma `၊`.
 - Eliminación de muletillas habladas (`ဢူမ်`, `ဢႃး`, `ဢႃႈ`, `မိုဝ်ႈ`, `ဢိုဝ်ႈ`).
 - Eliminación de tartamudeos (palabras repetidas).
-- Aplicación de autocorrecciones del hablante con el patrón `X ဢမ်ႇၸႂ်ႈ W` → `W`.
-- Eliminación de arranques falsos marcados con `ဢၼ်ၼႆ့ မွတ်ႇပႅတ်ႈ`.
-- Generación de texto con el chat template de Gemma (turno de usuario único).
-- No se documentan capacidades de visión, audio, tool calling ni agentes; la tarea es de reescritura texto a texto.
-- Recomendación explícita de decodificación greedy (`--temp 0`).
+- Aplicación de autocorrecciones habladas (`X ဢမ်ႇၸႂ်ႈ W` → `W`).
+- Eliminación de falsos inicios marcados con `ဢၼ်ၼႆ့ မွတ်ႇပႅတ်ႈ`.
+- Generación de texto e interacción conversacional básica heredada del modelo instruct base; la plantilla de chat de Gemma está incrustada en el GGUF (`tokenizer.chat_template`).
+- Soporte de decodificación voraz recomendada (`temperature=0.0`); no se documentan capacidades de tool calling, agentes, visión ni audio.
+- Tratamiento correcto de caracteres del bloque Shan Extended (U+AA60–U+AA7F) y de reserva de bytes tras la corrección del conversor.
 
 ## Casos de uso
-- Post-procesado de dictado en shan en aplicaciones de voz: integrar el GGUF como paso posterior al ASR para restaurar espacios, puntuación y eliminar muletillas; su ventana de contexto de 1024 tokens en los ejemplos de la model card es suficiente para transcripciones cortas por turno.
-- Subtitulado y transcripción de reuniones: limpiar segmentos de salida del reconocedor antes de almacenar o mostrar, usando `Q8_0` en local para no depender de servicios en la nube.
-- Generación de corpus anotados: usar el modelo como normalizador para preparar textos shan con espaciado y puntuación consistentes antes de entrenar modelos de voz o de traducción.
-- Evaluación de ASR en shan: comparar la salida bruta del reconocedor con la salida limpia y medir errores de espaciado y puntuación en pipelines de evaluación.
-- Aplicaciones de dictado offline en portátiles: desplegar con `llama-cpp-python` o `llama-completion` en equipos sin GPU dedicada e imponer validación de consistencia entre lo oído y lo generado.
-- Procesamiento por lotes de transcripciones: mediante llama.cpp con decodificación greedy y el chat template incrustado, procesar archivos de texto shan y producir una versión puntuada.
-- Normalización previa a búsqueda o indexación: unificar espaciado shan para que los índices de texto y los motores de búsqueda obtengan resultados más predecibles.
+
+- Postprocesado de ASR en shan: insertar el modelo detrás de cualquier reconocedor de voz que emita shan sin espaciado ni puntuación, pasando la transcripción bruta con la plantilla de chat de Gemma y obteniendo texto legible listo para publicación o almacenamiento.
+- Subtitulado y transcripción de actas: limpiar dictados de reuniones o entrevistas en shan donde los hablantes usan muletillas y se autocorrigen, reduciendo el trabajo manual de edición posterior.
+- Normalización de corpus shan: procesar texto no espaciado procedente de diccionarios o fuentes antiguas para generar versiones con espaciado y puntuación consistentes, útil como paso previo a la construcción de conjuntos de datos de entrenamiento.
+- Aplicaciones de mensajería y entrada por voz en móvil: el tamaño de 456 MB en Q8_0 permite ejecutar el modelo en dispositivos con poca memoria o en CPU, limpiando dictados antes de enviarlos como mensaje.
+- Sistemas de accesibilidad para hablantes de shan: conversión de voz a texto con formato correcto para usuarios con dificultades motoras o de escritura que dictan en lugar de teclear.
+- Integración en pipelines de búsqueda o análisis: mejorar la calidad de transcripciones antes de indexarlas, ya que el espaciado correcto facilita la tokenización y la recuperación de documentos en shan.
+- Prototipado rápido con llama.cpp o llama-cpp-python: el autor proporciona ejemplos listos para CLI y Python, lo que permite integrar el modelo en scripts de saneamiento por lotes con muy pocos requisitos de infraestructura.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de evaluación | n | Exact match | Mismas palabras (ignorando espacios y `။၊`) |
-|---|---:|---:|---:|
-| Test sintético reservado | 1.855 | 302 (16,3 %) | 1.506 (81,2 %) |
-| Comprobaciones etiquetadas a mano | 29 | 5 (17,2 %) | 24 (82,8 %) |
+El autor publica una evaluación con decodificación voraz comparando el checkpoint anterior (diccionario y Wikipedia) con el actual (diccionario, Wikipedia y noticias/novelas) sobre conjuntos sintéticos con ruido retenidos:
 
-Comprobación de cordura de `Q8_0` sobre los 100 primeros ejemplos sintéticos: 13 % exact match, 72 % mismas palabras y 93 % idéntico a la salida del modelo en MLX; los byte-fallback como `ႊ` se decodifican correctamente. La model card indica que la mayoría de los errores restantes son de espaciado y de colocación de `၊`, no de palabras incorrectas.
+| Conjunto de evaluación | n | Exacto anterior | Exacto actual | Mismas palabras anterior | Mismas palabras actual |
+|---|---:|---:|---:|---:|---:|
+| Diccionario retenido | 1.855 | 304 (16,4 %) | 322 (17,4 %) | 1.532 (82,6 %) | 1.554 (83,8 %) |
+| Wikipedia retenido | 1.000 | 141 (14,1 %) | 163 (16,3 %) | 762 (76,2 %) | 798 (79,8 %) |
+| Noticias/novela retenido | 373 | 31 (8,3 %) | 40 (10,7 %) | 282 (75,6 %) | 306 (82,0 %) |
+| Comprobaciones etiquetadas a mano | 29 | 4 (13,8 %) | 4 (13,8 %) | 22 (75,9 %) | 25 (86,2 %) |
+
+"Exacto" exige coincidencia completa de la salida; "mismas palabras" ignora espacios y `၊။`. La mayoría de los errores restantes son de espaciado y de colocación de `၊`, no de palabras incorrectas. El autor indica que el GGUF Q8_0 se comprobó contra el modelo MLX con entradas de muestra y produjo salidas idénticas. No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: el archivo `Q8_0` ocupa unos 456 MB y el `F16` unos 846 MB; en CPU o GPU el consumo de memoria es del orden de megabytes, muy inferior a una GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria libre, o incluso CPU; no se requiere A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: sí, en modelos de gama baja y en Apple Silicon; también en CPU.
-- Despliegue: `llama.cpp` reciente (`llama-completion`), `llama-cpp-python` con `Llama` o `create_chat_completion`; el chat template está incrustado en el GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada; el uso recomendado es greedy (`--temp 0`) con `n_ctx=1024` en los ejemplos.
+
+- VRAM estimada para inferencia: alrededor de 0,5 GB con Q8_0 (fichero de ~456 MB más overhead de contexto y KV cache) y menos de 1 GB con F16 (~846 MB).
+- GPU recomendadas: cualquier GPU con 1 GB o más de VRAM es suficiente; no se requieren A100, H100 ni tarjetas de gama alta. El modelo se entrenó en Apple Silicon con MLX.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer (por ejemplo, RTX 3050, RTX 4060, RTX 4090) e incluso en ejecución íntegra en CPU.
+- Opciones de despliegue: llama.cpp (CLI `llama-completion`, compilación reciente de 2026 probada por el autor) y `llama-cpp-python` (con `temperature=0.0`, `n_ctx` de 1024 en los ejemplos y `max_tokens` de 200).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Configuración recomendada: decodificación voraz (`--temp 0`), prompt con plantilla de chat de Gemma y un solo turno de usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
 |---|---|---|---|---|---|
-| pldeveloper/gemma-3-270m-shan-cleanup-GGUF | 435.870.336 (metadatos Hub) | No disponible | Limpieza de dictado en shan | Gemma | GGUF (Q8_0, F16) en HF |
-| google/gemma-3-270m-it | No disponible en esta ficha | No disponible | Generación de texto e instrucciones | Gemma | HF (modelo base) |
-| saturngod/gemma-3-270m-burmese-fix-GGUF | No disponible en esta ficha | No disponible | Limpieza de dictado en birmano, modelo análogo | No disponible | GGUF en HF |
+| pldeveloper/gemma-3-270m-shan-cleanup-GGUF | 435,9 M (metadatos) | No especificada (ejemplo con 1024; entrenamiento con 320) | gemma | GGUF (Q8_0, F16) | Limpieza de dictado en shan |
+| saturngod/gemma-3-270m-burmese-fix-GGUF | No disponible en la información | No disponible | No disponible | GGUF | Limpieza/corrección de dictado en birmano; referencia citada por el autor |
+| google/gemma-3-270m-it (base) | Familia 270M | No disponible | gemma | HF / safetensors; convertible a GGUF | Modelo instruct generalista; sin ajuste específico de shan |
 
-La comparación se limita a estas referencias porque la información disponible no incluye otros modelos comparables de limpieza de dictado en shan.
+No se dispone de más alternativas comparables en la información proporcionada. La comparativa relevante es la que el propio autor ofrece frente a su checkpoint anterior, con las cifras de la sección de benchmarks.
 
 ## Limitaciones y advertencias
-- Ortografía antigua: el diccionario emplea convenciones shan antiguas (`ၼၼ့်`, `ယဝ့်`, `ႁွင့်`, …) y el modelo reproduce esa convención; para ortografía moderna en producción hay que hacer fine-tuning adicional.
-- Fuera de dominio: los nombres de marca en inglés, las listas habladas que deben convertirse en líneas numeradas y los dígitos no forman parte de los datos de entrenamiento, ya que el diccionario no contiene texto latino ni cifras.
-- Tamaño reducido: con 270M parámetros conviene usar decodificación greedy; la model card recomienda, en aplicaciones de dictado, aceptar solo salidas cuyos términos sean coherentes con lo escuchado.
-- Evaluación modesta: exact match de 16,3 % en test sintético y 17,2 % en comprobaciones manuales, con la mayoría de errores en espaciado y puntuación; no debe tratarse como un normalizador perfecto.
-- Sesgos del corpus: entrenado con frases derivadas de un diccionario, por lo que nombres y terminología específicos de dominio deben verificarse antes de confiar en él en producción.
-- Licencia Gemma: el uso comercial y la redistribución están sujetos a los Gemma Terms of Use; revisar sus condiciones antes de integrarlo en un producto.
-- Idioma restringido: solo shan (`shn`); no está pensado para otros idiomas.
+
+- Ortografía: el diccionario empleado usa una ortografía shan antigua (`ၼၼ့်`, `ယဝ့်`, `ႁွင့်`, etc.). El modelo tiende a reproducir esa convención en frases de estilo diccionario, mientras que las frases de Wikipedia aportan texto moderno con espaciado.
+- Debilidades documentadas: nombres de marca en inglés, listas habladas convertidas en líneas numeradas y dígitos; no forman parte de los objetivos de entrenamiento.
+- Tamaño reducido: 270M parámetros. El autor recomienda decodificación voraz y advierte de que el muestreo vuelve más ruidoso el modelo.
+- Tasa de exactitud baja: el mejor conjunto alcanza un 17,4 % de coincidencia exacta y el conjunto de noticias/novelas un 10,7 %. Los errores residuales se concentran en espaciado y colocación de `၊`, por lo que el uso en producción debe contemplar revisión o corrección posterior.
+- Alucinación: no se documentan tasas específicas, pero al ser un modelo pequeño ajustado con pares sintéticos existe riesgo de alterar palabras, especialmente fuera de la distribución de entrenamiento.
+- Idioma: el ajuste está orientado solo al shan; no hay garantías de comportamiento en otros idiomas del modelo base.
+- Licencia: se distribuye bajo la licencia Gemma; es necesario revisar las Gemma Terms of Use, que contemplan condiciones de uso y obligaciones de redistribución.
+- Dependencia del formato de prompt: el modelo espera la plantilla de chat de Gemma con un único turno de usuario y sin texto adicional; desviarse de este formato puede degradar la salida.
+- Build de llama.cpp: el autor pide una compilación reciente (probada con una versión de 2026) y la corrección de tokens de reserva de bytes fue añadida al conversor por el autor, por lo que builds antiguos pueden decodificar mal ciertos caracteres.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/pldeveloper/gemma-3-270m-shan-cleanup-GGUF
+
+- Modelo en Hugging Face: https://huggingface.co/pldeveloper/gemma-3-270m-shan-cleanup-GGUF
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
 - Copia MLX bf16 del base: https://huggingface.co/mlx-community/gemma-3-270m-it-bf16
-- Modelo similar en birmano: https://huggingface.co/saturngod/gemma-3-270m-burmese-fix-GGUF
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
+- Modelo de referencia en birmano: https://huggingface.co/saturngod/gemma-3-270m-burmese-fix-GGUF
+- Datasets citados en el entrenamiento: https://huggingface.co/NorHsangPha/shan-news-shanhumanrights_org, https://huggingface.co/shan-news-shannews_org, https://huggingface.co/shan-news-taifreedom_com, https://huggingface.co/shan-news-ssppssa_org, https://huggingface.co/shan-novel-tainovel_com

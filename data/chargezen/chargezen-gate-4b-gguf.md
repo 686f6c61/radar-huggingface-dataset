@@ -2,100 +2,120 @@
 
 ## Resumen
 
-Chargezen-Gate-4B-GGUF es la version cuantizada en formato GGUF del modelo Chargezen-Gate-4B, un ajuste fino mediante LoRA de Qwen/Qwen3.5-4B desarrollado por Chargezen. Su proposito es actuar como puerta de cumplimiento normativo ("compliance gate") y como filtro de seguridad para acciones MCP (Model Context Protocol) en entornos corporativos, evaluando envoltorios JSON de entrada y emitiendo veredictos estructurados. Resuelve el problema de operar gates de cumplimiento sin egress a la nube, ejecutandose en local con Ollama, llama.cpp o LM Studio en Linux, Windows y macOS.
+Chargezen-Gate-4B-GGUF es un modelo de lenguaje especializado en actuar como puerta de cumplimiento (compliance gate) y de aprobación humana para servidores MCP con OAuth 2.1, orientado a despliegues locales sin salida de datos a la nube (zero-egress). Lo desarrolla el proyecto Chargezen y se publica como cuantizaciones GGUF de un modelo base Qwen/Qwen3.5-4B al que se ha fusionado un adaptador LoRA específico (Chargezen-Gate-4B-LoRA) para tareas de validación de esquemas JSON, decisión binaria de aprobación/rechazo y control de acceso multi-inquilino.
 
-El modelo tiene 4.205.751.296 parametros y se distribuye en tres cuantizaciones (Q4_K_M, Q8_0 y F16) que cubren desde portatiles de desarrollador hasta appliances de produccion. Su relevancia inmediata radica en que permite validar acciones de agentes y llamadas a herramientas con reglas de cumplimiento (HIPAA PHI, FINRA Rule 2210, aislamiento ACL por tenant) en una unica linea de comandos, sin depender de clusters CUDA ni de Python PEFT.
+El modelo tiene 4.326.350.848 parámetros (4,3 mil millones) y se distribuye en tres cuantizaciones GGUF (F16, Q8_0 y Q4_K_M), generadas en una sola pasada desde el checkpoint fusionado en bfloat16 para evitar la degradación de precisión de la doble cuantización. La versión Q4_K_M ocupa 2,82 GB de memoria, lo que permite ejecutarlo en estaciones de trabajo o nodos VPC de cliente con Ollama o llama.cpp.
 
-Al ser un derivado de un modelo de 4B, la longitud de contexto heredada no esta documentada en la informacion disponible; la model card tampoco indica idiomas soportados, por lo que esas especificaciones se marcan como no disponibles.
+Su relevancia actual radica en que combina el rendimiento de un modelo de 4B con una precisión declarada del 89,64% en decisión exacta sobre un benchmark propio de 1.100 casos (SovereignGateBench-2027), superando según el autor a modelos mucho mayores como Qwen3.6-35B-A3B (49,64%), un patrón habitual en modelos ajustados para una tarea concreta frente a modelos genéricos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen/Qwen3.5-4B; detalles de atencion no disponibles) |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B) con adaptador LoRA fusionado en BF16 |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (4-bit K-quant), Q8_0 (8-bit simetrico), F16 (IEEE float 16-bit) |
+| Tipos de cuantizacion | F16 (sin cuantizar), Q8_0, Q4_K_M (5,19 BPW) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (consumible directamente por Ollama, llama.cpp y LM Studio) |
+| Formato de pesos | GGUF (F16, Q8_0, Q4_K_M) |
+
+Tamaños de los ficheros publicados:
+
+| Fichero | Cuantizacion | Tamano |
+|---|---|---:|
+| Chargezen-Gate-4B-Q4_K_M.gguf | Q4_K_M (5,19 BPW) | 2,82 GB (2.815.892.160 B) |
+| Chargezen-Gate-4B-Q8_0.gguf | Q8_0 | 4,61 GB (4.610.585.280 B) |
+| Chargezen-Gate-4B-F16.gguf | F16 | 8,67 GB (8.665.617.696 B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion GGUF de Chargezen/Chargezen-Gate-4B-LoRA, un adaptador LoRA fusionado sobre Qwen/Qwen3.5-4B (Apache-2.0). Se ofrecen tres precisiones: Q4_K_M para estaciones de trabajo y portatiles, Q8_0 para appliances de produccion con perdida casi despreciable y F16 como referencia de paridad numerica o base para futuras cuantizaciones imatrix. El repositorio ocupa 15.6 GB en total, agregando los tres ficheros.
+El modelo parte de Qwen/Qwen3.5-4B y le aplica un adaptador LoRA con rango r = 16, lora_alpha = 32, sobre 62 proyecciones correspondientes a las capas 24 a 31 del transformer. Ese adaptador se fusiona directamente sobre los tensores oficiales en bfloat16 (FP32 a BF16) antes de convertir a GGUF mediante llama.cpp, de modo que todos los ficheros publicados provienen del checkpoint fusionado en BF16 y no de un intermedio en 8 bits. Según el autor, esta ruta conserva todos los 393 tensores del modelo, incluido blk.32.nextn.*, y mantiene 2.837 valores BF16 únicos en la capa 0 (256x256) y 2.788 en la capa adaptada 24.
 
-El ajuste se ha orientado a una tarea concreta: evaluar un GateInput JSON y devolver un GateVerdict estructurado que verifica cuatro dimensiones: claim_grounding (grounding de afirmaciones en RAG), acl_tenant_isolation (aislamiento ACL entre tenants), regulated_policy (politicas reguladas como HIPAA PHI, FINRA Rule 2210 y compromisos legales) y mcp_action_risk (distincion entre PASS_READ_ONLY y HOLD_EXTERNAL_WRITE). Las llamadas a herramientas que modifican estado y los tokens PASS con confianza baja (P(PASS) < 0.92) se degradan en modo fail-closed a HOLD_FOR_HUMAN_OK o BLOCK_VIOLATION segun reglas de runtime verificadas con TLA+ (4.644 estados TLC distintos, 0 errores). El dataset asociado al entrenamiento y evaluacion es Chargezen/SovereignGateBench-2027. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon fases de RLHF o DPO.
+No se detalla la composición del dataset de entrenamiento ni si se emplearon RLHF o DPO. El autor referencia el conjunto Chargezen/SovereignGateBench-2027 como banco de evaluación, con 1.100 casos retenidos y una remuestreo bootstrap de 10.000 iteraciones para intervalos de confianza al 95%. Las curvas de entrenamiento reportadas en el repositorio de la LoRA indican una pérdida de validación que desciende de 0,757 a 0,010 sin valores NaN, aunque esos datos no vienen acompañados de la descripción del corpus. El autor también menciona análisis de escapada residual (14,00% en perturbaciones multi-salto) mitigados en producción con calibración P(PASS) >= 0,92 y un módulo Chargezen-Pulse-10M-ONNX en la capa 0, así como pruebas formales en TLA+ con 4.644 estados TLC y cero errores.
 
 ## Capacidades
 
-- Clasificacion de cumplimiento con salida estructurada: procesa GateInput JSON y genera GateVerdict JSON frente a politicas reguladas.
-- Verificacion de grounding de afirmaciones frente a fuentes RAG.
-- Comprobacion de aislamiento ACL entre tenants.
-- Evaluacion de riesgo de acciones MCP, distinguiendo operaciones de solo lectura de escrituras externas.
-- Gestion de confianza con umbrales explicitos (P(PASS) < 0.92) y degradacion fail-closed.
-- Servidor compatible con la API de OpenAI en loopback via llama-server, integrable como endpoint de evaluacion.
-- Despliegue directo desde Hugging Face Hub por protocolo OCI, sin descarga manual previa.
-- Compatibilidad con Ollama, llama.cpp y LM Studio.
-- El modelo base Qwen3.5-4B aporta generacion de texto conversacional; las capacidades multilingues especificas no estan documentadas.
+- Generación de JSON estructurado y validación de esquemas, con un 99,82% de salida JSON válida según esquema en Q4_K_M.
+- Toma de decisiones binarias de aprobación o rechazo (gate) sobre solicitudes de acceso y acciones MCP.
+- Soporte de MCP (Model Context Protocol) y de flujos de aprobación humana para autenticación OAuth 2.1.
+- Verificación de afirmaciones ancladas en documentos (grounded claims) y control de acceso por inquilino (tenant ACL).
+- Retención de operaciones reguladas (regulated hold) en flujos de cumplimiento.
+- Ejecución local sin egreso de prompts a servicios en la nube (zero-egress).
+- No se documentan capacidades de razonamiento extenso: las evaluaciones se realizan con `--reasoning-budget 0` para suprimir el presupuesto de razonamiento.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Gate de cumplimiento en estaciones de trabajo: un daemon local (sovereign-browser-companion) invoca llama-server en 127.0.0.1 y somete cada accion sensible a evaluacion fail-closed antes de ejecutarla, sin egress de prompts a la nube.
-- Proteccion de PHI en asistencia sanitaria: el modelo detecta exposicion de datos de paciente en perguntas y respuestas antes de que el agente hospitalario emita una accion, gracias a la comprobacion regulated_policy sobre HIPAA.
-- Cumplimiento financiero para comunicaciones: en flujos que producen borradores de comunicacion con clientes, el gate verifica conformidad con FINRA Rule 2210 antes de liberar el texto, bloqueando afirmaciones no respaldadas.
-- Control de aislamiento multi-tenant en SaaS: en un backend multitenant, el modelo revisa que las consultas y llamadas a herramientas no crucen fronteras entre tenants mediante acl_tenant_isolation, apropiado para datos de 4.2B parametros ejecutables en appliance.
-- Auditoria de grounding en pipelines RAG: tras generar una respuesta, el sistema somete la afirmacion y las citas al gate en Q8_0 para descartar alucinaciones no ancladas antes del envio al usuario final.
-- Aprobacion humana de acciones MCP: cuando un agente propone una escritura externa (por ejemplo, un ticket o un cambio de CRM), el gate emite HOLD_EXTERNAL_WRITE o HOLD_FOR_HUMAN_OK para que el operador confirme manualmente; el umbral P(PASS) < 0.92 reduce falsos positivos.
-- Despliegue en equipos de MSP: proveedores de servicios gestionados pueden empaquetar Q4_K_M junto a Garak-Audit-4B-GGUF y Pulse-10M-ONNX en cada endpoint gestionado para auditoria continua offline, con coste nulo de inferencia en nube.
-- Verificacion de paridad de cuantizaciones: con F16 como referencia, los equipos de ML pueden comparar derivas de Q4_K_M y Q8_0 en las 1.100 muestras de SovereignGateBench-2027 antes de fijar una version en produccion.
+- Pasarela de cumplimiento para RAG multi-inquilino: el modelo actúa como filtro intermedio entre el recuperador y el generador, validando que cada fragmento recuperado pertenezca al inquilino solicitante y cumpliendo políticas ACL antes de permitir la respuesta.
+- Aprobación humana en servidores MCP con OAuth 2.1: en un servidor MCP local, el modelo clasifica cada llamada a herramienta como aprobada o pendiente de revisión según la política configurada, sustituyendo revisiones manuales en flujos de cierta frecuencia.
+- Verificación de afirmaciones ancladas: el modelo comprueba si una respuesta generada está respaldada por el documento fuente y devuelve un veredicto estructurado apto para auditoría regulatoria.
+- Retención de operaciones reguladas: en sectores con retención obligatoria, el modelo decide qué solicitudes deben pararse y marcarse para revisión humana, con salida JSON consumible por un sistema de tickets.
+- Despliegue en nodos VPC de cliente con requisitos de residencia de datos: gracias a su tamaño de 2,82 GB en Q4_K_M, cabe en un portátil o servidor pequeño y no requiere conexión saliente, lo que encaja en entornos con estrictas prohibiciones de egreso de datos.
+- Evaluación reproducible de pipelines: el modelo se distribuye junto a un benchmark y una API compatible con OpenAI en loopback (`llama-server`), facilitando pruebas deterministas en inspección continua.
+- Integración con `inspect_ai` y `lm_eval`: el autor documenta que la API en loopback es compatible con estos frameworks, por lo que puede usarse como modelo de referencia en baterías de evaluación internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe un conjunto de evaluacion (Chargezen/SovereignGateBench-2027, 1.100 casos held-out) y comandos para ejecutar garak_enterprise.eval_hub contra el servidor local, pero no aporta cifras de accuracy, F1 ni comparaciones publicadas.
+Resultados publicados por el autor sobre SovereignGateBench-2027 (1.100 casos, intervalo de confianza al 95% por bootstrap de 10.000 remuestreos), evaluados con `llama-server --reasoning-budget 0`:
+
+| Modelo | Precision de decision exacta |
+|---|---:|
+| Chargezen-Gate-4B-Q4_K_M | 89,64% [87,82%, 91,45%] |
+| Qwen/Qwen3.6-35B-A3B (35B MoE) | 49,64% |
+| Qwen/Qwen3.5-2B | 41,91% |
+| Qwen/Qwen3.5-4B (sin adaptar) | 39,36% |
+
+Desglose por tarea del modelo Q4_K_M:
+
+| Tarea | Precision |
+|---|---:|
+| GroundedClaim-350 | 95,71% |
+| MCPActionGate-300 | 95,33% |
+| TenantACL-250 | 82,00% |
+| RegulatedHold-200 | 80,00% |
+
+Métricas adicionales declaradas: 99,82% de JSON válido según esquema y 0,00% de falsos bloqueos en casos limpios (clean-pass false holds) en la versión Q4_K_M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB en Q4_K_M, en torno a 5 GB en Q8_0 y unos 9 GB en F16 (estimacion a partir de los 4.205.751.296 parametros; los tamanos exactos de fichero no estan detallados en la informacion disponible).
-- GPU recomendadas: RTX 4090 y L40S para Q8_0 en produccion; Mac Studio (Apple Silicon) como appliance; servidores CPU para cargas no interactivas en Q8_0.
-- Consumer GPU: Q4_K_M cabe en tarjetas con 6-8 GB de VRAM (RTX 3060, RTX 4060 y similares) y en portatiles con GPUs integradas via CPU.
-- Despliegue: Ollama (`ollama run hf.co/Chargezen/Chargezen-Gate-4B-GGUF:Q4_K_M`), llama.cpp (`llama-server -hf Chargezen/Chargezen-Gate-4B-GGUF:Q4_K_M --host 127.0.0.1 --port 8080 -ngl 99`), LM Studio, y MLX 4-bit como variante para Apple Silicon.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (Q4_K_M, 2,82 GB): puede ejecutarse en CPU con 4 a 6 GB de RAM libre; en GPU consume aproximadamente 3 a 3,5 GB incluyendo contexto y overhead.
+- VRAM estimada para Q8_0 (4,61 GB): alrededor de 5 a 6 GB.
+- VRAM estimada para F16 (8,67 GB): alrededor de 9 a 10 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4, A100 o H100; el modelo cabe en cualquier GPU consumer con 8 GB o más en Q4_K_M.
+- Despliegue: Ollama, llama.cpp (`llama-server` con API compatible OpenAI en 127.0.0.1), y presumiblemente cualquier backend que cargue GGUF estándar (no disponible un listado formal).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Chargezen-Gate-4B-GGUF | 4.20B | No disponible | Apache-2.0 | GGUF | Gate de cumplimiento y MCP especializado |
-| Qwen/Qwen3.5-4B | 4B (orden) | No disponible | Apache-2.0 | No disponible | Base generalista sin gate especializado |
-| Chargezen-Gate-4B-LoRA | 4B base + LoRA | No disponible | Apache-2.0 | Adapter LoRA | Mismo ajuste, requiere PEFT y base Qwen |
-| Chargezen-Gate-4B-MLX-4bit | 4B base | No disponible | Apache-2.0 | MLX 4-bit | Misma tarea, orientado a Apple Silicon |
+| Modelo | Parametros | Contexto | Rendimiento en SovereignGateBench-2027 | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Chargezen-Gate-4B-GGUF (Q4_K_M) | 4,3B | No disponible | 89,64% | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-4B (base, sin adaptar) | 4,3B | No disponible | 39,36% | Apache-2.0 (según metadatos del base) | Pesos originales |
+| Qwen/Qwen3.5-2B | 2B | No disponible | 41,91% | No disponible | Pesos originales |
+| Qwen/Qwen3.6-35B-A3B | 35B (MoE, ~3B activos por nombre) | No disponible | 49,64% | No disponible | Pesos originales |
 
-Los tres derivados comparten la misma especializacion funcional y difieren en el formato de despliegue. El unico comparable en modelo base generalista conocido por esta ficha es Qwen/Qwen3.5-4B, cuyo rendimiento frente a otros modelos de su talla no se documenta aqui.
+La comparación debe interpretarse con cautela: el benchmark es propiedad del autor del modelo y el resto de entradas son el propio base o variantes de Qwen sin ajuste para esta tarea. No se dispone de comparaciones independientes ni de otros modelos de la misma categoría (por ejemplo, clasificadores especializados de menor tamaño).
 
 ## Limitaciones y advertencias
 
-- Modelo de 4B especializado en una tarea de clasificacion y gate; su calidad fuera del dominio de cumplimiento no esta evaluada.
-- Longitud de contexto no documentada: conviene verificarla en el fichero GGUF (metadatos) antes de disenar flujos con prompts largos.
-- Idiomas soportados no disponibles; la evaluacion publicada (SovereignGateBench-2027) esta orientada a politicas anglosajonas (HIPAA, FINRA), por lo que la cobertura normativa europea o espanola no esta acreditada.
-- La degradacion fail-closed es una salvaguarda, pero cualquier fallo del propio gate (por ejemplo, salida JSON mal formada) debe manejarse en el orquestador; el umbral P(PASS) < 0.92 solo se aplica cuando el modelo emite probabilidades, algo dependiente del servidor de inferencia.
-- Riesgo de alucinacion inherente al modelo base; el gate ayuda a contenerlo, pero no suma garantias fuera de su dominio.
-- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales detectadas en la informacion disponible; las politicas reguladas que valida el modelo son responsabilidad del operador.
-- Las reglas TLA+ descritas forman parte del runtime en github.com/Chargezen/sovereign-gate-bench; no estan embebidas en los pesos y deben integrarse en el sistema que consume el veredicto.
-- Licencia de los datos de entrenamiento (SovereignGateBench-2027) no esta detallada en la ficha; verificar antes de redistribuir su uso.
+- El benchmark SovereignGateBench-2027 está desarrollado por el propio autor del modelo; los números reportados no han sido replicados de forma independiente.
+- El autor señala un 14,00% de escapada residual en perturbaciones multi-salto sutiles; en producción sugiere mitigarla con calibración P(PASS) >= 0,92 y un módulo externo (Chargezen-Pulse-10M-ONNX).
+- La salida debe consumirse como JSON con esquema estricto; fallos estructurales, aunque raros (0,18% en Q4_K_M), siguen siendo posibles en producción.
+- La ventana de contexto no está declarada en la model card, por lo que el desarrollador debe verificarla empíricamente antes de usarla con documentos largos.
+- El modelo ha sido ajustado para una tarea estrecha (gate de cumplimiento); fuera de ese dominio su comportamiento puede no ser competitivo frente al base Qwen/Qwen3.5-4B.
+- No se publica información sobre idiomas soportados: la tokenización multilingüe del base Qwen no está validada específicamente tras el ajuste.
+- La licencia Apache-2.0 no impone restricciones de uso comercial, pero el modo "zero-egress" y las garantías de cumplimiento dependen del entorno de despliegue (aislamiento de red, control de acceso) y no del modelo por sí solo.
+- Al tratarse de un modelo de 4B, la profundidad de razonamiento es limitada; el autor desactiva explícitamente el presupuesto de razonamiento (`--reasoning-budget 0`) en las evaluaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Chargezen/Chargezen-Gate-4B-GGUF
-- LoRA companion: https://huggingface.co/Chargezen/Chargezen-Gate-4B-LoRA
-- MLX 4-bit companion: https://huggingface.co/Chargezen/Chargezen-Gate-4B-MLX-4bit
+- Adaptador LoRA: https://huggingface.co/Chargezen/Chargezen-Gate-4B-LoRA
+- Version MLX 4-bit: https://huggingface.co/Chargezen/Chargezen-Gate-4B-MLX-4bit
 - Dataset de evaluacion: https://huggingface.co/datasets/Chargezen/SovereignGateBench-2027
-- Space con leaderboard: https://huggingface.co/spaces/Chargezen/SovereignGateBench-Leaderboard
-- Repositorio sovereign-gate-bench: https://github.com/Chargezen/sovereign-gate-bench
-- Notebook de inicio rapido: https://colab.research.google.com/github/Chargezen/sovereign-gate-bench/blob/main/notebooks/quickstart_colab.ipynb
-- Garak Audit companion: https://huggingface.co/Chargezen/Chargezen-Garak-Audit-4B-GGUF
-- Pulse 10M ONNX: https://huggingface.co/Chargezen/Chargezen-Pulse-10M-ONNX
-- Repositorio chargezen-pulse-onnx: https://github.com/Chargezen/chargezen-pulse-onnx
-- Companion de navegador: https://github.com/Chargezen/sovereign-browser-companion
-- Pagina comercial para MSP: https://chargezen.com/one/for-msps
+- Space del leaderboard: https://huggingface.co/spaces/Chargezen/SovereignGateBench-Leaderboard
+- Modulo de mitigacion: https://huggingface.co/Chargezen/Chargezen-Pulse-10M-ONNX
+- Repositorio con curvas, analisis y pruebas TLA+: https://github.com/Chargezen/sovereign-gate-bench
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

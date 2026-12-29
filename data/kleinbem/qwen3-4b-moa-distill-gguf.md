@@ -2,110 +2,122 @@
 
 ## Resumen
 
-Qwen3-4B-MoA-Distill-GGUF es un ajuste fino del modelo Qwen3-4B de Alibaba, publicado por el desarrollador independiente kleinbem bajo licencia Apache 2.0. Se trata de un artefacto de destilación de un sistema Mixture-of-Agents (MoA) orientado a razonamiento SQL y operaciones de flota (fleet ops) sobre SQLite, entrenado a partir de capturas de comité verificadas por ejecución y pares de preferencia DPO generados por borradores de trabajadores del mesh. El objetivo declarado es trasladar a un modelo pequeño de 4B parámetros la capacidad de razonamiento de un profesor MoA mucho más costoso, para su despliegue en hardware de borde.
+`kleinbem/Qwen3-4B-MoA-Distill-GGUF` es un fine-tune de Qwen3-4B, desarrollado por el usuario kleinbem, destilado a partir de capturas de un comité de agentes ("Mixture-of-Agents") y pares de preferencia DPO generados por trabajadores. El objetivo declarado es mejorar el razonamiento reproducible orientado a consultas SQLite verificadas por ejecución, un nicho concreto dentro de flujos de agentes en nodos locales o edge.
 
-El modelo parte de la arquitectura transformer densa de Qwen3-4B (4.411.424.256 parámetros totales según los safetensors del repositorio) y se distribuye principalmente como un GGUF cuantizado en Q4_K_M de 2,53 GiB, más un adaptador PEFT LoRA en SafeTensors. El autor lo valida en un NVIDIA Jetson Orin Nano de 8 GB ejecutando `mesh-llm serve` sin modificaciones, lo que sitúa el foco en inferencia local en dispositivos con recursos limitados, no en servidores de alta gama.
+El modelo se publica principalmente como un GGUF cuantizado en `Q4_K_M` (2,53 GiB) acompañado de los adaptadores LoRA en SafeTensors, con licencia Apache 2.0 y uso orientado a inglés. Su relevancia inmediata radica en que está verificado end-to-end en hardware modesto (NVIDIA Jetson Orin Nano de 8 GB y NVIDIA A10G de 24 GB) mediante `mesh-llm`, y en que eleva la tasa de éxito estricta en su tarea objetivo del 2,0 % al 36,0 % respecto al base, sin regresiones en el conjunto de control.
 
-Su relevancia actual es acotada pero concreta: demuestra un flujo completo de destilación MoA a modelo denso pequeño con verificación de ejecución y DPO, y publica telemetría de entrenamiento detallada (pasos, VRAM pico, pérdidas) junto con una comparativa base frente a ajustado. Es un artefacto de nicho para pipelines de agentes SQL en el borde, no un modelo de propósito general.
+La arquitectura subyacente es la de Qwen3-4B (transformer denso de 4.000 millones de parámetros, con etiquetas think para modo razonamiento), aunque el autor no detalla cambios arquitectónicos y el recuento de parámetros del repositorio aparece marcado como no verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen3-4B), ajuste fino QLoRA + DPO |
-| Parametros totales | 4.411.424.256 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens en la configuracion de servicio documentada (el contexto nativo de Qwen3-4B no se detalla en la informacion disponible) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); adaptador LoRA en BF16 SafeTensors |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (`Qwen3-4B-v41-dpo-Q4_K_M.gguf`) y SafeTensors (adaptador PEFT LoRA) |
+| Arquitectura | Transformer denso (base Qwen/Qwen3-4B); el pipeline de destilación usa Mixture-of-Agents como profesor |
+| Parametros totales | No disponible (recuento del repositorio sin verificar) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible; entrenamiento con `max_seq_len=2048` |
+| Tipos de cuantizacion | GGUF `Q4_K_M` (artefacto principal); adaptador LoRA en SafeTensors |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`Qwen3-4B-v41-dpo-Q4_K_M.gguf`, 2.53 GiB) y SafeTensors (PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen3-4B denso, no una arquitectura MoE pese al nombre: "MoA" se refiere a la destilacion de un sistema Mixture-of-Agents profesor. El entrenamiento consta de dos etapas documentadas. La etapa 1 es un SFT con QLoRA sobre 146 filas (ninguna descartada con `max_seq_len=2048`), con rango r=16, alpha=32, 76 pasos en 559,53 s en una NVIDIA L4, con VRAM pico de 3718,2 MiB y perdida final de 0,3837. La etapa 2 es un DPO sobre 118 pares de preferencia de borradores del comite, con beta=0,25, learning rate 5e-6, una epoca y 15 pasos en 316,45 s, VRAM pico de 4584,3 MiB y perdida final de 0,5370.
+El modelo parte de Qwen3-4B, un transformer denso con `lm_head.weight` atado. El autor fusionó los pesos LoRA en SafeTensors BF16 (manteniendo paridad de 399 tensores y el `output.weight` en `Q6_K`), convirtió a GGUF mediante `convert_hf_to_gguf.py` de llama.cpp y cuantizó con `llama-quantize Q4_K_M`.
 
-Los pesos LoRA se fusionaron en SafeTensors BF16 con `lm_head.weight` materializado y atado, preservando paridad exacta de 399 tensores y un `output.weight` en Q6_K. La conversion a GGUF se hizo con `convert_hf_to_gguf.py` de llama.cpp y la cuantizacion con `llama-quantize Q4_K_M`. La innovacion tecnica destacable es el uso de capturas de comite verificadas por ejecucion (split `#3298`) como senal de entrenamiento, con una retencion de control del 100 % que sugiere que el ajuste no degrada las tareas de control.
+El entrenamiento consta de dos etapas ejecutadas en NVIDIA L4:
+
+- Etapa 1 (QLoRA SFT): 146 filas, 0 descartadas con `max_seq_len=2048`, rango `r=16`/`alpha=32`, 76 pasos en 559,53 s, VRAM pico 3.718,2 MiB, pérdida final 0,3837.
+- Etapa 2 (DPO sobre borradores `#3298`): 118 pares, `beta=0.25`, `lr=5e-6`, 1 época, 15 pasos en 316,45 s, VRAM pico 4.584,3 MiB, pérdida final 0,5370.
+
+El dataset de destilación (`kleinbem/mesh-moa-distill-v0`) recoge capturas verificadas por ejecución y pares de preferencia. El profesor MoA obtuvo 58,0 % de éxito estricto en `eval` (n=50) frente al 36,0 % del estudiante ajustado y el 2,0 % del base, lo que delimita la brecha de destilación restante.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con plantilla de chat propia incluida en el adaptador.
-- Razonamiento SQL y generacion de consultas SQLite verificables por ejecucion.
-- Razonamiento de tipo CLI y operaciones de flota (fleet ops) segun la evaluacion del autor.
-- Soporte de tool calling y function calling: la model card declara compatibilidad con endpoints (`endpoints_compatible`) y el modelo se sirve mediante APIs compatibles con OpenAI en llama.cpp y mesh-llm.
-- Flujos de agente de un solo paso con verificacion de ejecucion; no hay evidencia de razonamiento multi-paso complejo mas alla de lo evaluado.
-- Capacidad multilingue limitada al ingles segun el campo `language`.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
+- Generación de texto orientada a inglés, con razonamiento en modo pensamiento (etiquetas think heredadas de Qwen3).
+- Razonamiento sobre consultas SQLite verificadas por ejecución, con bajas tasas de violaciones de grounding (0,0 % declaradas).
+- Primario para integración en `mesh-llm` como nodo local; el autor indica que la inferencia se realizó con `mesh-llm serve` sin modificaciones.
+- Soporte de precisión reducida (`Q4_K_M`) apto para ejecución en edge.
+- No se declara soporte de tool calling, agentes multi-paso fuera del pipeline de destilación ni capacidades de visión o audio en la información disponible.
+- Multilingüe no soportado en la práctica: el modelo declara solo `en`.
 
 ## Casos de uso
 
-- Generacion de consultas SQLite en agentes de borde: el modelo produce SQL que se verifica ejecutandolo contra la base de datos, con una tasa de exito estricto del 36 % en el conjunto de evaluacion, adecuada para flujos con reintento y escalado a un modelo mayor.
-- Automatizacion de operaciones de flota en dispositivos Jetson Orin Nano: al caber en 8 GB de VRAM y ejecutarse con mesh-llm serve, permite desplegar un asistente local de diagnostico y comandos CLI sin dependencia de la nube.
-- Enrutamiento con escalado local: la tasa de escalado local baja del 70 % al 28 % tras el ajuste, lo que lo hace util como primera etapa de un pipeline que solo deriva al profesor MoA los casos dificiles.
-- Destilacion y evaluacion de sistemas MoA: sirve como referencia reproducible para equipos que quieran replicar el flujo QLoRA + DPO con verificacion de ejecucion usando el dataset y el plugin Rust publicados.
-- Prototipado de asistentes SQL en entornos con GPU consumer: el GGUF Q4_K_M de 2,53 GiB se puede cargar en llama.cpp u Ollama en portatiles con GPU modesta para pruebas de concepto.
-- Investigacion sobre retencion de control en ajustes finos: la comparativa base frente a ajustado con metricas de violaciones de grounding y latencia p50/p95 permite estudiar el equilibrio entre ganancia de razonamiento y regresion de comportamiento.
+- Automatización de consultas SQLite locales en agentes: el modelo genera consultas y pasos de razonamiento verificados por ejecución, adecuado en escenarios donde el resultado se valida contra una base de datos real.
+- Despliegue en Jetson Orin Nano (8 GB): el GGUF `Q4_K_M` de 2,53 GiB cabe y la latencia p50 verificada en `control` es ~1,09 s y en `eval` ~14,8 s, útil para flujos edge con poca RAM.
+- Orquestación Mesh-LLM: el artefacto está pensado para `mesh-llm serve`, por lo que encaja como trabajador en despliegues multi-nodo que reparten tareas entre modelos.
+- Evaluación de pipelines de destilación MoA: como estudiante, sirve para medir la brecha frente al profesor en tareas de razonamiento verificado (36,0 % vs. 58,0 % en `eval`).
+- Control de calidad y regresión en entrenamientos: los resultados de control (100 % de éxito, 0 % de violaciones de grounding) son útiles como referencia estable para validar nuevas iteraciones del pipeline `mesh-distill`.
+- Prototipado de agentes con requisitos de estilo/formato estrictos: mantiene 40,0/40 de formato tanto en `control` como en `eval`, útil cuando la salida debe respetar plantillas fijas.
+- Investigación sobre DPO a pequeña escala: los datos de telemetría (118 pares, 15 pasos, beta 0,25) permiten reproducir ajustes preferenciales con presupuestos computacionales bajos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor (no verificados externamente):
 
-| Split | Metrica | Base | Ajustado | Delta | Profesor MoA |
+| Split (n) | Metrica | Base | Tuned (v4.1) | Delta | Profesor MoA |
 |---|---|---:|---:|---:|---:|
-| control (n=10) | Exito de tarea (%) | 100,0 | 100,0 | +0,0 pp | 100,0 |
-| control (n=10) | Estilo / formato (0-40) | 40,0 | 40,0 | +0,0 | 40,0 |
-| control (n=10) | Razonamiento / CLI (0-60) | 60,0 | 60,0 | +0,0 | 60,0 |
-| control (n=10) | Violaciones de grounding (%) | 0,0 | 0,0 | +0,0 pp | 0,0 |
-| control (n=10) | Escalado local (%) | 0,0 | 0,0 | +0,0 pp | 0,0 |
-| control (n=10) | Latencia p50 (ms) | 1026,1 | 1088,3 | +62,2 ms | 4105,7 |
-| control (n=10) | Latencia p95 (ms) | 2433,0 | 3349,6 | +916,6 ms | 22364,0 |
-| eval (n=50) | Exito de tarea (%) | 2,0 | 36,0 | +34,0 pp | 58,0 |
-| eval (n=50) | Estilo / formato (0-40) | 40,0 | 40,0 | +0,0 | 35,2 |
-| eval (n=50) | Razonamiento / CLI (0-60) | 7,6 | 29,6 | +22,0 | 42,4 |
-| eval (n=50) | Violaciones de grounding (%) | 0,0 | 0,0 | +0,0 pp | 0,0 |
-| eval (n=50) | Escalado local (%) | 70,0 | 28,0 | -42,0 pp | 20,0 |
-| eval (n=50) | Latencia p50 (ms) | 15311,5 | 14841,8 | -469,7 ms | 26281,0 |
-| eval (n=50) | Latencia p95 (ms) | 22922,5 | 23109,9 | +187,4 ms | 32950,8 |
+| control (10) | Task success (%) | 100,0 | 100,0 | +0,0 pp | 100,0 |
+| control (10) | Style / format (0-40) | 40,0 | 40,0 | +0,0 | 40,0 |
+| control (10) | Reasoning / CLI (0-60) | 60,0 | 60,0 | +0,0 | 60,0 |
+| control (10) | Grounding violations (%) | 0,0 | 0,0 | +0,0 pp | 0,0 |
+| control (10) | Latency p50 (ms) | 1026,1 | 1088,3 | +62,2 ms | 4105,7 |
+| control (10) | Latency p95 (ms) | 2433,0 | 3349,6 | +916,6 ms | 22364,0 |
+| eval (50) | Task success (%) | 2,0 | 36,0 | +34,0 pp | 58,0 |
+| eval (50) | Style / format (0-40) | 40,0 | 40,0 | +0,0 | 35,2 |
+| eval (50) | Reasoning / CLI (0-60) | 7,6 | 29,6 | +22,0 | 42,4 |
+| eval (50) | Grounding violations (%) | 0,0 | 0,0 | +0,0 pp | 0,0 |
+| eval (50) | Local escalation rate (%) | 70,0 | 28,0 | -42,0 pp | 20,0 |
+| eval (50) | Latency p50 (ms) | 15311,5 | 14841,8 | -469,7 ms | 26281,0 |
+| eval (50) | Latency p95 (ms) | 22922,5 | 23109,9 | +187,4 ms | 32950,8 |
 
-Emparejado en `eval`: 31 victorias, 4 derrotas y 15 empates del ajustado frente a la base. Veredicto automatizado del autor: `GO`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Repetición cruzada de hardware (mesh-llm 0.81.0, `Q4_K_M`):
+
+| Artefacto | A10G (24 GB) Strict / Reasoning / Esc | Jetson Orin Nano (8 GB) Strict / Reasoning / Esc | Orin p50 |
+|---|---|---|---:|
+| Base Qwen3-4B | 8,0 % (4/50) / 10,0 / 66,0 % | 2,0 % (1/50) / 7,2 / 68,0 % | 13,3 s |
+| v4.1 DPO (main) | 36,0 % (18/50) / 28,4 / 32,0 % (GO 5/5) | 36,0 % (18/50) / 26,4 / 42,0 % (GO 5/5) | 14,8 s |
+| v0.8 DPO (repro A10G) | 40,0 % (20/50) / 31,2 / 28,0 % (GO 5/5) | 26,0 % (13/50) / 25,6 / 30,0 % (NO-GO frente a v4.1) | 14,4 s |
+
+Emparejado `eval` (Tuned vs. Base): 31W / 4L / 15T. Veredicto: GO (mejora de razonamiento, mejora de éxito estricto, sin regresión de control, sin regresión de grounding). No constan resultados MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 2,53 GiB en disco; con contexto de 4096 tokens y overhead de KV cache, la huella tipica ronda los 3-4 GB, aunque el autor no publica una cifra exacta de VRAM en inferencia.
-- GPU validadas por el autor: NVIDIA Jetson Orin Nano de 8 GB con `mesh-llm serve` sin modificar.
-- GPU recomendadas por rango: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4090) puede ejecutar el Q4_K_M; en A100/H100 el modelo es sobredimensionado para su tamano y no aporta ventaja.
-- Cabe en GPU consumer: si, en la mayoria de GPU con 6 GB o mas; tambien en CPU con llama.cpp.
-- Opciones de despliegue: `mesh-llm serve` (servidor local del ecosistema del autor), `llama-server` de llama.cpp con API compatible con OpenAI, y por formato GGUF, tambien Ollama o llama.cpp en general. No se documenta soporte de vLLM ni TGI.
-- Latencia observada: p50 de 14841,8 ms y p95 de 23109,9 ms en el split `eval` sobre Jetson Orin Nano; en el split de control, p50 de 1088,3 ms y p95 de 3349,6 ms. No se publica throughput en tokens por segundo.
+- VRAM/unified memory estimada: el GGUF `Q4_K_M` ocupa 2,53 GiB; con overhead de contexto, cabe holgadamente en 8 GB.
+- Hardware verificado: NVIDIA Jetson Orin Nano (8 GB unified RAM, `sm_87`) y NVIDIA A10G (24 GiB, `sm_86`).
+- Entrenamiento verificado: NVIDIA L4 (VRAM pico 3.718,2 MiB en SFT y 4.584,3 MiB en DPO).
+- Consumidor: el tamaño del cuantizado permite ejecución en GPUs consumer con ≥4 GB de VRAM, aunque no se aportan mediciones específicas para RTX 4090 ni similares.
+- Despliegue: `llama.cpp`, `llama-quantize` y `mesh-llm serve` como referencia; no se ha verificado en vLLM, TGI ni Ollama.
+- Latencia: p50 ~1,09 s y p95 ~3,35 s en `control`; p50 ~14,8 s y p95 ~23,1 s en `eval` (Jetson Orin Nano). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-4B-MoA-Distill-GGUF | 4,41 B | 4096 (config. documentada) | Destilacion MoA para SQL/CLI en borde | Apache 2.0 | Hugging Face, GGUF + adaptador |
-| Qwen/Qwen3-4B (base) | 4,41 B | no disponible en la informacion | Modelo generalista multilingue | Apache 2.0 | Hugging Face |
-| Profesor MoA (`mesh`) | no disponible | no disponible | Comite multi-agente | no disponible | Interno del proyecto mesh-llm |
+| Base Qwen/Qwen3-4B | ~4 B (no verificado) | No disponible | 2,0 % strict en `eval`; 100 % en `control` | Apache 2.0 | Hugging Face |
+| `kleinbem/Qwen3-4B-MoA-Distill-GGUF` (este) | ~4 B (no verificado) | No disponible | 36,0 % strict en `eval`; 100 % en `control` | Apache 2.0 | Hugging Face, GGUF `Q4_K_M` |
+| Profesor MoA (`mesh`) | No disponible | No disponible | 58,0 % strict en `eval` | No disponible | Solo interno |
+| `kleinbem/Qwen3-4B-Edge-GGUF` | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
 
-La comparacion directa con la base esta documentada en la tabla de benchmarks: el ajuste gana 34 puntos de exito estricto en `eval` a costa de una latencia p95 ligeramente superior y sin regresion en control. No se dispone de datos de otros modelos de 4B comparables en la informacion proporcionada.
+Otros modelos de 4 B abiertos no constan en la información proporcionada, por lo que no se incluyen en la comparativa.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en SQLite, CLI y operaciones de flota; su rendimiento en tareas generales no esta evaluado y probablemente sea inferior al de la base.
-- Solo soporta ingles segun la model card; no se ha validado su comportamiento en castellano.
-- Tasa de exito estricto del 36 % en el conjunto de evaluacion: no es apto como unico generador de SQL en produccion sin verificacion de ejecucion y reintentos.
-- Riesgo de alucinacion en consultas SQL y comandos CLI no cubiertos por el dataset de entrenamiento (146 filas de SFT y 118 pares de DPO, volumen muy reducido).
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- El contexto documentado de 4096 tokens limita conversaciones largas y esquemas de base de datos extensos.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el ecosistema mesh-llm y el plugin Rust son dependencias adicionales a evaluar.
-- La fecha de creacion del repositorio (2026-12-07) y el bajo numero de descargas (123) sugieren un artefacto experimental de nicho.
+- Rendimiento absoluto bajo fuera del nicho: 36 % de éxito estricto en la propia tarea de evaluación; no es un modelo generalista de alta fiabilidad.
+- Sesgos y cobertura: la model card declara únicamente inglés y entrenamiento sobre 146 filas de SFT y 118 pares DPO, muy escalares y especializados en `#3298` y SQLite.
+- Riesgo de alucinación: aunque se declaran 0 % de violaciones de grounding en los conjuntos citados, la tarea de evaluación es específica y el modelo puede fallar en escenarios fuera de distribución.
+- Recuento de parámetros del repositorio marcado como no verificado: no debe inferirse uso de VRAM a partir de él; usar el tamaño del fichero (2,53 GiB).
+- Reproducibilidad: el autor marca las métricas como no verificadas externamente (`verified: false`). La repetición `v0.8` resultó NO-GO frente a `v4.1` en Jetson Orin Nano (26,0 % frente a 36,0 %), por lo que el artefacto publicado en `main` es `v4.1`.
+- Uso comercial: permitido bajo Apache 2.0, pero el autor no garantiza el comportamiento del pipeline `mesh-llm` ni los datos derivados del profesor MoA.
+- No se declaran capacidades de tool calling, visión, audio ni soporte multi-idioma; evaluar cada caso antes de integrarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kleinbem/Qwen3-4B-MoA-Distill-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/kleinbem/mesh-moa-distill-v0
-- Suite de cuantizacion base: https://huggingface.co/kleinbem/Qwen3-4B-Edge-GGUF
-- Plugin Rust de entrenamiento y verificacion: https://github.com/kleinbem/mesh-distill-plugin
-- Issue de seguimiento Mesh-LLM #2575: https://github.com/Mesh-LLM/mesh-llm/issues/2575
-- Issue de seguimiento Mesh-LLM #1923: https://github.com/Mesh-LLM/mesh-llm/issues/1923
-- Pull request Mesh-LLM #3298: https://github.com/Mesh-LLM/mesh-llm/pull/3298
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo: https://huggingface.co/kleinbem/Qwen3-4B-MoA-Distill-GGUF
+- Dataset: https://huggingface.co/datasets/kleinbem/mesh-moa-distill-v0
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Suite edge GGUF: https://huggingface.co/kleinbem/Qwen3-4B-Edge-GGUF
+- Plugin entrenador en Rust: https://github.com/kleinbem/mesh-distill-plugin
+- Mesh-LLM issue #2575: https://github.com/Mesh-LLM/mesh-llm/issues/2575
+- Mesh-LLM issue #1923: https://github.com/Mesh-LLM/mesh-llm/issues/1923
+- Mesh-LLM pull #3298: https://github.com/Mesh-LLM/mesh-llm/pull/3298

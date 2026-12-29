@@ -2,84 +2,90 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-it-mlx-m2pro32 es una cuantización personalizada en formato MLX del modelo google/gemma-4-26B-A4B-it, publicado por el usuario zoloziak. Se trata de una conversión de un modelo MoE (mixture of experts) de la familia Gemma 4 con nomenclatura 26B-A4B, es decir, aproximadamente 26.000 millones de parámetros totales con unos 4.000 millones activos por token segun la convencion de nombres del modelo base. El objetivo de esta variante es ejecutar el modelo en una maquina Apple con chip M2 Pro y 32 GB de memoria unificada.
+Gemma-4-26B-A4B-it-mlx-m2pro32 es una cuantizacion mixta de precisión del modelo google/gemma-4-26B-A4B-it, publicada por el usuario zoloziak el 26 de diciembre de 2026. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de 26.000 millones de parametros totales con 4.000 millones activos, adaptado en formato MLX para ejecutarse en Apple Silicon, concretamente en un Apple M2 Pro con 32 GB de memoria unificada.
 
-La cuantizacion es de tipo mixta: cuantizacion afin de bits variables con los tensores mas sensibles (atencion, embeddings, lm_head, experto compartido y MTP si existe) en 8 bits, y las capas MLP y los expertos en 4 a 6 bits, con tamanos de grupo por tensor definidos en una receta propia (recipe-m2pro32.json). El repositorio ocupa 21,9 GB y usa la libreria mlx. Es relevante para desarrolladores que quieren evaluar un modelo MoE de la familia Gemma 4 en hardware Apple sin GPU dedicada.
+El problema que resuelve es el de la carga de un modelo MoE de este tamano en memoria unificada de 32 GB sin recurrir a paginacion desde SSD. En lugar de aplicar una cuantizacion uniforme de 4 bits, el autor aplica una receta de bits mixtos por tensor (8 bits en atencion, embeddings y lm_head; 6 bits con grupo 32 en down-projections del MLP; 6 bits con grupo 64 en gate/up; y proteccion de expertos compartidos y cabezas MTP), reduciendo el peso en disco a 21,9 GB y permitiendo que el modelo permanezca residente en RAM junto con una cache KV funcional.
 
-La evaluacion del autor esta pendiente: no hay afirmaciones ni datos de benchmarks publicados. La licencia sigue a la del modelo base (licencia "other", correspondiente a los terminos de Gemma).
+Su relevancia radica en que demuestra una estrategia de cuantizacion calibrada y especifica por hardware, en lugar de una cuantizacion generica. Es relevante ahora porque el ecosistema MLX de Apple ha madurado lo suficiente como para ejecutar modelos MoE de decenas de miles de millones de parametros en portatiles Apple Silicon con 32 GB de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) segun el modelo base; cuantizacion para MLX |
-| Parametros totales | 26B (segun nomenclatura del modelo base) |
-| Parametros activos | 4B (segun nomenclatura del modelo base) |
+| Arquitectura | Mixture of Experts (MoE), transformer; modelo base google/gemma-4-26B-A4B-it |
+| Parametros totales | 26.000 millones (segun el nombre del modelo) |
+| Parametros activos | 4.000 millones (segun el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit mixta: 8-bit en atencion, embeddings, lm_head, experto compartido y MTP; 4-6 bit en MLP/expertos; cuantizacion afin con tamanos de grupo por tensor |
-| Idiomas soportados | no disponibles |
-| Licencia | other (sigue la del modelo base google/gemma-4-26B-A4B-it) |
-| Formato de pesos | mlx / safetensors |
+| Tipos de cuantizacion | MLX mixed-bit affine (8-bit en atencion, embeddings y lm_head; 6-bit grupo 32 en down-projections; 6-bit grupo 64 en gate/up; minimo 4-bit grupo 32 en tablas de embeddings N-gram en modelos de la familia Qwen) |
+| Idiomas soportados | no disponible |
+| Licencia | other (hereda la licencia del modelo base google/gemma-4-26B-A4B-it) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/gemma-4-26B-A4B-it es un modelo MoE de la familia Gemma 4, con 26B de parametros totales y 4B activos segun la denominacion A4B. La model card no detalla la arquitectura interna, la atencion, ni el proceso de entrenamiento o la cantidad de tokens de entrenamiento, y tampoco si hubo RLHF o DPO, asi que esos datos no estan disponibles en la informacion proporcionada.
+El modelo base, google/gemma-4-26B-A4B-it, es una arquitectura Mixture of Experts con 26.000 millones de parametros totales y 4.000 millones activos. La model card del autor no detalla la arquitectura interna del modelo base ni su proceso de entrenamiento, por lo que los detalles sobre tokens de entrenamiento, composicion del dataset, RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-La adaptacion de zoloziak aplica una cuantizacion afin mixta (afine quantization) en formato MLX. Los tensores considerados sensibles se mantienen en 8 bits: la atencion, los embeddings, la cabeza de salida (lm_head), el experto compartido y, si existe, el modulo MTP (multi-token prediction). Las capas MLP y los expertos restantes se cuantizan a 4-6 bits con tamanos de grupo especificos por tensor. La receta completa se publica en recipe-m2pro32.json. El repo tiene 21,9 GB y la libreria de uso indicada es mlx/MLX.
+La innovacion destacable de esta publicacion es la receta de cuantizacion mixta calibrada por tipo de tensor: las capas de atencion, los embeddings y el lm_head se mantienen a 8 bits (casi sin perdida); las proyecciones down del MLP a 6 bits con grupo 32; las proyecciones gate/up a 6 bits con grupo 64; y se protegen los expertos compartidos y las cabezas MTP (multi-token prediction) alli donde la arquitectura las incluya. La conversion se realizo con un predicado afino mixto sobre mlx-lm y mlx-vlm, verificando el numero de tensores antes de escribir pesos. La receta completa, por tensor, esta en `recipe-m2pro32.json` del repositorio.
 
 ## Capacidades
 
-- Generacion de texto y respuestas conversacionales, al ser una variante instruct (sufijo -it).
-- Razonamiento y resolucion de tareas complejas derivadas del modelo base.
-- Generacion de codigo y matematicas: capacidad esperable del modelo base, aunque no hay benchmarks publicados que la cuantifiquen.
-- Capacidades multilingues: no disponibles; los idiomas no estan listados en la informacion proporcionada.
-- Tool calling / function calling y agentes: no disponibles; no se confirma su soporte en la informacion del repo.
-- Capacidad de vision: no disponible (la model card menciona mlx-vlm como opcion de ejecucion, pero no especifica si el modelo base incluye vision).
-- Modulo MTP (multi-token prediction) si esta presente en el modelo base, segun la receta de cuantizacion.
+- Generacion de texto de forma general (modelo base de Gemma 4).
+- Capacidades de razonamiento y matemáticas derivadas del modelo base (no se detallan resultados concretos).
+- Codigo y generacion asistida (no se detalla rendimiento concreto en la informacion proporcionada).
+- Capacidades de vision posibles si el modelo base las soporta y el entorno es mlx-vlm; no confirmado en la informacion disponible.
+- Modo instruction-tuned (`-it`) heredado del modelo base.
+- Soporte de MLX para Apple Silicon (ejecucion en memoria unificada).
+- Multi-token prediction (cabezas MTP) donde la arquitectura del modelo base las incluya.
+- No se documenta soporte explicitado de tool calling, uso agentico o capacidades multilingues en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portatil Apple con 32 GB: permite ejecutar un modelo MoE de 26B totales en un M2 Pro con memoria unificada mediante MLX y mlx-lm, sin GPU externa ni servidor.
-- Prototipado de aplicaciones conversacionales en local: el modelo es instruct y permite probar prompts y flujos de chat directamente con mlx-lm antes de llevarlos a produccion.
-- Generacion de codigo en entorno de escritorio: util para asistentes de programacion integrados en el flujo de trabajo del desarrollador, aunque el rendimiento no esta medido ni publicado.
-- Evaluacion y experimentacion con cuantizacion mixta: la receta recipe-m2pro32.json sirve como referencia para reproducir o personalizar esquemas mixtos (8-bit/4-6 bit) en futuras cuantizaciones MLX.
-- Trabajo sobre privacidad de datos: al ejecutarse en local, evita enviar contenido sensible a APIs externas; adecuado para documentos y prompts internos.
-- Comparacion frente al modelo base en tareas de razonamiento: permite medir la perdida de calidad introducida por la cuantizacion mixta frente al original en 8-bit o en precision completa (la evaluacion del autor esta pendiente).
+- Inferencia local en portatiles Apple Silicon con 32 GB de memoria unificada: el modelo cabe en RAM con margen para una cache KV razonable y longitud de contexto, evitando paginacion desde SSD. Adecuado para desarrolladores que quieren ejecutar localmente un MoE de esta escala sin GPU dedicada.
+- Prototipado offline de asistentes conversacionales: el modelo (instruction-tuned) puede emplearse en aplicaciones de chat y generacion de texto fuera de linea, aprovechando la cuantizacion mixta para mantener calidad en capas criticas.
+- Evaluacion y experimentacion con estrategias de cuantizacion: sirve como referencia reproducible gracias a la receta por tensor publicada (`recipe-m2pro32.json`), util para investigadores que estudian cuantizacion calibrada de MoE.
+- Pipelines de mlx-lm y mlx-vlm: se puede integrar directamente mediante `mlx_lm.generate` o en flujos multiplataforma soportados por esas librerias para pruebas y generacion.
+- Comparativa de eficiencia en memoria unificada: util para ingenieros que necesitan decidir entre cuantizaciones uniformes de 4 bits y cuantizaciones mixtas sobre hardware Apple.
+- Educacion y formacion: modelo de referencia didactica para mostrar por que la cuantizacion uniforme trata tensores con sensibilidad distinta y como se asigna el presupuesto de bits por tensor.
+- (No se documentan aplicaciones de deteccion de herramientas ni de agentes en la informacion disponible.)
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que la evaluacion esta pendiente y no aporta cifras comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del autor indica explicitamente que "Evaluation is pending - no benchmark claims until measured on the target hardware", es decir, no existen afirmaciones verificables sobre rendimiento del modelo hasta que se mida en el hardware objetivo (Apple M2 Pro, 32 GB).
 
 ## Requisitos de hardware
 
-- Memoria necesaria: el repo ocupa 21,9 GB, lo que da una cota inferior de memoria unificada para cargar los pesos. Con el overhead de ejecucion, encaja en 32 GB de memoria unificada, objetivo declarado (M2 Pro de 32 GB).
-- GPU recomendadas: Apple M2 Pro 32 GB (objetivo principal); otros Apple Silicon con al menos 32 GB unificados son candidatos razonables, aunque no estan garantizados.
-- Cabe en GPU de consumo: si, en configuraciones Apple Silicon de 32 GB o mas; no se confirma compatibilidad con GPUs NVIDIA/AMD porque el formato es MLX, no GGUF ni CUDA.
-- Opciones de despliegue: mlx-lm y mlx-vlm (indicados por el autor). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; no se publican cifras.
+- Tamano del repositorio en disco: 21,9 GB (safetensors MLX), segun la model card.
+- Memoria objetivo: Apple M2 Pro con 32 GB de memoria unificada; el autor indica que el modelo queda completamente residente en RAM con margen para cache KV, sin paginacion desde SSD.
+- GPU recomendadas: Apple Silicon (M2 Pro con 32 GB como referencia); no hay datos para GPU NVIDIA o AMD en la informacion disponible.
+- Cabe en GPU consumer: Apple M2 Pro de 32 GB (hardware objetivo). No se dispone de datos para GPUs NVIDIA consumer.
+- Opciones de despliegue: mlx-lm y mlx-vlm (`mlx_lm.generate --model zoloziak/Gemma-4-26B-A4B-it-mlx-m2pro32 --prompt "Hello"`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-26B-A4B-it-mlx-m2pro32 | 26B totales / 4B activos | no disponible | other (base) | MLX / safetensors | Hugging Face, 0 descargas |
-| google/gemma-4-26B-A4B-it | 26B / 4B activos | no disponible | other | safetensors | Hugging Face |
-| TheBloke/Llama-2-7B-GGUF | 7B | 4096 | Llama 2 | GGUF | Hugging Face |
+| Gemma-4-26B-A4B-it-mlx-m2pro32 (este) | 26B totales, 4B activos (MoE) | no disponible | Benchmarks pendientes | other (base: google/gemma-4-26B-A4B-it) | MLX, Apple Silicon |
+| google/gemma-4-26B-A4B-it | 26B totales, 4B activos (MoE) | no disponible | no disponible en la informacion | other | Hugging Face, modelo base |
+| Cuantizaciones uniformes 4-bit de la familia Gemma 4 | no disponible | no disponible | no disponible | otras | no disponible en la informacion |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma familia y cuantizacion en la informacion proporcionada. La comparativa se limita a la referencia del modelo base, que es el antecesor directo de esta cuantizacion.
+No se dispone de datos suficientes para comparar con modelos de otros proveedores en cuanto a benchmarks, contexto o rendimiento. La comparativa se limita al modelo base y a cuantizaciones alternativas de la misma familia, todas sin metricas publicadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin evaluacion: no hay datos de calidad, perdida por cuantizacion ni rendimiento; el autor indica que la evaluacion esta pendiente.
-- Contexto no disponible: no se especifica la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- Formato propietario de Apple: solo funciona en Apple Silicon con MLX; no es portable a CUDA ni a GGUF sin reconversion.
-- Licencia "other": consultar los terminos de Gemma antes de uso comercial; la cuantizacion hereda las restricciones del modelo base.
-- Riesgo de alucinacion: como cualquier LLM, no existe un control especifico en esta cuantizacion; la cuantizacion a 4-6 bits en partes del modelo puede incrementar errores frente al modelo en precision completa.
-- No se han documentado sesgos; al ser una variante heredada del base, sus sesgos y limitaciones coincidiran con los del modelo original.
-- El autor es un usuario individual, no el equipo de Google; la calidad de la receta y su reproducibilidad no estan avaladas por un proceso oficial.
+- Rendimiento sin verificar: la model card indica que la evaluacion esta pendiente y que no se hacen afirmaciones de benchmark hasta que se mida en el hardware objetivo. No se debe asumir calidad equiparable al modelo base.
+- Cuantizacion especifica para un hardware: la receta m2pro32 esta calibrada para Apple M2 Pro con 32 GB; su comportamiento en otras configuraciones (mas o menos memoria unificada, otros chips) no esta documentado.
+- Licencia "other": hereda la licencia del modelo base google/gemma-4-26B-A4B-it. Las condiciones exactas de uso comercial no aparecen en la informacion proporcionada y deben consultarse en la licencia del modelo base.
+- Idiomas y contexto no documentados: la ficha no proporciona informacion sobre idiomas soportados ni longitud de contexto, lo que limita la planificacion de aplicaciones multilingues o de contexto largo.
+- Riesgo de alucinacion: no se documenta; aplica el comportamiento habitual de modelos de lenguaje de gran escala.
+- Sesgos: no se documentan sesgos conocidos en la informacion disponible; los heredados del modelo base y del proceso de entrenamiento no se especifican.
+- Despliegue restringido: solo se documenta compatibilidad con mlx-lm y mlx-vlm; no se garantiza funcionamiento en otros motores de inferencia.
+- Repositorio sin validacion comunitaria: 45 descargas y 0 "likes" en el momento de redactar la ficha; no hay validacion independiente de la cuantizacion.
 
 ## Enlaces
 
-- https://huggingface.co/zoloziak/Gemma-4-26B-A4B-it-mlx-m2pro32
-- https://huggingface.co/google/gemma-4-26B-A4B-it
-- recipe-m2pro32.json (dentro del repositorio de Hugging Face del autor)
+- Repositorio Hugging Face: https://huggingface.co/zoloziak/Gemma-4-26B-A4B-it-mlx-m2pro32
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Receta de cuantizacion: `recipe-m2pro32.json` dentro del repositorio Hugging Face
+- Model card original: seccion README del repositorio en Hugging Face
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

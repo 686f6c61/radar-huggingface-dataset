@@ -2,102 +2,104 @@
 
 ## Resumen
 
-SteelDefectNet es un modelo ligero de deteccion de objetos de un solo paso, obtenido mediante ajuste fino de YOLO11n (variante Nano) de Ultralytics sobre el conjunto de datos NEU-DET, una base de referencia para la deteccion de defectos superficiales en acero laminado en caliente. Lo han desarrollado Sam Chauhan, Jonathan Stanfill, William Churchill y Matheus Valle, y su objetivo es localizar y clasificar seis tipos de defecto (crazing, inclusion, patches, pitted_surface, rolled-in_scale y una sexta clase no detallada en la informacion disponible) prediciendo cajas delimitadoras, clase y puntuacion de confianza en una unica pasada forward.
+SteelDefectNet es un modelo de deteccion de objetos basado en YOLO11n (variante Nano de Ultralytics) afinado para localizar y clasificar seis tipos de defectos superficiales en acero laminado en caliente. Lo desarrollan Sam Chauhan, Jonathan Stanfill, William Churchill y Matheus Valle, y se publica en Hugging Face bajo el identificador `SamCChauhan/SteelDefectNet` con fecha de publicacion del 26 de diciembre de 2026.
 
-El interes del proyecto radica en su perfil de compromiso entre deteccion y falsas alarmas: sobre el conjunto de test de 360 imagenes de NEU-DET, la linea base seleccionada alcanza una probabilidad de deteccion del 73,8 %, 0,56 falsas alarmas por imagen y un 66,2 % de mAP@50, con la mayor precision y el menor numero de falsas alarmas por imagen entre las tres estrategias de entrenamiento evaluadas. Con 2,61 millones de parametros, 6,4 GFLOPs y un checkpoint de 5,51 MB, es un candidato realista para inspeccion industrial en tiempo real sobre hardware modesto.
+El modelo resuelve un problema concreto de inspeccion visual industrial: detectar en una sola pasada cajas delimitadoras, clase de defecto y puntuacion de confianza sobre imagenes de superficies de acero. Se entrena sobre el dataset de referencia NEU-DET (1.800 imagenes en escala de grises de 200 x 200 pixeles, 300 por categoria) partiendo de pesos `yolo11n.pt` preentrenados en COCO.
 
-Es relevante ahora por su caracter de referencia abierta y reproducible para investigacion en vision artificial aplicada a control de calidad, ademas de servir como punto de partida de transferencia desde un backbone COCO a un dominio industrial muy especifico. La model card, sin embargo, esta incompleta en algunos apartados (no se detallan tipos de cuantizacion, idiomas ni el nombre de la sexta clase), por lo que esos datos se marcan como no disponibles.
+Su relevancia practica radica en el equilibrio entre coste computacional y rendimiento: con 2,61 millones de parametros, 6,4 GFLOPs a 640 x 640 y un checkpoint de 5,51 MB, alcanza un 73,8 % de probabilidad de deteccion, 0,56 falsas alarmas por imagen y 66,2 % de mAP@50 en el conjunto de test de 360 imagenes. Es, por tanto, un candidato util para prototipos de control de calidad y para estudios de transferencia en vision industrial con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (Ultralytics, variante Nano; red neuronal convolucional de deteccion de objetos de una sola etapa) |
+| Arquitectura | YOLO11n (Nano), red de deteccion de objetos de una etapa |
 | Parametros totales | 2,61 M |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de vision; entrada de imagen 640 x 640, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision; entrada de imagen a 640 x 640) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos PyTorch `best.pt`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`best.pt`) |
+| Formato de pesos | PyTorch (`best.pt`, 5,51 MB), cargable con Ultralytics |
 
-Datos adicionales relevantes: tarea object-detection, framework Ultralytics / PyTorch, 6 clases, entrada de 640 x 640, coste computacional de 6,4 GFLOPs en modelo fusionado, umbral de confianza seleccionado 0,29, checkpoint de 5,51 MB y fecha de publicacion 26 de diciembre de 2026.
+Datos adicionales de la model card: 6 clases de defecto, tarea object detection, framework Ultralytics/PyTorch, umbral de confianza seleccionado de 0,29, coste de 6,4 GFLOPs a 640 x 640 (modelo fusionado) y tiempo de inferencia de 5,1 a 6,9 ms por imagen en NVIDIA Tesla T4 (excluyendo preprocesado y postprocesado).
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos preentrenados `yolo11n.pt` (entrenados sobre COCO) y se ajusta por transferencia sobre el NEU Surface Defect Database (NEU-DET). NEU-DET consta de 1.800 imagenes en escala de grises de 200 x 200 pixeles, 300 por cada una de las seis clases, con anotaciones de etiqueta de clase y caja delimitadora. El pipeline de entrenamiento utiliza Ultralytics, que reescala la entrada a 640 x 640 y aplica las transformaciones estandar del framework.
+SteelDefectNet emplea la arquitectura YOLO11n de Ultralytics, un detector de una etapa que en una unica pasada predice cajas delimitadoras, clases y confianza. El modelo parte de los pesos `yolo11n.pt` preentrenados en COCO y se afina sobre NEU-DET mediante transferencia de aprendizaje. La entrada se estandariza a 640 x 640, resolucion superior a la original del dataset (200 x 200), gestionada por el pipeline de Ultralytics con redimensionado y normalizacion automaticos.
 
-Se evaluaron tres estrategias de entrenamiento distintas y se selecciono como linea base la que obtuvo mayor precision y menos falsas alarmas por imagen sobre el conjunto de test de 360 imagenes. No se especifican en la informacion disponible el numero de epocas, el optimizador, la tasa de aprendizaje, la composicion exacta del split ni si hubo aumento de datos adicional; tampoco se mencionan tecnicas como RLHF, decodificacion especulativa ni atencion lineal, que no aplican o no se describen para este tipo de modelo. Se recomienda usar el umbral de confianza 0,29 y un IoU de 0,70 para inferencia, segun los ejemplos de la model card.
+El dataset de entrenamiento es el NEU Surface Defect Database (NEU-DET), con 1.800 imagenes en escala de grises de 200 x 200 pixeles, 300 por cada una de las seis categorias anotadas con clase y caja delimitadora. La model card menciona la evaluacion de tres estrategias de entrenamiento distintas, de las cuales la linea base seleccionada obtuvo la mayor precision y el menor numero de falsas alarmas por imagen. No se documentan en la informacion disponible el numero de tokens o epocas, la composicion exacta de los splits ni el uso de tecnicas de alineacion como RLHF o DPO (no aplicables en un detector de objetos).
 
 ## Capacidades
 
-- Deteccion de objetos de una sola etapa: localiza defectos mediante cajas delimitadoras `[x_min, y_min, x_max, y_max]` en pixeles desde la esquina superior izquierda, con etiqueta de clase y puntuacion de confianza.
-- Clasificacion en seis categorias de defecto superficial de acero laminado en caliente: `crazing`, `inclusion`, `patches`, `pitted_surface`, `rolled-in_scale` y una sexta clase cuyo nombre no se detalla en la informacion disponible.
-- Inferencia de una unica pasada forward con latencia medida de 5,1 a 6,9 ms por imagen en NVIDIA Tesla T4 (sin preprocesado ni postprocesado).
-- Salida estructurada accesible por API de Ultralytics (`result.boxes`), adecuada para integrarse en pipelines programaticos.
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, ni capacidades multilingues, de audio o de vision generativa: es un detector puro.
-- Capacidad de ajuste adicional (fine-tuning) sencilla por ser un modelo pequeno y ligero.
+- Deteccion de objetos en una sola pasada con salida de cajas delimitadoras, etiqueta de clase y puntuacion de confianza.
+- Clasificacion de seis categorias de defecto superficial en acero laminado en caliente: `crazing`, `inclusion`, `patches`, `pitted_surface` y las dos categorias restantes del conjunto NEU-DET (no detalladas completamente en la informacion disponible).
+- Localizacion precisa mediante coordenadas `[x_min, y_min, x_max, y_max]` en pixeles referidas a la esquina superior izquierda de la imagen original.
+- Umbral de confianza configurable (0,29 seleccionado como valor de referencia) y umbral de IoU ajustable (0,70 en el ejemplo de la model card).
+- Procesamiento de imagenes en escala de grises, con redimensionado y normalizacion automaticos por parte de Ultralytics.
+- Extraccion programatica de resultados mediante la API de Python de Ultralytics (`result.boxes`, `box.cls`, `box.conf`, `box.xyxy`).
+- No dispone de capacidades de generacion de texto, razonamiento simbolico, codigo, matematicas, vision multimodal descriptiva, tool calling, agentes ni multilingueismo.
 
 ## Casos de uso
 
-- Inspeccion automatica en linea de acabado: el detector corre a 5-6 ms por imagen en T4 y puede analizar la superficie de lamina de acero a la velocidad de la cadena de produccion, activando alarmas cuando la puntuacion de confianza supera el umbral de 0,29.
-- Control de calidad en prototipos de fabrica: los 5,51 MB de checkpoint permiten desplegar el modelo en dispositivos edge o en GPU de gama baja para monitorizar lineas piloto y recoger estadisticas de defectos por clase.
-- Investigacion sobre deteccion de defectos: sirve como linea base reproducible (66,2 % mAP@50, 73,8 % probabilidad de deteccion) para comparar nuevas tecnicas de aumento de datos, funciones de perdida o backbones.
-- Sistemas de inspeccion asistida por humano: el modelo prelocaliza defectos sobre imagenes y presenta las cajas al operario, que confirma o descarta, reduciendo el esfuerzo de escaneo visual.
-- Clasificacion y triaje de lotes historicos: aplicar el modelo a un archivo de imagenes de produccion para etiquetar automaticamente lotes con presencia de `inclusion`, `patches`, etc., y priorizar los que requieren revision manual.
-- Transferencia a otros dominios industriales: empezar desde los pesos afinados y reentrenar con un dataset propio (por ejemplo, defectos en aluminio o textiles) aprovechando las caracteristicas ya aprendidas por el backbone YOLO11n.
-- Integracion en tuberias de CI/CD de vision: pruebas de regresion que ejecutan el modelo sobre un conjunto de imagenes de referencia y validan que las predicciones siguen superando un umbral de rendimiento antes de desplegar una nueva version.
+- Inspeccion automatizada en linea de produccion: el modelo procesa imagenes de la superficie de bobinas de acero a 5,1-6,9 ms por imagen en T4, lo que permite evaluar la viabilidad de integrarlo en cadenas de inspeccion continua a velocidad industrial.
+- Prototipado de control de calidad: con 2,61 M de parametros y un checkpoint de 5,51 MB, se puede desplegar en equipos de laboratorio o estaciones de inspeccion de bajo coste para validar flujos de deteccion antes de escalar a modelos mayores.
+- Investigacion en deteccion de defectos superficiales: el modelo sirve como linea base reproducible sobre NEU-DET para comparar estrategias de aumento de datos, umbrales de confianza o funciones de perdida.
+- Aprendizaje por transferencia: los pesos afinados pueden servir de punto de partida para nuevos dominios de inspeccion (otras aleaciones, recubrimientos, tejidos) con conjuntos de datos pequenos, aprovechando la arquitectura Nano.
+- Flujos de inspeccion asistida por humano: el modelo genera cajas y etiquetas que un operario revisa, reduciendo el tiempo de cribado manual y documentando las detecciones con su confianza asociada.
+- Evaluacion comparativa de detectores: al estar disponible con licencia AGPL-3.0 y pesos en PyTorch, permite reproducir experimentos de benchmarking frente a otros detectores de una etapa en el mismo dataset.
+- Analisis de falsas alarmas en entorno industrial: la metrica de 0,56 falsas alarmas por imagen y el umbral de confianza de 0,29 permiten estudiar el compromiso entre sensibilidad y coste operativo de revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre el conjunto de test de NEU-DET (360 imagenes), linea base seleccionada:
+Resultados publicados en la model card sobre el conjunto de test de NEU-DET (360 imagenes):
 
 | Metrica | Valor |
 |---|---|
 | Probabilidad de deteccion | 73,8 % |
 | Falsas alarmas por imagen | 0,56 |
 | mAP@50 | 66,2 % |
-| Precision | La mayor entre las tres estrategias evaluadas (valor numerico no disponible) |
-| Tiempo de inferencia | 5,1 - 6,9 ms por imagen (NVIDIA Tesla T4, excluyendo preprocesado y postprocesado) |
+| Precision | La mas alta entre las tres estrategias evaluadas (valor numerico no disponible) |
+| Recall | No disponible (valor numerico) |
+| F1 | No disponible (valor numerico) |
+| Tiempo de inferencia | 5,1-6,9 ms por imagen en NVIDIA Tesla T4 |
 | Coste computacional | 6,4 GFLOPs a 640 x 640 (modelo fusionado) |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos sobre el mismo conjunto (por ejemplo, Faster R-CNN o variantes YOLOv8/YOLO11 mayores); tampoco se detallan valores numericos de recall, F1 ni mAP@50-95.
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos en la misma tabla. Las cifras de precision, recall y F1 figuran como metricas declaradas en los metadatos, pero solo se reporta el valor numerico de la probabilidad de deteccion, las falsas alarmas por imagen y el mAP@50.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 2,61 M de parametros y un checkpoint de 5,51 MB; con una entrada de 640 x 640 el consumo de memoria es muy reducido (del orden de cientos de MB incluyendo activaciones y buffer de entrada), aunque no se proporciona una cifra exacta.
-- GPU recomendadas: NVIDIA Tesla T4 (donde se midio 5,1-6,9 ms/imagen); cualquier GPU consumer con soporte CUDA es suficiente, incluida una RTX 4090 o incluso GPUs de gama de entrada.
-- Cabe en GPU consumer: si, con amplio margen; el coste de 6,4 GFLOPs y 2,61 M de parametros es compatible con GTX 16xx/RTX 20xx en adelante y con dispositivos edge con CUDA o incluso CPU para inferencia de baja frecuencia.
-- Opciones de despliegue: el repositorio usa el framework Ultralytics (`YOLO(weights).predict(...)`), por lo que es desplegable con `ultralytics` y PyTorch; no se confirman en la informacion disponible exportaciones a ONNX, TensorRT, OpenVINO, TFLite, GGUF ni soporte en Ollama, vLLM o TGI (que no son el entorno natural de este modelo). El propio repositorio incluye un cuaderno interactivo de Colab.
-- Latencia y throughput estimados: latencia de 5,1 a 6,9 ms por imagen en Tesla T4 segun dos ejecuciones de validacion; el throughput correspondiente (del orden de 145-195 imagenes por segundo sin batching y sin preprocesado) no se publica de forma explicita.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 2,61 M de parametros y 5,51 MB de pesos, el modelo cabe holgadamente en cualquier GPU consumer (estimacion por debajo de 1 GB incluyendo buffers de inferencia a 640 x 640).
+- GPU recomendadas: NVIDIA Tesla T4 es la referencia medida por el autor (5,1-6,9 ms por imagen). Cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) o incluso CPU puede ejecutar la inferencia con latencias mayores no documentadas.
+- Cabe en GPU consumer: si, sin restricciones practicas de memoria.
+- Opciones de despliegue: Ultralytics (Python API), exportacion a formatos soportados por Ultralytics (ONNX, TensorRT, TFLite, entre otros, aunque no se documentan en la model card), y despliegue via `huggingface_hub` + `ultralytics`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
+- Latencia y throughput estimados: 5,1-6,9 ms por imagen en T4 (medidos en dos ejecuciones de validacion, excluyendo preprocesado y postprocesado). El throughput derivado seria de aproximadamente 145-196 imagenes por segundo en T4, calculado a partir de la latencia reportada.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparativas con modelos de la misma categoria. Como referencia estructural, los pesos base `yolo11n.pt` de Ultralytics (entrenados en COCO) tienen 2,6 M de parametros aproximadamente, pero no estan entrenados para defectos de acero y por tanto no son comparables en rendimiento sobre NEU-DET. Otras variantes de YOLO11 (S, M, L, X) existen en Ultralytics pero no se aportan metricas de comparacion en la model card.
-
-| Modelo | Parametros | Contexto/Entrada | Rendimiento en NEU-DET | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SteelDefectNet (YOLO11n) | 2,61 M | 640 x 640 | 66,2 % mAP@50; 73,8 % probabilidad de deteccion; 0,56 falsas alarmas/imagen | AGPL-3.0 | Hugging Face (`SamCChauhan/SteelDefectNet`) |
-| YOLO11n COCO (Ultralytics) | ~2,6 M | 640 x 640 | no disponible (no entrenado en NEU-DET) | AGPL-3.0 | Ultralytics |
-| Otros modelos de deteccion de defectos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SteelDefectNet (YOLO11n afinado) | 2,61 M | Imagen 640 x 640 | 73,8 % probabilidad de deteccion, 0,56 FA/imagen, 66,2 % mAP@50 en NEU-DET test | AGPL-3.0 | Hugging Face (`SamCChauhan/SteelDefectNet`) |
+| YOLO11n (Ultralytics, preentrenado COCO) | 2,61 M | Imagen 640 x 640 | No disponible en la informacion proporcionada | AGPL-3.0 | Ultralytics (`yolo11n.pt`) |
+| Otros detectores afinados en NEU-DET | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone en la informacion proporcionada de resultados de modelos comparables afinados sobre NEU-DET, por lo que la comparativa cuantitativa con alternativas de la misma categoria queda como no disponible. La unica referencia directa es el modelo base YOLO11n de Ultralytics, del que SteelDefectNet deriva por afinado.
 
 ## Limitaciones y advertencias
 
-- Conjunto de entrenamiento pequeno: NEU-DET tiene 1.800 imagenes de 200 x 200 pixeles en escala de grises; el modelo puede no generalizar bien a otras condiciones de iluminacion, camaras, resoluciones, superficies no grises o aceros con acabados distintos.
-- Tasa de falsas alarmas no despreciable: 0,56 falsas alarmas por imagen en test; en produccion con miles de imagenes esto se traduce en revisiones manuales frecuentes si no se calibra el umbral de confianza.
-- Probabilidad de deteccion del 73,8 %: aproximadamente uno de cada cuatro defectos reales puede quedar sin detectar, por lo que no es adecuado como unico mecanismo de control en aplicaciones criticas.
-- Riesgo de alucinacion: como todo detector de objetos, puede generar cajas espurias en texturas complejas o marcas de agua, especialmente con umbrales bajos.
-- Sesgos: no hay informacion disponible sobre sesgos de dominio; al entrenarse solo con imagenes en escala de grises de NEU-DET, puede fallar en imagenes en color o con defectos no representados en las seis clases.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte. El uso en productos propietarios o en servicios en red requiere cumplir con AGPL (liberar el codigo derivado y ofrecer el codigo fuente a usuarios del servicio); para uso comercial que no quiera estas obligaciones es necesario adquirir una licencia alternativa de Ultralytics.
-- La model card no detalla la sexta clase de defecto (los tags y tablas de ejemplo solo listan cinco nombres completos), lo que limita la documentacion completa del etiquetado.
-- No se han publicado datos de cuantizacion, exportacion a formatos de despliegue ni verificacion en otras GPU, por lo que los requisitos de hardware fuera de Tesla T4 son estimaciones.
-- El modelo tiene 2 descargas y 0 likes en el momento de la consulta: es una publicacion muy reciente y no ha sido validada de forma independiente por la comunidad.
+- Sesgos conocidos: no documentados en la model card; al entrenarse exclusivamente sobre NEU-DET (acero laminado en caliente, imagenes en escala de grises de 200 x 200), el modelo puede generalizar mal a otras condiciones de iluminacion, materiales, resoluciones o tipos de defecto no representados.
+- Riesgo de alucinacion: como detector de objetos, el riesgo se manifiesta como falsas detecciones. El autor reporta 0,56 falsas alarmas por imagen, lo que implica que en torno a una deteccion espuria cada dos imagenes en el conjunto de test; en produccion habria que ajustar el umbral de confianza (0,29 es el valor seleccionado) segun el coste de las falsas alarmas.
+- Limitaciones de contexto o idioma: no aplica en el sentido de modelos de lenguaje; la limitacion es de dominio (solo acero laminado en caliente) y de resolucion de entrada (640 x 640 frente a originales de 200 x 200).
+- Restricciones de licencia: AGPL-3.0 es una licencia copyleft fuerte. El uso comercial es posible, pero obliga a liberar el codigo derivado bajo la misma licencia si se distribuye o se ofrece como servicio en red; conviene revisar las implicaciones antes de integrarlo en productos propietarios. Ultralytics aplica adicionalmente sus propios terminos para modelos y codigo.
+- Caveat de produccion: las metricas se miden sobre 360 imagenes de test de un dataset de investigacion pequeno; no hay validacion en datos de planta real, con variabilidad de iluminacion, camaras o aceite superficial.
+- Los tiempos de inferencia reportados excluyen preprocesado y postprocesado, por lo que la latencia real en un pipeline completo sera mayor.
+- El repositorio figura con tamano 0,0 GB y 143 descargas en el momento de la consulta; la documentacion de las clases completas y de las tres estrategias de entrenamiento evaluadas no esta entera en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SamCChauhan/SteelDefectNet
-- Cuaderno interactivo de Colab: https://huggingface.co/SamCChauhan/SteelDefectNet/colab
-- Imagen de ejemplo de predicciones: https://huggingface.co/SamCChauhan/SteelDefectNet/blob/main/examples/steel-defect-predictions.png
-- Ejemplos de anotaciones reales (ground truth) citados en la model card: https://huggingface.co/SamCChauhan/SteelDefectNet/tree/main/ground-truth (crazing.png, inclusion.png, patches.png, pitted_surface.png, rolled-in_scale.png)
-- Dataset NEU-DET (referencia del autor, sin URL explicita en la informacion disponible): no disponible
-- Repositorio Ultralytics YOLO11: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/SamCChauhan/SteelDefectNet
+- Demo interactiva en Colab: https://huggingface.co/SamCChauhan/SteelDefectNet/colab
+- Imagen de vista previa: https://huggingface.co/SamCChauhan/SteelDefectNet/resolve/main/figures/social-preview.png
+- Ejemplos de prediccion: https://huggingface.co/SamCChauhan/SteelDefectNet/tree/main/examples
+- Ground truth por clase: https://huggingface.co/SamCChauhan/SteelDefectNet/tree/main/ground-truth
+- Pesos del modelo: https://huggingface.co/SamCChauhan/SteelDefectNet/resolve/main/best.pt
+- Repositorio Ultralytics YOLO11 (modelo base): https://github.com/ultralytics/ultralytics

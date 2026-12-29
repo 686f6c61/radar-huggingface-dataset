@@ -2,127 +2,133 @@
 
 ## Resumen
 
-UrFound-RFMiD es un modelo de clasificación multilabel de imagen médica publicado por TysirAI (usuario `tysirai` en Hugging Face) que aplica el modelo fundacional de retina UrFound al conjunto de datos RFMiD (Retinal Fundus Multi-disease Image Dataset). No es una generación de texto ni un modelo de lenguaje: su interfaz es exclusivamente de imagen a logits/probabilidades, con una entrada `images` y dos salidas, `multilabel:logits` y `multilabel:probs`.
+UrFound-RFMiD es un modelo de clasificación multilabel de imágenes retinianas para cribado de patologías oculares, desarrollado por TysirAI y publicado en Hugging Face bajo el identificador tysirai/UrFound-RFMiD. Recibe una imagen RGB de fondo de ojo y devuelve logits y probabilidades independientes para cada una de las patologías incluidas en el conjunto RFMiD (retinopatía diabética, degeneración macular asociada a la edad, oclusión venosa de rama, etc.).
 
-El modelo se distribuye como un modelo gestionado (`hosted`) dentro del ecosistema propio de la librería `tysirai`, y se carga mediante `tysirai.load("hf://tysirai/UrFound-RFMiD@v1")`. Se apoya en el artículo UrFound (Yu et al., MICCAI 2024), que propone modelos fundacionales de retina mediante modelado enmascarado guiado por conocimiento; los pesos originales proceden del repositorio de ese trabajo.
+Es relevante porque ofrece una línea base de una sola inferencia para 29 etiquetas clínicas sobre el benchmark RFMiD, con un AUROC medio declarado de 91,89 en el split de test. La licencia MIT permite uso comercial tanto de código como de pesos. El modelo se distribuye en formato safetensors mediante la librería propia tysirai y se ejecuta como modelo alojado, por lo que no se han publicado detalles de arquitectura ni de número de parámetros.
 
-Su relevancia es acotada pero clara: ofrece una cabecera de clasificación multilabel evaluada sobre el split de test de RFMiD con un AUROC medio declarado de 91,89, publicada bajo licencia MIT y con resultados trazables a un tablero público de TysirAI. El repositorio es muy reciente (creado el 23 de diciembre de 2026), con 71 descargas y 0 likes, lo que indica un artefacto nuevo y poco validado por la comunidad.
+Se trata de un componente especializado en visión médica, no de un modelo de propósito general: no contempla generación de texto, tool calling ni agentes, y los idiomas no aplican en un clasificador de imagen. Su valor práctico se concentra en prototipos de triaje oftalmológico y en investigación reproducible sobre RFMiD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo fundacional de retina UrFound con cabecera de clasificación multilabel; la arquitectura interna no se detalla en la información disponible) |
-| Parametros totales | No disponible (el recuento de parámetros de la plataforma no está verificado; no se infiere a partir de él) |
-| Parametros activos | No aplica (no se declara arquitectura MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de imagen; no hay campo de idiomas informado) |
-| Licencia | MIT (código y pesos); datos de entrenamiento: varios conjuntos públicos del artículo FLAIR y RFMiD bajo CC-BY-4.0 |
-| Formato de pesos | Safetensors |
-| Tarea | Clasificación de imagen multilabel en el ámbito médico (`medical/classification/multilabel`) |
-| Entrada / salida | `images` (imagen) -> `multilabel:logits` (Tensor B×K), `multilabel:probs` (Tensor B×K, opcional) |
-| Libreria | `tysirai` (modelo `hosted`) |
-| Version | v1 |
-| Tamano del repo | 0.0 GB declarado por la plataforma |
+| Arquitectura | no disponible (modelo de clasificación de imagen, librería tysirai) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible (entrada de imagen; resolución no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no aplica; tarea de clasificación de imagen) |
+| Licencia | MIT (código y pesos); datos de entrenamiento: varios datasets públicos del paper FLAIR y RFMiD CC-BY-4.0 |
+| Formato de pesos | safetensors |
+| Tarea | image-classification (multilabel médico) |
+| Pipeline | image-classification |
+| Autor | tysirai |
+| Fecha de creacion | 2026-12-23 |
+| Ultima actualizacion | 2026-12-29 |
+| Descargas | 335 |
+| Likes | 0 |
+| Tamano del repositorio | 0.0 GB (recuento de parametros sin verificar) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo deriva de UrFound, presentado en el artículo *UrFound: Towards Universal Retinal Foundation Models via Knowledge-Guided Masked Modeling* (Yu et al., MICCAI 2024). Esa familia de modelos fundamentales de retina se entrena con modelado enmascarado guiado por conocimiento, una variante del preentrenamiento auto-supervisado de tipo masked image modeling orientada a imágenes de fondo de ojo. Los pesos originales citados son `urfound_mm.pth`, del repositorio del autor del artículo.
+No se ha publicado información sobre la arquitectura, el número de parámetros, la resolución de entrada, el esquema de aumento de datos ni el procedimiento de optimización. La model card únicamente indica que el modelo se ejecuta a través de la librería tysirai con la instrucción tysirai.load("hf://tysirai/UrFound-RFMiD@v1") y que consume tensores de imagen con forma (1, 3, H, W), devolviendo las claves multilabel:logits y multilabel:probs.
 
-El artefacto publicado por TysirAI añade una interfaz de clasificación multilabel ajustada sobre RFMiD, con la que se emiten K logits y sus probabilidades correspondientes por imagen y por etiqueta. Los datos de entrenamiento declarados combinan varios conjuntos públicos del artículo FLAIR para el preentrenamiento y RFMiD (licencia CC-BY-4.0) para la clasificación final. No se detallan en la información disponible el número de tokens o épocas, el tamaño del conjunto de entrenamiento, la resolución de entrada, la composición exacta del dataset ni si se aplicó RLHF, DPO o alguna técnica equivalente; en un modelo de clasificación de imagen no se espera este último tipo de ajuste. Tampoco se describe ninguna innovación técnica adicional específica de esta versión.
+Sobre los datos de entrenamiento, la model card menciona que se emplearon «varios datasets públicos del paper FLAIR» y RFMiD bajo licencia CC-BY-4.0. No consta si hubo fine-tuning desde un backbone preentrenado, ni qué estrategia de muestreo se usó para las clases minoritarias, ni si se aplicó alguna técnica de calibración de probabilidades. Los resultados de benchmark están referenciados a una ejecución concreta del tablero de TysirAI (run b81df6c93fc2e7ec, revisión 2026.1) y marcados como no verificados.
 
 ## Capacidades
 
-- Clasificación multilabel de imágenes de fondo de ojo, con salidas de logits y probabilidades por etiqueta.
-- Detección simultánea de múltiples hallazgos retinianos sobre una misma imagen (el modelo declara 29 métricas AUROC por etiqueta).
-- Inferencia por lotes (`Tensor(B, K)`), apta para procesar conjuntos de imágenes.
-- Transferencia desde un modelo fundacional de retina preentrenado con modelado enmascarado guiado por conocimiento.
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión general de dominio abierto, tool calling, capacidades de agente ni modo de razonamiento explícito.
-- No se informan capacidades multilingües ni de otro tipo; la entrada es únicamente imagen.
+- Clasificación multilabel de imágenes de fondo de ojo sobre las patologías del conjunto RFMiD.
+- Salida simultánea de logits y probabilidades por etiqueta (clicnicamente, auroc por patología).
+- Inferencia en una sola pasada sobre una imagen RGB en formato tensor.
+- Detección de retinopatía diabética (DR), degeneración macular asociada a la edad (ARMD), oclusión de rama venosa, oclusión central venosa, miopía patológica, edema macular, etc.
+- No soporta generación de texto, tool calling, function calling, agentes ni razonamiento multi-paso.
+- No incorpora capacidades de visión general fuera del dominio retiniano descrito.
+- No tiene modo thinking ni etiquetas think.
+- No se declaran capacidades multilingües (no aplica).
 
 ## Casos de uso
 
-- Cribado automatizado de retinopatía diabética en estudios de fondo de ojo: el modelo emite probabilidades multiclase por etiqueta y, según los datos declarados, alcanza un AUROC específico de 97,99 en retinopatía diabética (etiqueta `dr`), lo que lo hace utilizable como primera capa de triaje.
-- Triaje oftalmológico en atención primaria: con una sola pasada de inferencia por imagen se obtienen K probabilidades simultáneas, lo que permite priorizar pacientes con varias patologías potenciales en lugar de aplicar un clasificador binario por enfermedad.
-- Segunda lectura en revisión de retinografía: integrado como verificación cruzada frente a la lectura del especialista, aprovechando etiquetas con AUROC alto declarado (retinosis pigmentaria 100,0; miopía 99,81; hemorragia retiniana 99,87).
-- Sistemas de alerta temprana para maculopatía y degeneración macular: las etiquetas `armd` (98,27) y `mh` (97,93) presentan AUROC declarados altos, por lo que el modelo puede emplearse en pipelines de marcado de casos prioritarios.
-- Procesamiento por lotes de biobancos de imágenes: la interfaz vectorizada `images` -> `Tensor(B, K)` permite clasificar cohortes completas de retinografías para etiquetado previo a estudios epidemiológicos.
-- Documentación asistida y generación de informes estructurados: las probabilidades por etiqueta sirven como entrada a sistemas posteriores (no probabilísticos) que rellenen campos de informes clínicos, manteniendo al modelo como componente de percepción.
-- Automatización de control de calidad de conjuntos de datos médicos: el modelo puede actuar como filtro para detectar imágenes cuyo patrón de probabilidades contradice las etiquetas declaradas en el dataset.
+- Triaje preliminar de fondo de ojo en consultas de atención primaria: el modelo devuelve probabilidades por patología en una sola inferencia, lo que permite priorizar las imágenes con mayor probabilidad de retinopatía diabética o degeneración macular antes de la revisión oftalmológica.
+- Investigación reproducible sobre RFMiD: al publicarse los AUROC por etiqueta vinculados a una revisión concreta del tablero, el modelo sirve como punto de partida para comparar arquitecturas o estrategias de entrenamiento sobre el mismo split de test.
+- Evaluación de pipelines de cribado a escala: el formato safetensors y la API de carga permiten integrar la inferencia en un servicio batch que procese lotes de retinografías y genere informes de probabilidad por patología.
+- Sistemas de alerta temprana para pacientes diabéticos: la probabilidad de DR (AUROC 97,99 declarado) puede alimentar un semáforo de riesgo que derive a los casos con mayor puntuación a exploración especializada.
+- Control de calidad de conjuntos de datos de imagen médica: usar las predicciones del modelo para detectar anotaciones incoherentes o imágenes atípicas dentro de un dataset de retina.
+- Selección de casos para ensayos clínicos: filtrar imágenes que cumplan umbrales de probabilidad para ciertas patologías (por ejemplo, miopía patológica o edema macular) antes de la revisión por un especialista.
+- Comparación de modalidades y preprocesados: medir la sensibilidad del modelo a cambios de resolución, contraste o recorte para decidir el preprocesado óptimo en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (todos marcados como no verificados), sobre el split de test de RFMiD (`tysirai/RFMiD-Cls`, revisión v1). Las métricas son AUROC por etiqueta y AUROC medio.
+Resultados declarados por el autor en la model card (model-index, no verificados) sobre el split de test de tysirai/RFMiD-Cls v1, revisión 2026.1, run b81df6c93fc2e7ec.
 
 | Metrica | Valor |
 |---|---|
-| AUROC medio | 91,89 |
-| AUROC dr (retinopatía diabética) | 97,99 |
-| AUROC armd | 98,27 |
-| AUROC mh | 97,93 |
-| AUROC dn | 90,73 |
-| AUROC mya | 99,81 |
-| AUROC brvo | 93,88 |
-| AUROC tsln | 95,79 |
-| AUROC erm | 91,15 |
-| AUROC ls | 96,09 |
-| AUROC ms | 91,31 |
-| AUROC csr | 98,45 |
-| AUROC odc | 83,54 |
-| AUROC crvo | 96,90 |
-| AUROC tv | 80,56 |
-| AUROC ah | 98,17 |
-| AUROC odp | 88,85 |
-| AUROC ode | 96,87 |
-| AUROC st | 51,33 |
-| AUROC aion | 90,53 |
-| AUROC pt | 97,64 |
-| AUROC rt | 99,75 |
-| AUROC rs | 99,87 |
-| AUROC crs | 98,18 |
-| AUROC edn | 99,17 |
-| AUROC rpec | 88,29 |
-| AUROC mhl | 75,41 |
-| AUROC rp | 100,00 |
-| AUROC other | 76,51 |
+| auroc_mean | 91.89 |
+| auroc_rp | 100.00 |
+| auroc_rs | 99.87 |
+| auroc_mya | 99.81 |
+| auroc_rt | 99.75 |
+| auroc_edn | 99.17 |
+| auroc_csr | 98.45 |
+| auroc_armd | 98.27 |
+| auroc_crs | 98.18 |
+| auroc_ah | 98.17 |
+| auroc_dr | 97.99 |
+| auroc_mh | 97.93 |
+| auroc_pt | 97.64 |
+| auroc_crvo | 96.90 |
+| auroc_ode | 96.87 |
+| auroc_ls | 96.09 |
+| auroc_tsln | 95.79 |
+| auroc_brvo | 93.88 |
+| auroc_ms | 91.31 |
+| auroc_erm | 91.15 |
+| auroc_dn | 90.73 |
+| auroc_aion | 90.53 |
+| auroc_odp | 88.85 |
+| auroc_rpec | 88.29 |
+| auroc_odc | 83.54 |
+| auroc_tv | 80.56 |
+| auroc_other | 76.51 |
+| auroc_mhl | 75.41 |
+| auroc_st | 51.33 |
 
-Fuente declarada: tablero `tysirai/Retina-RFMiD-Leaderboard-results`, revisión `2026.1`, ejecución `b81df6c93fc2e7ec`. No se han publicado en la información disponible comparaciones con otros modelos ni métricas distintas de AUROC.
+No se han publicado resultados de benchmarks adicionales (matriz de confusión, F1, precisión/exhaustividad por clase) en la información disponible. No se aportan cifras de comparación con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. La información proporcionada no especifica arquitectura ni número de parámetros, y la plataforma advierte de que el recuento de parámetros sin verificar no debe usarse para inferir el tamaño de los pesos ni la VRAM.
-- GPU recomendadas: no disponible por la misma razón.
-- Compatibilidad con GPU de consumo: no determinable con los datos disponibles; no debe asumirse.
-- Opciones de despliegue: el modelo está pensado para la librería `tysirai` (`tysirai.load("hf://tysirai/UrFound-RFMiD@v1")`), marcado como `hosted`. En la información disponible no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni con servidores de inferencia estándar, dado que el artefacto es un clasificador de imagen.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio figura como 0.0 GB y el recuento de parámetros está sin verificar, por lo que no puede derivarse una cifra fiable.
+- GPU recomendadas: no disponibles.
+- Cabe en consumer GPU: no disponible; con un modelo de tamaño inferior a 1 GB sería plausible en GPU de consumo, pero no se confirma con datos publicados.
+- Opciones de despliegue: la vía documentada es la librería tysirai (tysirai.load con URI hf://tysirai/UrFound-RFMiD@v1). No consta soporte oficial para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- El modelo es de tipo hosted y no se describe su runtime de inferencia subyacente.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye referencias a modelos comparables de la misma categoría (clasificadores multilabel sobre RFMiD ni variantes de UrFound con resultados publicados). El propio UrFound original se cita como origen de los pesos, pero sin datos de rendimiento que permitan una comparación numérica.
+No disponible. En la información proporcionada solo se referencia el tablero TysirAI retina-rfmid board 2026.1 y el paper FLAIR como origen de datos públicos de entrenamiento, sin cifras de otros modelos competidores.
 
-| Modelo | Parametros | Contexto | Rendimiento en RFMiD | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/UrFound-RFMiD v1 | No disponible | No disponible | AUROC medio 91,89 (declarado, no verificado) | MIT | Hugging Face (repo safetensors, 71 descargas) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| tysirai/UrFound-RFMiD | no disponible | no disponible | AUROC medio 91,89 (RFMiD test) | MIT | Hugging Face, hosted |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de AUROC son declarados por el autor y están marcados como `verified: false` en el `model-index`; no se ha acreditado una reproducción independiente.
-- El rendimiento es muy desigual por etiqueta: el AUROC declarado cae a 51,33 en `st`, 75,41 en `mhl`, 76,51 en `other` y 80,56 en `tv`. La media de 91,89 puede ocultar clases con comportamiento cercano al azar, especialmente en etiquetas poco frecuentes.
-- Sesgos conocidos: no se documentan análisis de sesgo demográfico, por edad, sexo ni procedencia poblacional de las imágenes de fondo de ojo, lo que es crítico en aplicaciones clínicas.
-- Riesgo de alucinación: no es aplicable en el sentido de generación de texto, pero sí hay riesgo de falsos positivos y falsos negativos en la clasificación; el modelo no aporte justificación ni localización de las lesiones, solo logits por etiqueta.
-- Restricciones de licencia: el código y los pesos se liberan bajo MIT, pero los datos de entrenamiento tienen condiciones propias (conjuntos públicos de FLAIR y RFMiD bajo CC-BY-4.0). Deben revisarse las obligaciones de atribución de los datos de RFMiD antes de un uso derivado.
-- No es un dispositivo médico ni está declarado como tal: no consta validación regulatoria, ensayo clínico ni aprobación sanitaria. Cualquier uso clínico directo requiere validación local adicional.
-- El repositorio es muy reciente (creado el 23/12/2026), con 71 descargas y 0 likes; no hay evidencia de uso en producción ni informes de terceros.
-- La información sobre arquitectura, resolución de entrada, preprocesado exigido y calibración de probabilidades está ausente, lo que dificulta su integración fiable en pipelines existentes.
-- No hay soporte documentado para despliegue fuera del entorno `tysirai`, lo que puede limitar la portabilidad.
+- Métricas no verificadas: todos los AUROC del model-index figuran con verified: false y proceden de una ejecución concreta del tablero del autor.
+- Clases problemáticas: st (51,33), mhl (75,41), other (76,51) y tv (80,56) muestran un rendimiento notablemente inferior al resto, por lo que las predicciones sobre esas etiquetas deben tratarse con cautela.
+- Sin información de arquitectura ni de calibración: no se puede asumir que las probabilidades estén bien calibradas para umbrales clínicos; habrá que recalibrar antes de usar umbrales fijos.
+- Dominio estrecho: el modelo está entrenado específicamente sobre RFMiD y datos del paper FLAIR; no hay evidencia de generalización a otras cámaras, poblaciones o modalidades oftalmológicas.
+- Riesgo de sesgo desconocido: no se documenta la composición demográfica de los datos de entrenamiento, lo que impide evaluar disparidades por edad, sexo o grupo étnico.
+- Licencia MIT en código y pesos, pero los datos de entrenamiento incluyen RFMiD bajo CC-BY-4.0 y diversos datasets públicos del paper FLAIR; conviene revisar los términos de cada dataset antes de un despliegue comercial estricto.
+- No es un dispositivo médico: no se ha validado con arreglo a normativas clínicas (por ejemplo, MDR) y no debe emplearse como diagnóstico autónomo sin validación prospectiva y supervisión profesional.
+- Ausencia de soporte documentado de cuantización: no hay información sobre cuantizaciones ni overheads de memoria.
+- Modelo alojado y con 335 descargas y 0 likes: el soporte de la comunidad es limitado y conviene planificar un plan B si la librería tysirai cambiará de API.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/UrFound-RFMiD
-- Tablero de resultados de referencia: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Leaderboard-results/tree/2026.1
-- Conjunto de evaluación: https://huggingface.co/datasets/tysirai/RFMiD-Cls
-- Articulo original (Yu et al., UrFound, MICCAI 2024): no disponible como URL directa en la información proporcionada
-- Codigo original de UrFound: https://github.com/yukkai/UrFound
-- Pesos originales de UrFound: https://huggingface.co/yyyyk/UrFound/resolve/44c2700f9225518259cc18d1e3246478f20af8d0/urfound_mm.pth
+- Hugging Face del modelo: https://huggingface.co/tysirai/UrFound-RFMiD
+- Dataset de resultados del tablero: https://huggingface.co/datasets/tysirai/Retina-RFMiD-Leaderboard-results/tree/2026.1
+- Dataset de clasificación asociado: https://huggingface.co/datasets/tysirai/RFMiD-Cls (referenciado en el model-index)
+- Ejemplo de imagen de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/retina/diabetic-retinopathy.jpg
+- README de ejemplos y licencias: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Referencia citada: paper FLAIR (licencias de los datasets de entrenamiento); enlace directo no disponible.

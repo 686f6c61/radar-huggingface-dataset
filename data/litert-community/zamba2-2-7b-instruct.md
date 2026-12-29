@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Zamba2-2.7B-instruct es un modelo de lenguaje de 2.700 millones de parametros desarrollado originalmente por Zyphra, basado en una arquitectura hibrida que combina un backbone Mamba2 de exploracion selectiva con bloques transformer de atencion compartida. Esta ficha concreta corresponde a la conversion realizada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`), pensada para inferencia en dispositivo (on-device) mediante el runtime LiteRT-LM de Google AI Edge.
+Zamba2-2.7B-instruct en formato LiteRT-LM es la conversion a `.litertlm` del modelo instructivo Zyphra/Zamba2-2.7B-instruct, realizada por la comunidad litert-community para ejecucion en dispositivo (on-device) con el runtime LiteRT-LM de Google. El modelo original lo desarrolla Zyphra y pertenece a su familia Zamba2, caracterizada por una arquitectura hibrida que combina un backbone de escaneo selectivo Mamba2 con bloques transformer compartidos.
 
-El modelo resuelve el problema de ejecutar un LLM de tamano medio en hardware de borde: moviles, Raspberry Pi 5 y equipos de sobremesa con Apple Silicon, sin depender de la nube. Para ello se distribuye una unica variante cuantizada a int8 dinamico en capas lineales y embeddings, mientras las convoluciones y el scan de Mamba2 permanecen en coma flotante. El fichero resultante ocupa 2,80 GB.
+La relevancia de esta publicacion es practica: lleva un modelo instructivo de 2.7B parametros a un formato optimizado para edge, con una unica variante int8 de 2.80 GB que cabe en dispositivos moviles y SBC. La model card reporta mediciones reales en Raspberry Pi 5 (CPU, 4 hilos): 1.0 tok/s en decode, 15 tok/s en prefill y un TTFT de 18.46 s, ademas de 8/8 en una prueba de cordura en iPhone 17 Pro con backend CPU.
 
-Es relevante ahora porque demuestra que arquitecturas hibridas estado-espacio (SSM) con atencion compartida son viables en runtimes moviles, algo que hasta hace poco estaba limitado a transformers densos mas pequenos. Requiere litert-lm 0.15 o superior y esta publicado bajo licencia Apache 2.0.
+Existe un historico de versiones del archivo: el 2026-12-29 se sustituyo el archivo anterior por uno con el tokenizer corregido para evitar un error de generacion con emojis tras linea en blanco. La licencia es Apache 2.0 y el repo ocupa 14.0 GB, aunque el archivo de pesos int8 concreto es de 2.803.605.935 bytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: backbone Mamba2 (scan selectivo, 54 capas) + 2 bloques transformer de atencion compartida aplicados alternadamente en 9 posiciones intercaladas |
-| Parametros totales | 2.700 millones (2.7B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | int8 dinamico en capas lineales y embedding; convoluciones y scan en coma flotante; activaciones fp32 declaradas para GPU |
-| Idiomas soportados | no disponible |
+| Arquitectura | Hibrida: backbone Mamba2 de escaneo selectivo (54 capas) con dos bloques transformer compartidos aplicados alternativamente en 9 posiciones intercaladas |
+| Parametros totales | 2.7B (segun nombre del modelo; desglose no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | int8 dinamica en lineales y embedding; convoluciones y scan en float; activaciones fp32 declaradas para GPU |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); fichero `Zamba2-2.7B-instruct_int8.litertlm` de 2,80 GB |
+| Formato de pesos | LiteRT-LM (`.litertlm`), archivo unico `Zamba2-2.7B-instruct_int8.litertlm` de 2.80 GB |
 
 ## Arquitectura y entrenamiento
 
-Zamba2-2.7B es la variante intermedia de la familia Zamba2 de Zyphra. Su nucleo es un backbone Mamba2 de exploracion selectiva con 54 capas, sobre el que se intercalan dos bloques transformer de atencion compartida en 9 posiciones. Cada bloque dispone de un unico conjunto de pesos de atencion y MLP que se reutiliza en sus posiciones y se especializa mediante adaptadores LoRA por posicion aplicados sobre el MLP. La atencion opera sobre la concatenacion del estado oculto corriente y los embeddings originales, y a este tamano no emplea embeddings rotatorios.
+El modelo sigue la arquitectura Zamba2 en su tamano intermedio: un backbone Mamba2 de escaneo selectivo con 54 capas y dos bloques transformer compartidos que se aplican de forma alternada en 9 posiciones intercaladas. Cada bloque aporta un conjunto de pesos de atencion y MLP, reutilizado en sus posiciones y especializado mediante adaptadores LoRA por posicion en el MLP. La atencion opera sobre la concatenacion del estado oculto corriente y los embeddings originales; a este tamano no se emplea rotary embedding.
 
-La conversion a LiteRT-LM incorpora una correccion estructural relevante: las versiones actuales de `transformers` (5.14.x y main a fecha de 2026-08-14) no pueden cargar ningun checkpoint Zamba2 de dos bloques, porque `Zamba2Model.get_layers` asigna `block_id` por indice global de capa mientras el checkpoint y su ciclo de comparticion de pesos siguen el orden de aparicion hibrido. El parche de conversion corrige la asignacion por orden hibrido y se verifico clave a clave contra el checkpoint publicado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo original.
+Los detalles de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. En cuanto a la conversion, la model card indica que el export en float coincide con el modelo HF en modo teacher-forced a lo largo de 48 posiciones de decode: top-1 y top-5 identicos en todas las posiciones, correlacion media de logits por posicion de 1.0000 y KL media cercana a 0. Se exportan seis firmas de prefill (1024, 256, 64, 16, 4 y 1) para que el runtime elija chunks ajustados. La conversion incluye ademas una correccion estructural: `transformers` (5.14.x y main a 2026-08-14) no puede cargar checkpoints Zamba2 de dos bloques porque `Zamba2Model.get_layers` asigna `block_id` por indice global de capa, mientras el layout del checkpoint sigue el orden de aparicion hibrido; el parche de conversion corrige esto.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instruccional, con plantilla de chat ChatML incluida en el fichero.
-- Razonamiento aritmetico basico y respuesta a preguntas factuales (verificado con preguntas como la capital de Francia o el producto 17 × 23).
-- Seguimiento de instrucciones de formato, incluida la restriccion de responder en una sola palabra.
-- Soporte de conversaciones multi-turno mediante el objeto Conversation del runtime, con la salvedad de crear un Engine nuevo por conversacion (ver limitaciones).
-- Ejecucion en CPU y GPU (Metal en Apple Silicon) a traves de LiteRT-LM.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto instructiva en un unico archivo `.litertlm` para inferencia on-device.
+- Ejecucion en CPU y, con la variante declarada para GPU, en backend GPU del runtime LiteRT-LM.
+- Plantilla de chat actualizada el 2026-09-21 para aceptar la forma de content-parts de litert-lm 0.18 (la forma de cadena no cambia).
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling, function calling, modo thinking, vision, audio y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Prueba de cordura de 8 preguntas superada 8/8 en todas las configuraciones probadas (CPU y GPU, litert-lm 0.15.0 y 0.16.0).
+- Robustez frente a longitud de prompt verificada mediante barrido de chunks de prefill (rellenos CPU 12-51 y GPU 12-31, todos limpios).
 
 ## Casos de uso
 
-- Asistente conversacional en movil sin conexion: el modelo corre en el backend CPU de un iPhone 17 Pro con 2,19 GB de memoria pico, lo que permite integrar un asistente de privacidad local en aplicaciones iOS sin enviar datos a servidores externos.
-- Prototipado en Raspberry Pi 5: con 1,0 tok/s de decodificacion y 15 tok/s de prefill en CPU a 4 hilos, sirve para demos de domotica o interfaces de voz en dispositivos embebidos donde la latencia no es critica.
-- Procesamiento por lotes en portatil Apple Silicon: en un M4 Max alcanza 603 tok/s de prefill y 43,6 tok/s de decodificacion en GPU, adecuado para clasificar, resumir o reescribir textos en local sin coste de API.
-- Evaluacion de arquitecturas hibridas SSM: util para investigadores que quieran medir el comportamiento de Mamba2 con atencion compartida frente a transformers densos del mismo tamano en tareas de razonamiento corto.
-- Generacion de respuestas acotadas en formularios o chatbots de flujo fijo: la capacidad de responder en una sola palabra y la estabilidad verificada en 8 preguntas permiten usarlo como clasificador generativo de intenciones.
-- Educacion y tutoria offline: al ejecutarse en dispositivo y con licencia Apache 2.0, se puede distribuir dentro de aplicaciones educativas sin dependencias de red ni restricciones de uso comercial.
-- Pruebas de regresion de runtimes moviles: el modelo sirve como banco de pruebas para validar backends CPU y GPU de LiteRT-LM, dado que su card documenta comparaciones de logits contra PyTorch y barridos de longitud de prompt.
+- Asistentes de texto en Raspberry Pi 5: con 2.80 GB de archivo y el runtime LiteRT-LM, el modelo cabe en una SBC; las mediciones de la card (1.0 tok/s de decode, 15 tok/s de prefill) lo hacen apto para respuestas cortas o generacion asincrona, no para chat interactivo fluido.
+- Aplicaciones moviles Android con backend CPU: el formato `.litertlm` y la API de litert-lm permiten integrar generacion de texto en una app sin servidor; el backend CPU es el camino probado.
+- Pruebas de concepto de inferencia hibrida Mamba2 en edge: util para investigadores que quieran medir el comportamiento de una arquitectura Mamba2+transformer hibrida en CPU movil o SBC antes de escalar.
+- Evaluacion de cuantizacion int8 en modelos pequenos: el archivo int8 dinamico con convs y scan en float sirve para comparar calidad frente al modelo HF original usando la verificacion teacher-forced reportada.
+- Banco de pruebas de runtimes: la card documenta fallos concretos del runtime (error `Stable text shrunk compared to released.` con emojis tras linea en blanco en la version anterior del archivo, y reutilizacion de estado entre conversaciones en litert-lm 0.18.0), lo que lo convierte en un caso de regresion util para desarrolladores del runtime.
+- Generacion offline en entornos sin red: el archivo unico descargable y ejecutable con `litert-lm run` encaja en escenarios desconectados donde no hay GPU ni servidor de inferencia.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido con `litert-lm benchmark` (litert-lm 0.16.0) en Apple M4 Max, con `-p 256 -d 256 --runs 3 --cache no`:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos de rendimiento medidos en dispositivo que reporta la model card son:
 
-| Backend | Prefill (256 tokens) | Decodificacion | TTFT |
-|---|---|---|---|
-| GPU | 603 tok/s | 43,6 tok/s | 0,45 s |
-| CPU | 282 tok/s | 14,7 tok/s | 0,97 s |
-
-Rendimiento en dispositivo (arranque en frio, ejecucion unica, prompt compuesto de 140 tokens):
-
-| Dispositivo | Backend | Prefill | Decodificacion | TTFT | Memoria pico |
-|---|---|---|---|---|---|
-| iPhone 17 Pro (12 GB) | CPU | 14,3 tok/s | 3,6 tok/s | 10,2 s | 2,19 GB |
-| iPhone 17 Pro (12 GB) | GPU (Metal) | no carga | — | — | — |
-| Raspberry Pi 5 (4 hilos) | CPU | 15 tok/s | 1,0 tok/s | 18,46 s | no disponible |
-
-En cuanto a calidad, la card reporta coincidencia de logits contra PyTorch en 48 posiciones de decodificacion (top-1 y top-5 identicos, correlacion media 1,0000, KL medio proximo a 0) y un 8/8 en la prueba de sanidad de 8 preguntas en todas las configuraciones probadas (GPU y CPU, litert-lm 0.15.0 y 0.16.0). No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Medicion | Dispositivo y configuracion | Resultado |
+|---|---|---|
+| Decode | Raspberry Pi 5, LiteRT-LM 0.16.1, CPU, 4 hilos | 1.0 tok/s |
+| Prefill | Raspberry Pi 5, LiteRT-LM 0.16.1, CPU, 4 hilos | 15 tok/s |
+| TTFT | Raspberry Pi 5, LiteRT-LM 0.16.1, CPU, 4 hilos | 18.46 s (2026-09-02) |
+| Prueba de cordura 8 preguntas | CPU y GPU, litert-lm 0.15.0 y 0.16.0 | 8/8 en todas las configuraciones |
+| Prueba compuesta 8 items | iPhone 17 Pro, backend CPU | 8/8, sin degeneracion |
+| Coincidencia teacher-forced (48 posiciones) | Export float vs HF | top-1 y top-5 identicos, correlacion 1.0000, KL ≈ 0 |
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada: 2,80 GB para el fichero int8; 2,19 GB de memoria pico medida en iPhone 17 Pro con backend CPU. En GPU el runtime mantiene los pesos en fp32, con una huella residente de aproximadamente 4 veces el fichero int8 (medido en 3,98× sobre Zamba2-1.2B), lo que proyecta unos 11 GB para este modelo.
-- GPU recomendadas: Apple Silicon (M4 Max verificado) para el backend GPU; GPU integrada o dedicada en Mac. En Android, la creacion del motor GPU provoco el reinicio de un Galaxy S26 segun la card, por lo que no se recomienda esa ruta.
-- GPU de consumo: cabe en equipos Apple Silicon con suficiente memoria unificada para la ruta GPU; en telefonos de 12 GB el backend Metal no carga el modelo de forma determinista.
-- Opciones de despliegue: runtime LiteRT-LM (version 0.15 o superior; se recomienda 0.20.0 o posterior por la correccion del estado recurrente entre conversaciones). No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks. En Raspberry Pi 5 la decodificacion es de 1,0 tok/s con TTFT de 18,46 s, lo que limita su uso a tareas interactivas muy tolerantes a latencia.
+- Almacenamiento: archivo unico de 2.80 GB (`Zamba2-2.7B-instruct_int8.litertlm`, 2.803.605.935 bytes); el repo completo ocupa 14.0 GB.
+- VRAM/RAM de inferencia: no cuantificada en la card; como referencia practica corre en Raspberry Pi 5 (CPU) e iPhone 17 Pro (12 GB, backend CPU).
+- GPU recomendadas: no disponibles. El backend Metal no ejecuta este tamano en un telefono de 12 GB; en Galaxy S26, la creacion del motor GPU reinicio el telefono.
+- Consumer GPU: no se proporcionan datos de ejecucion en GPU de escritorio; el runtime objetivo es edge (LiteRT-LM).
+- Opciones de despliegue: `litert-lm run ./Zamba2-2.7B-instruct_int8.litertlm --prompt "..."` y con `--backend gpu --cache no`; se requiere litert-lm ≥ 0.15 y versiones recientes (0.21.0 en las pruebas del archivo nuevo). No hay informacion sobre vLLM, llama.cpp, Ollama o TGI para este formato.
+- Latencia y throughput: 1.0 tok/s decode y 15 tok/s prefill en Raspberry Pi 5 CPU 4 hilos; sin mediciones publicadas para otros dispositivos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato y disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato / ejecucion | Licencia | Rendimiento reportado |
 |---|---|---|---|---|---|
-| Zamba2-2.7B-instruct (LiteRT-LM) | 2,7B | no disponible | Apache 2.0 | `.litertlm`, 2,80 GB int8 | Hibrido Mamba2 + atencion compartida, orientado a borde |
-| Zamba2-1.2B (LiteRT-LM) | 1,2B | no disponible | Apache 2.0 | `.litertlm` | Misma familia, menor huella; sirve de referencia de memoria GPU (3,98×) |
-| Zyphra/Zamba2-2.7B-instruct (original) | 2,7B | no disponible | Apache 2.0 | safetensors en Hugging Face | Pesos de referencia en PyTorch; requiere parche estructural en transformers para cargar |
-| Zamba2-7B | 7B | no disponible | Apache 2.0 | no disponible en esta ficha | Variante superior de la familia, tambien afectada por el problema de carga en transformers |
+| litert-community/Zamba2-2.7B-instruct | 2.7B | no disponible | `.litertlm` int8, LiteRT-LM | Apache 2.0 | 8/8 cordura; 1.0 tok/s en Raspberry Pi 5 CPU |
+| Zyphra/Zamba2-2.7B-instruct (original) | 2.7B | no disponible | Pesos HF/PyTorch | Apache 2.0 | Base de la conversion; logits coincidentes con el export |
+| litert-community/Zamba2-1.2B | 1.2B | no disponible | `.litertlm` | Apache 2.0 | Mismo autor; conversion hermana de la familia Zamba2 |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de Zamba2-1.2B mas alla de su existencia como conversion hermana.
 
 ## Limitaciones y advertencias
 
-- El backend GPU en iPhone de 12 GB no carga el modelo de forma determinista: el sistema operativo mata la creacion del motor por falta de memoria. En telefonos debe usarse el backend CPU.
-- En Android, la ruta GPU provoco el reinicio de un Galaxy S26 durante las pruebas; no se recomienda el backend GPU en esa plataforma.
-- Bug de estado recurrente entre conversaciones: en litert-lm 0.18.0, un Engine que ya ejecuto una conversacion reutiliza tokens de prompt compartidos y no reinicia el estado al iniciar otra. La solucion es crear un Engine nuevo por conversacion. Existe correccion en main desde 2026-11-03 y en la version 0.20.0, pero este modelo no se probo con Engine compartido en esa version.
-- La prueba de robustez del bug se limito a tres preguntas cortas, por lo que no hay evidencia sobre conversaciones largas.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni de sesgos; el modelo es pequeno y no se han publicado benchmarks academicos que permitan acotar su fiabilidad.
-- Idiomas soportados no disponibles: no se garantiza un comportamiento correcto fuera del ingles, idioma de las pruebas publicadas.
-- Longitud de contexto no disponible; ademas, el conjunto de firmas de prefill exportadas se limita a 1024, 256, 64, 16, 4 y 1 tokens, y cada firma consume memoria aunque no se invoque, lo que condiciona el uso con prompts largos.
-- La cuantizacion int8 dinamico puede degradar tareas sensibles a precision numerica; la validacion publicada se limita a coincidencia de logits y 8 preguntas de sanidad.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el modelo base Zyphra y sobre el runtime LiteRT-LM recae en sus respectivos terminos.
+- La model card advierte que la medicion de rendimiento corresponde a archivos anteriores; el archivo actual solo cambio el tokenizer, no los pesos ni el grafo.
+- Archivo anterior al 2026-12-29: puede terminar una respuesta con el error `Stable text shrunk compared to released.` cuando aparece un emoji justo despues de una linea en blanco. Si se descargo antes de esa fecha, hay que volver a descargarlo con `hf download litert-community/Zamba2-2.7B-instruct Zamba2-2.7B-instruct_int8.litertlm --local-dir .`; las descargas parciales deben borrarse.
+- `litert-lm run --from-huggingface-repo` reutiliza copias en `~/.litert-lm/cache/huggingface/`, incluso anteriores a la sustitucion o cortadas con versiones anteriores a 0.21.0; deben eliminarse manualmente.
+- Bug de runtime en litert-lm 0.18.0: un Engine que ya ejecuto una conversacion reutiliza su estado recurrente al iniciar otra (reutiliza tokens de prompt compartidos y no resetea el estado). La card recomienda crear un Engine nuevo por conversacion; el arreglo aterrizo en main el 2026-11-03 y en v0.20.0, pero este modelo no se probo con Engine compartido en v0.20.0.
+- Backend GPU: la creacion del motor GPU reinicio un Galaxy S26; el backend Metal no ejecuta este tamano en un telefono de 12 GB. El camino probado es CPU.
+- `transformers` actual (5.14.x y main a 2026-08-14) no puede cargar checkpoints Zamba2 de dos bloques por un fallo de asignacion de `block_id`; para usar el modelo original hay que aplicar la correccion estructural.
+- Idiomas soportados no documentados; no hay garantias de cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada, pero aplican los habituales de un modelo instructivo de 2.7B sin datos de evaluacion publicados.
+- Licencia Apache 2.0: permite uso comercial, con las obligaciones habituales de atribucion y aviso de licencia; no se identifican restricciones adicionales en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Zamba2-2.7B-instruct
+- Hugging Face: https://huggingface.co/litert-community/Zamba2-2.7B-instruct
 - Modelo base: https://huggingface.co/Zyphra/Zamba2-2.7B-instruct
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Release v0.20.0 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0
-- Correccion del estado entre conversaciones (commit): https://github.com/google-ai-edge/LiteRT-LM/commit/e1f86b05bf8a731331622a2622440e9f93d9a9f5
-- Informe del problema de Engine compartido: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
-- Ficha de compatibilidad en borde: https://github.com/john-rocky/edge-compat/blob/main/cards/zamba2-2.7b-instruct/CARD.md
+- Ficha edge-compat con la medicion en Raspberry Pi 5: https://github.com/john-rocky/edge-compat/blob/main/cards/zamba2-2.7b-instruct/CARD.md
+- Issue de conversaciones en un mismo Engine: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
+- Commit del arreglo en LiteRT-LM main: https://github.com/google-ai-edge/LiteRT-LM/commit/e1f86b05bf8a731331622a2622440e9f93d9a9f5
+- Release LiteRT-LM v0.20.0: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0
+- Archivo anterior en el historial del repo: https://huggingface.co/litert-community/Zamba2-2.7B-instruct/tree/1f1b2f9b191f9c3e86c430321342aca62f9b8eb2

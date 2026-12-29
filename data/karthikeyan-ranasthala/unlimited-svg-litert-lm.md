@@ -2,119 +2,105 @@
 
 ## Resumen
 
-Unlimited-SVG-LiteRT-LM es una conversión directa al formato `.litertlm` del modelo baidu/Unlimited-SVG, un modelo de visión-lenguaje orientado a la vectorización de imágenes a SVG, realizada por el desarrollador independiente karthikeyan-ranasthala. El modelo parte del checkpoint BF16 safetensors original de Baidu y se distribuye como artefactos autónomos listos para ejecutarse con LiteRT-LM en dispositivos locales (macOS, iOS, Android y navegadores con WebGPU), sin dependencias de artefactos intermedios de terceros.
+Unlimited-SVG-LiteRT-LM es una conversión a formato LiteRT-LM del modelo baidu/Unlimited-SVG, un VLM multimodal especializado en vectorización de imágenes a SVG. El trabajo lo firma karthikeyan-ranasthala y se publica bajo licencia MIT. El modelo resuelve la conversión de mapas de bits (diagramas, iconos, ilustraciones) en código SVG válido mediante una arquitectura DeepSeek-OCR con mezcla de expertos dispersa (MoE top-6 sobre 64 expertos enrutados más 2 expertos compartidos fusionados).
 
-Arquitectónicamente sigue el diseño de DeepSeek-OCR VLM con un MoE disperso de top-6 (64 expertos enrutados, 2 compartidos): 3,34 mil millones de parámetros totales pero solo 574 millones activos por token. Incorpora un DeepEncoder FP16 a resolución 2048×2048 que conserva las 1.057 incrustaciones de visión originales y reduce a la mitad el peso del codificador visual. Se publican variantes con ventanas de 4K, 8K, 16K y 32K y cuantizaciones `int4_b32` e `int8_ch`.
-
-Su relevancia radica en que demuestra inferencia multimodal de alta resolución completamente delegada a GPU en hardware de consumo (Apple M4 Pro, iPhone 15, tabletas Android con Mali) con velocidades de decodificación de 198 a 224 tok/s, y con una evaluación estratificada de 50 imágenes del banco Unlimited-SVG-Bench que alcanza un 94 % de SVG XML válido en `int4_b32` y un 98 % en `int8_ch` con escalado adaptativo de contexto.
+Con 3.340 millones de parámetros totales y solo 574 millones activos, está diseñado para ejecución en dispositivo (edge) y navegador mediante LiteRT-LM, con grafos de cómputo delegados al 100 % a GPU (Metal en Apple, OpenCL en Mali, WebGPU en Chrome) y un codificador de visión FP16 de 2048 × 2048 comprimido hasta 841,25 MB. La relevancia actual reside en que permite generar SVG de alta fidelidad con ventanas de contexto de 4K, 8K, 16K y 32K dentro de presets con un tamaño máximo estimado de tensor activo estático de 96 MiB en móvil y 192 MiB en escritorio.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformada con MoE disperso top-6 (64 expertos enrutados + 2 compartidos), DeepSeek-OCR VLM con DeepEncoder 2048×2048 |
-| Parametros totales | 3,34 mil millones (3.34B) |
-| Parametros activos | 574 millones (574M) |
-| Longitud de contexto | 4.096, 8.192, 16.384 o 32.768 según artefacto |
-| Tipos de cuantizacion | `int4_b32` y `int8_ch` (checkpoint base BF16 safetensors; encoder visual en FP16, decoder en FP32) |
+| Arquitectura | Vision-language DeepSeek-OCR con MoE disperso top-6 (64 expertos enrutados + 2 compartidos fusionados), router FP32, SwiGLU con SiLU, codificador de visión DeepEncoder 2048 × 2048 |
+| Parámetros totales | 3,34 B |
+| Parámetros activos | 574 M |
+| Longitud de contexto | 4.096 / 8.192 / 16.384 / 32.768 tokens según artefacto |
+| Tipos de cuantización | int4_b32 e int8_ch en los pesos del decodificador; codificador de visión en FP16; activaciones del decodificador forzadas a FP32 |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (Copyright (c) 2026 Baidu) |
-| Formato de pesos | `.litertlm` (LiteRT-LM); checkpoint base en safetensors BF16 |
-| Tamano del repositorio | 30,8 GB en total; artefactos individuales entre 2,734 GB y 3,813 GB |
-| Pipeline | image-text-to-text |
-| Libreria | litert-lm (0.21.0 / 0.22.0 nightly) |
+| Licencia | MIT |
+| Formato de pesos | `.litertlm` (LiteRT-LM, librería `litert-lm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura del checkpoint baidu/Unlimited-SVG (revision `63a509cb`): un modelo de visión-lenguaje basado en DeepSeek-OCR con capa MoE dispersa de top-6 sobre 64 expertos enrutados más 2 expertos compartidos fusionados, router en FP32, reducción ponderada y activación SwiGLU con SiLU. La softmax top-6 es exacta y no normalizada (`norm_topk_prob=False`). El codificador visual es un DeepEncoder a resolución nativa 2048×2048 con 1.057 incrustaciones de visión, convertido a FP16 en esta conversión para reducir su peso de 1.678,59 MB a 841,25 MB (factor 2,00×) y la latencia en caliente de 5,07 s a 3,20 s (1,58×).
+El modelo es una conversión directa desde el checkpoint BF16 en safetensors de baidu/Unlimited-SVG (revisión `63a509cb`), sin dependencias de artefactos `.litertlm` intermedios de terceros. Emplea una arquitectura de tipo DeepSeek-OCR con enrutado MoE disperso top-6: por cada token se despachan únicamente 6 de los 64 expertos enrutados, con softmax top-6 sin normalizar (`norm_topk_prob=False`) y reducción ponderada en FP32. El codificador de visión conserva las 1.057 embeddings visuales y la resolución original de 2048 × 2048, pero se ha recomprimido a FP16 (de 1.678,59 MB a 841,25 MB). No se indica información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La conversión aplica grafos de cómputo completamente delegados a GPU (`prefill_1060` 711/711, `decode` 684/684, `vision_encoder` 6.555/6.555) con SDPA fusionado (`odml.sdpa_transposed`) y caché KV actualizada in situ (`odml.cache_update`). El decoder mantiene precisión FP32 (`prefer_activation_type: fp32`) mientras que el encoder visual usa FP16, y el adaptador de visión de 4 nodos y el embedder se ejecutan en CPU con XNNPACK por diseño. El tamaño máximo estimado de tensor activo estático es de 192,0 MiB en escritorio y 96,0 MiB en móvil/navegador.
-
-No se dispone de información detallada sobre el corpus de entrenamiento, número de tokens, composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La innovación técnica destacable es la fusión de operaciones en GPU: SDPA transpuesto (`odml.sdpa_transposed`) y actualización de caché KV in situ (`odml.cache_update`), lo que permite decodificación sostenida de 198–224 tok/s sobre Apple M4 Pro entre 4K y 32K de contexto, con prefill de 3.062–4.191 tok/s y decaimiento a 104–151 tok/s en generaciones largas de 7K–19K tokens. Además, propone una escalada adaptativa de contexto 8K → 16K → 32K cuando las salidas se truncan.
 
 ## Capacidades
 
-- Vectorización de imágenes a SVG: convierte diagramas, iconos y escenas en código SVG XML válido, con escalado adaptativo de 8K a 16K y 32K en casos complejos.
-- Comprensión multimodal de imagen y texto (pipeline image-text-to-text) con vision encoder a resolución nativa 2048×2048.
-- Generación de código XML/SVG estructurado sujeto a validación de formato.
-- Ejecución completamente local y en el dispositivo (on-device): macOS, iOS, Android y navegadores con WebGPU.
-- MoE disperso: solo se activan 6 expertos enrutados por token, lo que permite 574M parámetros activos sobre 3,34B totales.
-- Soporte mediante LiteRT-LM de grafos delegados a GPU (Metal, OpenCL, WebGPU) con aceleración XNNPACK en CPU para componentes ligeros.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento extendido, audio ni capacidades multilingües verificadas.
+- Conversión de imagen a SVG: vectorización de diagramas, iconos e ilustraciones.
+- Entrada multimodal imagen-texto con salida de XML/SVG estructurado.
+- Razonamiento en ventanas largas de hasta 32K tokens para escenas complejas.
+- Generación por escalada adaptativa de contexto (reintento a mayor contexto si la salida se trunca).
+- Inferencia en dispositivo mediante LiteRT-LM en macOS (Metal), Android (OpenCL/CPU) e iOS (Metal).
+- Ejecución en navegador mediante WebGPU (`@litert-lm/core`) y demo pública en Hugging Face Spaces.
+- MoE disperso top-6 ejecutado con operación personalizada `CUSTOM "moe"`.
+- Llamada a herramientas y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Digitalización de diagramas técnicos: convertir archivos de planos, esquemas de red o diagramas de arquitectura en SVG escalable que pueda editarse o incrustarse en documentación técnica, aprovechando la resolución 2048×2048 del encoder y el escalado adaptativo a 16K o 32K para escenas complejas.
-- Vectorización de iconografía para aplicaciones móviles: ejecutar el artefacto de 4K en un iPhone 15 o tableta Android para convertir capturas de fuentes rasterizadas en iconos SVG dentro de un flujo de diseño offline.
-- Generación de ilustraciones vectoriales en el navegador: usar el artefacto de 8K con WebGPU (180-190 tok/s) en una aplicación web que permita a un usuario trazar un diagrama y obtener un SVG descargable sin enviar imágenes a la nube.
-- Preprocesado de documentos escaneados para archivos digitales: transformar figuras de artículos científicos o manuales escaneados en SVG vectorial para publicaciones web accesibles y ligeras.
-- Edición asistida de gráficos: integrar el modelo en un editor de diagramas que permita a partir de una captura de pantalla regenerar el SVG editable para un control de versiones en texto plano.
-- Aplicaciones educativas sin conectividad: servir el modelo en móvil para que estudiantes conviertan apuntes fotografiados y figuras de texto en SVG anotables sin red, aprovechando los packs de 2,7 a 3,8 GB.
-- Flujo de conversión por lotes en escritorio: procesar cientos de capturas de pantalla a diagramas SVG mediante el artefacto `int4_b32` de 16K a 198-224 tok/s en un Apple M4 Pro, con control de calidad basado en el porcentaje de XML válido.
+- Digitalización de diagramas de arquitectura: subir un PNG o JPG de un esquema y obtener un SVG editable con hasta 32K tokens de contexto, suficiente para reproducir etiquetas y cajas completas sin truncado.
+- Vectorización de iconos y logotipos en aplicaciones de escritorio: los presets de 8K con int4_b32 (2,88 GB) permiten procesar iconos y diagramas pequeños de forma local en un MacBook con Metal.
+- Asistente embebido en móvil: el artefacto `unlimited-svg-m7-mobile-4k-int4_b32` (2,734 GB, 96 MiB de tensor activo) cabe en un iPhone 15, iQOO Z10R o OnePlus Pad Lite y permite generar SVG sin conexión en apps de dibujo o notas.
+- Editor web sin servidor: vía WebGPU con `@litert-lm/core` es posible integrar la vectorización en un editor de SVG del navegador, evitando subir imágenes a un backend.
+- Automatización de catálogos técnicos: procesar capturas de planos, esquemas de circuitos o gráficas y convertirlas en SVG vectoriales aptos para impresión o edición posterior.
+- Generación de activos para documentación y presentaciones: los artefactos int8_ch (mayor fidelidad, PSNR alineado 14,72/25) permiten obtener diagramas limpios a partir de capturas de baja resolución.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un subconjunto estratificado de 50 imágenes (10 %) que abarca las 15 categorías de `ernie-research/Unlimited-SVG-Bench`, con escalado adaptativo 8K → 16K → 32K cuando la salida alcanza el límite:
+Evaluación sobre un subconjunto estratificado de 50 imágenes (10 %) del banco `ernie-research/Unlimited-SVG-Bench`, con escalada adaptativa 8K → 16K → 32K:
 
-| Metrica | int4_b32 | int8_ch |
+| Métrica | int4_b32 | int8_ch |
 |---|---|---|
-| SVG XML valido | 47/50 (94,0 %) | 49/50 (98,0 %, 0 truncadas) |
+| XML válido | 47/50 (94,0 %) | 49/50 (98,0 %, 0 truncados) |
 | PSNR alineado | 13,67/25 | 14,72/25 |
-| Repeticiones en bucle | 0 | 0 |
-| Advertencias de fallback GPU→CPU | 0 | 0 |
 
-Rendimiento de inferencia declarado en Apple M4 Pro (GPU, WebGPU/Metal):
+Rendimiento medido en Apple M4 Pro (WebGPU sobre Metal):
 
-| Metrica | Valor |
+| Métrica | Rango |
 |---|---|
-| Decodificacion (fixtures cortos, 4K-32K) | 198-224 tok/s |
-| Decodificacion sostenida (7K-19K tokens) | 104-151 tok/s |
-| Prefill | 3.062-4.191 tok/s |
-| Navegador WebGPU (8K) | 180-190 tok/s aproximados |
-| Latencia de vision en caliente | 3,20 s (reducida de 5,07 s) |
+| Decodificación corta (4K–32K) | 198–224 tok/s |
+| Prefill | 3.062–4.191 tok/s |
+| Decodificación sostenida (7K–19K tokens) | 104–151 tok/s |
+| Latencia de visión en caliente | 3,20 s (mejora de 1,58× frente a 5,07 s) |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+No se han publicado comparativas de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Escritorio (16K, `int4_b32`): artefacto de 2,888 GB; tensor activo máximo estimado de 192,0 MiB; validado en MacBook Pro M4 Pro (Dawn WebGPU sobre Metal y CPU).
-- Escritorio máxima fidelidad (32K, `int8_ch`): artefacto de 3,813 GB; tensor activo de 192,0 MiB.
-- Escritorio compacto (8K): artefactos de 2,884 GB (`int4_b32`) o 3,801 GB (`int8_ch`).
-- Movil (4K, `int4_b32`): artefacto de 2,734 GB; tensor activo máximo de 96,0 MiB; verificado en iPhone 15 (Metal nativo, prueba única), iQOO Z10R (CPU y GPU OpenCL Mali-G615) y OnePlus Pad Lite (CPU y Mali-G57).
-- Navegador (8K, `int4_b32`): artefacto de 2,736 GB; tensor activo de 96,0 MiB; validado en Chrome WebGPU sobre M4 Pro con `@litert-lm/core@0.22.0-nightly.20261220`.
-- Despliegue: LiteRT-LM (runtime `litert-lm==0.21.0` en macOS, `CLiteRTLM.xcframework v0.21.0` en iOS, `litertlm-android:0.21.0` en Android y paquete `@litert-lm/core` para WebGPU).
-- No se proporcionan cifras de VRAM ni requisitos para GPU de NVIDIA; la ejecución documentada se restringe a hardware Apple y Android con aceleración gráfica.
+- VRAM/almacenamiento: entre 2,734 GB (preset móvil 4K int4_b32) y 3,813 GB (escritorio 32K int8_ch).
+- Tensor activo estático máximo estimado: 96,0 MiB en presets móviles y navegador; 192,0 MiB en presets de escritorio (asumiendo SDPA fusionado y activaciones de visión en FP16).
+- GPU verificadas en hardware físico: Apple M4 Pro (Metal/WebGPU), iPhone 15 (Metal), iQOO Z10R (CPU y Mali-G615 OpenCL), OnePlus Pad Lite (CPU y Mali-G57 OpenCL).
+- Compatible con GPU de consumo: sí, en Apple Silicon y dispositivos móviles; no se mencionan requerimientos para RTX 4090, A100 ni H100.
+- Runtimes verificados: `litert-lm==0.21.0`, `CLiteRTLM.xcframework v0.21.0`, `litertlm-android:0.21.0` y `@litert-lm/core@0.22.0-nightly.20261220`.
+- Delegación GPU: grafos `prefill_1060` (711/711 nodos), `decode` (684/684) y `vision_encoder` (6.555/6.555) completamente delegados; el adaptador de visión de 4 nodos y el embedder se ejecutan en CPU con XNNPACK por diseño.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Unlimited-SVG-LiteRT-LM | baidu/Unlimited-SVG | Modelos comparables (no disponibles) |
-|---|---|---|---|
-| Parametros totales | 3,34B (574M activos, MoE top-6) | 3,34B (574M activos, MoE top-6) | no disponible |
-| Contexto | 4K, 8K, 16K, 32K segun artefacto | Segun checkpoint original | no disponible |
-| Formato | `.litertlm` cuantizado `int4_b32` / `int8_ch` | Safetensors BF16 | no disponible |
-| Licencia | MIT | MIT | no disponible |
-| Ejecucion en dispositivo | Si, en macOS, iOS, Android y WebGPU | No verificada en edge en esta informacion | no disponible |
-| Evaluacion mostrada | 94-98 % SVG valido en subconjunto de 50 imagenes | No detallada aqui | no disponible |
-
-No se dispone de datos suficientes para comparar contra alternativas específicas como DeekSeek-OCR o modelos de vectorización dedicados.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|
+| Unlimited-SVG-LiteRT-LM | 3,34 B totales / 574 M activos | 4K–32K | MIT | LiteRT-LM, WebGPU, móvil | 94–98 % XML válido, 13,67–14,72 PSNR |
+| baidu/Unlimited-SVG | No disponible | No disponible | MIT | Hugging Face, safetensors BF16 | Base de referencia del anterior |
+| Otros modelos de vectorización SVG | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Las métricas de rendimiento son sobre fixtures cortos y un subconjunto de 50 imágenes (10 %) de Unlimited-SVG-Bench; no se informan resultados en el conjunto completo ni sobre entradas arbitrarias.
-- La decodificación cae de 198-224 tok/s a 104-151 tok/s en generaciones largas (7K-19K tokens), por lo que el tiempo en escenas grandes es mayor.
-- No hay información sobre idiomas soportados, sesgos, fuentes de entrenamiento ni composición del dataset, por lo que no se puede evaluar su comportamiento multilingüe o sesgos sistemáticos.
-- Las pruebas en iPhone 15 y dispositivos Android se describen como "single-fixture smoke": son verificaciones mínimas de un único caso, no una validación exhaustiva.
-- El adaptador de visión de 4 nodos y el embedder siempre ejecutan en CPU XNNPACK, por lo que en dispositivos con mucha carga de CPU la latencia puede variar.
-- El modelo depende de un runtime específico (LiteRT-LM) y cuantizaciones propietarias (`int4_b32`, `int8_ch`), lo que limita la portabilidad frente a pesos safetensors estándar.
-- La licencia MIT permite uso comercial, pero al derivar de Baidu el usuario debe conservar el aviso de copyright y no debe atribuir a Baidu usos no avalados por él.
-- La fecha de publicación (diciembre de 2026) y la dependencia de versiones nightly del runtime sugieren fiabilidad limitada en entornos de producción sin fijar versiones.
+- Idiomas soportados no especificados; el comportamiento multilingüe no está documentado.
+- El rendimiento de vectorización se degrada con int4_b32 (94 % XML válido, PSNR 13,67/25) frente a int8_ch (98 %, 14,72/25), lo que implica un compromiso calidad/tamaño.
+- La decodificación sostenida en generaciones largas cae a 104–151 tok/s, sensiblemente por debajo del rendimiento corto (198–224 tok/s).
+- La precisión numérica del decodificador exige FP32 en las activaciones; un despliegue que fuerce FP16 podría degradar la salida.
+- La escalada adaptativa 8K → 16K → 32K multiplica el coste de inferencia en imágenes complejas.
+- Los presets móviles están verificados en hardware concreto (iPhone 15, iQOO Z10R, OnePlus Pad Lite) y en una única prueba de humo.
+- Licencia MIT permitida para uso comercial, con atribución a Baidu (Copyright (c) 2026 Baidu) y al autor de la conversión según los términos de MIT.
+- Riesgo de alucinación no evaluado en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/karthikeyan-ranasthala/Unlimited-SVG-LiteRT-LM
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- Repositorio de código fuente: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert
+- Demo WebGPU en Hugging Face Spaces: https://huggingface.co/spaces/karthikeyan-ranasthala/Unlimited-SVG-LiteRT-WebGPU
+- Repositorio de código: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert
+- Release v0.1.1: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert/releases/tag/v0.1.1
 - Release v0.1.0: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert/releases/tag/v0.1.0
-- Pruebas de presets y buffers: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert/blob/main/tests/test_presets_and_buffers.py
-- Demo WebGPU en navegador: https://huggingface.co/spaces/karthikeyan-ranasthala/Unlimited-SVG-LiteRT-WebGPU
-- Referencia arXiv: arxiv:2612.24780
+- Tests de presets y buffers: https://github.com/KarthikeyanRanasthala/deepseek-ocr-litert/blob/main/tests/test_presets_and_buffers.py
+- Benchmark de referencia: `ernie-research/Unlimited-SVG-Bench`
+- Artículo arXiv: `arXiv:2612.24780`

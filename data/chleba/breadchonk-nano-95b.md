@@ -2,108 +2,105 @@
 
 ## Resumen
 
-`breadchonk-nano-95b` es un fine-tune del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` desarrollado por el usuario chleba, publicado en Hugging Face el 20 de diciembre de 2026. Se trata de un modelo Mixture-of-Experts (MoE) de 95.000 millones de parametros totales con 7.000 millones activos, disenado para razonamiento y agentes sobre tareas de codigo, sistemas y uso de herramientas. Su relevancia principal es que el post-entrenamiento se ha horneado directamente en los pesos estandar en safetensors, sin plugins ni hooks de inferencia personalizados.
+`breadchonk-nano-95b` es un ajuste fino completo (post-training) del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicado por el usuario `chleba` en Hugging Face. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de 95.000 millones de parámetros totales con aproximadamente 7.000 millones activos, orientado a razonamiento, generación de código, agentes autónomos y kernels de CUDA. La versión actual (v5.0) se distribuye como pesos fusionados estándar en safetensors, compatibles sin modificaciones con vLLM, SGLang, llama.cpp, Transformers y el motor BreadGin.
 
-El modelo parte de una arquitectura Mistral Large 5 con 1M de tokens de contexto, vision Pixtral de 30 capas y un drafter MTP-3 nativo para decodificacion especulativa. El autor anade una capa de post-entrenamiento basada en RLVR (reinforcement learning con recompensas verificables), un world model temporal JEPA entrenado solo durante el entrenamiento y alineacion con DPO contrastivo centrado en derivas de razonamiento.
+El modelo destaca por su método de entrenamiento: una combinación de `MoJEPA v5` (ocho especialistas de dominio con Process Reward Model paso a paso y aprendizaje autosupervisado temporal), RSI verificable y una fusión ortogonal sin pérdida de rango 64. Según la model card, esta versión alcanza un 85,33 % de macro-puntuación en el benchmark Matilda-24 (frente al 83,74 % del base) y un 91,67 % en Terminal-Bench 2.1, con una reducción del 38,3 % en tokens generados.
 
-El resultado reportado es una mejora marginal en una bateria propia (Matilda-24) y una mejora notable en Terminal-Bench 2.1 sobre el modelo base. La licencia es la `mistral-5-ecosystem-open-weight-license`, con restricciones que conviene revisar antes de uso comercial.
+La relevancia práctica radica en que los pesos son un reemplazo directo del modelo base: no requiere plugins de inferencia personalizados, conserva exactamente los 512 expertos MXFP4 enrutados, la visión ViT de 30 capas y el drafter MTP-3 del modelo original, y solo modifica 88 matrices nativas en BF16 del shard 1.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (Mistral Large 5) con 32 GDP + 8 Global DSA Sparse MQA, 512 expertos ruteados en formato MXFP4 Shortcut Latent MoE, vision ViT Pixtral de 30 capas y drafter MTP-3 nativo |
-| Parametros totales | 95B |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | 1M tokens (segun model card) |
-| Tipos de cuantizacion | MXFP4 para expertos ruteados; BF16 nativo en 88 matrices Global DSA y Shared Experts; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponibles |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | Safetensors estandar compatible con Mistral/HF |
+| Arquitectura | MoE transformer con 32 GDP + 8 Global DSA Sparse MQA, 512 expertos MXFP4 Shortcut Latent MoE, ViT de visión Pixtral de 30 capas, drafter MTP-3 nativo |
+| Parámetros totales | 95.000 millones (95B) |
+| Parámetros activos | 7.000 millones (7B) |
+| Longitud de contexto | 1M tokens (1.048.576) |
+| Tipos de cuantización | MXFP4 (expertos enrutados), BF16 (pesos compartidos y DSA), FP32/BF16 en el proceso de fusión; la model card no detalla otras cuantizaciones publicadas |
+| Idiomas soportados | No disponible (la model card no desglosa la lista de idiomas) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (licencia "other" en Hugging Face) |
+| Formato de pesos | Safetensors (estándar Hugging Face / Mistral, compatible con `mistral-common` v15) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE disperso con 95B de parametros totales y 7B activos: 32 expertos GDP mas 8 expertos Global DSA con recuperacion dispersa (Sparse MQA) y 512 expertos ruteados almacenados en MXFP4 con Shortcut Latent MoE. Incorpora un ViT Pixtral de 30 capas para vision, un drafter MTP-3 nativo para decodificacion especulativa y una ventana de contexto de 1M de tokens.
+El modelo parte del base `mistralai/NemoChonk-Nano-95B-A7B-Preview` (denominado `mistral_large5` en las etiquetas), un MoE de 95B totales y 7B activos con atención dispersa DSA, expertos MXFP4 y visión nativa con un ViT Pixtral de 30 capas. El ajuste fino de `breadchonk-nano-95b` se realizó mediante `MoJEPA v5` (coach de 15,8 millones de parámetros de inferencia con ocho especialistas de dominio "Focus Masters"), un Process Reward Model por paso (`B1`), aprendizaje autosupervisado temporal (`B3`) y una doble sonda anti-Goodhart (`B4`), combinados con RSI verificable. La fusión final emplea un "souping" ortogonal de rango 64 verificado bit a bit (88 de 88 matrices, `max_abs_diff = 0.0`).
 
-Sobre ese base, el autor aplica un pipeline de post-entrenamiento en tres piezas. Primero, un world model temporal JEPA (`z_t -> z_hat_{t+64,128,256}`) entrenado solo durante el entrenamiento sobre 38.451 bloques densos de 64 tokens con etiquetas `think`, con EMA multivariada y regularizacion VICReg, que alcanza AUROC de 0,957-0,982 para deteccion de espirales de razonamiento y 0,898 para prediccion de fallo. Segundo, un reward de proceso a nivel de paso (`Delta U_k`) que pondera breakthroughs genuinos (hasta 1,75x) frente a detours (0,55x), con cierre condicional de etiquetas think (2,5x) a partir de 900 tokens de thinking, preservando la profundidad en dominios cortos como BFCL, LegalBench, MedQA o MMLU-Pro. Tercero, DPO contrastivo enfocado en derivas, dirigido al bloque de 64 tokens exacto donde divergen las trazas fallidas, mas una alineacion latente con doble sonda antigoodhart (97,9% de transferencia independiente reportada).
-
-El merge final es lossless verificado bit a bit (88/88, `max_abs_diff = 0.0`) en las 88 matrices BF16 nativas del Shard 1 (32 Global DSA + 56 Shared Experts), con redondeo BF16 IEEE-RNE en FP32. Los shards 2, 3 y 4, que contienen los 512 expertos ruteados MXFP4, el ViT de vision y el MTP-3, quedan identicos al base. Se distribuye ademas un adaptador PEFT rsLoRA companero de 69,5 MB.
+Los cambios se aplican exclusivamente sobre el shard 1, donde se fusionaron en FP32 con redondeo IEEE-RNE a BF16 las 88 matrices nativas BF16 (32 de atención DSA global y 56 de expertos compartidos). Los shards 2, 3 y 4 (los 512 expertos enrutados MXFP4, el ViT de visión y el drafter MTP-3) son idénticos bit a bit al modelo base. La plantilla de chat es la oficial de `mistral-common` v15 (`chat_template.jinja`) con `interleaved_thinking=true`.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento de largo alcance y resolucion de problemas matematicos, con ventana de 1M tokens.
-- Razonamiento encapsulated en etiquetas think, con control de longitud de thinking horneado en los pesos.
-- Generacion de codigo y tareas de ingenieria de software dentro de sandboxes (evaluado en Terminal-Bench 2.1).
-- Tool calling y uso de agentes multi-paso con entorno shell, evaluado con el harness Harbor `terminus-2`.
-- Capacidades de vision a traves del ViT Pixtral de 30 capas (heredadas del base, sin verificar en esta ficha).
-- Decodificacion especulativa nativa mediante drafter MTP-3.
-- Capacidades multilingues: no disponibles; la ficha no reporta evaluacion por idioma.
+- Razonamiento de múltiples pasos con modo de pensamiento intercalado (`interleaved_thinking`), compatible con la plantilla oficial de chat.
+- Generación de código y tareas de programación en entornos de terminal reales, verificado con el agente `terminus-2` en Docker sobre Terminal-Bench 2.1.
+- Generación y depuración de kernels CUDA (evaluado en el benchmark 8K Kernel-24).
+- Agentes autónomos con uso de herramientas y razonamiento de múltiples pasos.
+- Capacidad de visión nativa (conserva el ViT Pixtral de 30 capas del base).
+- Ventana de contexto de hasta 1M tokens, útil para repositorios de código extensos y documentos largos.
+- Decodificación especulativa nativa mediante el drafter MTP-3 incluido en el modelo base.
+- Soporte de cuantización MXFP4 de origen en los expertos enrutados.
+- Idiomas soportados: no disponible (no detallado en la model card).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada multi-turno: la ventana de 1M tokens permite mantener historiales largos sin truncado agresivo, y la reduccion de tokens de salida reportada (-32,5% en Matilda-24) baja el coste por conversacion.
-- Agentes de codigo autonomos en CI/CD: el modelo resuelve tareas de depuracion, optimizacion de queries y scripts de administracion de sistemas dentro de contenedores; el aumento de 50% a 87,5% en Terminal-Bench 2.1 y la caida de timeouts de 12 a 3 lo hacen viable en entornos donde el reloj de pared importa.
-- Revision y edicion masiva de documentos tecnicos: la tarea `large-scale-text-editing` y el contexto de 1M facilitan operaciones sobre ficheros y corpus extensos sin troceado.
-- Orquestacion de herramientas en pipelines empresariales: con tool calling y agentes multi-paso, el modelo encadena llamadas a APIs internas y verificacion de resultados en flujos de data engineering (`multi-source-data-merger`).
-- Analisis de seguridad y administracion de sistemas: las tareas de la categoria security y systems admin de Terminal-Bench 2.1 (por ejemplo `nginx-request-logging`) muestran uso realista en entornos de infraestructura.
-- Formulacion de SQL y optimizacion de consultas: la tarea `query-optimize` y la resolucion de consultas SPARQL (`sparql-university`) indican idoneidad para asistentes de bases de datos y grafos.
-- Investigacion en tecnicas de RLVR y alineacion latente: el repo expone el pipeline JEPA temporal, DPO de derivas y sonda antigoodhart como referencia reproducible.
-- Asistente de vision para aplicaciones con imagen: aunque el caso no se evalua en la ficha, el ViT Pixtral de 30 capas heredado del base permite clasificacion y preguntas visuales.
+- **Automatización de tareas de terminal y sistemas**: los pesos v5.0 obtuvieron 22/24 en Terminal-Bench 2.1 (91,67 %), frente al 70,8 % del base. Es adecuado para agentes que ejecutan pipelines reales en Docker, con resolución de timeout reducida a 1 tarea de 24 (frente a 7 del base).
+- **Generación de kernels CUDA en producción**: el benchmark 8K Kernel-24 (12,5 % en v5.0 frente a 0 % del base) indica progreso en la síntesis de código de bajo nivel, aplicable a la optimización de operaciones personalizadas.
+- **Síntesis de código con tool calling**: con 88,0 % en la categoría Code & Tools de Matilda-24, puede integrarse en pipelines de CI/CD para generar parches, escribir pruebas y depurar errores de compilación.
+- **Asistente de desarrollo sobre repositorios grandes**: la ventana de 1M tokens permite analizar repositorios completos en una sola sesión, con un drafter MTP-3 que reduce la latencia de generación en ventanas largas.
+- **Agentes con razonamiento intercalado**: el modo `interleaved_thinking` permite intercalar cadenas de pensamiento con llamadas a herramientas, útil en flujos de búsqueda y cálculo multi-turno.
+- **Análisis de documentos técnicos con visión**: el ViT Pixtral heredado permite extraer información de diagramas, capturas de pantalla o PDFs renderizados en tareas de ingeniería.
+- **Evaluación comparativa de razonamiento**: con 85,33 % en Matilda-24 y seis pilares positivos sobre el base, sirve como referencia para comparar técnicas de post-training en modelos MoE de 95B/7B.
+- **Despliegue de bajo coste energético**: al activar solo 7B parámetros por token, reduce la carga de cómputo respecto a modelos densos de tamaño comparable, adecuado para entornos con presupuesto de inferencia limitado.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre bateria propia (Matilda-24, `n=2.396`, 24 benchmarks, `temp=1.0`, sin juez LLM):
+Los datos provienen de la model card. Las métricas se midieron con `temp=1.0`, `reasoning_effort="max"` y `interleaved_thinking=true`, sin juez LLM (evaluación determinista con pytest en Terminal-Bench 2.1).
 
-| Modelo | Macro-24 | Micro (`n=2.396`) | Net extra solved | Fail cap-hits | Avg tokens | Code & Tools (5) | Fixed 3D-55 | Terminal-Bench 2.1 (`TB21-24`) |
-|---|---|---|---|---|---|---|---|---|
-| Base `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 83,74% | 83,60% | 0 | 176 | 1.446 | 84,8% | 96,4% (53/55) | 50,0% (12/24) |
-| `breadchonk-nano-95b` v2.0 | 84,88% (+1,14%) | 84,56% (+0,96%) | +23 | 97 (-44,9%) | 1.012 (-30,0%) | 87,2% | 94,5% (52/55) | no evaluado |
-| `breadchonk-nano-95b` v3.0 | 84,90% (+1,16%) | 84,85% (+1,25%) | +30 | 93 (-47,2%) | 975 (-32,5%) | 89,2% (+4,4%) | 96,4% (53/55) | 87,5% (21/24, +37,5%) |
+| Modelo | Macro-24 | Micro-24 | Avg Tokens | Terminal-Bench 2.1 | Professional (3) | Instructions (4) | Science (5) | Code & Tools (5) | 8K Kernel-24 |
+|---|---|---|---|---|---|---|---|---|---|
+| Base `NemoChonk-Nano-95B-A7B-Preview` | 83,74 % | 83,60 % (2.003) | 1.446 | 70,8 % (17/24, 7 tiempos agotados) | 84,5 % | 87,0 % | 79,1 % | 84,8 % | 0,0 % (0/24) |
+| `breadchonk-nano-95b` v3.0 | 84,90 % | 84,85 % (2.033) | 975 (−32,5 %) | 83,3 % (20/24, 2 tiempos agotados) | 83,2 % | 86,4 % | 79,4 % | 89,2 % | 8,3 % (2/24) |
+| `breadchonk-nano-95b` v4.0 | 84,84 % | 84,77 % (2.031) | 907 (−37,2 %) | 87,5 % (21/24, 1 tiempo agotado) | 82,5 % | 84,1 % | 79,8 % | 90,4 % | 16,7 % (4/24) |
+| **`breadchonk-nano-95b` v5.0** | **85,33 %** | **85,18 % (2.041)** | **892 (−38,3 %)** | **91,67 % (22/24, 1 tiempo agotado)** | **85,9 %** | **88,3 %** | **80,1 %** | **88,0 %** | **12,5 % (3/24)** |
 
-Detalle de Terminal-Bench 2.1 (Harbor `v0.31.0`, agente `terminus-2`, `reasoning_effort="max"`, `temperature=1.0`, `max_input_tokens=131072`, 24 tareas de 13 categorias, juez `pytest` determinista):
-
-| Modelo | Pass rate | Delta | Wins/Losses | Timeouts | Wrong answers | Output tokens | Wall-clock |
-|---|---|---|---|---|---|---|---|
-| Base `NemoChonk-Nano-95B-A7B-Preview` | 12/24 (50,0%) | baseline | — | 12 | 0 | 298.451 | 58m 17s |
-| `breadchonk-nano-95b` v3.0 | 21/24 (87,5%) | +37,5% | 9W / 0L / 15T | 3 (-75%) | 0 | 255.854 (-14,3%) | ~35m (1,66x mas rapido) |
-
-McNemar bilateral exacto `p = 0,0039`, bootstrap emparejado de 10.000 muestras con intervalo de confianza al 95% de [+16,7%, +58,3%]. Tareas nuevas resueltas: `count-dataset-tokens`, `large-scale-text-editing`, `multi-source-data-merger`, `nginx-request-logging`, `overfull-hbox`, `pytorch-model-cli`, `pytorch-model-recovery`, `query-optimize`, `sparql-university`. No hay resultados de MMLU, HumanEval o GSM8K publicados en la informacion disponible.
+En Terminal-Bench 2.1, el modelo v5.0 presenta un resultado pareado contra el base de 5 victorias, 0 derrotas y 19 empates, con 195.456 tokens de salida totales frente a 369.545 del base (−47,1 %) y 3.072.829 tokens de entrada/KV frente a 6.199.541 (−50,4 %). El tiempo de pared fue de 36 minutos y 26 segundos, frente a 48 minutos y 27 segundos del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 95B de parametros totales en BF16, el modelo completo requiere aproximadamente 190 GB de memoria mas overhead de KV cache; el repo ocupa 103,3 GB, lo que sugiere despliegue en BF16 o MXFP4 nativo combinado y requiere al menos 110-120 GB en configuracion de servidor.
-- GPU recomendadas: multiples A100 80GB (por ejemplo, 2x o 4x) o H100 80GB para despliegue completo en BF16; no cabe en una unica GPU consumer.
-- Cuantizaciones adicionales a MXFP4 para reducir requisitos: la ficha no publica variantes GGUF, AWQ ni GPTQ, por lo que no se puede garantizar su existencia.
-- Opciones de despliegue documentadas: vLLM, SGLang, Transformers y BreadGin (repositorio del autor). Por tener pesos estandar en safetensors, son compatibles con las herramientas de servidor Mistral/HF.
-- Latencia y throughput: no disponibles de forma aislada; en el harness Harbor, `breadchonk-nano-95b` v3.0 ejecuto 24 tareas en aproximadamente 35 minutos frente a 58m 17s del base, con un 14,3% menos de tokens de salida.
+- **VRAM estimada para inferencia**: con 95B parámetros totales en BF16 el modelo ronda los 190 GB; con los expertos MXFP4 y cuantización adicional para los pesos compartidos la huella puede reducirse a aproximadamente 60-70 GB. No se han publicado cifras oficiales de VRAM en la información disponible.
+- **GPU recomendadas**: para inferencia en BF16 se requiere un nodo con al menos 8× H100 de 80 GB o 4× H200. Para MXFP4 puro pueden ser suficientes configuraciones de 2× H100 80 GB o 1× H200 141 GB si se comprimen los pesos compartidos con cuantización INT4/FP8.
+- **GPU de consumo**: no cabe en ninguna GPU de consumo individual. Su tamaño (143,3 GB en el repositorio) descarta RTX 4090 (24 GB) y similares en una sola tarjeta; requeriría un conjunto multi-GPU y memoria combinada suficiente.
+- **Opciones de despliegue**: vLLM, SGLang, llama.cpp, Transformers y el motor propietario BreadGin, todos ellos compatibles sin extensiones personalizadas según la model card.
+- **Latencia y throughput**: no disponibles como cifras absolutas. El modelo v5.0 reduce el número de tokens generados un 38,3 % respecto al base en Matilda-24, lo que implica una mejora proporcional en throughput efectivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (TB2.1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `breadchonk-nano-95b` v3.0 | 95B totales / 7B activos | 1M tokens | 21/24 (87,5%) | mistral-5-ecosystem-open-weight-license | Hugging Face, safetensors |
-| Base `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95B / 7B activos | 1M tokens | 12/24 (50,0%) | igual que el anterior | Hugging Face |
-| `breadchonk-nano-95b` v2.0 | 95B / 7B activos | 1M tokens | no evaluado | igual que el anterior | Hugging Face |
-| Alternativas de 95B MoE (Llama, Qwen, etc.) | no disponible | no disponible | no disponible | no disponible | no disponibles en la informacion |
+| Modelo | Parámetros totales | Parámetros activos | Contexto | Matilda-24 Macro | Terminal-Bench 2.1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (base) | 95B | 7B | 1M | 83,74 % | 70,8 % | `mistral-5-ecosystem-open-weight-license` | Hugging Face |
+| `breadchonk-nano-95b` v5.0 | 95B | 7B | 1M | 85,33 % | 91,67 % | `mistral-5-ecosystem-open-weight-license` | Hugging Face |
+| `breadchonk-nano-95b` v4.0 (tag) | 95B | 7B | 1M | 84,84 % | 87,5 % | `mistral-5-ecosystem-open-weight-license` | Hugging Face |
+| `chleba/breadchonk-nano-95b-lora` (adaptador rsLoRA, 139 MB) | — | — | — | no disponible | no disponible | no disponible | Hugging Face |
 
-No hay datos comparativos publicados frente a otros modelos de la misma categoria en la informacion disponible; la unica comparativa directa reportada es contra el base y contra la version v2.0 del propio modelo.
+No se dispone de comparativas con modelos externos de la misma categoría (95B con 7B activos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia `mistral-5-ecosystem-open-weight-license` no es abierta al uso comercial sin condiciones; hay que revisar `LICENSE.md` en el repositorio antes de integrarlo en producto.
-- Todos los resultados se apoyan en benchmarks propios (Matilda-24) y en 24 tareas de Terminal-Bench 2.1; el `n` es pequeno y las tareas pueden no representar dominios de produccion ajenos al autor.
-- Los aumentos macro sobre el base en Matilda-24 (+1,16%) son pequenos y el intervalo de confianza para TB2.1 es amplio [+16,7%, +58,3%].
-- Riesgo de alucinacion: no evaluado de forma independiente; la ficha menciona explicitamente `0` respuestas erroneas en TB2.1, pero en tareas abiertas el riesgo sigue sin cuantificar.
-- No hay evaluacion por idioma ni datos de sesgos; se asume comportamiento igual al base, sin verificar.
-- El pipeline de alineacion JEPA, reward de proceso y DPO es no oficial de Mistral, por lo que diferencias de calidad frente al base en dominios fuera del benchmark pueden ser adversas.
-- La ventana de 1M tokens es la heredada del base; no hay evaluacion especifica de rendimiento del fine-tune a esa longitud.
-- El modelo ocupa 103,3 GB en el repo, lo que exige infraestructura de servidor para su despliegue productivo.
+- **Licencia**: la licencia `mistral-5-ecosystem-open-weight-license` es "other" (no abierta estándar). Es imprescindible revisar el archivo `LICENSE.md` del repositorio antes de cualquier uso comercial; no se detallan en la model card las restricciones concretas de explotación.
+- **Alucinación**: la model card no documenta tasas de alucinación ni técnicas específicas de mitigación más allá del PRM. En tareas abiertas fuera de los dominios entrenados el riesgo puede ser alto, como en cualquier MoE de este tamaño.
+- **Idiomas**: la lista de idiomas soportados no está disponible. Se recomienda validar el rendimiento en castellano antes de producción si el caso de uso lo requiere.
+- **Idioma y contexto**: aunque el contexto nominal es de 1M tokens, la model card solo verifica benchmarks con `max_input_tokens=131072` (128K); el rendimiento efectivo en ventanas próximas a 1M no está documentado.
+- **Sesgos**: no se ha publicado análisis de sesgos en la información disponible.
+- **Trazabilidad de mejoras**: los benchmarks de la model card están generados por el propio autor (evaluación "self-reported") con un número limitado de semillas (`n=2`) y `temp=1.0`; las cifras deben considerarse con cautela frente a evaluaciones independientes.
+- **Dependencia del base**: el modelo modifica solo 88 matrices del shard 1; cualquier cambio en el modelo base o en versiones futuras puede afectar la compatibilidad de los pesos.
+- **Estado "preview" del base**: el modelo base tiene la etiqueta `Preview`; su disponibilidad a largo plazo no está garantizada.
+- **Caveat de despliegue**: el repositorio ocupa 143,3 GB, lo que implica costes significativos de almacenamiento y transferencia, incluso si solo se descargan los shards relevantes.
+- **Falta de información de evaluación**: no se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K; solo están disponibles Matilda-24, Terminal-Bench 2.1 y 8K Kernel-24.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chleba/breadchonk-nano-95b
-- Adaptador LoRA companero: https://huggingface.co/chleba/breadchonk-nano-95b-lora
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Adaptador PEFT rsLoRA (139,0 MB): https://huggingface.co/chleba/breadchonk-nano-95b-lora
 - Repositorio BreadGin: https://github.com/Chleba/breadgin
-- Harness Harbor: https://github.com/harbor-framework/harbor
-- Terminal-Bench 2.1: https://github.com/terminal-bench/terminal-bench-2-1
+- Framework Harbor (evaluación Terminal-Bench): https://github.com/harbor-framework/harbor
+- Plantilla de chat y librería mistral-common v15: no se proporciona enlace directo en la información disponible.
+- Paper o blog técnico de MoJEPA v5: no disponible en la información proporcionada.

@@ -2,55 +2,52 @@
 
 ## Resumen
 
-meeTARA MedGemma 2 E4B IT GGUF es un empaquetado en formato GGUF Q4_K_M del modelo multimodal google/medgemma-2-E4B-it, publicado por meetara-lab (meeTARA) el 19 de diciembre de 2026. Se trata de una cuantizacion de un modelo vision-lenguaje orientado a aplicaciones medicas que combina pesos de lenguaje en un fichero GGUF Q4_K_M con un proyector visual independiente (mmproj), lo que permite ejecutar inferencia multimodal de texto e imagen sobre llama.cpp sin GPU de gran formato.
+meeTARA MedGemma 2 E4B IT GGUF es un empaquetado cuantizado en formato Q4_K_M del modelo multimodal google/medgemma-2-E4B-it, publicado por meetara-lab. El artefacto incluye los pesos de lenguaje en GGUF y un proyector de vision (mmproj) independiente, pensado para ejecucion local con llama.cpp y llama-mtmd-cli. La arquitectura corresponde a Gemma 4 y el pipeline declarado en el Hub es image-text-to-text, con soporte de conversaciones multi-turno.
 
-El modelo resuelve el problema de llevar un modelo medico multimodal de ~7.500 millones de parametros a entornos locales o de recursos limitados, manteniendo el pipeline image-text-to-text del modelo base de Google. Es relevante ahora porque el modelo original acaba de publicarse bajo los terminos HAI-DEF (Health AI Developer Foundations) y este paquete ofrece la ruta practica de despliegue en llama.cpp con checksums SHA-256 y metadatos de procedencia verificables.
+El modelo resuelve el problema de desplegar un modelo medico vision-lenguaje en hardware sin GPU de datacenter, reduciendo el peso del repo a 6,3 GB mediante cuantizacion Q4_K_M. El ID del Hub declara 7.518.069.290 parametros en los metadatos de pesos completos, y el repositorio registra 2.183 descargas. Es relevante porque permite probar un modelo especializado en dominio biomedico con imagenes y texto en entornos locales, aunque con las advertencias de uso clinico propias de la licencia HAI-DEF.
 
-El autor no reclama fine-tuning ni cambios de arquitectura propios: es un artefacto de cuantizacion y empaquetado. El modelo text queda en ~6,3 GB de repositorio, lo que lo hace apto para equipos de consumo con cuantizacion Q4_K_M, a cambio de la perdida de precision inherente a esta cuantizacion frente a los pesos BF16/FP16 originales.
+No se trata de un fine-tuning de meeTARA: el autor indica expresamente que no reclama ajuste fino ni cambios de arquitectura, solo el empaquetado y la cuantizacion a partir de los pesos de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (vision-lenguaje multimodal, segun model card) |
-| Parametros totales | 7.518.069.290 (metadatos del Hub) |
+| Arquitectura | Gemma 4 (según model card) |
+| Parametros totales | 7.518.069.290 (metadatos de pesos completos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en el repo) |
-| Idiomas soportados | en (segun model card; metadatos de idioma no disponibles) |
-| Licencia | health-ai-developer-foundations (Health AI Developer Foundations Terms of Use) |
-| Formato de pesos | GGUF (llama.cpp) + proyector multimodal GGUF (mmproj) |
-| Modelo base | google/medgemma-2-E4B-it |
-| Tamano del repositorio | 6,3 GB |
-| Runtime previsto | llama.cpp reciente con soporte para la arquitectura Gemma y el proyector |
-| Descargas / likes | 1774 / 0 |
-| Pipeline | image-text-to-text |
+| Tipos de cuantizacion | Q4_K_M (un unico artefacto de texto) |
+| Idiomas soportados | ingles (etiqueta `en`); otros idiomas no disponibles |
+| Licencia | other / health-ai-developer-foundations (HAI-DEF Terms of Use) |
+| Formato de pesos | GGUF (llama.cpp) + proyector multimodal GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Gemma 4, segun la model card del empaquetado, con un componente de lenguaje y un proyector multimodal que habilita la entrada de imagenes junto a texto. El paquete distribuye dos artefactos: `meetara-medgemma-2-e4b-it-Q4_K_M.gguf` (pesos de lenguaje cuantizados a Q4_K_M) y `meetara-vl-medgemma-2-e4b-it.gguf` (proyector visual compatible). El proyector no es un modelo de lenguaje autonomo y se carga con `llama-mtmd-cli --mmproj` en el flujo multimodal.
+La model card del empaquetado declara arquitectura Gemma 4 para el modelo base google/medgemma-2-E4B-it. El repositorio distribuye dos artefactos: `meetara-medgemma-2-e4b-it-Q4_K_M.gguf` (pesos de texto) y `meetara-vl-medgemma-2-e4b-it.gguf` (proyector multimodal, necesario solo para inferencia con imagen). El runtime previsto es una version reciente de llama.cpp con soporte para la arquitectura Gemma correspondiente.
 
-No hay informacion sobre el entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO ni datos de preentrenamiento) en la informacion proporcionada. Tampoco se documentan innovaciones tecnicas especificas del empaquetado: el autor declara explicitamente que no reclama fine-tuning ni cambios de arquitectura propios, y que la cuantizacion puede alterar precision, calibracion, comportamiento de seguridad y estilo de salida. La model card cita como referencia el articulo de Sellergren et al., "An open vision-language model for diverse medical applications" (Nature Medicine, 2026), sobre el trabajo upstream de MedGemma.
+El autor no aporta datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas del modelo base. Tampoco hay informacion sobre el proceso de cuantizacion mas alla de la eleccion de Q4_K_M. La model card advierte explicitamente que la cuantizacion puede alterar la precision, la calibracion, el comportamiento de seguridad y el estilo de salida, y recomienda validar los artefactos frente a los pesos BF16/FP16 originales.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (artefacto Q4_K_M con soporte `-cnv` en llama.cpp).
-- Comprension de imagen y texto (image-text-to-text) mediante el proyector multimodal `meetara-vl-medgemma-2-e4b-it.gguf`, con prompts orientados a descripcion de imagenes medicas y declaracion explicita de incertidumbre.
-- Razonamiento multimodal orientado a dominio medico, segun el proposito declarado del modelo base (MedGemma).
-- Uso en modo conversacional multi-turno a traves de llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, codigo, matematicas ni modos de razonamiento extendido (thinking).
-- Idiomas: ingles declarado en la model card; no hay lista explicita de idiomas adicionales.
+- Generacion de texto conversacional en ingles (`-cnv` en llama-cli).
+- Inferencia multimodal imagen-texto mediante llama-mtmd-cli con el proyector mmproj.
+- Conversaciones multi-turno con rol asistente (modelo `-it`).
+- Analisis de imagenes medicas con prompts de descripcion y solicitud explicita de incertidumbre.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Razonamiento y codigo: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Triage asistido de imagenes medicas en investigacion: cargar una imagen con `llama-mtmd-cli --mmproj` y pedir una descripcion estructurada con nivel de incertidumbre, util como primer filtro en estudios o prototipos academicos, siempre con revision clinica independiente.
-- Analisis de imagenes en entornos sin conectividad: el paquete GGUF Q4_K_M (~6,3 GB de repo) permite ejecutar inferencia local en equipos de consumo y portatiles con GPU modesta, algo relevante en escenarios de privacidad de datos de paciente.
-- Educacion medica y simulacion: generacion de descripciones comentadas de casos ilustrativos para materiales docentes, con el prompt pidiendo explicitamente limitaciones y no diagnosticos.
-- Prototipado de asistentes de anamnesis multimodal: conversaciones multi-turno combinando texto de sintomas e imagenes de apoyo mediante llama.cpp, adecuado para validar pipelines antes de pasar a modelos de mayor tamano.
-- Integracion en herramientas de investigacion biomedica: el peso del modelo y la licencia HAI-DEF lo enmarcan en proyectos de I+D sujetos a sus terminos, con evaluacion propia de calibracion respecto al BF16/FP16 original.
-- Evaluacion comparativa de cuantizacion: el repo incluye SHA-256 y provenance.json, lo que facilita replicar experimentos y medir la degradacion de Q4_K_M frente al modelo base en tareas de vision y texto.
-- Despliegue en servidores de bajo coste: exposicion via endpoints compatibles con llama.cpp para demos internas o pruebas controladas, fuera de uso clinico regulado.
+- Triage asistido de imagenes medicas en investigacion: uso de llama-mtmd-cli con el proyector para obtener descripciones estructuradas de radiografias o fotografias clinicas en un entorno local sin datos de paciente saliendo del perimetro.
+- Prototipos de educacion medica: generacion de explicaciones sobre imagenes de atlas anatomicos en aplicaciones docentes, aprovechando la ventana conversacional para repreguntas.
+- Asistencia a la redaccion de informes descriptivos: el modelo puede producir borradores textuales en ingles sobre hallazgos visibles, siempre con revision clinica posterior, dado que el propio autor desaconseja decisiones sin supervision cualificada.
+- Evaluacion comparativa de cuantizaciones: el artefacto Q4_K_M sirve para medir la degradacion de precision frente al modelo base BF16 en tareas de imagen y texto.
+- Integracion en pipelines locales de investigacion con llama.cpp: permite procesar lotes de imagenes y prompts desde scripts sin dependencia de APIs en la nube.
+- Pruebas de concepto de asistentes clinicos con requisitos de privacidad: al ejecutarse localmente, facilita cumplir obligaciones de gobernanza y consentimiento de datos.
+- Validacion de incertidumbre: el prompt sugerido por el autor pide declarar explicitamente la incertidumbre, util para generar avisos en herramientas de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -58,45 +55,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 6,3 GB; con Q4_K_M y el proyector multimodal, se puede estimar un consumo en torno a los 6-8 GB de VRAM en GPU (el texto cuantizado mas el mmproj), sin cifras oficiales publicadas.
-- GPU recomendadas: no disponible en la informacion proporcionada. Segun el tamano típico de un modelo de ~7.500 millones de parametros en Q4_K_M, cabe en GPUs de consumo como RTX 3090/4090 (24 GB) y, con margen menor, en GPUs de 8-12 GB; no hay validacion oficial en la documentacion disponible.
-- Ejecucion en CPU: viable con llama.cpp, dado el tamano del fichero; el rendimiento exacto (tokens/s) no esta documentado.
-- Opciones de despliegue: llama.cpp (`llama-cli` para texto y `llama-mtmd-cli` con `--mmproj` para multimodal). No se documentan soporte oficial para vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repo pesa 6,3 GB; el artefacto Q4_K_M de texto es compatible con GPUs de 8 GB o superiores, dejando espacio para el proyector de vision y el contexto.
+- GPU recomendadas: consumer como RTX 4060 Ti 16 GB, RTX 4070 Super, RTX 4090; profesionales como A10, L40S, A100 y H100. No hay datos especificos de rendimiento por GPU en la informacion proporcionada.
+- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM para el modelo de texto; el uso multimodal incrementa el consumo por el proyector y las imagenes.
+- Opciones de despliegue: llama.cpp (llama-cli y llama-mtmd-cli), Ollama y otros frontales compatibles con GGUF; vLLM y TGI no estan documentados para este artefacto.
+- Latencia y throughput: no disponible. El autor sugiere `-t 6` hilos como ejemplo de ejecucion en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| meeTARA MedGemma 2 E4B IT GGUF | 7.518.069.290 | no disponible | health-ai-developer-foundations | GGUF Q4_K_M + mmproj, llama.cpp |
-| google/medgemma-2-E4B-it (base) | no disponible | no disponible | health-ai-developer-foundations | Pesos originales (BF16/FP16, no confirmado en la informacion) |
-| meeTARA Gemma 4 E4B | no disponible | no disponible | no disponible | GGUF, llama.cpp |
-| meeTARA Gemma 4 E2B | no disponible | no disponible | no disponible | GGUF, llama.cpp |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| meeTARA MedGemma 2 E4B IT GGUF (este) | 7.518.069.290 | no disponible | si (proyector mmproj) | HAI-DEF Terms | GGUF local, llama.cpp |
+| google/medgemma-2-E4B-it (base) | no disponible (E4B, tamanio efectivo 4B) | no disponible | si | HAI-DEF Terms | Hugging Face, pesos originales |
+| meeTARA Gemma 4 E4B IT GGUF | no disponible | no disponible | no disponible | segun repositorio | GGUF, llama.cpp |
+| meeTARA Gemma 4 E2B IT GGUF | no disponible | no disponible | no disponible | segun repositorio | GGUF, llama.cpp |
 
-El modelo base google/medgemma-2-E4B-it es la referencia directa: el empaquetado herede arquitectura y licencia y solo cambia la cuantizacion. Las demas referencias de meeTARA enlazadas en la model card (Gemma 4 E4B/E2B y EmbeddingGemma 2) son variantes del mismo laboratorio de las que no se dispone de datos tecnicos en la informacion proporcionada.
+No se dispone de datos de benchmark ni de contexto para establecer comparativas de rendimiento con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo es de investigacion y desarrollo: la model card declara que no sustituye el juicio clinico, el diagnostico, el tratamiento ni el software medico regulado.
-- Riesgo de alucinacion: el propio autor recomienda prompts que pidan incertidumbre explicita; no debe usarse para decisiones diagnosticas o terapeuticas sin revision clinica cualificada e independiente.
-- La cuantizacion Q4_K_M puede alterar la precision, la calibracion, el comportamiento de seguridad y el estilo de salida; los artefactos cuantizados deben evaluarse por separado del modelo upstream.
-- Idiomas: la tarjeta declara solo ingles; no hay confirmacion de capacidades en castellano ni en otros idiomas.
-- Licencia: Health AI Developer Foundations Terms of Use (no Apache-2.0); la redistribucion exige acompanar el aviso HAI-DEF y las restricciones de uso. El paquete no reemplaza los terminos originales.
-- Privacidad y gobernanza: se deben respetar requisitos de privacidad medica, consentimiento y gobierno del dato.
-- El proyector multimodal no es autonomo: sin `--mmproj` correcto no hay capacidad de imagen; la version de llama.cpp debe soportar la arquitectura Gemma y el proyector.
-- El rendimiento puede variar por modalidad, tipo de dato, prompt y poblacion.
-- No hay datos publicados de contexto maximo, benchmarks ni de sucursales/latencia en la informacion disponible.
+- Uso clinico restringido: el modelo es de investigacion y desarrollo; no sustituye juicio clinico, diagnostico ni software medico regulado.
+- La cuantizacion Q4_K_M puede degradar precision, calibracion y comportamiento de seguridad respecto al modelo base; se recomienda evaluarlo por separado.
+- Riesgo de alucinacion en dominios biomedicos, especialmente con imagenes fuera de distribucion o baja calidad.
+- Solo ingles declarado; el rendimiento en castellano no esta verificado.
+- La licencia HAI-DEF Terms of Use no es Apache-2.0 y exige acompaniar el aviso HAI-DEF en redistribuciones; las restricciones de uso comercial deben revisarse en el enlace oficial.
+- El repositorio no registra likes ni evaluaciones independientes; el SHA-256 conviene verificarlo con el fichero SHA256SUMS.txt antes de desplegar.
+- No hay informacion de contexto maximo, tool calling ni soporte multimodal fuera del proyector proporcionado.
+- Cumplimiento de privacidad medica, consentimiento y gobernanza de datos es responsabilidad del desplegador.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meetara-lab/meetara-medgemma-2-e4b-it-gguf
+- Repositorio Hugging Face: https://huggingface.co/meetara-lab/meetara-medgemma-2-e4b-it-gguf
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Aplicacion meeTARA: https://github.com/rbasina/meetara
-- Space meeTARA: https://huggingface.co/spaces/meetara-lab/meetara
-- meeTARA Gemma 4 E2B: https://huggingface.co/meetara-lab/meetara-gemma4-e2b-it-gguf
-- meeTARA Gemma 4 E4B: https://huggingface.co/meetara-lab/meetara-gemma4-e4b-it-gguf
+- Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Gemma models en el Hub: https://huggingface.co/models?search=gemma
+- meeTARA Gemma 4 E2B GGUF: https://huggingface.co/meetara-lab/meetara-gemma4-e2b-it-gguf
+- meeTARA Gemma 4 E4B GGUF: https://huggingface.co/meetara-lab/meetara-gemma4-e4b-it-gguf
 - meeTARA EmbeddingGemma 2: https://huggingface.co/meetara-lab/meetara-embeddinggemma-2-gguf
 - meeTARA EmbeddingGemma for Biomedicine: https://huggingface.co/meetara-lab/meetara-embeddinggemma-biomed-gguf
-- Referencia bibliografica (upstream): Sellergren et al., "An open vision-language model for diverse medical applications", Nature Medicine, 2026.
+- Aplicacion meeTARA: https://github.com/rbasina/meetara
+- Space meeTARA: https://huggingface.co/spaces/meetara-lab/meetara
+- llama.cpp: https://github.com/ggml-org/llama.cpp

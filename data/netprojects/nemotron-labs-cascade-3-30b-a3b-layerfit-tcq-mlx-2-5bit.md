@@ -2,118 +2,111 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-2.5bit es una cuantizacion de 2,5 bits del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, empaquetada en formato MLX para Macs con Apple Silicon. Se trata de un modelo de mezcla de expertos (MoE) de 30 000 millones de parametros totales, de los que aproximadamente 3 000 millones estan activos por token, disenado por NVIDIA para programacion agentica, uso de herramientas y razonamiento, con una ventana de contexto de hasta 1 millon de tokens.
+Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-2.5bit es una cuantización de 2,5 bits en formato MLX del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, publicada por NetProjects para Macs con Apple Silicon. El modelo original es un transformer de mezcla de expertos (MoE) de 30.000 millones de parámetros, con unos 3.000 millones activos por token, diseñado para programación agéntica, uso de herramientas y razonamiento, con una ventana de contexto de 1 millón de tokens.
 
-El paquete lo publica netprojects (Paris Michalas), que aplica su metodo LayerFit con cuantizacion codificada por trellis (TCQ) sobre los pesos del modelo original: los expertos se codifican agrupados a lo largo de un trellis a unos 2,4 bits por peso, mientras que las capas de atencion, Mamba y expertos compartidos, los embeddings y la capa de salida se mantienen en 8 bits y los routers y las normalizaciones en BF16.
+La relevancia de esta build reside en reducir el peso descargable a 11,4 GB mediante cuantización TCQ (trellis-coded quantization), que codifica los pesos de cada experto de forma conjunta a lo largo de una retícula en lugar de elemento a elemento. Según el autor, esa compresión mantiene una mayor fidelidad respecto a los pesos BF16 originales que la build LayerFit convencional de 2,5 bits (13,4 GB), y viene acompañada de un decodificador incluir en el repositorio (`cascade_trellis.py`) que se carga con `--trust-remote-code`.
 
-Su relevancia practica reside en que comprime el modelo hasta 11,4 GB de descarga manteniendo una fidelidad alta frente a los pesos BF16 de NVIDIA (94,1 % de coincidencia en el siguiente token y una divergencia KL de 0,036 sobre respuestas del propio modelo), lo que permite ejecutar un MoE de 30B con soporte de tool calling y modo de razonamiento en equipos Apple Silicon con memoria unificada, sin GPU dedicada.
+La build está pensada exclusivamente para el ecosistema MLX bajo Apple Silicon (mlx-lm y oMLX); no funciona en tarjetas NVIDIA o AMD ni en Ollama, llama.cpp o LM Studio, para los que el autor publica una versión GGUF separada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) hibrida Nemotron-H con capas de atencion y Mamba; 23 capas de expertos con 128 expertos cada una; decodificador TCQ con codigo personalizado (`cascade_trellis.py`) |
-| Parametros totales | 30 000 millones (modelo base 30B-A3B); recuento no verificado |
-| Parametros activos | Aproximadamente 3 000 millones (modelo base 30B-A3B) |
-| Longitud de contexto | 1 000 000 de tokens (limite del modelo base) |
-| Tipos de cuantizacion | LayerFit TCQ a ~2,4 bits por peso en los expertos; 8 bits en atencion, Mamba, expertos compartidos, embeddings y capa de salida; BF16 en routers y normas |
+| Arquitectura | Transformer con mezcla de expertos (MoE) híbrido con capas Mamba (tipo `nemotron_h`) |
+| Parametros totales | 30B (modelo base, según nomenclatura 30B-A3B) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | Expertos: ~2,4 bits por peso con TCQ (trellis) sobre formato STQ; capas de atención, Mamba, expertos compartidos, embeddings y capa de salida: 8 bits; routers y normalizaciones: BF16 |
 | Idiomas soportados | No disponible |
-| Licencia | OpenMDW 1.1 (redistribucion bajo los mismos terminos que el modelo base de NVIDIA; incluye avisos de sesgo, explicabilidad, privacidad y seguridad) |
-| Formato de pesos | MLX safetensors (libreria `mlx-lm`, requiere `--trust-remote-code`) |
+| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
+| Formato de pesos | Safetensors MLX (requiere `--trust-remote-code` para cargar `cascade_trellis.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido de tipo MoE con capas Mamba, denominacion `nemotron_h` en los tags de MLX. Cuenta con 23 capas de expertos, cada una con 128 expertos, y activa aproximadamente 3 000 millones de parametros por token. La cuantizacion de este paquete no reentrena el modelo: parte de la revision `69f8b672` de los pesos de NVIDIA y aplica LayerFit TCQ, que codifica conjuntamente los pesos de cada experto a lo largo de un trellis (tecnica procedente de Sushi, licencia MIT) usando como calibracion el texto que realmente se enruta a ese experto.
+El modelo base Cascade 3 es una mezcla de expertos con 128 expertos en cada una de sus 23 capas de expertos. El autor de esta build indica que está construida a partir de la revisión `69f8b672` de los pesos de NVIDIA. La cuantización LayerFit TCQ agrupa los pesos de cada experto a lo largo de una retícula (trellis) a ~2,4 bits por peso, usando como calibración el texto que realmente se enruta a ese experto. El decodificador desempaqueta los expertos necesarios dentro de la multiplicación en la GPU; en Macs M5 se apoyan en las unidades matriciales de la GPU y existe una segunda ruta para el resto de Macs.
 
-El decodificador descomprime los expertos que una peticion necesita directamente en la GPU dentro de la multiplicacion: en Macs M5 emplea las unidades matriciales de la GPU y en el resto de Macs utiliza una ruta alternativa. El formato trellis y la herramienta de redondeo vienen de Sushi; el decodificador MLX y el texto de calibracion (que incluye el conjunto de oMLX, Apache-2.0) son del autor del paquete. No hay datos en la informacion proporcionada sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron RLHF o DPO.
+Los detalles de la receta se recogen en `layerfit-recipe.json`. El formato STQ y la herramienta de redondeo provienen del proyecto Sushi (MIT). La build incluye un changelog que refleja la actualización del tokenizador (24 de diciembre de 2026) para seguir la corrección de NVIDIA (commit `39e6b2a`), según la cual los prompts ya no reciben un `<s>` automático al inicio. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline `text-generation`).
-- Modo de razonamiento activado por defecto: la respuesta comienza con razonamiento marcado con etiquetas think; se puede desactivar con `enable_thinking=False` en `apply_chat_template`.
-- Soporte de tool calling y function calling, tambien expuesto mediante el servidor compatible con OpenAI de `mlx_lm.server`.
-- Razonamiento multi-paso y flujos agenticos, orientacion principal del modelo base.
-- Programacion agentica y generacion de codigo en Python y otros lenguajes (el ejemplo de la model card solicita una busqueda binaria en Python).
-- Aritmetica y resolucion de problemas matematicos: 187 de 200 preguntas correctas en GSM8K segun las mediciones del autor.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision o audio: no disponibles.
+- Generación de texto y razonamiento en modo "thinking" activado por defecto; la respuesta comienza con razonamiento que termina en una etiqueta think (`</think>`).
+- Programación y escritura de código (el autor menciona validaciones con prompts de texto, código, matemáticas y tool calling).
+- Uso de herramientas (*tool calling*) verificado: el servidor compatible con OpenAI de mlx-lm expone soporte de tool calls.
+- Razonamiento agéntico y multi-paso, alineado con el propósito declarado por NVIDIA (agentic coding, tool use, reasoning).
+- Matemáticas: rendimiento evaluado con GSM8K (187/200 en la build publicada).
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de respuesta directa: `enable_thinking=False` en `apply_chat_template`.
+- Ventana de contexto de 1M tokens, adecuada para documentos extensos.
 
 ## Casos de uso
 
-- Asistente de programacion local en Mac: con 11,4 GB de descarga y soporte de tool calling, se puede usar como copiloto que genera codigo, ejecuta herramientas y razona sobre errores sin salir del portatil.
-- Agentes de automatizacion con tool calling: el servidor `mlx_lm.server` es compatible con OpenAI y permite integrar el modelo en orquestadores de agentes que encadenan llamadas a funciones.
-- Analisis de documentacion tecnica: su ventana de 1M tokens permite cargar repositorios, manuales o especificaciones extensas y hacer preguntas sobre ellos (el autor reporta 86,8 % de coincidencia de siguiente token en documentos tecnicos).
-- Razonamiento matematico y tutorizacion: con el modo think activado y 187/200 en GSM8K, es util para resolver problemas paso a paso y explicar el proceso.
-- Chat conversacional offline en Apple Silicon: con `mlx_lm.chat` se obtiene un asistente privado multi-turno sin conexion a Internet.
-- Evaluacion de la metodologia LayerFit TCQ: investigadores interesados en cuantizacion de pesos a <3 bits pueden reproducir la receta (`layerfit-recipe.json`) y comparar con las variantes de 3, 2,5, 2 y 1,75 bits del mismo autor.
-- Prototipado de agentes en oMLX: el paquete tambien funciona en oMLX activando "Trust Remote Code", util para probar aplicaciones agenticas en entornos de escritorio Mac.
+- Asistente de programación local en macOS: el modelo escribe código y puede integrarse en flujos de trabajo de edición con tool calling a través del servidor compatible con OpenAI que ofrece `mlx_lm.server`, sin dependencias de nube y con los datos en la máquina.
+- Agente autónomo de varias etapas: con 1M tokens de contexto y capacidades de tool calling, puede encadenar llamadas a herramientas y mantener el estado de tareas largas en un portátil Apple Silicon.
+- Análisis de documentación técnica extensa: la ventana de 1M tokens permite procesar manuales o bases de código completas; el autor reporta soporte evaluado sobre documentos técnicos con KL 0,114 frente a los pesos originales.
+- Razonamiento matemático asistido: la build mantiene 187/200 aciertos en GSM8K, por lo que es utilizable para problemas aritméticos paso a paso con razonamiento extendido.
+- Despliegue en investigación sobre MLX: sirve como base para experimentar con cuantización TCQ, decodificación especulativa y comparativas de fidelidad frente a BF16 en entornos de laboratorio con Apple Silicon.
+- Prototipado de servicios de chat en local: el servidor OpenAI-compatible permite exponer el modelo en `localhost:8000` para pruebas de aplicaciones conversacionales sin GPU dedicada.
+- Evaluación de infraestructura agéntica: útil para validar ideas de agentes antes de migrar a despliegues en centros de datos con versiones GGUF o BF16.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor del paquete (MacBook Pro M5 Max de 128 GB, 19-21 de diciembre de 2026, frente a los pesos BF16 de NVIDIA ejecutados en MLX, sobre texto no usado para construir las cuantizaciones):
+Datos del autor comparando esta build con otras cuantizaciones del mismo modelo, medidos en un MacBook Pro M5 Max de 128 GB entre el 19 y el 21 de diciembre de 2026 frente a los pesos BF16 de NVIDIA ejecutados en MLX:
 
-| Metrica | 3-bit LayerFit | 2,5-bit LayerFit | **2,5-bit LayerFit TCQ (este build)** | 2-bit LayerFit | 1,75-bit LayerFit TCQ |
-|---|---|---|---|---|---|
-| Tamano | 15,2 GB | 13,4 GB | **11,4 GB** | 11,5 GB | 9,1 GB |
-| Coincidencia de siguiente token, respuestas propias | 95,2 % | 93,7 % | **94,1 %** | 91,2 % | 91,8 % |
-| Coincidencia de siguiente token, documentos | 88,9 % | 85,8 % | **86,8 %** | 81,9 % | 82,4 % |
-| KL, respuestas propias | 0,026 | 0,046 | **0,036** | 0,090 | 0,073 |
-| KL, documentos | 0,083 | 0,142 | **0,114** | 0,221 | 0,208 |
-| GSM8K (50 preguntas) | 47/50 | 47/50 | **47/50** | 47/50 | 47/50 |
+| Build | Tamano | Mismo siguiente token (respuestas propias) | Mismo siguiente token (documentos) | KL respuestas propias | KL documentos | GSM8K (50 preguntas) |
+|---|---|---|---|---|---|---|
+| 3-bit LayerFit | 15,2 GB | 95,2% | 88,9% | 0,026 | 0,083 | 47/50 |
+| 2,5-bit LayerFit | 13,4 GB | 93,7% | 85,8% | 0,046 | 0,142 | 47/50 |
+| **2,5-bit LayerFit TCQ (esta build)** | 11,4 GB | 94,1% | 86,8% | 0,036 | 0,114 | 47/50 |
+| 2-bit LayerFit | 11,5 GB | 91,2% | 81,9% | 0,090 | 0,221 | 47/50 |
+| 1,75-bit LayerFit TCQ | 9,1 GB | 91,8% | 82,4% | 0,073 | 0,208 | 47/50 |
 
-En la evaluacion ampliada de GSM8K con 200 preguntas, este build obtiene 187 aciertos. El autor indica que tambien se comprobaron prompts de texto, codigo, matematicas y tool calling, aunque no publica cifras individuales de esas categorias. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval u otros) del modelo base en la informacion disponible.
+En 200 preguntas de GSM8K, esta build responde correctamente 187. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) del modelo base en la información proporcionada.
+
+Rendimiento medido en MacBook Pro M5 Max (128 GB): aproximadamente 140 tokens por segundo escribiendo y aproximadamente 3.500 tokens por segundo leyendo un prompt de 4.096 tokens.
 
 ## Requisitos de hardware
 
-- Tamano de descarga del repositorio: 11,5 GB en disco (pesos efectivos de 11,4 GB).
-- Plataforma objetivo: Macs con Apple Silicon. La ejecucion se valida en un MacBook Pro M5 Max de 128 GB.
-- VRAM equivalencia: al ser MLX sobre memoria unificada, el modelo requiere al menos los ~11,4 GB de pesos mas el estado de la cache KV; con contexto muy largo la memoria creciente de la cache KV puede ser significativa, por lo que no se recomienda un Mac de 16 GB para contextos amplios.
-- Macs M5: ruta optimizada que usa las unidades matriciales de la GPU para descomprimir los expertos dentro de la multiplicacion.
-- Otros Macs con Apple Silicon: ruta alternativa del decodificador; el rendimiento no se detalla en la informacion proporcionada.
-- Rendimiento medido en M5 Max: aproximadamente 140 tokens/s en generacion y aproximadamente 3 500 tokens/s en lectura de un prompt de 4 096 tokens.
-- Despliegue: `mlx-lm` (chat, `generate` en Python y servidor compatible con OpenAI via `mlx_lm.server`), y oMLX activando la opcion "Trust Remote Code".
-- Requisito imprescindible: `--trust-remote-code` o `trust_remote_code=True`, porque el decodificador `cascade_trellis.py` es codigo ad-hoc del repositorio.
-- No aplica a GPU NVIDIA o AMD: es una build exclusiva de MLX; para esas plataformas habria que usar el modelo original de NVIDIA en otro formato.
+- Plataforma: únicamente Macs con Apple Silicon (mlx-lm u oMLX). No ejecuta en NVIDIA, AMD, LM Studio, Ollama ni llama.cpp.
+- Descargable: 11,4 GB (tamaño del repositorio: 11,5 GB), por lo que cabe en Macs con 16 GB de memoria unificada, aunque holgadamente en 24 GB o más.
+- GPU recomendada: Apple M-series; el autor reporta las cifras anteriores en un MacBook Pro M5 Max de 128 GB. Las Macs M5 usan las unidades matriciales de la GPU para el decodificador TCQ; el resto usa una segunda ruta.
+- Carga del decodificador: requiere `--trust-remote-code` en mlx-lm y activar "Trust Remote Code" en oMLX.
+- Despliegue: `mlx_lm.chat`, `mlx_lm.server` (API compatible con OpenAI, puerto 8000) y oMLX (chat y API en `http://localhost:8000/v1`).
+- Latencia y throughput: ~140 tok/s de generación y ~3.500 tok/s de lectura de prompt de 4.096 tokens en M5 Max.
 
 ## Comparativa con modelos similares
 
-Comparativa entre las propias variantes LayerFit del mismo modelo base, que son las alternativas directas:
-
-| Variante | Tamano | Contexto | Fidelidad (respuestas / documentos) | Licencia | Requiere codigo extra |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **2,5-bit LayerFit TCQ** | 11,4 GB | 1M tokens | 94,1 % / 86,8 % | OpenMDW 1.1 | Si (`--trust-remote-code`) |
-| 3-bit LayerFit | 15,2 GB | 1M tokens | 95,2 % / 88,9 % | OpenMDW 1.1 | No |
-| 2,5-bit LayerFit | 13,4 GB | 1M tokens | 93,7 % / 85,8 % | OpenMDW 1.1 | No |
-| 2-bit LayerFit | 11,5 GB | 1M tokens | 91,2 % / 81,9 % | OpenMDW 1.1 | No |
-| 1,75-bit LayerFit TCQ | 9,1 GB | 1M tokens | 91,8 % / 82,4 % | OpenMDW 1.1 | Si (`--trust-remote-code`) |
+| **Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-2.5bit (esta build)** | 30B totales / ~3B activos | 1M tokens | 2,5 bits TCQ + capas en 8-bit/BF16 | OpenMDW 1.1 | MLX para Apple Silicon |
+| Nemotron-Labs-Cascade-3-30B-A3B (NVIDIA, BF16) | 30B totales / ~3B activos | 1M tokens | BF16 | OpenMDW 1.1 | Pesos originales, ecosistema amplio |
+| Nemotron-Labs-Cascade-3-30B-A3B GGUF (NetProjects) | 30B totales / ~3B activos | 1M tokens | GGUF | OpenMDW 1.1 | llama.cpp, Ollama y LM Studio |
+| Nemotron-Labs-Cascade-3-30B-A3B LayerFit-MLX-3bit (NetProjects) | 30B totales / ~3B activos | 1M tokens | 3 bits LayerFit | OpenMDW 1.1 | MLX para Apple Silicon |
 
-Comparacion con modelos de otra familia del mismo tamano o tarea: no disponible en la informacion proporcionada. Respecto al modelo base de NVIDIA en BF16, este build ocupa aproximadamente una cuarta parte del espacio con una divergencia KL de 0,036 sobre respuestas propias.
+La principal alternativa dentro del mismo ecosistema es la build GGUF del mismo autor, orientada a entornos con GPU dedicada y a herramientas como llama.cpp u Ollama. La build 3-bit LayerFit obtiene KL más bajo (0,026 frente a 0,036 en respuestas propias) a cambio de 3,8 GB adicionales de descarga.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion a unos 2,4 bits por peso: hay perdida medible de fidelidad respecto a los BF16 originales (KL de 0,036 en respuestas propias y 0,114 en documentos; 86,8 % de coincidencia en documentos frente a 94,1 % en respuestas propias), por lo que puede degradarse en tareas muy sensibles a detalles.
-- Requiere ejecutar codigo remoto (`--trust-remote-code`): `cascade_trellis.py` se descarga y ejecuta al cargar el modelo, con el riesgo de seguridad que ello implica en entornos controlados.
-- Exclusivo de Apple Silicon con `mlx-lm`; no es portable a vLLM, llama.cpp, TGI ni GPUs NVIDIA sin otro formato o el modelo original.
-- Modo de razonamiento activado por defecto: las respuestas incluyen etiquetas think; en produccion conviene decidir si se dejan o se pasa `enable_thinking=False`, y ajustar temperatura 1,0 y top_p 0,95 segun recomienda NVIDIA.
-- No hay informacion sobre idiomas soportados ni sesgos especificos de esta cuantizacion; la licencia OpenMDW 1.1 del modelo base incluye notas de sesgo, explicabilidad, privacidad y seguridad que deben revisarse antes de un uso comercial.
-- La licencia OpenMDW 1.1 no es una licencia permisiva estandar: hay que consultar el texto completo y los archivos `LICENSE` y `NOTICE` del repositorio antes de desplegar en produccion.
-- La ventana de 1M tokens es el limite del modelo base; el autor no documenta pruebas de rendimiento de esta cuantizacion a contextos cercanos a ese limite, y la cache KV a esas longitudes puede hacer inviable la ejecucion en Macs con poca memoria unificada.
-- Benchmarking limitado y autoinformado: solo hay metricas de GSM8K (50 y 200 preguntas) y de divergencia con el modelo BF16; no hay evaluaciones independientes de MMLU, HumanEval o tool calling.
-- "LayerFit" es una marca registrada de NetProjects; el paquete no esta afiliado a NVIDIA ni a Sushi.
-- Posible riesgo de alucinacion inherente al modelo base y agravado por la cuantizacion agresiva; conviene validacion externa en flujos criticos.
-- Repositorio con 233 descargas y 0 likes en el momento de la consulta: ecosistema de uso muy pequeno y poca validacion comunitaria.
+- Exclusiva de Apple Silicon: no funciona en NVIDIA, AMD, LM Studio, Ollama ni llama.cpp; para esas plataformas debe usarse la build GGUF del mismo autor.
+- Requiere `--trust-remote-code`, lo que ejecuta código incluido en el repositorio (`cascade_trellis.py`); es una consideración relevante en entornos de producción con auditoría de código.
+- La cuantización a ~2,4 bits introduce degradación medible frente a BF16: los índices de KL y la coincidencia de siguiente token son inferiores al 100%.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no consta una evaluación específica de seguridad en esta build.
+- Sesgos: no disponibles en la información proporcionada; la licencia incluye las notas de sesgo, explicabilidad, privacidad y seguridad de NVIDIA.
+- Idiomas soportados: no disponible; conviene validar el comportamiento en castellano antes de usar en producción.
+- El modo de razonamiento viene activado por defecto, lo que incrementa el consumo de tokens y la latencia si no se desactiva con `enable_thinking=False`.
+- No afiliada a NVIDIA ni a Sushi; LayerFit es una marca de NetProjects.
+- No consta soporte para visión ni audio en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-2.5bit
-- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Commit del tokenizer de NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/commit/39e6b2a13da5389420ba7d3f1c2eb7200c2f1a1f
-- Variante 3-bit LayerFit: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-3bit
-- Variante 2,5-bit LayerFit: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-2.5bit
-- Variante 2-bit LayerFit: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-2bit
-- Variante 1,75-bit LayerFit TCQ: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-1.75bit
-- Receta LayerFit: https://github.com/internet-projects/layerfit
-- Sushi (formato trellis): https://github.com/beamivalice/sushi
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-2.5bit
+- Modelo base NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Versión GGUF: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+- Build 3-bit LayerFit MLX: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-3bit
+- Build 2.5-bit LayerFit MLX: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-2.5bit
+- Build 2-bit LayerFit MLX: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-2bit
+- Build 1.75-bit LayerFit TCQ MLX: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-1.75bit
+- Repositorio y receta LayerFit: https://github.com/internet-projects/layerfit
+- Proyecto Sushi (formato STQ): https://github.com/beamivalice/sushi
 - oMLX: https://github.com/jundot/omlx
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Autor del paquete (NetProjects): https://netprojects.com
+- Commit del tokenizador de NVIDIA: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B/commit/39e6b2a13da5389420ba7d3f1c2eb7200c2f1a1f

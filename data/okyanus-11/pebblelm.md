@@ -1,98 +1,91 @@
 # okyanus-11/PebbleLM
 
 ## Resumen
-Pebble 1.0 es el paquete de modelo que utiliza la aplicacion PebbleLM, mantenida por el usuario okyanus-11. No se trata de un modelo entrenado desde cero ni de un fine-tune propio: es una copia renombrada del checkpoint cuantizado Q4_K_S de Qwen2.5-1.5B-Instruct, distribuido originalmente por bartowski en formato GGUF y ejecutado con llama.cpp a traves de llama-cpp-python. El archivo se distribuye como `pebble1.0.gguf`, con un tamano aproximado de 940 MB.
 
-El modelo resuelve un caso de uso muy concreto: conversacion interactiva local en CPU, sin GPU y sin conexion, orientada a equipos de consumo. La aplicacion PebbleLM anade sobre los pesos un system prompt propio, memoria local basada en SQLite y recuperacion de documentos desde disco, pero esas capacidades pertenecen al software de aplicacion y no a los pesos del modelo.
+PebbleLM (Pebble 1.0) es un paquete de modelos en formato GGUF distribuido por Okyanus-11 como parte de la aplicacion PebbleLM. No es un modelo entrenado desde cero ni un fine-tune propio: es una copia renombrada del checkpoint cuantizado Qwen2.5-1.5B-Instruct de Alibaba Cloud, en concreto la cuantizacion Q4_K_S de bartowski, reempaquetada como `pebble1.0.gguf` (aproximadamente 940 MB). El proyecto anade seis variantes GGUF intercambiables (Q3_K_M, Q4_K_S, Q5_K_S, Q5_K_M, Q6_K y Q8_0) generadas a partir del checkpoint BF16 original.
 
-Es relevante ahora porque ejemplifica una practica creciente en el ecosistema open source: empaquetar y rebautizar checkpoints de terceros para integrarlos en una aplicacion distribuible. Conviene tener claro que la autoria del modelo subyacente es de Alibaba Cloud / Qwen, y que la licencia aplicable es Apache-2.0. El modelo cuenta con 970 descargas y 1 like en el Hub en el momento de redactar esta ficha.
+El objetivo es ofrecer una configuracion de chat local y ligera orientada a CPU, ejecutable con llama.cpp mediante llama-cpp-python y con capa GPU desactivada por defecto en el runtime de PebbleLM. El modelo base tiene 1.543.714.304 parametros y arquitectura Qwen2, con plantilla de chat ChatML y licencia Apache-2.0.
+
+Su relevancia radica en la distribucion y no en la innovacion arquitectonica: facilita el despliegue offline en equipos sin GPU dedicada, con perfiles de Ollama predefinidos, sumas SHA-256 publicadas y una identidad de aplicacion ("Pebble") que se inyecta mediante prompt de sistema en tiempo de ejecucion, no aprendida en los pesos.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen2 (Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (1,54 mil millones) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4.096 tokens por defecto en el runtime de PebbleLM; configurable (por ejemplo, 2.048) |
-| Tipos de cuantizacion | Q4_K_S (unico archivo distribuido en este repo); etiqueta `imatrix` en los tags del Hub |
-| Idiomas soportados | no disponible en los metadatos del repo; el modelo base Qwen2.5-1.5B-Instruct declara soporte multilingue amplio |
-| Licencia | Apache-2.0 (heredada del modelo upstream); el codigo de la aplicacion PebbleLM usa MIT |
-| Formato de pesos | GGUF (`pebble1.0.gguf`), ~940 MB |
+| Arquitectura | Qwen2 (transformer denso) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q3_K_M, Q4_K_S, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp), con imatrix en las etiquetas del repositorio |
 
 ## Arquitectura y entrenamiento
-Pebble 1.0 hereda integramente la arquitectura de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso de aproximadamente 1,54 mil millones de parametros, con atencion causal estandar y sin mecanismos de mezcla de expertos. No se ha publicado en esta ficha informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion del modelo upstream, por lo que esos datos deben consultarse en la documentacion de Qwen.
 
-La unica transformacion aplicada por el autor del paquete es la cuantizacion a Q4_K_S, realizada por bartowski, y el renombrado del archivo. No hay entrenamiento adicional, fine-tuning, RLHF posterior ni modificacion de pesos por parte de PebbleLM. La inferencia se realiza con llama.cpp via llama-cpp-python, con carga de modelo mediante memory-mapping y asignacion por defecto en CPU (capas GPU desactivadas en el runtime de PebbleLM). El formato de conversacion es ChatML.
+PebbleLM hereda integramente la arquitectura Qwen2 del modelo base Qwen2.5-1.5B-Instruct: un transformer denso de 1.543.714.304 parametros. Okyanus-11 no ha realizado entrenamiento ni fine-tuning; las seis variantes GGUF son alternativas de precision y almacenamiento de los mismos pesos upstream, cuantizadas desde el checkpoint BF16 de Qwen.
+
+Los detalles de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se documentan en la informacion disponible. El unico aspecto tecnico propio del proyecto es el empaquetado: renombrado del archivo, publicacion de checksums SHA-256 en `quantizations/SHA256SUMS.txt`, perfiles de Ollama bajo `ollama-config/` (system, template y params) y un script `create_ollama_profile.py` que descarga, verifica y genera un perfil local.
 
 ## Capacidades
-- Generacion de texto conversacional en un unico turno y en multiples turnos, con plantilla ChatML.
-- Estilo asistente por tratarse de un modelo de la familia Instruct.
-- Razonamiento basico y respuesta a preguntas generales, acotado por el tamano de 1,5B parametros.
-- Comprension y generacion de codigo a nivel basico, sin garantias de correccion en tareas complejas.
-- Multilingue: el modelo base Qwen2.5 declara soporte de multiples idiomas; sin confirmacion especifica en este repo.
-- Ejecucion offline en CPU, sin requisitos de red tras la descarga del archivo.
-- Integracion en PebbleLM con memoria local SQLite y recuperacion de documentos desde disco, como funcionalidades de la aplicacion, no del modelo.
-- Tool calling y function calling: no documentado en la model card de este repositorio; el modelo base Qwen2.5-1.5B-Instruct lo soporta, pero PebbleLM no lo expone en su runtime por defecto.
-- Capacidades de vision o audio: no disponibles.
-- Modo de razonamiento explicito: no disponible (la evaluacion externa se realizo con control de razonamiento desactivado).
+
+- Generacion de texto conversacional en formato ChatML, heredada de Qwen2.5-1.5B-Instruct.
+- Ejecucion en CPU mediante llama.cpp y llama-cpp-python, con capas GPU desactivadas por defecto en el runtime de PebbleLM.
+- Funcionamiento completamente offline una vez descargado el archivo GGUF.
+- Compatibilidad con Ollama mediante importacion directa (`hf.co/okyanus-11/PebbleLM:<cuantizacion>`) o mediante perfil local generado por script.
+- Identidad de aplicacion "Pebble" aplicada por prompt de sistema en tiempo de ejecucion; no esta contenida en los pesos.
+- Capacidades avanzadas del modelo base (tool calling, agentes, multilingue, modos de razonamiento) no estan documentadas en la informacion disponible para este paquete.
 
 ## Casos de uso
-- Asistente personal en CPU sin GPU: el runtime de PebbleLM carga el GGUF en memoria mapeada y permite conversar con 4.096 tokens de contexto en un portatil domestico, sin conexion a internet.
-- Chat de terminal para desarrolladores: la aplicacion expone `python -m pebble chat-base` y permite ajustar contexto y longitud de respuesta, util como asistente de consulta rapida en una shell.
-- Prototipado de aplicaciones conversacionales: sirve para validar pipelines de chat, plantillas ChatML y gestion de historial antes de migrar a modelos mayores.
-- Recuperacion de documentos locales de pequeno corpus: PebbleLM incorpora recuperacion sobre SQLite; con un contexto de 4.096 tokens es adecuado para fragmentos cortos y preguntas acotadas, no para corpus extensos.
-- Educacion y experimentacion en cuantizacion: comparar la salida de Q4_K_S frente a pesos de mayor precision permite estudiar el impacto de la cuantizacion en un modelo de 1,5B.
-- Pruebas de humo y evaluacion continua: el autor publica un dataset de prompts de evaluacion (PebbleLM-Eval) para comprobar que la instalacion funciona y que las respuestas son razonables tras cambios en el runtime.
-- Despliegue en entornos air-gapped: al ser un unico archivo GGUF, se puede distribuir en soportes fisicos a maquinas sin acceso a red para tareas de consulta general.
+
+- Chat local sin GPU: el modelo cabe en ~940 MB en Q4_K_S y se ejecuta sobre CPU con llama.cpp, lo que permite asistentes conversacionales en equipos de escritorio o portatiles sin GPU dedicada.
+- Aplicaciones de escritorio offline: el paquete esta pensado como backend del runtime de PebbleLM, de modo que la aplicacion puede distribuir un unico archivo GGUF y un perfil de Ollama sin conexion a Internet.
+- Prototipado rapido con Ollama: la importacion directa por etiqueta de cuantizacion permite levantar una instancia de chat en un comando para pruebas de concepto y demos.
+- Entornos con recursos muy limitados: la variante Q3_K_M reduce el tamano respecto a Q4_K_S, adecuada para maquinas con poca RAM o almacenamiento.
+- Despliegue reproducible con verificacion de integridad: los checksums SHA-256 publicados y el script de perfil permiten validar el archivo antes de servirlo en entornos controlados.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece seis variantes del mismo modelo base con pesos identicos en origen, lo que facilita medir el impacto de la precision en calidad y velocidad sobre un mismo checkpoint.
+- Automatizacion de chat en pipelines internos sin dependencia de API: al ser Apache-2.0 y offline, puede integrarse en flujos corporativos sin salida a servicios externos.
 
 ## Benchmarks y rendimiento
-| Benchmark | Resultado | Muestras | Entorno |
-|---|---:|---:|---|
-| ARC-Challenge | 44,5 % de accuracy | 1.172 | WeightForge, NVIDIA RTX PRO 4000 Blackwell, sin control de razonamiento, fingerprint 1e30d145c9f14e1c |
 
-Esta es una evaluacion externa inicial realizada el 21 de diciembre de 2026. La model card indica explicitamente que no es una comparacion contra el modelo upstream Qwen2.5-1.5B-Instruct y que no debe interpretarse como evidencia de que PebbleLM supere a su modelo base; la comparacion controlada con el original esta pendiente. El dataset PebbleLM-Eval es solo un conjunto de prompts de smoke testing y no constituye un benchmark estandarizado.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye un conjunto de prompts de evaluacion en `okyanus-11/PebbleLM-Eval`, pero no se proporcionan puntuaciones numericas.
 
 ## Requisitos de hardware
-- VRAM: no aplica en la configuracion por defecto, que ejecuta en CPU con capas GPU desactivadas. La inferencia cabe en RAM del sistema con el archivo de ~940 MB cargado por memory-mapping; el consumo real depende del sistema operativo, el build del runtime, el contexto y la conversacion.
-- Memoria adicional: el contexto por defecto es de 4.096 tokens; ampliarlo incrementa el uso de RAM. Reducirlo a 2.048 tokens reduce el consumo.
-- GPU recomendadas: no hay requisitos de GPU en el runtime por defecto. La evaluacion de ARC-Challenge se ejecuto en una NVIDIA RTX PRO 4000 Blackwell, pero no se detallan tiempos de inferencia.
-- GPU de consumo: cualquier GPU con soporte para llama.cpp puede utilizarse si se habilita offload de capas manualmente, aunque PebbleLM lo desactiva por defecto.
-- Opciones de despliegue: llama.cpp via llama-cpp-python (ruta soportada), y, al ser GGUF estandar de Qwen2.5, tecnicamente compatible con otros runners de llama.cpp; no se documentan vLLM, TGI ni Ollama en la model card.
-- Latencia y throughput: no disponibles. La model card senala que la velocidad en CPU varia sustancialmente segun el procesador y el build del runtime.
-- Instalacion: `pip install -e ".[runtime]"` en el repositorio de la aplicacion, y `hf download okyanus-11/PebbleLM pebble1.0.gguf --local-dir models` para el archivo de pesos.
+
+- VRAM: no requiere GPU; el runtime por defecto de PebbleLM desactiva las capas GPU. En Q4_K_S el archivo ocupa aproximadamente 940 MB, por lo que el consumo de RAM ronda ese tamano mas el overhead de contexto.
+- GPU recomendadas: no aplica para el objetivo declarado (CPU). Cualquier GPU compatible con llama.cpp podria usarse si se habilitan capas GPU manualmente, pero no hay recomendaciones publicadas.
+- GPU de consumo: el modelo cabe en cualquier GPU de consumo por tamano; no obstante, la configuracion distribuida esta orientada a CPU.
+- Opciones de despliegue: llama.cpp via llama-cpp-python, Ollama (importacion directa `hf.co` o perfil local con `scripts/create_ollama_profile.py`) y, por el formato GGUF, cualquier runtime compatible con llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Evaluacion publicada | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Pebble 1.0 (este repo) | 1,54B (Q4_K_S) | 4.096 por defecto (configurable) | ARC-Challenge 44,5 % (WeightForge, muestra 1.172) | Apache-2.0 | GGUF en Hub; 970 descargas, 1 like |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | hasta 32.768 tokens en el modelo original | no incluida en la informacion disponible | Apache-2.0 | Hub oficial, safetensors y GGUF |
-| bartowski/Qwen2.5-1.5B-Instruct-GGUF | 1,54B | segun runner | no incluida en la informacion disponible | Apache-2.0 | Hub, multiples cuantizaciones |
-| Qwen/Qwen2.5-1.5B-Instruct-GGUF | 1,54B | segun runner | no incluida en la informacion disponible | Apache-2.0 | Hub oficial |
 
-Pebble 1.0 es, en la practica, la misma pieza que el Qwen2.5-1.5B-Instruct Q4_K_S de bartowski, por lo que las diferencias reales frente a las alternativas se limitan al renombrado del archivo y al empaquetado con la aplicacion PebbleLM. Una comparacion con modelos de otros autores de tamano similar (Llama 3.2 1B, Phi-3.5-mini) no esta documentada en la informacion disponible; para evaluaciones comparativas habria que remitirse a BENCHMARKS.md del repositorio, cuyo plan de comparacion controlada sigue pendiente.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PebbleLM (Pebble 1.0) | 1.543.714.304 | no disponible | Apache-2.0 | GGUF en Hugging Face y espejo GitHub LFS |
+| Qwen2.5-1.5B-Instruct | 1.543.714.304 | no disponible | Apache-2.0 | Pesos originales y GGUF de terceros (bartowski) |
+| Qwen2.5-1.5B-Instruct-GGUF (bartowski) | 1.543.714.304 | no disponible | Apache-2.0 | Multiples cuantizaciones GGUF |
+
+PebbleLM es funcionalmente equivalente a Qwen2.5-1.5B-Instruct en Q4_K_S, ya que comparte pesos; la diferencia es el empaquetado, el renombrado y los perfiles de Ollama. No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo de frontera: con 1,5B parametros y cuantizacion Q4_K_S produce respuestas incorrectas, incompletas o desactualizadas con frecuencia.
-- La cuantizacion Q4_K_S reduce el tamano del archivo pero puede degradar la calidad frente a pesos de mayor precision; no se han publicado metricas de esa perdida en esta ficha.
-- El mensaje de la model card es explicito: PebbleLM no es un modelo entrenado ni fine-tuneado por el autor; el autor de los pesos es Alibaba Cloud / Qwen. Cualquier atribucion debe reflejar esa procedencia.
-- La evaluacion ARC-Challenge publicada no esta balanceada contra el modelo base, por lo que no debe presentarse como superioridad frente a Qwen2.5-1.5B-Instruct.
-- El resultado de 44,5 % en ARC-Challenge con 1.172 muestras, sin control de razonamiento, conviene tratarlo como indicador preliminar de un solo punto de medida.
-- La longitud de contexto por defecto es de 4.096 tokens, muy inferior a los 32.768 del modelo upstream; depende del runtime seleccionado.
-- La memoria SQLite y la recuperacion de documentos son funcionalidades de la aplicacion PebbleLM y no conocimiento adicional memorizado en los pesos.
-- Rendimiento en CPU muy variable segun procesador y build del runtime; no apto para cargas de produccion con requisitos de latencia estrictos.
-- Sesgos conocidos: no se documentan en la informacion disponible; hereda los sesgos y limitaciones del modelo base Qwen2.5-1.5B-Instruct.
-- Uso comercial: permitido bajo Apache-2.0, con las obligaciones de la licencia (aviso de copyright y de cambios); el codigo de la aplicacion usa MIT, con su propio aviso.
-- No utilizar como unica base para decisiones medicas, legales, financieras o de alto impacto.
-- El comando `python -m pebble download-base` descarga el GGUF original de bartowski, no el archivo de este repositorio; usar `hf download` si se requiere especificamente la copia de okyanus-11.
+
+- No es un modelo propio de Okyanus-11: es un renombrado del checkpoint cuantizado de Qwen2.5-1.5B-Instruct; la autoria de los pesos corresponde a Alibaba Cloud / Qwen.
+- La identidad "Pebble" no esta en los pesos; depende del prompt de sistema del perfil de Ollama. Una importacion directa `hf.co` usa la plantilla de chat embebida y los valores por defecto de Ollama, sin esa identidad.
+- Con 1.543.714.304 parametros, la calidad de razonamiento, codigo y conocimiento factual es limitada frente a modelos mayores; riesgo de alucinacion en preguntas factuales.
+- La longitud de contexto y los idiomas soportados no se documentan en la informacion disponible.
+- Los archivos auxiliares en la raiz del repositorio pueden convertirse en capas extra en el manifiesto de Ollama y provocar el error conocido `no Location header` en versiones afectadas; por eso los perfiles se guardan en `ollama-config/`.
+- El error `http: no Location header in response` es un problema del descargador de Ollama (issue #20912, PR #20939 abierto a 28 de diciembre de 2026), no un fallo de checksum del GGUF.
+- Licencia Apache-2.0: permite uso comercial con atribucion y conservacion de avisos; no hay restricciones adicionales documentadas.
 
 ## Enlaces
-- Repositorio del modelo: https://huggingface.co/okyanus-11/PebbleLM
+
+- Repositorio en Hugging Face: https://huggingface.co/okyanus-11/PebbleLM
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Distribucion GGUF original: https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF
-- Cuantizacion oficial Qwen: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF
-- Showcase del proyecto: https://huggingface.co/spaces/okyanus-11/PebbleLM-Showcase
-- Codigo fuente de la aplicacion: https://github.com/okyanus-11/PebbleLM
-- Dataset de prompts de evaluacion: https://huggingface.co/datasets/okyanus-11/PebbleLM-Eval
-- Informe de evaluacion WeightForge: https://weightforge.ai/r/j5k-esygwxuiWzaojIoCcQ
-- Metodologia y plan de comparacion: https://github.com/okyanus-11/PebbleLM/blob/main/BENCHMARKS.md
-- Licencia Apache-2.0: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE
+- GGUF upstream: https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF
+- Showcase (Space): https://huggingface.co/spaces/okyanus-11/PebbleLM-Showcase
+- Codigo fuente: https://github.com/okyanus-11/PebbleLM
+- Prompts de evaluacion: https://huggingface.co/datasets/okyanus-11/PebbleLM-Eval
+- Checksums SHA-256: https://huggingface.co/okyanus-11/PebbleLM/blob/main/quantizations/SHA256SUMS.txt
+- Issue de Ollama: https://github.com/ollama/ollama/issues/20912
+- Pull request de Ollama: https://github.com/ollama/ollama/pull/20939

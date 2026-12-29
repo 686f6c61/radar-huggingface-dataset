@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/RAD-DINO-NIH-CXR",
   "created_at": "2026-12-21T08:39:14.000Z",
-  "updated_at": "2026-12-26T13:51:38.000Z",
+  "updated_at": "2026-12-29T12:46:01.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 512,
+  "downloads_30d": 650,
   "trending_score": 0,
   "parameters": 86591246,
   "parameters_human": "86.6M",

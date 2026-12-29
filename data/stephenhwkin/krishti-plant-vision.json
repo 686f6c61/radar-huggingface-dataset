@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "stephenhwkin/krishti-plant-vision",
+  "slug": "stephenhwkin-krishti-plant-vision",
+  "author": "stephenhwkin",
+  "url": "https://huggingface.co/stephenhwkin/krishti-plant-vision",
+  "created_at": "2026-12-29T14:12:55.000Z",
+  "updated_at": "2026-12-29T14:13:51.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "mobilenet_v2",
+    "generated_from_trainer",
+    "dataset:image_folder",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9335093,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "New Plant Diseases Dataset",
+      "metric": "Accuracy",
+      "value": 0.9541
+    }
+  ],
+  "sources": []
+}

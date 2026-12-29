@@ -2,102 +2,102 @@
 
 ## Resumen
 
-CenterFace-FaceDet es un modelo de deteccion y alineacion facial publicado por el usuario tysirai en Hugging Face bajo el identificador `tysirai/CenterFace-FaceDet`. No se trata de un modelo de lenguaje, sino de un detector de caras que devuelve simultaneamente cajas delimitadoras, cinco puntos faciales (landmarks) y puntuaciones de confianza para cada rostro detectado en una imagen. La ficha envuelve el modelo CenterFace original descrito en el paper arXiv:1911.03599 (Xu, Yan, Sun, Yang y Luo, 2019), cuyo codigo y pesos estan disponibles en el repositorio Star-Clouds/CenterFace.
+CenterFace-FaceDet es un modelo de detección de rostros y alineación facial publicado por TysirAI en Hugging Face bajo el identificador `tysirai/CenterFace-FaceDet`. Se trata de un envoltorio "hosted" sobre los pesos originales de CenterFace (Xu et al., arXiv:1911.03599), un detector de caras de tipo anchor-free que trata cada rostro como un punto central y devuelve simultáneamente cajas delimitadoras, cinco puntos de referencia faciales (landmarks) y puntuaciones de confianza.
 
-El modelo se distribuye como un nodo "hosted" de la libreria `tysirai`, que carga los pesos ONNX originales desde el repositorio Star-Clouds/CenterFace en el commit `b82ec0c4`, verificandolos mediante SHA-256 sin copiarlos. La tarea declarada es `face/detection` dentro de la categoria `object-detection`, y se entreno sobre la particion train de WIDER FACE (CUHK-CSE/wider_face).
+El modelo resuelve la tarea conjunta de detección y alineación en una sola pasada, lo que resulta útil en pipelines de visión por computador que necesitan tanto localizar rostros como estimar su orientación o alimentar etapas posteriores de reconocimiento facial. La librería `tysirai` gestiona la carga del grafo y descarga los pesos ONNX desde el repositorio Star-Clouds/CenterFace en un commit fijado, verificándolos por SHA-256.
 
-Su relevancia practica radica en que ofrece una interfaz unificada de deteccion y alineacion en una sola pasada, con salidas tensoriales bien definidas (cajas, landmarks, scores y mascara de validez) y con umbrales de fidelidad documentados frente a la implementacion de referencia. Es util como componente de preprocesado en pipelines de reconocimiento facial, analitica de video o moderacion de contenido, aunque sus pesos y datos de entrenamiento imponen restricciones de licencia que conviene revisar antes de un uso comercial.
+Su relevancia actual radica en que ofrece una interfaz estandarizada (entrada de imagen, salida de cajas, landmarks, scores y máscara de validez) con resultados declarados en WIDER FACE de 92,26 AP en fácil, 91,05 AP en medio y 79,05 AP en difícil, dentro del tablero TysirAI face-detection board 2026.1. El repositorio ocupa 0,0 GB porque los pesos no se copian, sino que se referencian externamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CenterFace (deteccion y alineacion facial basada en "face as point"); backbone y detalles no disponibles en la informacion proporcionada |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | pesos originales en ONNX; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible (modelo de vision, independiente del idioma) |
-| Licencia | pesos MIT; codigo Apache-2.0; datos de entrenamiento CC-BY-NC-ND-4.0 |
-| Formato de pesos | ONNX (cargado desde Star-Clouds/CenterFace); el repo usa safetensors como tag de plataforma |
-| Entrada | `images` (tipo image) |
-| Salidas | `boxes` Tensor(B, N, 4), `landmarks` Tensor(B, N, 5, 2), `scores` Tensor(B, N), `valid` Tensor(B, N) bool |
-| Preprocesado | imagen redimensionada al siguiente multiplo de 32 de su propio tamano |
-| Umbral de score | 0.05 |
-| Umbral NMS | 0.3 |
-| Formato de cajas | x, y, w, h en pixeles de la imagen de entrada |
+| Arquitectura | Detector de rostros anchor-free basado en CenterFace (prediccion de punto central con mapas de calor y regresion de cajas y landmarks); detalles de backbone no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision) |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en formato ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No aplica (modelo de vision); idiomas no disponibles en la metadata |
+| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento CC-BY-NC-ND-4.0 |
+| Formato de pesos | ONNX (referenciado externamente, no copiado en el repo); repo en safetensors por tag de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-CenterFace es un detector facial de una sola etapa que formula la deteccion como un problema de puntos: en lugar de predecir solo cajas, el modelo localiza el centro del rostro y deriva de ahi la caja y los cinco landmarks faciales (ojos, nariz y comisuras de la boca). Esta formulacion conjunta de deteccion y alineacion en una unica pasada es la innovacion principal descrita en el paper arXiv:1911.03599. La implementacion distribuida aqui carga el grafo ONNX original de Star-Clouds/CenterFace en el commit `b82ec0c4`, verificado por SHA-256.
+CenterFace, el modelo base sobre el que se construye esta ficha, es un detector de rostros anchor-free que representa cada cara mediante su punto central. Predice mapas de calor de centros, desplazamientos, escalas de caja y cinco landmarks faciales (ojos, nariz y comisuras de la boca) de forma conjunta. La entrada se redimensiona al siguiente múltiplo de 32 de su tamaño original; la inferencia aplica un umbral de puntuación de 0,05 y un umbral de NMS de 0,3.
 
-El entrenamiento se realizo sobre la particion train del dataset WIDER FACE (CUHK-CSE/wider_face), un benchmark estandar de deteccion facial con anotaciones de cajas y distintos niveles de dificultad (easy, medium, hard). No se dispone en la informacion proporcionada de detalles sobre el numero de imagenes, la composicion exacta del dataset, el backbone concreto ni si se aplicaron tecnicas de aumento de datos o destilacion. Tampoco se documentan fases de RLHF/DPO, logicas en un modelo de vision de este tipo.
-
-El nodo aplica un preprocesado determinista: redimensiona la imagen al siguiente multiplo de 32 de su propio tamano, aplica un umbral de score de 0.05 y un NMS de 0.3. Las salidas se rellenan (padding) hasta el mayor numero de caras del lote, se ordenan por score y se acompanan de una mascara `valid` que indica que entradas son reales. Las cajas se expresan como x, y, w, h en pixeles de la imagen de entrada.
+El modelo fue entrenado sobre el split de entrenamiento de WIDER FACE (`CUHK-CSE/wider_face`, licencia CC-BY-NC-ND-4.0 según su model card). No se documenta en la información disponible el número de tokens, la composición detallada del dataset, ni si hubo etapas de RLHF o DPO (no aplica a un detector). Tampoco se especifican innovaciones adicionales como decodificación especulativa o atención lineal. El envoltorio de TysirAI añade una capa de fidelidad verificada: sobre un conjunto `fidelity` se garantizan tolerancias de 0,05 en cajas y landmarks, 0,001 en scores y exactitud total en la máscara `valid`.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes, devolviendo cajas delimitadoras con coordenadas en pixeles.
-- Alineacion facial: prediccion de cinco landmarks por rostro (Tensor(B, N, 5, 2)).
-- Puntuacion de confianza por deteccion (`scores`) para filtrar resultados.
-- Mascara de validez (`valid`) para gestionar lotes con distinto numero de caras.
-- Procesamiento por lotes (dimension B en todas las salidas).
-- Deteccion en escenas con distintos niveles de dificultad, segun los resultados reportados en WIDER FACE (easy, medium, hard).
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingues: es un modelo puramente de vision.
-- No dispone de modo "thinking", vision generativa, audio ni generacion de texto.
+- Detección de rostros en imágenes: devuelve cajas `x, y, w, h` en píxeles de la imagen de entrada.
+- Alineación facial: devuelve cinco landmarks por rostro (`Tensor(B, N, 5, 2)`).
+- Puntuación de confianza por detección (`scores`) y máscara de validez (`valid`).
+- Procesamiento por lotes: las salidas se rellenan al número máximo de caras del batch y se ordenan por puntuación.
+- Detección de múltiples rostros en una misma imagen (el ejemplo de la model card muestra dos detecciones, una con score 0,90 y otra con 0,06).
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling ni agentes; es exclusivamente un modelo de visión para detección.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Preprocesado para reconocimiento facial: el modelo entrega cajas y landmarks en una sola pasada, lo que permite recortar y alinear cada rostro antes de pasarlo a un modelo de embeddings faciales, reduciendo el numero de etapas del pipeline.
-- Analitica de video y conteo de personas: al procesar fotogramas por lotes y devolver scores y mascara `valid`, se puede filtrar detecciones de baja confianza y contar rostros de forma robusta en escenas con varias caras.
-- Moderacion de contenido: la deteccion de rostros con umbral de score configurable (0.05 por defecto) permite localizar caras para aplicar desenfoque o anonimizacion automatica en imagenes subidas por usuarios.
-- Etiquetado y curacion de datasets: las cajas y landmarks generados pueden usarse como preanotaciones para acelerar el etiquetado manual de imagenes en proyectos de vision, revisando despues los resultados con la mascara `valid`.
-- Sistemas de control de acceso o presencia: integrado en un pipeline de camara, el detector localiza rostros y sus puntos clave para alimentar un modulo de verificacion posterior, con la ventaja de una unica salida tensorial estandarizada.
-- Investigacion en deteccion facial: al reproducir el modelo CenterFace con pesos verificados por SHA-256 y umbrales documentados, sirve como linea base reproducible para comparar con detectores mas recientes sobre WIDER FACE.
+- Control de acceso y verificación biométrica: el modelo localiza el rostro y devuelve cinco landmarks que permiten alinear la cara antes de pasarla a un reconocedor facial, reduciendo la variabilidad de pose.
+- Moderación de contenido en plataformas sociales: detectar automáticamente rostros en imágenes subidas para aplicar políticas de privacidad o etiquetado antes de su publicación.
+- Anonimización de imágenes: usar las cajas devueltas para aplicar desenfoque o pixelado sobre los rostros detectados en conjuntos de datos o capturas.
+- Análisis de aforo y presencia: procesar frames de vídeo o lotes de imágenes para contar personas en escenas controladas, aprovechando la detección de múltiples rostros por imagen.
+- Preprocesado para pipelines de reconocimiento: integrar el modelo como primera etapa que recorta y alinea caras antes de un modelo de embeddings faciales, gracias a la salida conjunta de cajas y landmarks.
+- Etiquetado y aumento de datos: generar automáticamente anotaciones de cajas y landmarks sobre imágenes nuevas para construir datasets de entrenamiento o validación.
+- Aplicaciones de realidad aumentada: usar los landmarks para posicionar filtros o elementos gráficos sobre ojos, nariz y boca en tiempo de inferencia.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados, `verified: false`) sobre WIDER FACE, split val:
+Resultados declarados por el autor en el tablero TysirAI face-detection board 2026.1 (run `d00036f14b8c1c42`), no verificados (`verified: false`).
 
-| Metrica | Valor |
-|---|---|
-| ap@easy | 92.26 |
-| ap@medium | 91.05 |
-| ap@hard | 79.05 |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| WIDER-FACE (val, v1) | AP@easy | 92,26 |
+| WIDER-FACE (val, v1) | AP@medium | 91,05 |
+| WIDER-FACE (val, v1) | AP@hard | 79,05 |
+| face/wider@v1 average (2026.1) | AP@easy (media) | 92,26 |
+| face/wider@v1 average (2026.1) | AP@medium (media) | 91,05 |
+| face/wider@v1 average (2026.1) | AP@hard (media) | 79,05 |
 
-Estos valores se reportan tanto para el dataset `tysirai/WIDER-FACE-Detection` (revision v1) como para la media agregada del leaderboard `tysirai/Face-Detection-Leaderboard-results` (revision 2026.1, run `d00036f14b8c1c42`). No se han publicado en la informacion disponible resultados de benchmarks frente a otros modelos comparables.
+No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones numéricas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un detector facial de una sola etapa y pesos ONNX, la huella es tipicamente reducida, pero no se confirma un valor concreto.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; la model card indica que las salidas de fidelidad se generaron en CPU, por lo que la inferencia en CPU es viable.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/CenterFace-FaceDet@v1")`); al ser un grafo ONNX, tambien puede ejecutarse con runtimes ONNX estandar, aunque esto no se documenta explicitamente en la ficha.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Preprocesado obligatorio: redimensionado al siguiente multiplo de 32, umbral de score 0.05 y NMS 0.3 para reproducir el comportamiento documentado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser un detector ONNX de tamano modesto (el repo ocupa 0,0 GB porque los pesos se referencian externamente), es previsible que quepa en GPUs de consumo, pero no se documenta una cifra concreta.
+- GPU recomendadas: no disponible. El ejemplo de la model card se ejecutó en CPU con `tysirai 0.1.8` el 2026-12-29, lo que indica que la inferencia es viable sin GPU.
+- ¿Cabe en consumer GPU?: previsiblemente sí por el tipo de modelo, aunque no se especifica una lista de GPUs compatibles.
+- Opciones de despliegue: librería `tysirai` (carga vía `tysirai.load("hf://tysirai/CenterFace-FaceDet@v1")`); pesos en ONNX, por lo que son compatibles con runtimes ONNX estándar (ONNX Runtime) aunque no se documenta explícitamente. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de visión).
+- Latencia y throughput: no disponibles. El ejemplo de inferencia en CPU devuelve resultados para una imagen con dos rostros, pero no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de benchmarks ni de especificaciones de modelos alternativos (por ejemplo, RetinaFace, MTCNN o SCRFD) que permitan una comparacion rigurosa de parametros, contexto, rendimiento, licencia y disponibilidad. Los unicos resultados numericos disponibles son los del propio CenterFace-FaceDet sobre WIDER FACE. Se indica por tanto: no disponible.
+No se han proporcionado datos de modelos comparables en la información disponible. La model card únicamente referencia el propio CenterFace original (Star-Clouds/CenterFace, MIT) como origen de los pesos, sin ofrecer métricas de alternativas como RetinaFace, MTCNN o SCRFD.
+
+| Modelo | Parametros | Contexto | Rendimiento (WIDER FACE) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/CenterFace-FaceDet | No disponible | No aplica | AP easy 92,26 / medium 91,05 / hard 79,05 (declarado) | MIT (pesos) | Hugging Face |
+| Star-Clouds/CenterFace | No disponible | No aplica | No disponible | MIT | GitHub / Hugging Face |
+| Alternativas (RetinaFace, SCRFD, etc.) | No disponible | No aplica | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); conviene tratarlos con cautela.
-- Los datos de entrenamiento (WIDER FACE) estan bajo licencia CC-BY-NC-ND-4.0, lo que puede restringir el uso comercial del modelo derivado segun la interpretacion legal aplicable, aunque los pesos se declaren MIT.
-- La licencia de los pesos es MIT y la del codigo Apache-2.0; es necesario respetar ambas y la del dataset de entrenamiento.
-- Riesgo de sesgo: el dataset WIDER FACE no garantiza representacion equilibrada por edad, etnia, genero, iluminacion u oclusion; el detector puede rendir peor en rostros subrepresentados o en condiciones adversas (angulos extremos, baja resolucion, oclusiones), como refleja la caida de ap@hard (79.05) frente a ap@easy (92.26).
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
-- El preprocesado (multiplo de 32, umbral 0.05, NMS 0.3) esta fijado en el nodo; cambiarlo puede alterar los resultados respecto a los valores de fidelidad documentados.
-- Las salidas se rellenan hasta el mayor numero de caras del lote; es imprescindible usar la mascara `valid` para no interpretar entradas de relleno como detecciones.
-- Los pesos se cargan desde un repositorio externo (Star-Clouds/CenterFace) en un commit concreto; si ese repositorio cambia o desaparece, la carga puede fallar.
-- No se documentan limitaciones especificas de resolucion de entrada ni de numero maximo de caras por imagen.
+- Los resultados de benchmarks están marcados como `verified: false`: son datos declarados por el autor y no han sido verificados de forma independiente.
+- La licencia de los datos de entrenamiento es CC-BY-NC-ND-4.0, lo que puede restringir el uso comercial derivado del entrenamiento aunque los pesos sean MIT; conviene revisar la compatibilidad legal antes de desplegar en producción comercial.
+- Los pesos no se incluyen en el repositorio: se descargan externamente desde Star-Clouds/CenterFace en un commit fijado y se verifican por SHA-256; cualquier cambio en ese repositorio externo o fallo de red afecta a la carga.
+- Riesgo de falsos positivos: el ejemplo de la model card muestra una segunda detección con score 0,06 sobre una imagen con un solo rostro, lo que indica que el umbral de 0,05 puede producir detecciones espurias si no se filtra por `scores` o `valid`.
+- No se documentan sesgos conocidos, limitaciones de idioma (no aplica) ni comportamiento en condiciones de oclusión extrema, iluminación adversa o rostros de baja resolución más allá de lo que reflejan las métricas AP@hard.
+- El modelo no dispone de parámetros, arquitectura de backbone ni requisitos de hardware documentados, lo que dificulta la planificación de recursos en producción.
+- Las salidas se rellenan al número máximo de caras del batch, por lo que en lotes con imágenes de distinto número de rostros es imprescindible usar la máscara `valid`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/CenterFace-FaceDet
-- Paper CenterFace (arXiv:1911.03599): https://arxiv.org/abs/1911.03599
+- Hugging Face: https://huggingface.co/tysirai/CenterFace-FaceDet
+- Paper: Xu, Yan, Sun, Yang y Luo, CenterFace: Joint Face Detection and Alignment Using Face as Point, arXiv:1911.03599, 2019 (https://arxiv.org/abs/1911.03599)
 - Codigo original: https://github.com/Star-Clouds/CenterFace
 - Pesos originales ONNX: https://github.com/Star-Clouds/CenterFace/tree/b82ec0c4844e89fd5a0305986aed9bdf33c72585/models/onnx
-- Repositorio de pesos en Hugging Face: https://huggingface.co/Star-Clouds/CenterFace
-- Dataset WIDER FACE: https://huggingface.co/datasets/CUHK-CSE/wider_face
-- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1
+- Repositorio externo de pesos: https://huggingface.co/Star-Clouds/CenterFace (commit `b82ec0c4844e89fd5a0305986aed9bdf33c72585`, MIT)
+- Dataset de entrenamiento: CUHK-CSE/wider_face
+- Tablero de resultados: https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1
+- Ejemplo de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/face/portrait.jpg
+- Repositorio de ejemplos: https://github.com/tysirai/examples

@@ -2,97 +2,96 @@
 
 ## Resumen
 
-FLAIR-IDRiD-DME es un modelo de clasificacion multiclase de imagenes de fondo de ojo para estimar el riesgo de edema macular diabetico (DME) segun la escala de IDRiD (grados 0 a 2). Lo publica TysirAI como modelo de tipo "rebuild" sobre el encoder FLAIR (Foundation Language-Image Model of the Retina), desarrollado por Silva-Rodriguez et al. y presentado en Medical Image Analysis (2025). La version actual es v2, publicada el 23 de diciembre de 2026.
+tysirai/FLAIR-IDRiD-DME v2 es un modelo de clasificación multiclase de imagenes de fondo de ojo para estimar el riesgo de edema macular diabetico (DME) en tres grados (0 a 2). Lo publica TysirAI como un modelo de tipo "rebuild": combina el codificador congelado FLAIR (A Foundation Language-Image Model of the Retina, Silva-Rodriguez et al., Medical Image Analysis 2025) con una cabeza lineal de regresión logística ajustada sobre las 413 imagenes del split oficial de entrenamiento del dataset IDRiD.
 
-El modelo combina el encoder visual-textual FLAIR, congelado, con una cabeza lineal de regresion logistica ajustada sobre las 413 imagenes del split oficial de entrenamiento de IDRiD. Resuelve un problema concreto de cribado oftalmologico: asignar a cada retinografia un grado de riesgo de DME a partir de una unica imagen, con una interfaz muy sencilla (`images` como entrada y logits, probabilidades y etiqueta como salidas).
+Es relevante porque demuestra una via de bajo coste para adaptar un modelo fundacional de retina a una tarea clinica concreta sin reentrenar el codificador: el repositorio ocupa 0,1 GB, la licencia es Apache-2.0 y la inferencia se limita a un forward del encoder mas una capa logística. Los resultados publicados en el split de test de IDRiD son quadratic kappa 0,753 (IC 95 %: 0,614-0,864), accuracy 0,825, balanced accuracy 0,662 y macro F1 0,682.
 
-Es relevante porque demuestra como reutilizar un foundation model de retina con supervision en lenguaje natural para tareas clinicas acotadas sin reentrenar el encoder, y porque publica metricas de validacion explicitas (kappa cuadratico de 0,753 en el split de test de IDRiD). El tamano del repositorio es de 0,1 GB; el numero de parametros no esta verificado y no se debe inferir de ese dato.
+Se trata de un artefacto de investigacion, no de un dispositivo medico: la propia model card indica "research use only; not for diagnosis". La version v2 elimina la copia de los pesos del encoder y descarga el fichero original de Hugging Face en la primera carga, manteniendo el mismo SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder FLAIR (vision-lenguaje para retina) congelado mas cabeza lineal de regresion logistica (scikit-learn) |
-| Parametros totales | no disponible |
+| Arquitectura | Encoder FLAIR congelado (modelo fundacional vision-lenguaje de retina) + cabeza lineal de regresion logistica multiclase (3 clases) |
+| Parametros totales | no disponible (el recuento no esta verificado; repo de 0,1 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no aplica (entrada de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: varios datasets publicos de FLAIR y CC-BY-4.0 (IDRiD) |
-| Formato de pesos | safetensors (`model.safetensors` del encoder original y `head.safetensors` con los tensores de la cabeza) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: varios de los datasets publicos del paper FLAIR y CC-BY-4.0 para IDRiD |
+| Formato de pesos | safetensors (`model.safetensors` del encoder original + `head.safetensors` con los tensores de la cabeza) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de FLAIR, un foundation model de retina que codifica conocimiento experto mediante supervision en texto (paper: Silva-Rodriguez et al., Medical Image Analysis 99, 103357, 2025). Sobre ese encoder congelado se monta una cabeza de clasificacion: una regresion logistica de scikit-learn sobre caracteristicas estandarizadas, con la estandarizacion plegada dentro de la cabeza y C = 0,1. La cabeza se ajusto sobre las 413 imagenes del split oficial de entrenamiento de IDRiD; el valor de C se selecciono mediante kappa cuadratico sobre 41 de esas imagenes, ya que el split oficial no incluye particion de validacion.
+El modelo reutiliza el codificador `tysirai/FLAIR@v1`, cargado desde el repositorio original de jusiro2/FLAIR (Apache-2.0), y le anade una cabeza de clasificacion. La cabeza es una regresion logistica de scikit-learn aplicada sobre las caracteristicas estandarizadas del encoder (`enc:features`), con la estandarizacion plegada dentro de la propia cabeza. El hiperparametro de regularizacion es C = 0,1, elegido entre {1e-05, 0,0001, 0,001, 0,01, 0,1, 1, 10} mediante quadratic kappa sobre un 10 % de las filas de entrenamiento (41 imagenes, semilla 0), ya que el split oficial de IDRiD no incluye particion de validacion.
 
-Los datos de preentrenamiento citados son los datasets publicos de fondo de ojo del paper FLAIR, mas `tysirai/RFMiD-Cls@v1` e `tysirai/IDRiD-Cls@v1` para el preentrenamiento, y `tysirai/IDRiD-Cls@v1` para el ajuste de la cabeza. La version v2 elimina la copia de los pesos del encoder: en la primera carga se descarga el fichero original desde Hugging Face y se genera el mismo `model.safetensors` (mismo SHA-256). Requiere una release de TysirAI posterior a v0.1.6; las anteriores cargan v1.
+El entrenamiento se realizo con la receta `probe/1` (fichero `flair-idrid-dme-v1.yaml`) sobre `tysirai/IDRiD-Cls@v1` (split train, 413 filas), con el encoder congelado, `max_iter` 1000 y batch size 32, en una GPU NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16. No hay RLHF, DPO ni ajuste fino del encoder. La version v2 no almacena los pesos del codificador: en la primera carga se descarga el fichero original de Hugging Face y se reconstruye el mismo `model.safetensors` (mismo SHA-256); `head.safetensors` contiene solo los tensores no presentes en el fichero original.
 
 ## Capacidades
 
-- Clasificacion multiclase de retinografias en tres grados de riesgo de edema macular diabetico (0 a 2) segun IDRiD.
-- Salida de logits por clase (`cls:logits`), probabilidades (`cls:probs`, opcional) y etiqueta predicha (`cls:label`, opcional) en formato tensor.
-- Procesamiento por lotes: las salidas tienen dimension de batch B.
-- Interfaz de carga y ejecucion mediante la libreria `tysirai` (`tysirai.load("hf://tysirai/FLAIR-IDRiD-DME@v2")`).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multimodalidad de entrada adicional.
+- Clasificacion multiclase de imagenes de fondo de ojo en tres grados de riesgo de edema macular diabetico (0 a 2), segun la escala de IDRiD.
+- Salida con logits (`cls:logits`), probabilidades (`cls:probs`, opcional) y etiqueta predicha (`cls:label`, opcional, int64).
+- Procesamiento por lotes: las salidas tienen forma `Tensor(B, C)` con B imagenes.
+- Uso mediante la libreria `tysirai` (`tysirai.load("hf://tysirai/FLAIR-IDRiD-DME@v2")`).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling ni capacidades de agente.
+- No se documentan capacidades multilingues ni de vision mas alla de la clasificacion de imagen retiniana.
 
 ## Casos de uso
 
-- Cribado de retinopatia diabetica en entornos de investigacion: el modelo asigna un grado de riesgo de DME a cada retinografia, lo que permite priorizar revisiones en cohortes grandes antes de la lectura por un oftalmologo.
-- Analisis retrospectivo de cohortes: procesar lotes de imagenes de estudios ya archivados para estratificar pacientes por riesgo de DME y correlacionar con variables clinicas.
-- Validacion de pipelines de imagen medica: servir como referencia reproducible (con metricas publicadas y prueba de fidelidad) para comparar preprocesados de fondo de ojo o variantes de extraccion de caracteristicas.
-- Educacion y prototipado clinico: integrar el modelo en cuadernos o demos que muestren a estudiantes como un foundation model con supervision textual se adapta a una tarea de clasificacion concreta con una cabeza lineal.
-- Investigacion en adaptacion congelada: usar el encoder FLAIR fijo y sustituir la cabeza logistica por otras tareas oftalmologicas, reutilizando el mismo patron de interfaz.
-- Benchmarking de modelos de retina: comparar los resultados de FLAIR-IDRiD-DME (kappa cuadratico 0,753 en test de IDRiD) frente a otros modelos en la misma particion y protocolo.
+- Triaje asistencial en cribado de retinopatia diabetica: clasificar imagenes de fondo de ojo en grados de riesgo de DME para priorizar la revision por un oftalmologo, aprovechando la salida de probabilidades para ordenar la cola.
+- Investigacion epidemiologica: etiquetar de forma automatica cohortes de imagenes retinales con una escala de 3 clases validada frente a IDRiD, con quadratic kappa 0,753 como referencia de concordancia.
+- Validacion de pipelines de imagen medica: usar el modelo como linea base reproducible (receta `probe/1`, semilla 0, hiperparametros documentados) para comparar preprocesados, aumentos de datos u otros codificadores.
+- Prototipado de herramientas de apoyo a la decision: integrar la salida `cls:probs` en una interfaz que muestre el grado estimado y la confianza, siempre con revision humana obligatoria.
+- Benchmarking de modelos fundacionales de retina: comparar FLAIR frente a otros encoders en la tarea DME de IDRiD con las mismas particiones y la misma metrica (quadratic kappa).
+- Docencia y reproduccion cientifica: reproducir el ajuste de una sonda lineal sobre caracteristicas congeladas en un portatil o una GPU de gama media, dado el tamano de 0,1 GB y el uso de regresion logistica.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para el split de test de IDRiD (protocolo `retina/idrid-dme@v1`):
+Resultados publicados en la model card sobre el split de test de IDRiD (protocolo `retina/idrid-dme@v1`):
 
 | Metrica | Valor |
 |---|---|
-| Kappa cuadratico | 0,753 (intervalo del 95 %: 0,614 a 0,864) |
+| Quadratic kappa | 0,753 (IC 95 %: 0,614-0,864) |
 | Accuracy | 0,825 |
 | Balanced accuracy | 0,662 |
 | Macro F1 | 0,682 |
+| Quadratic kappa en la seleccion de C (41 imagenes de train) | 0,8008 |
 
-No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la informacion disponible.
+No se han publicado comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El numero de parametros del encoder no esta verificado y el repositorio ocupa 0,1 GB, pero no se debe inferir el tamano de pesos ni la VRAM a partir de ese dato.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga mediante la libreria `tysirai` (version posterior a v0.1.6 para v2); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita; el repositorio pesa 0,1 GB y la carga incluye la descarga del codificador FLAIR original mas una cabeza logistica de 3 clases, por lo que el consumo es reducido.
+- GPU de referencia usada en el ajuste: NVIDIA L4 (CUDA 13.0, PyTorch 2.14.1+cu130).
+- Compatibilidad con GPU de consumo: no documentada; por el tamano del artefacto es esperable que quepa en GPU de consumo, pero no hay cifras publicadas.
+- Opciones de despliegue: no disponible; la unica via documentada es la libreria `tysirai` (requiere una version posterior a v0.1.6; las versiones anteriores cargan v1).
 - Latencia y throughput: no disponibles.
-- Nota operativa: la primera carga descarga el fichero `model.safetensors` original desde Hugging Face, por lo que requiere conectividad en el primer arranque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/FLAIR-IDRiD-DME v2 | Encoder FLAIR congelado + cabeza logistica | Clasificacion multiclase de riesgo de DME (IDRiD, 3 clases) | Imagen de fondo de ojo | Apache-2.0 | Hugging Face (tysirai) |
-| jusiro2/FLAIR (encoder original) | Foundation model vision-lenguaje de retina | Representacion general de retina, multiples tareas | Imagen de fondo de ojo | Apache-2.0 | Hugging Face (jusiro2) |
-| tysirai/IDRiD-Cls@v1 | Dataset de clasificacion | Clasificacion IDRiD (datos) | Imagen de fondo de ojo | no disponible | Hugging Face (tysirai) |
-| tysirai/RFMiD-Cls@v1 | Dataset de clasificacion | Clasificacion RFMiD (datos) | Imagen de fondo de ojo | no disponible | Hugging Face (tysirai) |
+No se han proporcionado datos de modelos comparables en la informacion disponible.
 
-No se dispone de datos comparativos de rendimiento frente a otros modelos de clasificacion de DME en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/FLAIR-IDRiD-DME v2 | no disponible | no aplica | kappa 0,753 en IDRiD test | Apache-2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en investigacion: la model card indica explicitamente "Research use only; not for diagnosis". No debe emplearse para decision clinica.
-- Sesgos conocidos: no disponibles. El ajuste se realizo sobre 413 imagenes de IDRiD y la seleccion de C sobre 41 imagenes, lo que limita la representatividad poblacional.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea; la balanced accuracy de 0,662 y el macro F1 de 0,682 indican un rendimiento desigual entre clases.
-- Incertidumbre de las metricas: el intervalo del 95 % del kappa cuadratico (0,614 a 0,864) es amplio, coherente con un conjunto de test pequeno.
-- Limitaciones de idioma y contexto: no se documentan idiomas soportados; la tarea es puramente visual.
-- Restricciones de licencia: pesos y codigo Apache-2.0, pero los datos de entrenamiento incluyen IDRiD bajo CC-BY-4.0 y otros datasets publicos con condiciones propias; conviene revisar las obligaciones de atribucion si se redistribuye el modelo.
-- Dependencia de version: v2 requiere una release de TysirAI posterior a v0.1.6; versiones anteriores cargan v1. La primera carga descarga los pesos originales desde Hugging Face.
-- Fidelidad numerica: la model card fija tolerancias de fidelidad (atol 0,01 en logits y 0,001 en probabilidades) que deben tenerse en cuenta al comparar ejecuciones entre versiones.
+- Uso exclusivo en investigacion: la model card indica "research use only; not for diagnosis". No debe emplearse como dispositivo medico ni para decisiones clinicas sin validacion regulatoria.
+- Muestra de ajuste muy pequena: 413 imagenes de entrenamiento y 41 para la seleccion del hiperparametro C; los intervalos de confianza del kappa son amplios (0,614-0,864).
+- Balanced accuracy de 0,662 frente a accuracy de 0,825: el rendimiento es desigual entre clases, con clases minoritarias peor detectadas.
+- Mono-dominio: entrenado solo en IDRiD; no hay evidencia de generalizacion a otras poblaciones, camaras, resoluciones o protocolos de adquisicion.
+- Sin informacion sobre sesgos demograficos, etnicos ni de distribucion de edades del dataset de entrenamiento.
+- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si el de falsos positivos y falsos negativos en la clasificacion.
+- Dependencia de la libreria `tysirai` y de la descarga en primera carga del fichero original del encoder desde Hugging Face; la version v2 exige una release posterior a v0.1.6.
+- La model card advierte de que el ajuste no registro un commit que contenga su codigo; la receta se referencia a un commit concreto del repositorio de TysirAI.
+- Renuencia a la cuantizacion: no se documentan formatos GGUF, ONNX ni cuantizaciones para inference optimizada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/FLAIR-IDRiD-DME
-- Paper FLAIR (Silva-Rodriguez et al., Medical Image Analysis 99, 103357, 2025): no disponible como URL en la informacion proporcionada
-- Codigo original FLAIR: https://github.com/jusiro/FLAIR
-- Pesos originales FLAIR: https://huggingface.co/jusiro2/FLAIR/resolve/5f6bdd0a068353dc41a896ba3abdd7c0f6d35938/model.safetensors
-- Dataset tysirai/IDRiD-Cls@v1: no disponible como URL en la informacion proporcionada
-- Dataset tysirai/RFMiD-Cls@v1: no disponible como URL en la informacion proporcionada
+- Codigo original de FLAIR: https://github.com/jusiro/FLAIR
+- Pesos originales del encoder FLAIR: https://huggingface.co/jusiro2/FLAIR/resolve/5f6bdd0a068353dc41a896ba3abdd7c0f6d35938/model.safetensors
+- Receta de ajuste (probe/1): https://github.com/tysirai/tysirai/blob/3597db0bee40d5711dae50bff8b0a9d1a791afef/src/tysirai/packs/retina/recipes/flair-idrid-dme-v1.yaml
+- Paper: Silva-Rodriguez et al., A Foundation Language-Image Model of the Retina (FLAIR): encoding expert knowledge in text supervision, Medical Image Analysis 99, 103357, 2025 (no se proporciona URL directa en la informacion disponible)

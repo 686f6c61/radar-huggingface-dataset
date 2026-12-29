@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Noor-Khan/noor-code-review-small-v1.0",
+  "slug": "noor-khan-noor-code-review-small-v1-0",
+  "author": "Noor-Khan",
+  "url": "https://huggingface.co/Noor-Khan/noor-code-review-small-v1.0",
+  "created_at": "2026-12-29T16:55:02.000Z",
+  "updated_at": "2026-12-29T17:05:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "code-review",
+    "transformer",
+    "text-classification",
+    "pytorch",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 17088774,
+  "parameters_human": "17.1M",
+  "storage_bytes": 68361888,
+  "storage_human": "68 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Noor (chanteuse) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Noor_(chanteuse)",
+      "snippet": "Noor est une autrice-compositrice-interprète, musicienne et productrice franco-libanaise née le 8 septembre 1998 à Jounieh (Liban). …"
+    },
+    {
+      "title": "Qui est Noor ? La chanteuse écorchée qui transforme ses blessures …",
+      "url": "https://www.20minutes.fr/arts-stars/culture/musique/4170213-20260103-noor-chanteuse-ecorchee-transforme-blessures-musique",
+      "snippet": "Jan 3, 2026 · Lauréate des Inouïs du Printemps de Bourges en 2024, Noor transforme ses blessures en chansons. Rencontre avec …"
+    },
+    {
+      "title": "Noor - YouTube",
+      "url": "https://www.youtube.com/channel/UCMC9RLixP3AknyjzNs2Et9g",
+      "snippet": "Je suis une terrible menteuse Je leur fais croire que je t’oublie Je leur promets que c’est fini Mais quand je peux je cours chez moi Et …"
+    },
+    {
+      "title": "Noor - H24 - YouTube",
+      "url": "https://www.youtube.com/watch?v=9YpW5P8H5c8",
+      "snippet": "Sep 26, 2024 · Qu’on se retrouve un de ces quatre ? Et je demanderai à dieu De nous laisser danser Frêles et fragiles #Noor #H24 …"
+    },
+    {
+      "title": "نظام الادارة التعليمية | وزارة التعليم",
+      "url": "https://noor.moe.gov.sa/Noor/login.aspx",
+      "snippet": "نظام متكامل للتعلم يربط جميع المؤسسات التعليمية التابعة لوزارة التعليم من خلال قاعدة بيانات متكاملة."
+    }
+  ]
+}

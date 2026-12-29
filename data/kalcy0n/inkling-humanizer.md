@@ -2,95 +2,101 @@
 
 ## Resumen
 
-Inkling Humanizer es una colección de adaptadores LoRA experimentales publicados por el usuario kalcy0n sobre el modelo base `unsloth/Inkling-2-Mini-GGUF`. Los adaptadores no son modelos autónomos: modifican únicamente la proyección de salida final del modelo base y se distribuyen como ficheros GGUF de aproximadamente 6,5 MB, pensados para cargarse con `--lora` en un runtime llama.cpp que reconozca la arquitectura `inkling2`. Su propósito declarado es la revisión de pasajes cortos en inglés preservando el significado, no la mejora general de la calidad de escritura.
+Inkling 2 Mini Humanizer es un conjunto de adaptadores LoRA en formato GGUF publicados por kalcy0n sobre el modelo base `unsloth/Inkling-2-Mini-GGUF`. Su objetivo es la edición de texto en inglés: reescribir borradores para que resulten más naturales o humanos, decidiendo si conviene eliminar la primera frase de un párrafo o reparar referencias ambiguas tras ese corte. El autor lo presenta como un release experimental de investigación, no como un modelo de propósito general.
 
-El repositorio incluye dos adaptadores: `Inkling-IQ1-RevisionLab-LoRA.gguf`, que actúa como editor local de referencia, y `experimental/Inkling-IQ1-Human200-LoRA.gguf`, un reemplazo completo tras un entrenamiento con REINFORCE, supervisión y DPO. El autor advierte explícitamente de que no se ha demostrado una ganancia de calidad en generación libre, por lo que el adaptador original sigue siendo el predeterminado del ejemplo.
+El repositorio incluye un adaptador principal de edición (`Inkling-IQ1-RevisionLab-LoRA.gguf`), un adaptador experimental completo entrenado con REINFORCE, entrenamiento supervisado y DPO (`Inkling-IQ1-Human200-LoRA.gguf`), además de módulos auxiliares de lector (rango 16) y escritor (rango 8) y clasificadores JSON para comprobaciones de significado. Todos los adaptadores requieren el mismo modelo base fijado, de 7,76 GB, y un runtime llama.cpp compatible con la arquitectura `inkling2`.
 
-La relevancia del proyecto es metodológica más que de producto: documenta con detalle un experimento de ajuste de muy bajo rango (rank 8, alpha 8) sobre la cabeza de salida, con particiones disjuntas por autor y obra, y con resultados evaluados por revisores automáticos (Codex), no por humanos independientes. La licencia es Apache 2.0 y el idioma declarado es únicamente inglés.
+Su relevancia es acotada pero concreta: muestra un flujo de edición textual con validación semántica y evaluación ciega sobre 68 casos sintéticos, donde el enfoque de edición mínima pasó 54 de 68 frente a 32 del borrador sin cambios. Los datos disponibles no indican el número de parámetros del modelo base ni la longitud de contexto nativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre la proyección de salida de un transformer (modelo base Inkling 2 Mini, arquitectura `inkling2` con expertos) |
-| Parametros totales | 1.626.624 (según safetensors del repo); los adaptadores actualizan 22.488 y 27.368 escalares respectivamente |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible para el modelo base; el ejemplo de despliegue usa `-c 1536` |
-| Tipos de cuantizacion | Base en IQ1_S (`Inkling-2-Mini-UD-IQ1_S.gguf`, ~7,76 GB); adaptadores en GGUF; otras cuantizaciones no verificadas |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (adaptadores LoRA y modelo base) |
+| Arquitectura | no disponible (el base requiere runtime con soporte para la arquitectura `inkling2`) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible como spec del modelo; el ejemplo de despliegue usa `-c 1536` |
+| Tipos de cuantización | adaptadores en GGUF sobre base `Inkling-2-Mini-UD-IQ1_S.gguf` (IQ1_S); otras cuantizaciones no verificadas |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (adaptadores LoRA GGUF); clasificadores auxiliares en JSON |
 
 ## Arquitectura y entrenamiento
 
-El backbone y los expertos del modelo base permanecen congelados. Ambos adaptadores modifican solo la proyección de salida final, con rango LoRA y alpha igual a 8. El adaptador padre (Revision Lab) se ajustó con 40 borradores de IA revisados emparejados con 20 objetivos humanos corregidos, todos procedentes de un único documento fuente, mediante ocho actualizaciones AdamW ponderadas por familia de fuente que entrenaron 22.488 escalares (factor A más 507 filas del factor B). El texto fuente es privado y no se distribuye, lo que limita cualquier afirmación sobre voz de autor o generalización.
+El release se estructura como adaptadores LoRA sobre un modelo base GGUF de 7,76 GB. El adaptador principal funciona como editor por defecto; el adaptador Human200 lo sustituye por completo e incorpora los pesos aprendidos del adaptador padre tras un entrenamiento en tres fases: REINFORCE, entrenamiento supervisado y DPO. Los módulos experimentales de lector y escritor se entrenan por separado (rango 16 y rango 8 respectivamente) y se ejecutan en pasadas distintas, no simultáneamente.
 
-La continuación Human200 usó 200 párrafos históricos en inglés de 30 autores, con particiones disjuntas por autor y obra de 160/20/20, y 90 pares de entrenamiento elegibles o reparados de 20 autores; la validación usó 12 pares de cuatro autores. Actualizó 27.368 escalares en 3.421 filas del factor B manteniendo A congelado, combinando una actualización REINFORCE con 16 muestras calificadas, seis actualizaciones supervisadas y dos actualizaciones DPO con 16 pares de preferencia y un ancla supervisada. La normalización fue sobre vocabulario completo, incluyendo filas congeladas. El adaptador seleccionado se congeló antes de la generación en test; una actualización de recompensa posterior fue evaluada pero no se seleccionó para el release.
+El flujo de edición mínima usa el párrafo precedente y un borrador de al menos dos frases. El lector decide entre mantener el borrador, eliminar la primera frase o pedir una referencia más clara tras el corte; en ese último caso el escritor propone una sintagma nominal que el editor contrasta con la apertura original. La verificación de significado emplea DeBERTa (`MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`) junto con parámetros JSON ajustados. El cliente Python incluido aplica la plantilla nativa sin modo de razonamiento (etiquetas think desactivadas), selecciona el canal visible del asistente y decodifica de forma codiciosa. No se dispone de datos sobre volumen de tokens de entrenamiento ni composición del dataset del modelo base.
 
 ## Capacidades
 
-- Revisión y reescritura de pasajes cortos en inglés preservando el significado, con instrucciones de revisión codificadas en `prompt_rules.py`.
-- Interpretación del token especial `KEEP` como devolución del borrador original sin cambios.
-- Plantilla nativa sin modo thinking, selección del canal de texto visible del asistente y decodificación greedy en el cliente de ejemplo.
-- Compatibilidad con `llama-server` a través de `--lora`, con verificación del estado de finalización de la petición.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües según la información disponible.
-- No es un adaptador Transformers/PEFT: requiere un runtime llama.cpp con soporte de la arquitectura `inkling2`.
+- Edición y reescritura de texto en inglés para mejorar naturalidad, con instrucciones de revisión específicas.
+- Edición mínima guiada por lector: decisión de conservar, eliminar la primera frase o solicitar una referencia más explícita.
+- Propuesta de sintagmas nominales de reemplazo mediante el módulo escritor.
+- Verificación de cambios de significado mediante clasificadores DeBERTa y reglas numéricas.
+- Ejecución en modo sin razonamiento con decodificación codiciosa reproducible.
+- No se documentan capacidades de código, matemáticas, visión, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Edición local de borradores cortos en inglés: el cliente `rewrite.py` envía el texto a `llama-server` con el adaptador Revision Lab y devuelve una revisión sin sobrescribir la entrada, adecuado para flujos de trabajo con revisión humana posterior.
-- Estudio de actualizaciones de la cabeza de salida: el proyecto permite reproducir el efecto de un LoRA de rango 8 sobre la proyección final con un coste de entrenamiento muy bajo (22.488 y 27.368 escalares).
-- Experimentación con REINFORCE y DPO en modelos pequeños: la model card documenta la secuencia de una actualización REINFORCE, seis supervisadas y dos DPO, útil como referencia metodológica.
-- Evaluación de fidelidad semántica en reescritura: el cliente comprueba el estado de finalización y el autor insiste en revisar cada salida, lo que encaja en pipelines de control de calidad con validación humana.
-- Despliegue en hardware modesto: el ejemplo está diseñado para una GPU NVIDIA de 6 GiB colocando determinados expertos en CPU mediante `-ot`, lo que permite probar el modelo base IQ1_S en equipos de gama media.
-- Docencia e investigación sobre adaptadores GGUF: sirve para ilustrar cómo se empaqueta y carga un LoRA GGUF sobre un modelo con arquitectura no estándar en llama.cpp.
+- Edición de borradores en inglés para publicaciones: el cliente local toma un `draft.txt`, aplica el adaptador de revisión y devuelve una versión revisada sin sobrescribir el original, útil para flujos editoriales con revisión humana posterior.
+- Limpieza de aperturas redundantes en párrafos: el lector decide si la primera frase aporta información tras el párrafo previo o si debe eliminarse, reduciendo repeticiones en textos técnicos.
+- Reparación de referencias tras un corte: cuando se elimina la primera frase, el escritor propone un sintagma nominal que se contrasta con la apertura original para evitar referencias huérfanas.
+- Revisión asistida con control de significado: el verificador basado en DeBERTa marca posibles cambios semánticos para revisión manual, adecuado en entornos donde una reescritura no puede alterar el contenido.
+- Experimentación en investigación sobre edición textual: el release ofrece adaptadores comparables (principal, Human200, lector, escritor) y resultados de evaluación ciega para reproducir o contrastar métodos.
+- Despliegue local en GPU de consumo: el ejemplo del autor está diseñado para una GPU NVIDIA de 6 GiB colocando expertos seleccionados en CPU mediante `llama-server`, lo que permite probar el editor en estaciones de trabajo modestas.
 
 ## Benchmarks y rendimiento
 
-| Medida | Revision Lab (padre) | Human200 (continuación) |
-|---|---:|---:|
-| NLL de validación balanceada por autor, 12 pares (menor es mejor) | 1,6629 | 1,6338 |
-| Nota media de significado en 20 borradores de test, revisor 1 (0-4) | 3,55 | 3,55 |
-| Nota media de significado en los mismos borradores, revisor 2 | 3,50 | 3,55 |
-| Fallos materiales, ambos revisores | 2/20 | no disponible |
+Evaluación ciega sobre 68 casos sintéticos retenidos, con revisores de IA a ciegas; se exige preservar significado, sonar natural y tratar correctamente la apertura:
 
-Todas las notas editoriales y de significado provienen de revisores automáticos Codex, no de evaluadores humanos independientes. La segunda revisión es otra evaluación de las mismas salidas, no un conjunto de test ni una semilla de entrenamiento distinta. Los resultados son preliminares.
+| Método | Aprobados de 68 |
+|---|---:|
+| Dejar el borrador sin cambios | 32 |
+| Lector anterior | 54 |
+| Escritor completo sin consejo del lector | 21 |
+| Escritor completo con consejo del lector | 28 |
+| Lector nuevo con ediciones mínimas del escritor | 54 |
+
+La edición mínima empató con el lector anterior: preservó 13 de 16 repeticiones útiles y acertó la reparación prevista en solo 3 de 12 casos ambiguos.
+
+Verificador de significado sobre una réplica separada de 64 casos: el modelo contextual aceptó 18 de 32 reescrituras fieles y aceptó erróneamente 6 de 32 reescrituras con cambios; una regla de comparación numérica añadida tras inspeccionar errores redujo esos falsos positivos a 2 en una repetición retrospectiva.
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa unos 6,5 MB, pero requiere descargar el modelo base `Inkling-2-Mini-UD-IQ1_S.gguf` de aproximadamente 7,76 GB.
-- El ejemplo del autor está diseñado para una GPU NVIDIA de 6 GiB, colocando los expertos de los bloques 0-5 y 18-23 en CPU mediante el patrón `-ot` indicado en la model card.
-- El consumo total incluye pesos base, buffers del runtime y contexto; el tamaño del adaptador no representa el uso de memoria.
-- Runtime requerido: llama.cpp con soporte de la arquitectura `inkling2`. El autor fija el build Windows CUDA 12 `b12588-mix-c0c3de8` (asset `app-b12588-mix-c0c3de8-windows-x64-cuda12-portable.zip`, SHA-256 `3e7ebce596952a550a49e6f27560f6c26a5b6ba341bbea632fbcfeb43ae7d901`). Un build genérico sin `inkling2` no cargará el modelo base.
-- Parámetros de ejemplo: `-np 1 -c 1536 -b 128 -ub 16 -t 2 -tb 2 -fa on -ngl 99 -fit off --cache-ram 0 --no-warmup --no-webui`.
-- No se publican datos de latencia ni throughput. GPU recomendadas distintas de la mencionada: no disponible.
+- VRAM: el ejemplo de despliegue está diseñado para una GPU NVIDIA de 6 GiB, colocando expertos de los bloques 0-5 y 18-23 en CPU. El tamaño del adaptador no representa el uso total de memoria: hay que sumar pesos base (7,76 GB en IQ1_S), buffers del runtime y contexto.
+- Modelo base fijado: `unsloth/Inkling-2-Mini-GGUF`, revisión `ae9327c5fbc7333116ba32eee78bb5d2bbefae4f`, archivo `Inkling-2-Mini-UD-IQ1_S.gguf`.
+- Runtime: llama.cpp con soporte para la arquitectura `inkling2`. El autor fija el build de Windows CUDA 12 `Unsloth b12588-mix-c0c3de8`; un build genérico sin `inkling2` no carga el base.
+- Opciones de despliegue: `llama-server` con `--lora`, parámetros de ejemplo `-np 1 -c 1536 -b 128 -ub 16 -t 2 -tb 2 -fa on -ngl 99 -fit off --cache-ram 0 --no-warmup --no-webui` y regla `-ot` para expertos en CPU.
+- Latencia y throughput: no disponibles.
+- Cargar un solo adaptador GGUF a la vez con escala 1.0; lector y escritor se usan en pasadas separadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Inkling Humanizer (este) | Adaptador de 1.626.624 parámetros sobre base ~7,76 GB | no disponible | Apache 2.0 | Edición de texto en inglés vía LoRA de cabeza de salida |
-| unsloth/Inkling-2-Mini-GGUF (base) | no disponible | no disponible | no disponible | Modelo generativo base sobre el que se aplica el adaptador |
-| Alternativas de reescritura de texto de propósito general | no disponible | no disponible | no disponible | no disponible |
+No se han identificado en la información disponible modelos comparables de edición textual con adaptadores LoRA GGUF y verificación semántica.
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling 2 Mini Humanizer | no disponible | no disponible | 54/68 en edición mínima (evaluación ciega) | Apache 2.0 | Hugging Face, adaptadores GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que no se ha establecido una mejora amplia de la calidad de escritura; el adaptador Human200 no demostró ganancia en generación libre.
-- El adaptador padre se entrenó con un único documento fuente y solo 20 objetivos humanos, lo que limita las afirmaciones sobre voz de autor y generalización.
-- Los resultados proceden de revisores automáticos Codex, no de evaluadores humanos independientes, y son preliminares.
-- Solo se soporta inglés; no hay capacidades multilingües declaradas.
-- Solo está verificado con la cuantización IQ1_S y el build de llama.cpp indicado; otras cuantizaciones y runtimes no están verificados.
-- No se deben apilar los dos adaptadores: debe usarse uno solo a escala 1.0.
-- El cliente no garantiza automáticamente la fidelidad semántica; es necesario revisar cada salida.
-- Riesgo de alucinación y sesgos: no documentado en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el texto fuente de entrenamiento es privado y el corpus Human200 proviene de ediciones de Standard Ebooks, cuya política de derechos debe consultarse.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- Release experimental de investigación: el autor no garantiza fidelidad semántica automática; indica revisar cada salida.
+- Solo inglés; no hay soporte multilingüe documentado.
+- El verificador de significado aceptó erróneamente 6 de 32 reescrituras cambiadas antes de la regla numérica y 2 de 32 tras ella en repetición retrospectiva.
+- En casos ambiguos, la edición mínima solo acertó la reparación en 3 de 12; hay que comprobar nombres, humor y repeticiones intencionadas antes de aceptar un corte.
+- Compatibilidad muy restringida: solo se verifica una cuantización del base (`Inkling-2-Mini-UD-IQ1_S.gguf`) y un runtime concreto; otras cuantizaciones y runtimes no están verificadas.
+- Solo se puede cargar un adaptador a la vez con escala 1.0.
+- Tras un fallo de archivo, los pesos individuales se recuperaron y verificaron contra sus hashes; la reproducibilidad numérica se comprobó para las decisiones del lector.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias (runtime, DeBERTa) tienen sus propias condiciones que deben revisarse.
+- No hay datos de parámetros, contexto nativo, sesgos ni tasas de alucinación del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kalcy0n/inkling-humanizer
-- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/ae9327c5fbc7333116ba32eee78bb5d2bbefae4f
-- Runtime llama.cpp fijado: https://github.com/unslothai/llama.cpp/releases/tag/b12588-mix-c0c3de8
-- Política de derechos de Standard Ebooks: https://standardebooks.org/about/standard-ebooks-and-the-public-domain
+- Repositorio Hugging Face: https://huggingface.co/kalcy0n/inkling-humanizer
+- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Revisión fijada del base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/ae9327c5fbc7333116ba32eee78bb5d2bbefae4f
+- Runtime llama.cpp (Unsloth, Windows CUDA 12): https://github.com/unslothai/llama.cpp/releases/tag/b12588-mix-c0c3de8
+- DeBERTa usado por el verificador: https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli/tree/6f5cf0a2b59cabb106aca4c287eed12e357e90eb

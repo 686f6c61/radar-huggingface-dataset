@@ -2,123 +2,109 @@
 
 ## Resumen
 
-Qwen3-VL-2B-STR es un modelo de vision-lenguaje (VLM) especializado en reconocimiento de texto en escena (scene text recognition, STR), publicado por el usuario tysirai en Hugging Face bajo licencia Apache-2.0. Se construye sobre la base de Qwen3-VL de 2.000 millones de parametros y se ajusta especificamente para la tarea image-to-text de transcripcion de texto presente en imagenes, un subcampo critico para digitalizacion documental, lectura de matricula, senaletica y analisis de imagenes del mundo real.
+Qwen3-VL-2B-STR es un modelo de vision-lenguaje (VLM) especializado en reconocimiento de escenas de texto (STR, *scene text recognition*), publicado por el usuario tysirai en Hugging Face. Se trata de un modelo alojado (*hosted*) de aproximadamente 2.000 millones de parametros construido sobre la base de Qwen3-VL-2B, adaptado especificamente a la tarea `image-to-text` para transcribir texto presente en imagenes naturales: rotulos, senales, matriculas, carteles y texto en escenas no controladas.
 
-El modelo se distribuye como un artefacto alojado (hosted) con la libreria propietaria `tysirai`, lo que implica que la inferencia se realiza a traves de la infraestructura del autor en lugar de ejecutarse localmente con pesos publicos convencionales. El repositorio es de 0,0 GB y no contiene pesos descargables en formato safetensors estandar, pese a la etiqueta `safetensors` en los metadatos. La model card declara resultados en doce benchmarks de STR (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y tres subconjuntos de Union14M-L), con una precision de palabra que va del 95,4 % en IIIT5K al 58,97 % en SVHN.
+El modelo resuelve el problema de extraer cadenas de texto legibles a partir de recortes e imagenes de escena, evaluado sobre el conjunto de benchmarks clasicos del area (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y los subconjuntos de Union14M-L). Su relevancia actual radica en ofrecer una alternativa ligera (2B de parametros, licencia Apache-2.0) para pipelines de OCR en produccion que necesitan ejecutarse con recursos limitados y sin dependencias de APIs propietarias.
 
-Su relevancia actual radica en que demuestra que un VLM de tan solo 2B parametros, ajustado para STR, puede alcanzar cifras competitivas en benchmarks clasicos de reconocimiento de texto en escena, y en que introduce un formato de distribucion (hosted) poco comun en el ecosistema open source, con implicaciones para la reproducibilidad y el despliegue en produccion.
+La arquitectura subyacente hereda el diseno de Qwen3-VL: un transformer multimodal con codificador visual y LLM de 2B de parametros. La model card no detalla la longitud de contexto, los parametros activos ni los datos de entrenamiento (marcados como *undisclosed*), por lo que esos datos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM basado en Qwen3-VL (transformer multimodal vision-lenguaje) |
-| Parametros totales | 2B (heredados de Qwen3-VL-2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no divulgados |
-| Formato de pesos | hosted (libreria `tysirai`); metadatos indican safetensors, repo de 0,0 GB |
-| Tarea | image-to-text (str/recognition) |
+| Arquitectura | Transformer multimodal (VLM) derivado de Qwen3-VL-2B; detalles de capas no disponibles |
+| Parametros totales | ~2.000 millones (2B), segun el nombre del modelo |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponibles |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no revelados |
+| Formato de pesos | Safetensors |
+| Tarea (pipeline) | `image-to-text` (reconocimiento de texto en escena) |
+| Repositorio | 0.0 GB reportados en el momento de la consulta |
 | Version | v1 |
-| Fecha de creacion | 2026-12-04 |
-| Ultima actualizacion | 2026-12-10 |
-| Descargas | 72 |
-| Likes | 0 |
+| Descargas / likes | 488 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-VL-2B, un transformer multimodal que combina un codificador visual con un decodificador de lenguaje, y se ajusta especificamente para la tarea de reconocimiento de texto en escena (STR). La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados, ni si se emplearon tecnicas de RLHF, DPO o ajuste supervisado clasico. El campo `training_data` figura explicitamente como `undisclosed` (no divulgado).
+El modelo se presenta como una adaptacion de Qwen3-VL-2B a la tarea especifica de STR (*str/recognition*). La arquitectura, segun los metadatos, corresponde a un VLM con codificador visual y un LLM de 2B de parametros; la model card no desglosa el numero de capas, la dimension de los embeddings ni la longitud de contexto. El campo `kind: hosted` indica que el autor distribuye el modelo alojado en su propia plataforma (libreria `tysirai`), aunque los pesos estan en formato safetensors.
 
-La innovacion principal no reside en la arquitectura, heredada del modelo base, sino en el ajuste especializado para STR y en el formato de distribucion: el modelo se sirve como endpoint alojado a traves de la libreria `tysirai`, con un pipeline declarado de `str/recognition`. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento extendido. El paper referenciado en los tags (arxiv:2511.21631) no se describe en la informacion disponible.
+No se publican detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card declara explicitamente que los datos de entrenamiento son *undisclosed* (no revelados). Si se conoce que el modelo esta disenado para la tarea de reconocimiento de texto en escenas y que se evalua sobre los conjuntos estandar del area (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80, SVHN, COCO-Text-V2, TextZoom y Union14M-L), lo que sugiere un ajuste fino orientado a STR. No se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): transcripcion de texto presente en imagenes, incluyendo escenas naturales, documentos y texto curvado o multi-orientado.
-- Generacion image-to-text: produce la cadena de texto reconocida a partir de una imagen de entrada.
-- Manejo de texto irregular: los resultados en subconjuntos de Union14M-L (curve, multi-oriented, artistic) indican capacidad para texto curvado, rotado y estilizado.
-- Soporte multilingue: no disponible (los idiomas no estan declarados en la model card).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, vision adicional o audio: no disponible.
-- Capacidades generales de VLM heredadas de Qwen3-VL-2B: no confirmadas en la informacion proporcionada.
+- Reconocimiento de texto en imagenes de escena (STR): transcripcion de palabras y cadenas de texto en imagenes naturales.
+- Generacion de texto a partir de imagen (`image-to-text`) como tarea principal.
+- Procesamiento de imagen con texto regular y curvo (evaluado sobre el subconjunto `curve` de Union14M-L).
+- Procesamiento de texto con orientaciones multiples (subconjunto `multi-oriented`).
+- Procesamiento de texto artistico o estilizado (subconjunto `artistic`).
+- Manejo de texto en escenas con desenfoque, baja resolucion o ruido (evaluado en SVHN y COCO-Text-V2, con resultados inferiores).
+- Capacidades generales de VLM heredadas de Qwen3-VL-2B no documentadas en la informacion disponible.
+- Soporte de *tool calling*, agentes, razonamiento multi-paso, vision general, audio o modo *thinking*: no documentado en la informacion disponible.
+- Soporte multilingue: no disponible (el campo de idiomas figura como no disponible).
 
 ## Casos de uso
 
-- Digitalizacion de documentos y facturas: el modelo puede transcribir texto impreso en imagenes de documentos con alta precision (95,4 % de word accuracy en IIIT5K), adecuado para pipelines de extraccion de datos estructurados.
-- Lectura de senaletica y carteles en movilidad: con un 87,6 % en SVTP (texto en escenas con perspectiva) y 93,06 % en CUTE80 (texto curvado), sirve para aplicaciones de traduccion de carteles o asistencia a la navegacion.
-- Reconocimiento de matriculas y texto en vehiculos: el rendimiento en IC13 (92,15 %) e IC15 (81,85 %) lo hace util para lectura de texto en imagenes capturadas en movimiento, con la cautela de la menor precision en IC15.
-- Analisis de imagenes de calle para ciudades inteligentes: la transcripcion de rotulos y senales en imagenes urbanas (COCO-Text-V2, 67,37 %) permite indexar texto visible en fotografias de gran volumen.
-- Procesamiento de texto artistico o estilizado: el 75,33 % en el subconjunto artistic de Union14M-L lo habilita para lectura de logotipos y tipografias decorativas, con precision moderada.
-- Automatizacion de accesibilidad: convertir texto en imagenes a voz o texto plano para usuarios con discapacidad visual, aprovechando la ventana de contexto del modelo base (no confirmada) para procesar multiples imagenes por sesion.
-- Moderacion de contenido basada en texto en imagen: detectar texto ofensivo o no deseado incrustado en imagenes subidas por usuarios, con la limitacion del 58,97 % en SVHN para texto tipo rotulo digital.
+- **Digitalizacion de senales y rotulos en movilidad o automocion**: el modelo transcribe texto en imagenes capturadas por camaras en movimiento (evaluado con SVTP, SVT, IIIT5K), adecuado para sistemas de lectura de senales, matriculas o carteles en entornos no controlados.
+- **Accesibilidad para personas con discapacidad visual**: transcripcion de texto presente en el entorno a partir de fotos tomadas con dispositivos moviles; el modelo de 2B de parametros puede ejecutarse en dispositivos con GPU de consumo, lo que facilita la integracion en apps locales.
+- **Moderacion y extraccion de texto en redes sociales / UGC**: deteccion de texto incrustado en imagenes subidas por usuarios (memes, capturas, carteles publicitarios) para filtros de contenido; el modelo procesa texto artistico y con orientaciones multiples.
+- **Procesamiento de documentos fotografiados fuera de estudio**: lectura de carteles, pizarras o etiquetas en fotos de baja calidad; los resultados en COCO-Text-V2 (67,37 de word accuracy) indican que funciona mejor con recortes controlados que con escenas complejas, por lo que se recomienda como paso previo de recorte.
+- **Pipelines de OCR industrial**: como componente de reconocimiento en flujos que separan deteccion de texto y reconocimiento; puede desplegarse en servidores con una sola GPU para procesamiento por lotes.
+- **Investigacion en STR**: reproduccion y comparacion de resultados en los benchmarks clasicos (IIIT5K, SVT, IC03, IC13, IC15, SVTP, CUTE80) con una base ligera y de licencia permisiva.
+- **Integracion en herramientas de lectura de recibos y etiquetas**: transcripcion de texto en fotografias de tickets o etiquetas de producto tomadas en condiciones controladas, donde los resultados de IIIT5K (95,4 %) y IC03 (94,23 %) son representativos.
+- **Sistemas embebidos de vision con recursos limitados**: al ser un modelo de 2B en safetensors y con licencia Apache-2.0, puede desplegarse en entornos donde no se pueden usar modelos de mayor tamano.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, `verified: false`) en el board TysirAI STR 2026.6, run e9ff7d682e18c5f4:
+Resultados declarados por el autor en el `model-index` de la model card (todos marcados como `verified: false`, es decir, no verificados de forma independiente). Fuente: TysirAI str board 2026.6, run `e9ff7d682e18c5f4`.
 
-| Dataset | Word accuracy (%) | 1 - NED (%) |
-|---|---|---|
-| IIIT5K | 95,40 | 97,73 |
-| SVT | 92,74 | 96,95 |
-| IC03 | 94,23 | 96,14 |
-| IC13 | 92,15 | 95,23 |
-| IC15 | 81,85 | 92,10 |
-| SVTP | 87,60 | 94,14 |
-| CUTE80 | 93,06 | 96,56 |
-| SVHN | 58,97 | 63,05 |
-| COCO-Text-V2 (valid) | 67,37 | 80,78 |
-| TextZoom | 87,83 | 92,20 |
-| Union14M-L curve | 87,02 | 96,44 |
-| Union14M-L multi-oriented | 80,20 | 90,95 |
-| Union14M-L artistic | 75,33 | 91,57 |
+| Dataset | Split | Word accuracy | 1 - NED |
+|---|---|---|---|
+| IIIT5K | test (v1) | 95,40 | 97,73 |
+| SVT | test (v1) | 92,74 | 96,95 |
+| IC03 | test (v1) | 94,23 | 96,14 |
+| IC13 | test (v1) | 92,15 | 95,23 |
+| IC15 | test (v1) | 81,85 | 92,10 |
+| SVTP | test (v1) | 87,60 | 94,14 |
+| CUTE80 | test (v1) | 93,06 | 96,56 |
+| SVHN | test (v1) | 58,97 | 63,05 |
+| COCO-Text-V2 | valid (v1) | 67,37 | 80,78 |
+| TextZoom | test (v1) | 87,83 | 92,20 |
+| Union14M-L (`curve`) | benchmark_curve (v1) | 87,02 | 96,44 |
+| Union14M-L (`multi-oriented`) | benchmark_multi_oriented (v1) | 80,20 | 90,95 |
+| Union14M-L (`artistic`) | benchmark_artistic (v1) | 75,33 | 91,57 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible, dado que el modelo esta especializado en STR y no en tareas generales de lenguaje.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de tareas no relacionadas con STR en la informacion disponible. Los resultados de SVHN (58,97) y COCO-Text-V2 (67,37) son notablemente inferiores al resto, mientras que los conjuntos de recortes de palabras (IIIT5K, IC03, CUTE80) superan el 93 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo se distribuye como endpoint alojado, por lo que el autor no publica pesos ni requisitos de hardware. Como referencia, un VLM de 2B parametros en precision FP16 requeriria aproximadamente 4-5 GB de VRAM, y en cuantizacion de 4 bits alrededor de 1,5-2 GB, pero estos calculos son estimaciones genericas no confirmadas para este modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; al ser un modelo alojado, la inferencia se realiza en la infraestructura del autor.
-- Opciones de despliegue: la unica via documentada es la libreria `tysirai` (hosted). No se confirma soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 2B de parametros, en FP16 serian aproximadamente 4-5 GB de pesos mas el codificador visual y cache de activaciones, y en cuantizacion de 8 bits o 4 bits, alrededor de 2-3 GB (estimacion orientativa no confirmada en la model card).
+- GPU recomendadas: no disponibles; por tamano, cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090 y en GPU de datacenter como A100 o H100.
+- Cabe en GPU de consumo: si, segun el tamano del modelo (2B); la model card no publica requisitos especificos.
+- Opciones de despliegue: no disponibles en la model card. La libreria declarada es `tysirai` y el modelo figura como `hosted`, por lo que el autor puede ofrecer una via de inferencia gestionada; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El formato safetensors facilita su uso con frameworks de inferencia que soporten Qwen3-VL.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como referencia cualitativa, el modelo se posiciona en la categoria de VLM pequenos (2B) especializados en STR, donde alternativas habituales serian los modelos STR dedicados (PARSeq, ABINet, TRBA) y VLM generales ajustados para OCR (como PaddleOCR-VL o variantes de Qwen2.5-VL). Sin embargo, no se aportan numeros de estos modelos en la informacion disponible, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-VL-2B-STR | 2B | no disponible | Apache-2.0 | hosted (tysirai) |
-| Alternativas STR dedicadas | no disponible | no disponible | no disponible | no disponible |
-| VLM generales ajustados para OCR | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas en la informacion disponible. El modelo se presenta como una adaptacion especifica de Qwen3-VL-2B a STR, y los unicos puntos de referencia son los resultados del propio autor en la tabla de benchmarks (marcados como no verificados). No se dispone de datos de modelos STR alternativos en la informacion proporcionada para construir una tabla comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Resultados no verificados: todos los benchmarks declarados tienen `verified: false` y provienen del board del propio autor, por lo que deben interpretarse con cautela.
-- Datos de entrenamiento no divulgados: el campo `training_data` figura como `undisclosed`, lo que impide evaluar sesgos, composicion del dataset y riesgo de contaminacion.
-- Modelo alojado sin pesos publicos: el repositorio es de 0,0 GB y la inferencia depende de la infraestructura del autor, lo que compromete la reproducibilidad y la independencia del proveedor.
-- Rendimiento bajo en SVHN (58,97 %) y COCO-Text-V2 (67,37 %): el modelo tiene dificultades con texto tipo rotulo digital y texto en escenas complejas, lo que limita su uso en esos dominios.
-- Idiomas no declarados: se desconoce si el modelo soporta texto no latino o multiples alfabetos, lo que es critico para aplicaciones internacionales.
-- Licencia Apache-2.0 para codigo y pesos, pero los datos de entrenamiento no se divulgan; el uso comercial es posible segun la licencia, pero la procedencia de los datos no esta garantizada.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir transcripciones plausibles pero incorrectas en imagenes de baja calidad o texto ambiguo.
-- Sin soporte documentado de tool calling, agentes ni modo thinking: no apto para pipelines agenticos sin verificacion adicional.
-- Fecha de creacion futura (2026-12-04): la metadata del repositorio indica fechas posteriores a la fecha actual de consulta, lo que sugiere posibles inconsistencias en los metadatos.
+- Resultados de benchmarks no verificados: todos los valores del `model-index` aparecen con `verified: false`; deben considerarse declaraciones del autor antes de tomarlos como referencia.
+- Rendimiento bajo en texto en escenas complejas: SVHN (58,97 % de word accuracy) y COCO-Text-V2 (67,37 %) indican que el modelo no es fiable en escenas con fuertes variaciones de iluminacion, baja resolucion o mucho ruido.
+- Limitacion en texto artistico y multi-orientacion: Union14M-L artistic (75,33 %) y multi-oriented (80,20 %) muestran margen de mejora frente a recortes de palabras limpios.
+- Datos de entrenamiento no revelados: la model card marca `training_data: undisclosed`, lo que impide auditar sesgos, composicion linguistica o posible contaminacion con los conjuntos de evaluacion.
+- Idioma no especificado: el campo de idiomas figura como no disponible; no hay garantia de soporte multilingue documentado.
+- Longitud de contexto no disponible: no se puede planificar la gestion de imagenes de gran resolucion o prompts largos sin datos del autor.
+- Riesgo de alucinacion en VLM: no se documenta ninguna mitigacion especifica; en tareas de transcripcion, el riesgo de inventar caracteres no presentes en la imagen no esta evaluado en la informacion disponible.
+- Licencia Apache-2.0 en codigo y pesos, pero datos de entrenamiento no divulgados: la licencia permisiva permite uso comercial del modelo, aunque la falta de trazabilidad de los datos de entrenamiento puede ser un riesgo en entornos regulados.
+- Repositorio con 0,0 GB reportados en el momento de la consulta: verificar la disponibilidad real de los pesos antes de planificar el despliegue.
+- Dependencia de una libreria propia del autor (`tysirai`): puede requerir pasos adicionales de integracion frente a librerias estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/Qwen3-VL-2B-STR
-- Board de resultados STR: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
-- Paper referenciado en tags: arxiv:2511.21631 (no descrito en la informacion disponible)
-- Dataset IIIT5K-STR: https://huggingface.co/datasets/tysirai/IIIT5K-STR
-- Dataset SVT-STR: https://huggingface.co/datasets/tysirai/SVT-STR
-- Dataset IC03-STR: https://huggingface.co/datasets/tysirai/IC03-STR
-- Dataset IC13-STR: https://huggingface.co/datasets/tysirai/IC13-STR
-- Dataset IC15-STR: https://huggingface.co/datasets/tysirai/IC15-STR
-- Dataset SVTP-STR: https://huggingface.co/datasets/tysirai/SVTP-STR
-- Dataset CUTE80-STR: https://huggingface.co/datasets/tysirai/CUTE80-STR
-- Dataset SVHN-STR: https://huggingface.co/datasets/tysirai/SVHN-STR
-- Dataset COCO-Text-V2-STR: https://huggingface.co/datasets/tysirai/COCO-Text-V2-STR
-- Dataset TextZoom-STR: https://huggingface.co/datasets/tysirai/TextZoom-STR
-- Dataset Union14M-L-STR: https://huggingface.co/datasets/tysirai/Union14M-L-STR
+- Resultados del leaderboard STR (dataset): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Paper de referencia (arxiv): https://arxiv.org/abs/2511.21631
+- Datasets de evaluacion referenciados en el `model-index`: `tysirai/IIIT5K-STR`, `tysirai/SVT-STR`, `tysirai/IC03-STR`, `tysirai/IC13-STR`, `tysirai/IC15-STR`, `tysirai/SVTP-STR`, `tysirai/CUTE80-STR`, `tysirai/SVHN-STR`, `tysirai/COCO-Text-V2-STR`, `tysirai/TextZoom-STR`, `tysirai/Union14M-L-STR` (todos bajo https://huggingface.co/datasets/tysirai/)
+- Repositorio de codigo, blog o demo: no disponibles en la informacion proporcionada.

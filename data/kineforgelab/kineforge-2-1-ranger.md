@@ -2,86 +2,91 @@
 
 ## Resumen
 
-KineForge-2.1-Ranger es un modelo vision-language-action (VLA) multimodal orientado a robotica, publicado por KineforgeLab y derivado del modelo base nvidia/GR00T-N1.7-3B mediante adaptadores. Su proposito es transformar observaciones visuales y lenguaje natural en acciones de control para robots humanoides y tareas de navegacion, cerrando el bucle entre percepcion multimodal y actuacion en entornos simulados y fisicos.
+KineForge-2.1-Ranger es un adaptador de tipo LoRA publicado por KineforgeLab sobre el modelo base nvidia/GR00T-N1.7-3B, un modelo vision-language-action (VLA) de 3.000 millones de parámetros orientado a robótica humanoides y manipulación. El adaptador se presenta como especializado en tareas de robótica, navegación y datos sintéticos generados en simulación (MuJoCo, Cosmos), con pipeline declarado `robotics` y etiquetas que apuntan a aplicaciones de humanoides y navegación.
 
-El modelo se distribuye en formato PyTorch, esta etiquetado para el pipeline de robotica y su idioma declarado es unicamente el ingles. La ficha tecnica se publica en Hugging Face el 26 de diciembre de 2026 y el acceso esta restringido (gated), por lo que requiere aceptar las condiciones de la licencia kineforge-open-weights-1.0 antes de descargar los pesos. El repositorio figura con un tamano de 0,0 GB y sin descargas ni likes registrados en el momento de la consulta, lo que indica una publicacion muy reciente.
+Es relevante porque reutiliza un backbone VLA ya entrenado (GR00T N1.7) y añade un ajuste ligero de pesos en lugar de entrenar un modelo desde cero, lo que reduce el coste de adaptación a dominios concretos de robótica. El modelo se publica bajo licencia `kineforge-open-weights-1.0` y acceso restringido (gated), requiere aceptar condiciones en Hugging Face.
 
-Su relevancia radica en que ofrece un punto de partida ya adaptado sobre GR00T-N1.7-3B para tareas de robotica humanoide y navegacion, con soporte para generacion de datos sinteticos y simulacion en MuJoCo. No obstante, la informacion publica disponible es escasa: no se detallan el numero de parametros del adaptador, la longitud de contexto ni resultados de benchmarks.
+La información pública disponible es escasa: no se detallan hiperparámetros del adaptador, recetas de entrenamiento, benchmarks ni requisitos de hardware específicos. Esta ficha refleja únicamente lo declarado en la model card y en los metadatos del repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) multimodal derivada de nvidia/GR00T-N1.7-3B mediante adaptadores (detalle interno no disponible) |
-| Parametros totales | No disponible (el modelo base GR00T-N1.7-3B declara 3B en su denominacion) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador sobre backbone vision-language-action (VLA) nvidia/GR00T-N1.7-3B; arquitectura interna del adaptador no disponible |
+| Parámetros totales | 3B en el modelo base; parámetros del adaptador no disponibles |
+| Parámetros activos | No disponible (no se indica MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | kineforge-open-weights-1.0 (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | PyTorch (safetensors no confirmado; tamano del repo 0,0 GB) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | kineforge-open-weights-1.0 (acceso restringido, gated) |
+| Formato de pesos | Pesos PyTorch (librería pytorch); formatos específicos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que KineForge-2.1-Ranger es un modelo VLA multimodal construido sobre nvidia/GR00T-N1.7-3B, del que hereda la arquitectura de base y al que se anaden adaptadores especificos para robotica. Los tags del repositorio mencionan vision-language-action, humanoid, navigation, mujoco, simulation, synthetic-data y cosmos, lo que sugiere un flujo de entrenamiento apoyado en simulacion y en datos sinteticos generados con el ecosistema Cosmos. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+KineForge-2.1-Ranger no es un modelo entrenado desde cero, sino un adaptador (adapter) que se monta sobre nvidia/GR00T-N1.7-3B, un modelo VLA multimodal de 3.000 millones de parámetros. Los tags del repositorio indican pipeline de robótica, capacidades de vision-language-action, humanoid, navigation y uso de simulación MuJoCo junto con datos sintéticos generados con Cosmos. El modelo base GR00T-N1.7 está orientado a percepción visual y generación de acciones motrices para robots.
 
-No hay informacion publica sobre innovaciones tecnicas concretas del adaptador, como decodificacion especulativa, atencion lineal o mecanismos de fusion multimodal. Cualquier detalle al respecto deberia consultarse en la model card completa tras aceptar las condiciones de acceso en Hugging Face.
+No se ha publicado en la model card el número de tokens de entrenamiento, la composición del dataset, si hubo fases de RLHF o DPO, ni detalles de la receta del adaptador (rango LoRA, capas objetivo, learning rate, hardware de entrenamiento). Tampoco se indican innovaciones técnicas propias más allá de la mencionada fuente de datos sintéticos y el uso de simulación física.
 
 ## Capacidades
 
-- Razonamiento visual-lenguaje-accion (VLA): interpreta observaciones visuales y consignas en lenguaje natural para producir acciones de control roboticas.
-- Control de robots humanoides: orientado a tareas de manipulacion y actuacion en cuerpos humanoides.
-- Navegacion: soporta tareas de navegacion en entornos simulados y se asocia a MuJoCo como entorno de simulacion.
-- Generacion y uso de datos sinteticos: los tags indican apoyo a synthetic-data y a la integracion con Cosmos.
-- Multimodalidad: procesa entrada visual junto con texto.
-- Idioma: capacidades de lenguaje declaradas unicamente en ingles.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modos especiales (thinking, vision adicional, audio): no disponible.
+- Visión y comprensión multimodal: el modelo base GR00T-N1.7 procesa entradas visuales junto con instrucciones en lenguaje natural.
+- Generación de acciones motrices (vision-language-action): salida orientada a control robótico, manipulación y locomoción.
+- Navegación para humanoides y robots móviles, según los tags del repositorio.
+- Uso de datos sintéticos y simulación (MuJoCo, Cosmos) como parte del flujo de entrenamiento/ajuste.
+- Idiomas: únicamente inglés según el campo `languages`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes multi-paso: no disponible.
+- Modo de razonamiento (thinking): no disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Manipulacion en simulacion MuJoCo: el modelo puede recibir imagenes del entorno y consignas en ingles para generar trayectorias de agarre y colocacion. Es adecuado porque su entrenamiento declarado incluye simulacion y datos sinteticos, lo que reduce el coste de probar politicas antes de pasar a hardware.
-- Control de robots humanoides en laboratorio: integrado en el bucle de percepcion-accion de un humanoide para tareas de pickup-and-place o apertura de contenedores, dado que la etiqueta humanoid forma parte de su proposito.
-- Navegacion asistida por vision: para desplazamiento en entornos controlados donde el robot debe seguir instrucciones en lenguaje natural, aprovechando que el modelo ha sido adaptado sobre un VLA base de robotica.
-- Generacion de datos de entrenamiento sinteticos: usando Cosmos y el pipeline de simulacion para ampliar el dataset de adaptacion con variaciones de iluminacion, objetos y puntos de vista antes de reentrenar el adaptador.
-- Prototipado rapido de politicas: como checkpoint inicial sobre GR00T-N1.7-3B para ajustar finamente en tareas especificas de un laboratorio, evitando partir de un modelo base sin adaptadores.
-- Evaluacion comparativa de VLA en entorno simulado: sirve como referencia de partida frente a otros VLA de tamano similar, siempre que se acepte la licencia y el acceso restringido permita descargar los pesos.
+- Manipulación robótica en laboratorio: usar el VLA para traducir instrucciones en inglés ("pick up the red cube and place it in the bin") en comandos de acción para un brazo robótico, aprovechando el backbone GR00T entrenado en dominios robóticos.
+- Navegación de humanoides en simulación: probar políticas de locomoción y navegación en MuJoCo antes de trasladarlas a hardware físico, coherente con la fuente de datos sintéticos declarada.
+- Investigación en sim-to-real: emplear el adaptador como punto de partida para experimentos de transferencia de simulación a robot real en tareas de alcance y agarre.
+- Generación de datos de entrenamiento: combinar el modelo con generadores tipo Cosmos para producir trayectorias sintéticas y ampliar datasets robóticos.
+- Prototipado de asistentes robóticos: integrar el modelo en un pipeline con cámara + brazo robótico para tareas de pick-and-place en entornos controlados.
+- Evaluación comparativa de VLAs: utilizar KineForge-2.1-Ranger como referencia ajustada frente a GR00T-N1.7 base en benchmarks internos de manipulación.
+- Educación e investigación académica: experimentar con adapters sobre VLAs para entender el efecto del ajuste ligero en tareas motoras específicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al derivar de un modelo base denominado 3B, la inferencia en fp16 requeriria del orden de 6 GB solo para pesos, mas overhead de activaciones y del adaptador, aunque no se confirma.
-- GPU recomendadas: no disponible. En funcion del modelo base de 3B, una GPU consumer de gama alta (RTX 4090, 24 GB) o una profesional (A100, H100) seria plausible, pero no se documenta en la informacion proporcionada.
-- Cabe en GPU consumer: probablemente si, segun el tamano del base, pero no confirmado.
-- Opciones de despliegue: no disponible. El repositorio indica libreria PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El modelo base GR00T-N1.7-3B tiene 3.000 millones de parámetros; en precisión fp16 se requiere aproximadamente 6 GB solo para pesos, más el overhead de activaciones, buffers de visión y KV cache.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del backbone, se espera que sea viable en GPUs consumer de gama alta (RTX 4090 de 24 GB, RTX 5090/A6000) con margen suficiente.
+- GPUs recomendadas por el autor: no disponibles.
+- Cabe en GPU consumer: probablemente sí en RTX 4090 o superiores, aunque no está confirmado por el autor.
+- Opciones de despliegue: no se declaran frameworks concretos (vLLM, llama.cpp, Ollama, TGI) más allá de la librería PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|
-| KineForge-2.1-Ranger | No disponible (base 3B) | No disponible | kineforge-open-weights-1.0 | Restringido (gated) | Adaptador para robotica sobre GR00T-N1.7-3B |
-| nvidia/GR00T-N1.7-3B | 3B (segun denominacion) | No disponible | No disponible en la informacion | No disponible | Modelo base del que deriva |
-| Otros VLA de tamano similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Modo de publicación | Licencia | Idiomas | Disponibilidad |
+|---|---|---|---|---|---|---|
+| KineForge-2.1-Ranger | 3B (base) + adapter | No disponible | Adapter sobre yolanda GR00T-N1.7-3B | kineforge-open-weights-1.0 (gated) | Inglés | Hugging Face, acceso restringido |
+| nvidia/GR00T-N1.7-3B | 3B | No disponible | Modelo base VLA | Licencia del modelo base (no disponible en esta búsqueda) | No disponible | Requiere acceso a NVIDIA |
+| NVIDIA GR00T-N1 (versión previa) | 2B/3B según variante | No disponible | Modelo VLA | Licencia NVIDIA | Inglés | Acceso gated en Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada.
+No se dispone de datos públicos adicionales de benchmarks ni de otros adaptadores comparables sobre GR00T-N1.7 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La informacion publica es muy escasa: no se documentan parametros exactos, contexto, cuantizaciones ni entrenamiento.
-- Acceso restringido: la descarga requiere aceptar condiciones en Hugging Face; su uso puede estar limitado a investigacion o a terminos especificos de kineforge-open-weights-1.0 que conviene revisar antes de produccion.
-- Idioma limitado: solo se declara ingles, por lo que instrucciones en castellano u otros idiomas no estan soportadas de forma garantizada.
-- Riesgo de alucinacion y de acciones erroneas: al ser un VLA que genera acciones fisicas, una prediccion incorrecta puede traducirse en movimientos inseguros; en produccion se recomienda validacion en simulacion y limites de seguridad en el robot.
-- Sin benchmarks publicados: no es posible comparar objetivamente su rendimiento con alternativas.
-- Repositorio sin actividad registrada (0 descargas, 0 likes, 0,0 GB): la integridad y completitud de los pesos no estan verificadas en la informacion proporcionada.
-- Posibles sesgos derivados del dataset de simulacion y de datos sinteticos Cosmos; no se documenta su mitigacion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar; no es de uso inmediato.
+- Licencia: `kineforge-open-weights-1.0`, con posibles restricciones de uso comercial que el usuario debe revisar; la ficha no detalla los términos.
+- Solo inglés: las instrucciones en otros idiomas no están soportadas oficialmente.
+- Dependencia del modelo base: las capacidades reales heredan las de GR00T-N1.7-3B; el adaptador no introduce nuevas arquitecturas.
+- Ausencia de benchmarks: no hay evidencia cuantitativa pública de mejora sobre el modelo base.
+- Riesgo de alucinación y errores de percepción en entornos no cubiertos por entrenamiento: no disponible su cuantificación.
+- Sesgos: no disponibles.
+- Producción: sin documentación de despliegue, latencia ni fiabilidad en hardware real; el uso en robots físicos requiere validación de seguridad exhaustiva antes de cualquier despliegue.
+- Repositorio de tamaño 0.0 GB según metadatos: los pesos del adaptador pueden no estar inicialmente cargados o la información está incompleta.
+- Idiomas y contexto: no se conocen límites específicos; solo inglés declarado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KineforgeLab/KineForge-2.1-Ranger
-- Modelo base: nvidia/GR00T-N1.7-3B (referenciado en los tags del repositorio)
-- No se han encontrado otros enlaces (papers, blogs, demos o repositorios) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/nvidia/GR00T-N1.7-3B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la búsqueda web proporcionada.

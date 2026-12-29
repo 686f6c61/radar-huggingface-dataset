@@ -1,100 +1,109 @@
 # litetune/qwen2.5-1.5b-instruct-onnx-genai
 
 ## Resumen
+`litetune/qwen2.5-1.5b-instruct-onnx-genai` es una distribucion del modelo Qwen2.5-1.5B-Instruct de Qwen, convertida a ONNX y cuantizada para su ejecucion con ONNX Runtime GenAI 0.20.0. El modelo base es un transformer decoder-only de 1.500 millones de parametros, ajustado con instrucciones, con una longitud de contexto de 32.768 tokens y entrenado para soportar mas de 29 idiomas.
 
-`litetune/qwen2.5-1.5b-instruct-onnx-genai` es una conversion a formato ONNX Runtime GenAI del modelo instructivo Qwen2.5-1.5B-Instruct de Alibaba Qwen, publicada por litetune (version 0.13.1 de su herramienta) y orientada a ejecucion on-device. El repositorio no contiene un modelo nuevo: es el checkpoint original (`Qwen/Qwen2.5-1.5B-Instruct`, revision `989aa798`) convertido y cuantizado en cinco carpetas separadas por execution provider (CPU y WebGPU) y precision (int4, int8 y fp16), listas para cargarse con la libreria `onnxruntime-genai`.
+Lo relevante de este repositorio es la orientacion a ejecucion en dispositivo ("on-device"): incluye cinco carpetas precompiladas para CPU y para GPU mediante WebGPU, con cuantizaciones int4, int8 y fp16. Los tamanos van de 1,03 GB a 3,11 GB, lo que permite desplegar el modelo en portatiles y dispositivos de consumo sin infraestructura de servidor. El repositorio completo ocupa 9,2 GB.
 
-El interes practico esta en que ofrece variantes muy compactas: la carpeta `webgpu-int4` ocupa 1.033.064.472 bytes (aproximadamente 0,96 GiB) y la `cpu-int4` 1.138.215.783 bytes, lo que permite desplegar un modelo de 1.500 millones de parametros en portatiles, navegadores o dispositivos con aceleracion GPU via WebGPU sin salir del ecosistema ONNX. Cada carpeta incluye una medicion de coste de conversion frente al modelo en float32 de transformers sobre una tarea de clasificacion de emociones, con intervalos de confianza del 95 por ciento.
-
-La licencia es Apache 2.0, heredada del modelo base, lo que facilita el uso comercial. El repositorio es muy reciente (creado el 26 de diciembre de 2026) y tiene un uso publico minimo (15 descargas, 0 likes), por lo que conviene tratarlo como una conversion experimental de terceros y no como un artefacto oficial de Qwen.
+El autor (litetune) proporciona ademas una evaluacion comparativa frente al modelo original en Transformers, mostrando que las variantes int4 obtienen una precision ligeramente superior en una tarea de clasificacion emocional. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct); artefacto exportado a ONNX Runtime GenAI |
-| Parametros totales | 1.500 millones (modelo base; el repo no indica el recuento tras cuantizacion) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct declara 32.768 tokens, pero la model card de esta conversion no lo especifica) |
-| Tipos de cuantizacion | int4, int8 y fp16 (carpetas `cpu-int4`, `cpu-int8`, `webgpu-fp16`, `webgpu-int4`, `webgpu-int8`) |
-| Idiomas soportados | No disponible (el campo de idiomas del repo aparece vacio; el modelo base es multilingue) |
+| Arquitectura | Transformer decoder-only con atencion quadratica (no disponible la ficha detallada de la arquitectura en esta distribucion) |
+| Parametros totales | ~1.500 millones (segun modelo base Qwen2.5-1.5B-Instruct) |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | fp16, int8, int4 |
+| Idiomas soportados | Mas de 29 idiomas (segun la model card del modelo base citada en este repositorio); lista exacta no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (carpetas por execution provider para `onnxruntime-genai`); el repo ocupa 9,2 GB en total |
+| Formato de pesos | ONNX (`.onnx` + `model.onnx.data`), con libreria `onnxruntime-genai` |
+| Tamano del repositorio | 9,2 GB (cinco variantes: cpu-int4 1,14 GB, cpu-int8 2,03 GB, webgpu-fp16 3,11 GB, webgpu-int4 1,03 GB, webgpu-int8 1,91 GB) |
+| Revision de origen | `Qwen/Qwen2.5-1.5B-Instruct` en revision `989aa798` |
+| Herramienta de conversion | litetune 0.13.1 (`litetune convert onnx`), verificada con `litetune verify` sobre ONNX Runtime GenAI 0.20.0 |
+| Entorno de prueba | Apple M5 Pro (CPU y WebGPU) |
 
 ## Arquitectura y entrenamiento
+El modelo base, `Qwen/Qwen2.5-1.5B-Instruct`, es un transformer decoder-only con atencion full (no utiliza mecanismos lineales ni SSM). Fue entrenado por Qwen mediante preentrenamiento a gran escala seguido de ajuste por instrucciones, aunque esta distribucion no detalla el numero de tokens ni la composicion del dataset. El modelo base declara soporte para 32.768 tokens de contexto y mas de 29 idiomas.
 
-La arquitectura subyacente es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso de 1.500 millones de parametros, con atencion por cabezas agrupadas y embeddings de tokens compartidos (tied embeddings), segun la ficha del modelo base. La model card de esta conversion no documenta detalles adicionales de arquitectura ni de entrenamiento; no se indica numero de tokens de preentrenamiento, composicion del dataset ni si se aplicaron fases de RLHF, DPO o similares. Todo el proceso de post-entrenamiento corresponde al checkpoint original de Qwen, no a litetune.
-
-La innovacion tecnica de este repositorio es el proceso de conversion y verificacion. litetune 0.13.1 exporta el modelo a carpetas ONNX separadas por execution provider (CPU y WebGPU) y precision, y aplica la herramienta `litetune verify`, que comprueba: (1) que el modelo responde (sin salidas vacias, degeneradas ni tokens especiales), (2) que el runtime y la referencia renderizan los mismos tokens de prompt, y (3) el coste de conversion medido como la diferencia de exact-match frente al modelo float32 en transformers sobre filas retenidas de una tarea de emociones con seis etiquetas. Las mediciones se realizaron en un Mac con Apple Silicon, con las carpetas `webgpu-*` ejecutadas en su GPU; no se incluyeron carpetas `cuda-*` porque no pudieron medirse en ese entorno. Solo se publican los ficheros que superaron los controles y cuyo coste de conversion no fue estadisticamente resuelto en negativo.
+Esta distribucion, realizada con litetune 0.13.1, no reentrena el modelo: convierte la revision `989aa798` de Qwen a formato ONNX y aplica cuantizacion int4/int8 a distintos componentes, generando cinco variantes separadas para CPU y para WebGPU. La verificacion con `litetune verify` comprueba que cada variante responde (sin respuestas vacias, repetidas ni con tokens especiales) y que el runtime y el modelo original renderizan los mismos tokens de prompt. Adicionalmente, se compara la precision en una tarea de clasificacion emocional de 1.000 frases con el modelo original en float32, midiendo la perdida o ganancia en exactitud.
 
 ## Capacidades
-
-- Generacion de texto en modo chat/instructivo, heredada de Qwen2.5-1.5B-Instruct.
-- Plantilla de chat y llamadas a herramientas (tool calls), documentadas por litetune en su guia de uso en aplicaciones.
-- Ejecucion local on-device mediante `onnxruntime-genai`, con backend CPU o WebGPU segun la carpeta elegida.
-- Capacidades multilingues del modelo base (la conversion no aporta ni restringe idiomas, pero la ficha no las enumera).
-- Integracion con Flutter mediante el paquete `flutter_edge_ai_onnx`, que lee las carpetas `cpu-*`.
-- No se documentan en esta ficha capacidades de vision, audio ni modo de razonamiento explicito.
+- Generacion de texto en modo conversacional (chat template aplicado con `apply_chat_template`).
+- Instrucciones generales: resumen, redaccion, preguntas y respuestas.
+- Razonamiento basico y resolucion de problemas sencillos, propio de un modelo de 1.5B.
+- Generacion de codigo de complejidad baja y media.
+- Soporte de tool calling/function calling no explicitado en la informacion disponible.
+- Capacidad multilingue para mas de 29 idiomas, segun la model card del base citada.
+- Ejecucion local en CPU y GPU via WebGPU, con streaming de tokens por token (`Tokenizer.create_stream`).
+- Integracion en aplicaciones moviles/escritorio mediante ONNX Runtime GenAI, `flutter_edge_ai_onnx` y guias de despliegue del autor.
+- No dispone de capacidades de vision ni audio (modelo texto a texto).
 
 ## Casos de uso
-
-- Asistentes locales en portatil: cargando `cpu-int4` con `onnxruntime-genai` se obtiene un modelo de 1.138.215.783 bytes que corre en CPU sin GPU dedicada, adecuado para chats offline y resumenes de documentos.
-- Aplicaciones web con WebGPU: la carpeta `webgpu-int4` (1.033.064.472 bytes) permite inferencia en el navegador o en apps de escritorio con WebGPU, evitando el envio de datos a servidores.
-- Apps moviles con Flutter: `flutter_edge_ai_onnx` lee las carpetas `cpu-*`, lo que facilita integrar generacion de texto en Android/iOS sin un runtime propietario.
-- Clasificacion y extraccion ligera: la model card documenta pruebas de clasificacion de emociones con seis etiquetas; el modelo puede usarse para tareas de etiquetado corto o extraccion estructurada por lotes.
-- Agentes con tool calling en entornos con recursos limitados: el modelo base soporta llamadas a herramientas, y la conversion mantiene ese comportamiento en formato ONNX GenAI, segun la documentacion de litetune.
-- Prototipado rapido de pipelines: al ser un unico repositorio con cinco variantes, permite comparar coste/calidad entre int4, int8 y fp16 en el mismo entorno antes de decidir el despliegue.
-- Fine-tuning posterior: la model card remite a litetune.dev para ajustar el modelo con datos propios y medir el coste de la conversion en el fichero final.
+- **Asistente conversacional en portatil sin GPU:** el modelo corre en CPU con la variante `cpu-int4/` (1,14 GB), permitiendo un chatbot local con 32K de contexto para redactar correos, resumir documentos o responder dudas sin enviar datos a la nube.
+- **Autocompletado y generacion en aplicaciones de escritorio:** integrar el modelo via ONNX Runtime GenAI en una app de notas o correo para sugerir redaccion, con inferencia en el dispositivo y sin coste de API.
+- **Asistente en aplicacion Flutter movil:** usar `cpu-int4/` con `flutter_edge_ai_onnx` para ofrecer ayuda contextual a usuarios en Android, iOS o web, manteniendo privacidad de los datos.
+- **Clasificacion y etiquetado de texto en lote pequeno/medio:** el modelo puede ejecutar tareas como la clasificacion de emociones descrita en la propia evaluacion (seis clases) sobre cientos de frases en CPU, aunque no es su objetivo principal.
+- **Prototipado rapido en el navegador:** ejecutar `webgpu-int4/` en un navegador web con WebGPU activo para generar texto en el cliente, util en demos o entornos sin backend.
+- **Generacion de codigo asistida en editores locales:** el modelo (1.5B) puede autocompletar funciones cortas o explicar fragmentos de codigo en un plugin de IDE, siempre que no se precise razonamiento complejo.
+- **Procesamiento de prompts largos con 32K de contexto:** casos donde se debe resumir o responder sobre un documento de hasta 32.768 tokens, ejecutandose de forma local.
+- **Entorno aislado o sin red:** despliegues en entornos offline (defensa, medicina, legal) que requieren inferencia local y no pueden usar APIs externas.
 
 ## Benchmarks y rendimiento
+La model card incluye una evaluacion propia sobre 1.000 frases de `dair-ai/emotion` con instruccion para responder con una de seis etiquetas (sadness, joy, love, anger, fear, surprise), medida como exactitud exacta:
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica metrica publicada es el coste de conversion frente al modelo float32 en una tarea de emociones con exact-match, con intervalos del 95 por ciento (McNemar, 1.000 filas):
+| Variante | Exactitud | Cambio vs. original | Bytes de `model.onnx.data` |
+|---|---|---|---|
+| Original (`Qwen/Qwen2.5-1.5B-Instruct`, float32 en Transformers) | 44,9 % | — | — |
+| `cpu-int4/` | 49,1 % | +4,2 puntos (claramente superior) | 1.138.215.783 |
+| `cpu-int8/` | 44,6 % | -0,3 puntos (sin diferencia clara) | 2.028.066.196 |
+| `webgpu-fp16/` | 45,4 % | +0,5 puntos (sin diferencia clara) | 3.107.423.714 |
+| `webgpu-int4/` | 49,1 % | +4,2 puntos (claramente superior) | 1.033.064.472 |
+| `webgpu-int8/` | 45,6 % | +0,7 puntos (sin diferencia clara) | 1.908.329.121 |
 
-| Carpeta | Execution provider | Tamano (bytes) | Coste de conversion (float menos fichero) | Estado |
-|---|---|---|---|---|
-| `cpu-int4` | CPU | 1.138.215.783 | -0,0420 ±0,0198 | resuelto (el fichero puntua por encima del float) |
-| `cpu-int8` | CPU | 2.028.066.196 | +0,0030 ±0,0065 | no resuelto |
-| `webgpu-fp16` | WebGPU | 3.107.423.714 | -0,0050 ±0,0071 | no resuelto |
-| `webgpu-int4` | WebGPU | 1.033.064.472 | -0,0420 ±0,0196 | resuelto (el fichero puntua por encima del float) |
-| `webgpu-int8` | WebGPU | 1.908.329.121 | -0,0070 ±0,0076 | no resuelto |
-
-Un coste negativo indicaria que el fichero obtuvo una puntuacion superior al modelo float32 en la tarea; un coste no resuelto implica que la diferencia no sale del intervalo y no se puede atribuir a la conversion.
+La model card aclara que este test mide si la conversion cambia las respuestas del modelo, no mide capacidades generales (no hay datos de MMLU, HumanEval ni GSM8K en la informacion proporcionada). El resto de benchmarks del modelo base no se reproducen aqui: "No se han publicado resultados de benchmarks adicionales en la informacion disponible."
 
 ## Requisitos de hardware
-
-- VRAM estimada: las variantes int4 rondan 1 GB de peso (1,033 a 1,138 GB), las int8 entre 1,9 y 2,0 GB y la fp16 unos 3,1 GB; a eso hay que sumar el cache KV, cuyo tamano depende del contexto elegido.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para las carpetas `webgpu-*` (la medicion se hizo en GPU de Apple Silicon); para `cpu-*` no se requiere GPU. No hay carpetas CUDA publicadas en este repositorio.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM para fp16 e int8, y en tarjetas de 2 GB o integradas para int4; tambien en CPU sin acelerador.
-- Opciones de despliegue: `onnxruntime-genai` (runtime principal y unico documentado), con soporte desde Flutter mediante `flutter_edge_ai_onnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; no se publican cifras de tokens por segundo.
+- **CPU:** las variantes `cpu-int4/` (1,14 GB) y `cpu-int8/` (2,03 GB) se ejecutan en CPU. Probadas por el autor en un Apple M5 Pro, ONNX Runtime GenAI 0.20.0. Como referencia general, cualquier CPU x86-64/ARM moderna con al menos 2-4 GB de RAM libre puede manejar la variante int4.
+- **GPU via WebGPU:** las variantes `webgpu-int4/` (1,03 GB), `webgpu-int8/` (1,91 GB) y `webgpu-fp16/` (3,11 GB) requieren `onnxruntime-ep-webgpu` 0.6.0. Probadas en la GPU integrada de un Apple M5 Pro. Compatibles con navegadores/clientes con WebGPU habilitado en GPUs de consumo modernas (AMD, NVIDIA, Apple Silicon, integradas compatibles).
+- **No cabe en GPUs de consumo antiguas** sin soporte WebGPU; la documentacion no menciona compatibilidad con CUDA ni ROCm para estas variantes.
+- **Opciones de despliegue:** ONNX Runtime GenAI 0.20.0 (`pip install onnxruntime-genai==0.20.0`), `onnxruntime-ep-webgpu` 0.6.0 para WebGPU, integracion en apps moviles via `flutter_edge_ai_onnx` y guias del repo litetune. No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput:** no disponibles en la informacion proporcionada.
+- **Espacio en disco:** el repositorio completo pesa 9,2 GB, pero solo es necesario descargar la carpeta de la variante concreta (1,03 GB en el minimo) mediante `--include "cpu-int4/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| `litetune/qwen2.5-1.5b-instruct-onnx-genai` | 1,5B | No disponible en la ficha | ONNX (cpu/webgpu, int4/int8/fp16) | Apache 2.0 | Hugging Face, 15 descargas |
-| `Qwen/Qwen2.5-1.5B-Instruct` | 1,5B | 32.768 tokens (segun el modelo base) | Safetensors (transformers) | Apache 2.0 | Hugging Face, modelo oficial |
-| Otras conversiones ONNX de Qwen2.5-1.5B-Instruct | 1,5B | Depende del exportador | ONNX | Apache 2.0 | No disponible en la informacion proporcionada |
+| `litetune/qwen2.5-1.5b-instruct-onnx-genai` (este) | 1,5B | 32.768 | Apache 2.0 | ONNX (int4/int8/fp16) para CPU y WebGPU | Distribucion optimizada para on-device con verificacion frente al original |
+| `Qwen/Qwen2.5-1.5B-Instruct` | 1,5B | 32.768 | Apache 2.0 | safetensors/Transformers | Modelo base original; requiere framework Python y no incluye binarios ONNX listos |
+| `onnx-community/Qwen2.5-1.5B-Instruct` (referencia comunitaria) | 1,5B | 32.768 | Apache 2.0 | ONNX para Transformers.js/WebGPU | No ha sido verificado en la informacion proporcionada; distribucion orientada al navegador |
+| `Qwen/Qwen2.5-3B-Instruct` | 3B | 32.768 | Apache 2.0 (Qwen) | safetensors | Misma familia, el doble de parametros; mayor calidad pero mas recursos |
 
-La diferencia frente al oficial esta en el formato: el de Qwen va en safetensors para transformers, mientras que esta conversion va en carpetas ONNX por provider y precision, pensadas para ejecucion local. No se dispone de datos comparativos de rendimiento ni de otras conversiones equivalentes en la informacion proporcionada.
+No disponemos de resultados de benchmarks comparativos entre esta distribucion y los modelos alternativos mas alla de la evaluacion del modelo base, por lo que las cifras de rendimiento de terceros quedan como "no disponible".
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la model card; al heredar el modelo base de Qwen, arrastra los sesgos del preentrenamiento original, no analizados aqui.
-- Riesgo de alucinacion: propio de un modelo de 1,5B; no hay evaluaciones de fidelidad publicadas para esta conversion.
-- Contexto e idioma: la model card no especifica longitud de contexto ni lista de idiomas; antes de usarlo en produccion hay que verificar el limite real con `onnxruntime-genai` y el soporte de idiomas del checkpoint base.
-- Licencia: Apache 2.0 permite uso comercial; al ser un modelo modificado (convertido y cuantizado), la model card indica que se mantiene la copia de la licencia en `LICENSE`.
-- Es una conversion de terceros, muy reciente y con 0 likes, sin validacion independiente fuera de las comprobaciones de litetune; conviene auditar la salida antes de exponerla a usuarios finales.
-- No hay carpetas CUDA medidas ni publicadas; el rendimiento en GPU NVIDIA no esta documentado.
-- Las metricas de conversion se limitan a una unica tarea (clasificacion de emociones con seis etiquetas) y 1.000 filas, por lo que no garantizan la calidad en otras tareas.
+- **Modelo pequeno (1.5B):** propenso a errores en razonamiento complejo, matematicas avanzadas y codigo de cierta complejidad. El propio autor solo valida rendimiento en una tarea de clasificacion.
+- **Riesgo de alucinacion:** el modelo base no incorpora mecanismos de grounding; en generacion abierta existe riesgo de afirmaciones plausibles pero incorrectas.
+- **Cuantizacion int4:** aunque en la prueba del autor obtuvo mayor exactitud, la cuantizacion int4 (pesos de 4 bits) introduce degradaciones no sistematicamente medibles en otras tareas; se recomienda validar con `litetune verify` antes de produccion.
+- **Contexto efectivo:** aunque declara 32.768 tokens, la calidad de la recuperacion de informacion en ventanas muy largas con un modelo de 1.5B es limitada.
+- **Idiomas:** la model card menciona mas de 29 idiomas pero no hay lista ni evaluacion por idioma; el rendimiento en castellano o en idiomas minoritarios no esta documentado.
+- **Licencia:** Apache 2.0 permite uso comercial y modificaciones, pero el modelo se distribuye "tal cual" sin garantias; es responsabilidad del usuario validar sesgos y calidad.
+- **Entorno de prueba:** solo se ha evaluado en Apple M5 Pro (CPU y WebGPU). El comportamiento en x86, Android real o navegadores con WebGPU parcialmente implementado no esta verificado.
+- **Dependencias especificas:** requiere `onnxruntime-genai==0.20.0` y, para WebGPU, `onnxruntime-ep-webgpu==0.6.0`; versiones distintas pueden no cargar los archivos.
+- **Sin soporte CUDA/ROCm documentado:** no se ofrece despliegue en GPUs de datacenter NVIDIA o AMD mediante estas carpetas; la ruta GPU es exclusivamente WebGPU.
+- **Calidad del prompt:** usa el chat template de Qwen; aplicar manualmente el prompt sin `apply_chat_template` puede degradar notablemente la calidad de las respuestas.
+- **Repositorio grande:** 9,2 GB si se descarga completo; es necesario descargar solo la carpeta deseada usando `--include`.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/litetune/qwen2.5-1.5b-instruct-onnx-genai
+- Hugging Face: https://huggingface.co/litetune/qwen2.5-1.5b-instruct-onnx-genai
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Herramienta litetune: https://litetune.dev
-- Codigo de litetune: https://github.com/DenisovAV/litetune
-- Documentacion de `litetune verify`: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Guia de uso en aplicaciones: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
-- Mediciones de la familia Qwen: https://github.com/DenisovAV/litetune/blob/main/MEASUREMENTS.md
-- Paquete Flutter: https://pub.dev/packages/flutter_edge_ai_onnx
+- Pagina del modelo en litetune.dev: https://litetune.dev/models/qwen2-5-1-5b-instruct
+- Website litetune: https://litetune.dev
+- Repositorio GitHub de litetune: https://github.com/DenisovAV/litetune
+- Documentacion de verificacion (verify.md): https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
+- Guia de uso en apps (apps.md): https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Paquete Flutter `flutter_edge_ai_onnx`: https://pub.dev/packages/flutter_edge_ai_onnx
+- Dataset de evaluacion `dair-ai/emotion`: https://huggingface.co/datasets/dair-ai/emotion
+- ONNX Runtime GenAI: https://github.com/microsoft/onnxruntime-genai

@@ -2,100 +2,113 @@
 
 ## Resumen
 
-Calcite 11B es un modelo de generación de texto orientado a programación y razonamiento, distribuido exclusivamente en formato GGUF y diseñado para ejecutarse de forma local mediante Ollama. Lo publica el usuario thiyanesh11 bajo licencia Apache 2.0, y su model card lo presenta como un modelo de 11.000 millones de parámetros derivado de `mistralai/Mistral-7B-Instruct-v0.2` y ajustado con el dataset `HuggingFaceH4/ultrachat_200k`. La propuesta central es la privacidad: el único backend de chat es un endpoint local de Ollama en `http://127.0.0.1:11434`, sin cuentas, telemetría ni inferencia en la nube.
+Calcite 11B es un modelo de generacion de texto orientado a programacion y razonamiento, publicado por el usuario thiyanesh11 bajo el identificador `thiyanesh11/calcite-11b`. Se distribuye unicamente en formato GGUF y esta disenado para ejecutarse de forma local en Ollama, sin cuentas, tokens, telemetria ni inferencia en la nube. Su interfaz de uso es una etiqueta de Ollama (`calcite:q3`, `calcite:q4`, etc.), lo que simplifica el despliegue en equipos de desarrollo.
 
-El modelo se distribuye en seis cuantizaciones GGUF (Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K y Q8_0), con recuentos de bytes exactos publicados y verificados por SHA-256 en un `MANIFEST.json`. La instalación se realiza mediante un script que descarga el GGUF, comprueba su tamaño exacto, escribe un Modelfile con 4.096 tokens de contexto y registra la etiqueta en Ollama.
+El modelo se presenta como una variante cuantizada de 11.000 millones de parametros con seis niveles de compresion (Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K y Q8_0), con tamanos que van de 4,16 GB a 11,87 GB. La model card lo declara como un fine-tune de `mistralai/Mistral-7B-Instruct-v0.2` entrenado sobre `HuggingFaceH4/ultrachat_200k`, aunque esta base no coincide con el tamano anunciado de 11B, lo que conviene tener en cuenta al evaluarlo.
 
-Es relevante para desarrolladores que necesitan un asistente de código totalmente offline en máquinas de gama media (desde 4 GB de RAM en adelante según la cuantización), aunque conviene señalar que la información publicada es escasa en cuanto a arquitectura detallada, datos de entrenamiento y resultados de benchmarks, y que existe una discrepancia notable entre el nombre "11B" y el modelo base declarado de 7B.
+Su relevancia actual radica en la propuesta de privacidad radical (backend unico en `http://127.0.0.1:11434`, cero telemetria, verificacion por conteo de bytes y SHA-256 en `MANIFEST.json`) y en el enfoque "local-first" para asistentes de codigo sin dependencia de servicios externos. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Mistral-7B-Instruct-v0.2; detalles no disponibles) |
-| Parametros totales | 11B según la model card (el modelo base declarado es de 7B; discrepancia no aclarada) |
+| Arquitectura | Transformer decoder-only (derivada de Mistral-7B-Instruct-v0.2 segun la model card; el autor no detalla la arquitectura del modelo de 11B) |
+| Parametros totales | 11.000 millones (segun la model card; no se especifica la base real de 11B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens (Modelfile generado por el instalador) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (exclusivamente) |
+| Formato de pesos | GGUF |
+
+Tabla de cuantizaciones publicada por el autor:
+
+| Tag | Quant | Bytes exactos | Tamano | RAM sugerida |
+|---|---|---:|---:|---:|
+| `calcite:q2` | Q2_K | 4.163.732.160 | 4,16 GB | 4-5 GB |
+| `calcite:q3` | Q3_K_M | 5.404.336.832 | 5,40 GB | 8-10 GB |
+| `calcite:q4` | Q4_K_M | 6.723.322.560 | 6,72 GB | 8-10 GB |
+| `calcite:q5` | Q5_K_M | 7.906.247.360 | 7,91 GB | 10-12 GB |
+| `calcite:q6` | Q6_K | 9.163.104.960 | 9,16 GB | 12-16 GB |
+| `calcite:q8` | Q8_0 | 11.867.693.760 | 11,87 GB | 20-24 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna más allá de indicar que deriva de `mistralai/Mistral-7B-Instruct-v0.2`, un transformer decoder-only con atención de ventana deslizante y GQA. El ajuste se realizó sobre el dataset `HuggingFaceH4/ultrachat_200k`, un corpus de conversaciones multi-turno orientado a instrucciones. No se especifica el número de tokens de entrenamiento, la composición del dataset más allá de esa referencia, ni si hubo fases de RLHF o DPO.
+La model card describe Calcite 11B como un modelo cuantizado de 11B orientado a codigo y razonamiento local. El campo `base_model` apunta a `mistralai/Mistral-7B-Instruct-v0.2`, lo que sugiere una arquitectura transformer decoder-only con atencion causal por ventana deslizante y RoPE, aunque el autor no publica detalles tecnicos especificos sobre la arquitectura del modelo de 11B ni sobre como se ha obtenido a partir de una base de 7B.
 
-La innovación técnica destacable no está en el modelado sino en la cadena de distribución: cada GGUF está anclado a una versión concreta del dataset y verificado contra su recuento exacto de bytes antes de que Ollama lo importe, con sumas SHA-256 publicadas en `MANIFEST.json`. Los instaladores de `install/` son idénticos byte a byte a los servidos en `https://calcite-ai.site`, lo que permite auditar el proceso de instalación. No se documentan técnicas como decodificación especulativa ni atención lineal.
+En cuanto a datos de entrenamiento, la unica referencia explicita es el dataset `HuggingFaceH4/ultrachat_200k`. No se documentan el numero total de tokens, la composicion del dataset, ni si hubo RLHF, DPO u otras etapas de alineamiento posteriores. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card tambien advierte que el modelo puede equivocarse e inventar APIs, lo que es coherente con un fine-tune ligero sobre conversacion general.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés.
-- Programación: la model card lo posiciona como modelo de coding y razonamiento, con advertencia explícita de que puede inventar APIs.
-- Razonamiento general orientado a instrucciones, heredado del ajuste sobre ultrachat_200k.
-- Ejecución completamente offline: sin cuenta, token, telemetría ni inferencia en la nube.
-- Integración con cualquier cliente Ollama a través del endpoint local `http://127.0.0.1:11434`.
-- Selección de calidad/velocidad mediante seis cuantizaciones con requisitos de RAM documentados.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
+- Generacion de texto en ingles para tareas de programacion y conversacion tecnica.
+- Asistente de codigo: la model card lo etiqueta como `coding` y `coding-assistant`, aunque no se aportan benchmarks que lo respalden.
+- Razonamiento general conversacional, inferido del dataset de entrenamiento (`ultrachat_200k`).
+- Ejecucion local completa en Ollama, sin llamadas a la nube ni telemetria.
+- Modo offline y "privacy-first": los prompts, archivos y completions no salen de la maquina (`http://127.0.0.1:11434`).
+- Verificacion de integridad: conteo exacto de bytes de cada GGUF y SHA-256 publicado en `MANIFEST.json`.
+- Compatibilidad con cualquier cliente de Ollama (app de escritorio, CLI, API local en el puerto 11434).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo "thinking".
 
 ## Casos de uso
 
-- Asistente de código en entornos air-gapped: el modelo se ejecuta contra un endpoint local de Ollama, de modo que el código propietario nunca sale de la máquina; adecuado para sectores con requisitos estrictos de confidencialidad.
-- Autocompletado y revisión de código en portátiles de gama media: la cuantización Q3_K_M (5,40 GB, 8-10 GB de RAM sugerida) permite mantener un asistente activo en un equipo de 8 GB sin GPU dedicada.
-- Generación de scripts y utilidades en pipelines internos: al ser una etiqueta estándar de Ollama, puede invocarse desde scripts de shell o Python vía la API local en `127.0.0.1:11434` para tareas de generación de código repetitivas.
-- Chat técnico de apoyo en documentación: con 4.096 tokens de contexto puede gestionar conversaciones multi-turno sobre fragmentos de código y ficheros de configuración de tamaño moderado.
-- Despliegue en máquinas virtuales de recursos limitados: la cuantización Q2_K (4,16 GB, 4-5 GB de RAM) permite ejecutar el modelo en instancias pequeñas sin acelerador.
-- Archivado y reproducibilidad: la cuantización Q8_0 (11,87 GB, 20-24 GB de RAM) ofrece la variante de mayor fidelidad para conservar una copia verificable del modelo con checksums publicados.
-- Formación y experimentación sin conectividad: útil en aulas o laboratorios sin acceso a internet donde se necesita un modelo de instrucciones en inglés con instalación reproducible.
+- Asistente de codigo local en entornos con requisitos de privacidad: al ejecutarse solo contra `127.0.0.1:11434`, resulta adecuado para equipos que trabajan con codigo propietario y no pueden enviar snippets a APIs externas. Se usaria mediante `ollama run calcite:q4` como chat interactivo o integrado en editores compatibles con la API de Ollama.
+- Autocompletado y generacion de funciones en pipelines de desarrollo offline: la variante Q3_K_M (5,40 GB) cabe en equipos de 8-10 GB de RAM y permite obtener sugerencias de codigo sin conexion, por ejemplo en portatiles de desarrollo.
+- Revision de codigo en entornos air-gapped: el modelo se puede instalar con un instalador firmado y verificar su integridad consigo mismo mediant SHA-256 (`MANIFEST.json`), lo que encaja en redes sin acceso a internet donde se exige trazabilidad del binario del modelo.
+- Prototipado rapido de scripts en Rust, Python o shell: la etiqueta `rust` del autor sugiere un enfoque hacia ese lenguaje; se usaria para generar esqueletos de codigo y explicar APIs en sesiones de terminal.
+- Educacion y aprendizaje de programacion en local: estudiantes que no quieren depender de servicios externos pueden usar la variante `calcite:q2` (4,16 GB) en maquinas modestas para explicaciones y ejercicios en ingles.
+- Documentacion tecnica y resumenes de conversaciones: el entrenamiento sobre `ultrachat_200k` facilita tareas de dialogo multi-turno, util en la generacion de borradores de documentacion o respuestas a preguntas frecuentes sobre codigo.
+- Evaluacion de riesgos de codigo generado en entornos de investigacion: al no enviar datos fuera, resulta apropiado para experimentar con modelos de codigo en proyectos academicos con datos sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación, ni comparaciones cuantitativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada por cuantización (según la model card):
-  - Q2_K: 4,16 GB, RAM sugerida 4-5 GB.
-  - Q3_K_M: 5,40 GB, RAM sugerida 8-10 GB.
-  - Q4_K_M: 6,72 GB, RAM sugerida 8-10 GB.
-  - Q5_K_M: 7,91 GB, RAM sugerida 10-12 GB.
-  - Q6_K: 9,16 GB, RAM sugerida 12-16 GB.
-  - Q8_0: 11,87 GB, RAM sugerida 20-24 GB.
-- GPU recomendadas: no disponibles en la información proporcionada. La model card no especifica requisitos de GPU ni menciona aceleración por hardware concreta.
-- Compatibilidad con GPU de consumo: no confirmada. Por tamaño, las cuantizaciones Q2_K a Q5_K_M cabrían en GPUs con 8-12 GB de VRAM, y Q8_0 en GPUs de 24 GB, pero la model card no lo documenta.
-- Opciones de despliegue: Ollama 0.40+ (Windows, macOS, Linux), con GGUF compatible con llama.cpp. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponibles. La model card advierte únicamente de que el modelo es lento en hardware solo-CPU.
+- VRAM/RAM estimada para inferencia segun cuantizacion (datos del autor):
+  - Q2_K: 4-5 GB de RAM.
+  - Q3_K_M: 8-10 GB de RAM (recomendado como "daily driver").
+  - Q4_K_M: 8-10 GB de RAM.
+  - Q5_K_M: 10-12 GB de RAM.
+  - Q6_K: 12-16 GB de RAM.
+  - Q8_0: 20-24 GB de RAM.
+- GPU recomendadas: no especificadas por el autor. Por tamano, una GPU consumer con 8 GB de VRAM (RTX 3060, RTX 4060) puede alojar las cuantizaciones Q2_K a Q4_K_M con contexto reducido; 12-16 GB (RTX 4080, RTX 4060 Ti 16 GB) son suficientes para Q5_K_M y Q6_K; 24 GB (RTX 3090, RTX 4090) admite Q8_0 con holgura.
+- Cabe en GPU consumer: si, desde Q2_K hasta Q8_0 segun la VRAM disponible. La model card advierte de que en CPU sin GPU el modelo es lento.
+- Opciones de despliegue: Ollama 0.40 o superior (interfaz principal, con Modelfile de 4.096 tokens), llama.cpp (los GGUF son compatibles) y cualquier cliente que consuma la API local de Ollama. No se documenta soporte oficial de vLLM ni TGI.
+- Latencia y throughput: no disponibles. El autor no publica cifras; solo advierte de lentitud en hardware con CPU unicamente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Calcite 11B | 11B (declarados; base 7B) | 4.096 | Apache 2.0 | GGUF | Solo inglés, distribución vía Ollama, sin benchmarks publicados |
-| Mistral-7B-Instruct-v0.2 | 7B | 32.768 | Apache 2.0 | safetensors, GGUF | Modelo base declarado; contexto 8 veces mayor y benchmarks públicos |
-| Modelos de código locales de 7-13B (p. ej. variantes GGUF de la familia Mistral/CodeLlama) | 7-13B | variable | variable | GGUF | No disponible comparación cuantitativa por falta de benchmarks de Calcite |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Rendimiento |
+|---|---|---:|---|---|---|
+| Calcite 11B (`thiyanesh11/calcite-11b`) | 11B (declarados) | 4.096 tokens | Apache 2.0 | GGUF / Ollama / llama.cpp | Sin benchmarks publicados |
+| Mistral-7B-Instruct-v0.2 | 7,3B | 32.000 tokens | Apache 2.0 | Safetensors, GGUF, Ollama | Con benchmarks oficiales publicados por Mistral AI |
+| Qwen2.5-Coder (7B / 14B) | 7B / 14B | hasta 128.000 tokens en variantes | Apache 2.0 en la mayoria de tamanos | Safetensors, GGUF | Benchmarks publicos de codigo (HumanEval, LiveCodeBench, etc.) |
+| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE (2,4B activos) | 128.000 tokens | Apache 2.0 | Safetensors, GGUF | Benchmarks publicos de codigo |
 
-La comparación con alternativas de la misma categoría queda limitada porque Calcite no publica evaluaciones. Frente a su propio modelo base, el contexto se reduce de 32.768 a 4.096 tokens y no se documenta ninguna mejora medible.
+La comparacion directa es limitada porque Calcite no publica resultados de evaluacion y su base declarada (Mistral-7B-Instruct-v0.2) no coincide con el tamano anunciado de 11B. Frente a Mistral-7B-Instruct-v0.2, Calcite reduce la ventana de contexto a 4.096 tokens y solo soporta ingles. Frente a Qwen2.5-Coder o DeepSeek-Coder-V2-Lite, Calcite no aporta benchmarks ni soporte multilingue, aunque su propuesta diferencial es el despliegue local con verificacion de integridad y cero telemetria.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamaño: la model card afirma 11B parámetros, pero el modelo base declarado es Mistral-7B-Instruct-v0.2; la diferencia no se explica en la información disponible.
-- Riesgo de alucinación: la propia model card advierte de que el modelo puede equivocarse e inventar APIs, y recomienda verificar el código antes de ejecutarlo.
-- Contexto reducido: la ventana de 4.096 tokens limita el análisis de ficheros grandes y conversaciones largas.
-- Solo inglés: no hay soporte documentado de otros idiomas, incluido el castellano.
-- Rendimiento en CPU: la model card reconoce que es lento en hardware sin GPU.
-- Sesgos: no se documentan evaluaciones de sesgo ni de seguridad; el ajuste sobre ultrachat_200k puede heredar sesgos del corpus y del modelo base.
-- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Mistral-7B-Instruct-v0.2 conviene verificar el cumplimiento de las condiciones de la licencia original del modelo base.
-- Madurez: el repositorio registra 0 descargas y 1 like en el momento de la consulta, sin benchmarks ni adopción documentada; no se recomienda para producción sin evaluación propia.
-- Distribución: los pesos se sirven mediante scripts de instalación y enlaces a Kaggle, no como ficheros safetensors en el repositorio; la verificación depende de los checksums publicados en `MANIFEST.json`.
+- El modelo esta orientado unicamente a ingles (`language: en`); no hay soporte declarado de castellano ni otros idiomas.
+- La longitud de contexto es de solo 4.096 tokens (segun el Modelfile generado por el instalador), insuficiente para repositorios medianos o conversaciones largas.
+- Riesgo de alucinacion y de invencion de APIs explicitamente advertido por el autor: "It can be wrong, can invent APIs". Es necesario verificar el codigo antes de ejecutarlo.
+- Discrepancia entre el nombre (11B) y el modelo base declarado (`Mistral-7B-Instruct-v0.2`): el autor no documenta como se ha construido el modelo de 11B.
+- No se publican benchmarks, por lo que no hay evidencia objetiva de su calidad en tareas de programacion.
+- No hay documentacion sobre tool calling, function calling, agentes, vision ni modo de razonamiento extendido.
+- La distribucion de los GGUF se realiza a traves de Kaggle y de instaladores alojados en `calcite-ai.site`; conviene verificar las URLs y SHA-256 de `MANIFEST.json` antes de ejecutar los scripts.
+- La licencia Apache 2.0 permite uso comercial, pero la falta de datos de entrenamiento detallados (composicion, tokens totales, filtros) limita la evaluacion de riesgos en produccion.
+- Velocidad reducida en hardware solo-CPU, segun advertencia del propio autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thiyanesh11/calcite-11b
+- Modelo en Hugging Face: https://huggingface.co/thiyanesh11/calcite-11b
 - Sitio web: https://calcite-ai.site
-- Documentación: https://calcite-ai.site/docs.html
+- Documentacion: https://calcite-ai.site/docs.html
 - Descarga: https://calcite-ai.site/download.html
-- Repositorio GitHub: https://github.com/THIYANESH113/calcite-ai
 - Changelog: https://calcite-ai.site/changelog.html
-- Manifiesto de verificación: https://calcite-ai.site/dist/manifest.json
+- Repositorio GitHub: https://github.com/THIYANESH113/calcite-ai
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-- Dataset de ajuste: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Ollama: https://ollama.com/download
+- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Licencia: https://huggingface.co/thiyanesh11/calcite-11b/blob/main/LICENSE
+- Descargas GGUF (Kaggle): https://www.kaggle.com/datasets/eveningsilverfoxesf/calcite-gguf y https://www.kaggle.com/datasets/eveningsilverfoxesf/calcite-gguf-small

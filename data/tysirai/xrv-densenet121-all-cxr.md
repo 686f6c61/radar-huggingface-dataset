@@ -2,106 +2,117 @@
 
 ## Resumen
 
-XRV-DenseNet121-All-CXR es un modelo de clasificación multietiqueta de radiografías de tórax basado en DenseNet-121, publicado por TysirAI como modelo alojado (hosted) y derivado de los pesos de TorchXRayVision de Joseph Paul Cohen et al. El modelo predice 18 hallazgos clínicos (atelectasia, cardiomegalia, derrame, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural, hernia, entre otros) a partir de una imagen de rayos X de tórax, devolviendo probabilidades y logits por clase.
+XRV-DenseNet121-All-CXR es un modelo de clasificacion multilabel de radiografias de torax (CXR) publicado por TysirAI, derivado de los pesos de DenseNet121 de la libreria TorchXRayVision (Cohen et al., MIDL 2022). Toma una imagen de radiografia de torax como entrada y devuelve 14 probabilidades y logits, uno por patologia del conjunto estandar de etiquetas de NIH ChestX-ray14 (atelectasia, cardiomegalia, derrame, infiltracion, masa, nodulo, neumonia, neumotorax, consolidacion, edema, enfisema, fibrosis, engrosamiento pleural y hernia).
 
-Con 7.049.682 parámetros y un formato de pesos safetensors, es un modelo compacto pensado para inferencia rápida en entornos clínicos y de investigación. Su relevancia radica en que agrupa en un único checkpoint el entrenamiento conjunto sobre múltiples corpus públicos (NIH ChestX-ray14, PadChest, CheXpert, MIMIC-CXR, OpenI, RSNA Pneumonia y las etiquetas de Google sobre NIH), lo que facilita la evaluación comparativa frente a otros modelos de la misma familia.
+El modelo cuenta con 7.049.682 parametros y se distribuye como checkpoint DenseNet121 con pesos en formatos safetensors y PyTorch, bajo una interfaz propia de TysirAI (carga via `tysirai.load`). Su relevancia radica en que agrupa en un unico checkpoint el entrenamiento multi-dominio sobre NIH14, PadChest, CheXpert, MIMIC-CXR-JPG, OpenI, RSNA Pneumonia y etiquetas Google de NIH, lo que permite evaluar rendimiento medio (AUROC medio 71,66 en NIH14) y comportamiento por patologia en la leaderboard publica de TysirAI.
 
-La licencia de los pesos es CC-BY-4.0 y el código asociado Apache-2.0, lo que permite uso comercial con atribución. No obstante, el propio autor advierte de que el entrenamiento emplea particiones aleatorias por paciente de TorchXRayVision y no el split oficial de NIH, por lo que imágenes del test oficial de NIH pueden estar presentes en los datos de entrenamiento.
+La version actual es v3, con licencia CC-BY-4.0 para los pesos y Apache-2.0 para el codigo, y registro de 857 descargas en el Hub. Es un modelo de clasificacion de imagen, no un modelo generativo: no soporta texto, tool calling ni agentes, y sus salidas son puntuaciones de probabilidad por clase.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DenseNet-121 (red convolucional densa) |
+| Arquitectura | DenseNet121 (red convolucional densa, clasificacion multilabel) |
 | Parametros totales | 7.049.682 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
-| Licencia | CC-BY-4.0 (pesos); Apache-2.0 (codigo) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors/PyTorch; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no aplica, modelo de imagen) |
+| Licencia | CC-BY-4.0 para los pesos; Apache-2.0 para el codigo |
+| Formato de pesos | safetensors, PyTorch (.pt) |
+| Tarea | image-classification (medical/classification/multilabel) |
+| Salidas | 14 clases: `multilabel:probs` y `multilabel:logits` (Tensor(B, K)) |
+| Version | v3 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una DenseNet-121, una red convolucional con conexiones densas entre capas que concatena las características de todas las capas anteriores. Es la arquitectura de referencia en TorchXRayVision para clasificación de patologías torácicas y se ha convertido en un estándar de facto en la literatura de rayos X de tórax.
+El modelo emplea DenseNet121, una red convolucional con conexiones densas entre bloques, adaptada a clasificacion multilabel de 14 patologias toracicas. Hereda la implementacion y los pesos base de TorchXRayVision (Cohen et al., MIDL 2022), con codigo original en el repositorio `mlmed/torchxrayvision` y pesos originales publicados en sus releases. El checkpoint final corresponde a la combinacion multi-dominio `nih-pc-chex-mimic_ch-google-openi-kaggle-densenet121`, entrenada con augmentaciones de rotacion (rot45), traslacion (tr15) y escalado (sc15), con tasa de aprendizaje 0,01 y semilla 0.
 
-El entrenamiento se realizó sobre NIH ChestX-ray14, PadChest, CheXpert, MIMIC-CXR, las etiquetas de Google sobre NIH, OpenI y RSNA Pneumonia, usando particiones aleatorias por paciente de TorchXRayVision en lugar del split oficial de NIH. Los pesos originales provienen de TorchXRayVision (Cohen et al., MIDL 2022 y MIDL 2020); TysirAI únicamente los ha convertido a safetensors y renombrado bajo el nodo de red del grafo, sin modificar los valores. La interfaz expone `images` como entrada y `multilabel:probs` y `multilabel:logits` como salidas, con tolerancias de fidelidad de 1e-05 y 1e-4 respectivamente.
+Los datos de entrenamiento documentados incluyen `tysirai/NIH-ChestXray14-Cls`, PadChest, `tysirai/CheXpert-Cls`, `tysirai/MIMIC-CXR-JPG-Cls`, etiquetas Google de NIH, OpenI y RSNA Pneumonia. La licencia de los datos de entrenamiento se declara como "mixed", lo que refleja la combinacion de dominios con condiciones de uso heterogeneas. No se documenta en la informacion disponible el numero exacto de imagenes, la composicion por dataset ni el uso de tecnicas de ajuste tipo RLHF/DPO (no aplicables a este tipo de modelo). La innovacion tecnica destacable es el entrenamiento conjunto sobre multiples dominios para mejorar la generalizacion cruzada, un aspecto estudiado por los papers de referencia (arXiv:2002.02497).
 
 ## Capacidades
 
-- Clasificación multietiqueta de radiografías de tórax en 18 hallazgos clínicos.
-- Salida de probabilidades y logits por clase para umbralización configurable.
-- Inferencia por lotes (`Tensor(B, K)`) sobre imágenes de entrada.
-- Integración mediante la librería `tysirai` con carga desde el Hub (`hf://tysirai/XRV-DenseNet121-All-CXR@v3`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión puro).
-- No dispone de modo thinking ni de capacidades de audio o vídeo.
+- Clasificacion multilabel de 14 patologias en radiografias de torax: atelectasia, cardiomegalia, consolidacion, edema, derrame, enfisema, fibrosis, hernia, infiltracion, masa, nodulo, engrosamiento pleural, neumonia y neumotorax.
+- Salida dual: probabilidades (`multilabel:probs`) y logits (`multilabel:logits`) por imagen y por clase.
+- Procesamiento por lotes (`Tensor(B, K)`) con entrada de imagen RGB.
+- Capacidad multilingue: no aplica (modelo de vision sin componente textual).
+- Tool calling / function calling: no soportado.
+- Agentes y razonamiento multi-paso: no soportado.
+- Modo de pensamiento o generacion de texto: no soportado.
 
 ## Casos de uso
 
-- Triaje automatizado en urgencias: el modelo prioriza radiografías con alta probabilidad de neumotórax o derrame pleural para revisión inmediata del radiólogo, aprovechando su inferencia rápida con 7 millones de parámetros.
-- Segunda lectura en radiología: se usa como sistema de apoyo que marca hallazgos sospechosos (cardiomegalia, consolidación, edema) para reducir falsos negativos en lecturas de alto volumen.
-- Investigación epidemiológica: permite etiquetar retrospectivamente grandes cohortes de radiografías de tórax para estudios poblacionales sobre prevalencia de patologías respiratorias.
-- Control de calidad de datasets: se emplea para detectar etiquetas inconsistentes en corpus públicos comparando las predicciones del modelo con las anotaciones originales.
-- Selección de casos para ensayos clínicos: filtra radiografías que cumplen criterios de inclusión basados en hallazgos concretos (por ejemplo, fibrosis o enfisema) antes de la revisión manual.
-- Benchmarking de modelos médicos: sirve como línea base reproducible en la leaderboard de TysirAI (CXR board 2026.2) para comparar arquitecturas y estrategias de entrenamiento.
-- Despliegue en entornos con recursos limitados: al ser un modelo compacto en safetensors, puede ejecutarse en CPU o en GPU de gama media para pruebas de concepto hospitalarias.
+- Triaje automatizado de radiografias en servicios de urgencias: el modelo devuelve probabilidades por patologia que pueden ordenar la revision de estudios con mayor probabilidad de hallazgos como cardiomegalia, derrame o neumotorax, priorizando al radiologo.
+- Segunda lectura en investigacion retrospectiva: aplicado sobre cohortes historicas de NIH14, CheXpert o MIMIC-CXR, permite generar etiquetas probabilisticas consistentes para estudios de epidemiologia y analisis de poblacion.
+- Seleccion de casos para revision: con la salida de 14 probabilidades, un sistema puede filtrar estudios con probabilidad baja en todas las clases para reducir la carga de lectura manual.
+- Sistema de soporte a la decision como componente de un pipeline: encaja como clasificador CNN de referencia en arquitecturas de investigacion, combinado con otros clasificadores o con metadatos del paciente.
+- Comparacion de rendimiento entre dominios: al entrenar sobre multiples datasets, permite analizar el comportamiento cruzado (por ejemplo, entrenar y evaluar entre CheXpert y NIH14) para medir generalizacion.
+- Docencia y validacion de pipelines: el ejemplo de la model card carga una radiografia PA y produce probabilidades y logits en CPU, util como test de integracion del SDK TysirAI en entornos sin GPU.
+- Generacion de variables para modelos de riesgo: las probabilidades por patologia pueden usarse como features en modelos posteriores de prediccion de desenlaces, siempre con supervision clinica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test de NIH14 (dataset `tysirai/NIH-ChestXray14-Cls`, revisión v1) y en la media del leaderboard `cxr/nih14@v1` (revisión 2026.2). Ninguno de los valores está verificado (`verified: false`).
+Resultados declarados por el autor en el conjunto de test NIH14 (`tysirai/NIH-ChestXray14-Cls`, split test, revision v1), AUROC en porcentaje:
 
-| Metrica | AUROC |
+| Patologia | AUROC |
 |---|---|
-| auroc_mean | 71.66 |
-| auroc_atelectasis | 71.75 |
-| auroc_cardiomegaly | 84.69 |
-| auroc_effusion | 78.04 |
-| auroc_infiltration | 66.19 |
-| auroc_mass | 73.60 |
-| auroc_nodule | 65.71 |
-| auroc_pneumonia | 65.31 |
-| auroc_pneumothorax | 66.03 |
-| auroc_consolidation | 69.52 |
-| auroc_edema | 77.40 |
-| auroc_emphysema | 59.73 |
-| auroc_fibrosis | 68.77 |
-| auroc_pleural_thickening | 69.09 |
-| auroc_hernia | 87.36 |
+| Hernia | 87,36 |
+| Cardiomegalia | 84,69 |
+| Derrame | 78,04 |
+| Edema | 77,40 |
+| Masa | 73,60 |
+| Atelectasia | 71,75 |
+| Promedio (14 clases) | 71,66 |
+| Consolidacion | 69,52 |
+| Engrosamiento pleural | 69,09 |
+| Fibrosis | 68,77 |
+| Infiltracion | 66,19 |
+| Neumotorax | 66,03 |
+| Nodulo | 65,71 |
+| Neumonia | 65,31 |
+| Enfisema | 59,73 |
+
+La model card indica que todos los resultados tienen `verified: false` y proceden de la ejecucion `0bf58f1f28ca3900` de la leaderboard `TysirAI cxr board 2026.2`. No se han publicado en la informacion disponible resultados adicionales (por ejemplo, sobre CheXpert, MIMIC-CXR o PadChest) ni comparaciones oficiales con otros modelos dentro de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (7 millones de parámetros, aproximadamente 28 MB de pesos) más el coste de las activaciones de imagen; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: RTX 3060, RTX 4090, A100, H100 o incluso CPU; el modelo no requiere aceleradores de gama alta.
-- Cabe en cualquier GPU consumer (GTX 1050, RTX 2060, etc.) y en CPU con latencias de decenas de milisegundos por imagen.
-- Opciones de despliegue: la librería `tysirai` (carga desde el Hub), exportación a ONNX o TorchScript, y servicio mediante FastAPI o TorchServe. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la documentacion; con 7,05 millones de parametros, en precision FP32 los pesos ocupan aproximadamente 28 MB, por lo que la memoria dominante seran las activaciones dependientes del tamano de la imagen de entrada.
+- GPU recomendadas: no se documentan. Por tamano del modelo, cabe en cualquier GPU consumer (RTX 3090, RTX 4090, RTX 3080) y en GPU de datacenter (A100, H100) sin problema.
+- Cabe en consumer GPU: si; incluso en CPU, como muestra el ejemplo de la model card ejecutado en CPU con `tysirai 0.1.8` el 2026-12-29.
+- Opciones de despliegue: carga via el SDK TysirAI (`tysirai.load("hf://tysirai/XRV-DenseNet121-All-CXR@v3")`); al estar los pesos en safetensors/PyTorch, es desplegable tambien en frameworks estandar de PyTorch. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI (no son aplicables a un clasificador CNN de imagen).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AUROC medio NIH14 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| XRV-DenseNet121-All-CXR (este) | 7,05 M | no aplica | 71,66 | CC-BY-4.0 | Hugging Face (tysirai) |
-| DenseNet-121 TorchXRayVision (original) | ~7 M | no aplica | no disponible en la ficha | CC-BY-4.0 | GitHub mlmed/torchxrayvision |
-| Otros modelos TorchXRayVision (ResNet, DenseNet) | variable | no aplica | no disponible en la ficha | CC-BY-4.0 | GitHub mlmed/torchxrayvision |
+| Modelo | Parametros | Modalidad | Clases | Contexto | Licencia | Rendimiento documentado |
+|---|---|---|---|---|---|---|
+| XRV-DenseNet121-All-CXR (TysirAI) | 7,05 M | Imagen (CXR) | 14 | no aplica | CC-BY-4.0 (pesos) | AUROC medio 71,66 en NIH14 |
+| DenseNet121 multi-dominio de TorchXRayVision (original) | no disponible en la informacion | Imagen (CXR) | 14 | no aplica | no disponible en la informacion | No disponible en la informacion; el checkpoint base es el de origen |
+| Modelos de clasificacion CXR de terceros (por ejemplo, basados en EfficientNet o ViT) | no disponible | Imagen (CXR) | variable | no aplica | variable | no disponible en la informacion |
 
-No se dispone de datos comparativos adicionales en la información proporcionada para modelos como CheXzero, BiomedCLIP o MedKLIP.
+No se dispone de datos comparativos oficiales dentro de la informacion proporcionada frente a otros modelos de la misma tarea; la unica comparacion directa es con los pesos originales de TorchXRayVision, de los que este modelo deriva.
 
 ## Limitaciones y advertencias
 
-- Riesgo de fuga de datos: el entrenamiento usa particiones aleatorias por paciente de TorchXRayVision y no el split oficial de NIH, por lo que imágenes del test oficial pueden estar en el conjunto de entrenamiento. Los AUROC reportados pueden estar sobreestimados respecto a una evaluación estrictamente fuera de distribución.
-- Sesgos conocidos: los corpus de entrenamiento (NIH, MIMIC-CXR, CheXpert, PadChest, OpenI, RSNA) tienen sesgos demográficos y de adquisición propios de cada hospital; el modelo puede degradarse en poblaciones o equipos no representados.
-- Alucinación y falsos positivos: al ser un clasificador multietiqueta, puede asignar probabilidad alta a hallazgos ausentes, especialmente en clases con AUROC bajo (emphysema 59,73; pneumonia 65,31; nodule 65,71).
-- Limitaciones de idioma: no aplica (modelo de imagen); no procesa texto ni informes.
-- Restricciones de licencia: pesos CC-BY-4.0 (uso comercial permitido con atribución a Cohen et al. y a TysirAI); código Apache-2.0; datos de entrenamiento con licencias mixtas, lo que puede condicionar la redistribución del modelo en productos derivados.
-- Caveat para producción: no es un dispositivo médico certificado; cualquier uso clínico real requiere validación local, supervisión profesional y cumplimiento normativo (MDR/FDA). La model card no documenta calibración ni umbrales clínicos recomendados.
-- Los resultados del model-index están marcados como no verificados (`verified: false`), por lo que conviene reproducirlos antes de citarlos.
+- No es un dispositivo medico ni un diagnostico: la propia model card advierte que el ejemplo de salida no constituye un diagnostico. Su uso en entornos clinicos reales requiere validacion regulatoria externa.
+- Sesgos conocidos: al entrenarse sobre NIH14, PadChest, CheXpert, MIMIC-CXR-JPG, OpenI y RSNA Pneumonia, hereda los sesgos de seleccion de esos conjuntos (poblaciones, equipos y protocolos de adquisicion distintos). No se documenta un analisis de sesgos por subgrupo demografico.
+- Riesgo de falsos positivos y negativos: el AUROC medio de 71,66 en NIH14 implica un rendimiento modesto, con clases especialmente debiles como enfisema (59,73), neumonia (65,31), nodulo (65,71) y neumotorax (66,03). No se documentan umbrales calibrados por clase.
+- Salidas sin calibracion documentada: las probabilidades provienen de logits sin informacion sobre calibracion (temperatura, isotonic regression) en la informacion disponible.
+- Alcance limitado: solo cubre las 14 patologias del conjunto NIH14; no detecta otras patologias toracicas ni proporciona localizacion (no es un modelo de segmentacion ni de deteccion con bounding boxes).
+- Restricciones de licencia: los pesos estan bajo CC-BY-4.0 (permite uso comercial con atribucion), el codigo bajo Apache-2.0, pero los datos de entrenamiento se declaran como "mixed", lo que puede imponer restricciones adicionales segun el dataset de origen (especialmente MIMIC-CXR y PadChest, con condiciones de acceso restringido).
+- Resultados no verificados: todos los benchmarks de la model card tienen `verified: false`, por lo que deben considerarse declaraciones del autor y no evaluaciones independientes.
+- Repositorio con tamano declarado de 0,0 GB y 0 likes: la madurez y el soporte de la comunidad son limitados en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/XRV-DenseNet121-All-CXR
-- Paper TorchXRayVision (MIDL 2022): https://arxiv.org/abs/2111.00595
-- Paper generalización cross-domain (MIDL 2020): https://arxiv.org/abs/2002.02497
-- Código original TorchXRayVision: https://github.com/mlmed/torchxrayvision
-- Pesos originales: https://github.com/mlmed/torchxrayvision/releases/download/v1/nih-pc-chex-mimic_ch-google-openi-kaggle-densenet121-d121-tw-lr001-rot45-tr15-sc15-seed0-best.pt
+- Modelo en Hugging Face: https://huggingface.co/tysirai/XRV-DenseNet121-All-CXR
+- Paper TorchXRayVision (arXiv:2111.00595): https://arxiv.org/abs/2111.00595
+- Paper sobre limites de generalizacion cruzada (arXiv:2002.02497): https://arxiv.org/abs/2002.02497
+- Codigo original TorchXRayVision: https://github.com/mlmed/torchxrayvision
+- Pesos originales de TorchXRayVision: https://github.com/mlmed/torchxrayvision/releases/download/v1/nih-pc-chex-mimic_ch-google-openi-kaggle-densenet121-d121-tw-lr001-rot45-tr15-sc15-seed0-best.pt
 - Leaderboard de resultados: https://huggingface.co/datasets/tysirai/Chest-X-ray-Leaderboard-results/tree/2026.2
-- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Dataset NIH-ChestXray14-Cls: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
+- Dataset CheXpert-Cls: https://huggingface.co/datasets/tysirai/CheXpert-Cls
+- Dataset MIMIC-CXR-JPG-Cls: https://huggingface.co/datasets/tysirai/MIMIC-CXR-JPG-Cls
+- Ejemplo de codigo de la model card: https://github.com/tysirai/examples/blob/samples-v1/samples/cxr/chest-pa.jpg
+- README de licencia del ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md

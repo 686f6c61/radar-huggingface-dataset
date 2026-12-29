@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 72,
+  "downloads_30d": 86,
   "trending_score": 0,
   "parameters": 46547210,
   "parameters_human": "46.5M",
@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - AgriciDaniel/claude-seo: Universal SEO skill for Claude Code ...",
-      "url": "https://github.com/AgriciDaniel/claude-seo",
-      "snippet": "Feb 7, 2026 · Claude SEO is a free SEO plugin for Claude Code. Give it any website and it runs a full SEO audit in 10 to 15 minutes, …Read more"
-    }
-  ]
+  "sources": []
 }

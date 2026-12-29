@@ -27,12 +27,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 45,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 755712,
   "parameters_human": "755712",
-  "storage_bytes": 60086134465,
-  "storage_human": "60.1 GB",
+  "storage_bytes": 45067458577,
+  "storage_human": "45.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen2.5-VL-3B-Instruct",
   "formats": [

@@ -2,104 +2,112 @@
 
 ## Resumen
 
-L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA es una cuantizacion GGUF de un modelo de lenguaje de la familia Muse Glimmer 1.5 30B, publicada por el usuario YourHighnessLA bajo el formato propietario L0xRE-NEXT (version 0.2.0 RC1). El artefacto esta disenado para caber en GPUs de 16 GB de VRAM: el cuerpo y la cabeza del modelo ocupan aproximadamente 11,58 GiB en GPU, mientras que la matriz de embeddings (`token_embd.weight`, 1,03 GiB) se mantiene en CPU. Incorpora un draft especulativo INT4-Q4_K (DFlash2) con arboles de cuatro ramas y `n_max=7`, asi como un proyector de vision INT4 cargado bajo demanda.
+L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA es una cuantización GGUF de precisión mixta del modelo Muse Glimmer 1.5 30B, publicada por el usuario YourHighnessLA dentro del proyecto L0xRE-NEXT (versión v0.3.2, revisión V3). Su propósito es reducir el modelo a un perfil de 16 GB de VRAM mediante la técnica propietaria QSA (cuantización selectiva por bloques con STQ ESCHA v2 y head en Q8_0 con Cholesky-GPTQ), manteniendo una paridad de perplejidad muy alta frente al modelo original en BF16.
 
-La relevancia de esta ficha radica en que muestra un ejemplo de cuantizacion agresiva con decodificacion especulativa para modelos de 30B en hardware de consumo, con metricas medidas de fidelidad (KLD medio 0,0224, Top-1 94,09%, PPL 8,458 frente a 8,311 en BF16) y de rendimiento (hasta 289 t/s en decodificacion de codigo en RTX 5090). No obstante, depende de un runtime propio (L0xRE-NEXT) y de archivos auxiliares especificos, lo que limita su portabilidad frente a GGUF estandar.
+La ficha técnica declara 8.519.964.173 parámetros en los metadatos del Hub y un tamaño total de repositorio de 48,8 GB, que incluye no solo el modelo objetivo sino también varios borradores de decodificación especulativa DFlash2, el proyector de visión en INT4 y las versiones anteriores V1 y V2 conservadas por compatibilidad. El artefacto principal V3 ocupa 14.942.347.840 bytes (aproximadamente 13,92 GiB de footprint efectivo: 12,89 GiB de trunk+head en GPU y 1,03 GiB de embeddings en CPU).
 
-El modelo base subyacente se presenta como Muse Glimmer 1.5 30B con ventana de contexto de 512k tokens (segun la etiqueta `512k-context`), aunque la model card no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original.
+Su relevancia actual radica en que permite ejecutar un modelo de 30B con ventana de contexto de 512K y capacidad multimodal en GPU de 16 GB (RTX 4090 o similar), algo que con cuantizaciones convencionales de 4 bits queda por encima del umbral de memoria. Incluye además decodificación especulativa DFlash2 con árboles de borrador de cuatro ramas (n_max=7) y verificación explícita anti-bucles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Muse Glimmer 1.5 30B; cuantizacion QSA en formato L0xRE-NEXT) |
-| Parametros totales | 8.519.964.173 (metadatos del Hub); el nombre comercial indica 30B, discrepancia no aclarada por el autor |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 512k tokens (segun etiqueta `512k-context`); pruebas publicadas hasta 83K-90K tokens |
-| Tipos de cuantizacion | INT4-Q4_K para el draft DFlash2; QSA para el cuerpo; Q8_0 para `conv_proj`; INT4 para el proyector de vision |
-| Idiomas soportados | No disponible |
-| Licencia | other (no se detallan terminos) |
-| Formato de pesos | GGUF (multiples artefactos: modelo principal, draft, draft-head, mmproj) |
+| Arquitectura | Transformer con cuantizacion selectiva L0xRE QSA (STQ ESCHA v2), decodificacion especulativa DFlash2 y proyector de vision opcional; arquitectura base del modelo no detallada |
+| Parametros totales | 8.519.964.173 (metadatos del Hub); etiquetado comercial como 30B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 512K (segun tag `512k-context`) |
+| Tipos de cuantizacion | QSA PAIR1-W18/W16 (1/8-bpw STQ ESCHA, media de 3.8856 bpw en el trunk), head Q8_0 Cholesky-GPTQ, borrador DFlash2 INT4-Q4_K (conv_proj en Q8_0), proyector de vision INT4 |
+| Idiomas soportados | no disponibles |
+| Licencia | other (restricciones no detalladas en la informacion disponible) |
+| Formato de pesos | GGUF (runtime propietario L0xRE-NEXT v0.3.2 o superior) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base Muse Glimmer 1.5 30B: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, cabezas de atencion o dimensiones. Lo que si se documenta es el esquema de cuantizacion L0xRE-NEXT v0.2.0 RC1, que separa el cuerpo y la cabeza del modelo en GPU (~11,58 GiB) de la matriz `token_embd.weight` en CPU (1,03 GiB), una tecnica de offloading parcial para ajustar el modelo a 16 GB de VRAM.
+No se dispone de informacion sobre el proceso de entrenamiento del modelo base Muse Glimmer 1.5 30B: numero de tokens, composicion del dataset, uso de RLHF o DPO y detalles del transformer subyacente no estan disponibles en la informacion proporcionada. Lo que si se documenta es el pipeline de cuantizacion de L0xRE-NEXT v0.3.2: el trunk se comprime con la tecnica PAIR1 (pesos W18/W16 a 1/8-bpw con STQ ESCHA, version 2), con una media efectiva de 3.8856 bits por peso; el head de salida se cuantiza en Q8_0 mediante Cholesky-GPTQ; y los embeddings de tokens (`token_embd.weight`, 1,03 GiB) se mantienen en CPU para liberar VRAM.
 
-La innovacion tecnica destacable es la decodificacion especulativa mediante DFlash2: un draft cuantizado a INT4-Q4_K con `n_max=7` y arboles de borradores de cuatro ramas, acompanado de un `draft-head` (copia reducida de la capa de salida, 65 MB) que genera los candidatos. El proyector de vision INT4 (1,66 GB) se carga bajo demanda, lo que sugiere capacidades multimodales en el modelo base. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO.
+La inferencia incorpora decodificacion especulativa DFlash2 con un borrador INT4-Q4_K de 1,78 GB y un head compacto de 65 MB, con `n_max=7` y arboles de borrador de cuatro ramas. El proyector de vision INT4 (1,66 GB) se carga bajo demanda. La verificacion incluye pruebas anti-bucles (36/36 limpias en V3), pruebas de aguja en contexto largo (17.472 tokens en modo chat, 17.309 en crudo) y una prueba de humo de vision.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational`).
-- Razonamiento y generacion de codigo: la model card reporta velocidades diferenciadas para prompts de ensayo y de codigo.
-- Capacidades multimodales: incluye un proyector de vision INT4 (`mmproj`) cargado bajo demanda, lo que indica soporte de entrada de imagenes.
-- Contexto largo: etiqueta `512k-context`, con rendimiento medido hasta 83K-90K tokens de prompt.
-- Decodificacion especulativa integrada (DFlash2) para acelerar la generacion.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- No se documenta soporte explicito de tool calling ni de agentes multi-paso.
+- Generacion de texto conversacional (tag `conversational` en el Hub).
+- Razonamiento en contextos largos: la ventana de 512K y las pruebas de needle de mas de 17K tokens sugieren soporte efectivo de recuperacion de informacion en contextos extensos, aunque no hay validacion publica a 512K completos.
+- Capacidades multimodales (vision): proyector INT4 cargable bajo demanda; se ha verificado una prueba de humo con la etiqueta "red".
+- Decodificacion especulativa autocontenida mediante borrador DFlash2 integrado en el runtime L0xRE-NEXT.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el contexto largo lo hace viable, pero no hay documentacion al respecto.
+- Idiomas adicionales: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local en GPU de 16 GB: el modelo cabe en RTX 4090 o RTX 5090 con el esquema de offloading parcial, lo que permite desplegar un asistente privado sin depender de la nube.
-- Procesamiento de documentos largos: con hasta 512k tokens de contexto (y 83K medidos a mas de 4.000 t/s de prompt en RTX 5090), es adecuado para resumir o consultar contratos, informes o bases de codigo extensas.
-- Generacion de codigo asistida en estaciones de trabajo: la decodificacion alcanza 289 t/s en prompts de codigo en RTX 5090 y 195 t/s en RTX 4090, suficiente para autocompletado interactivo.
-- Analisis de imagenes con el proyector de vision bajo demanda: permite tareas de descripcion o extraccion de informacion de imagenes sin cargar el proyector hasta que sea necesario, ahorrando VRAM.
-- Evaluacion de tecnicas de cuantizacion y decodificacion especulativa: el paquete incluye recibos de construccion (`build_receipt_mid_qsa.json`), sumas SHA256 y metricas de fidelidad (KLD, PPL), util para investigadores que comparan esquemas de compresion.
-- Prototipado de aplicaciones con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere integracion con APIs de inferencia, util para pruebas de concepto en entornos de desarrollo.
-- Despliegue en entornos con restricciones de memoria: el offloading de embeddings a CPU y el draft INT4 permiten ejecutar un modelo de gran tamano en equipos con 16 GB de VRAM y RAM suficiente.
+- Analisis de documentos extensos en GPU de 16 GB: el modelo admite 512K de contexto y cabe en una RTX 4090 con el perfil `glimmer-mid` (15.640 MiB en reposo, 15.924 MiB con 17K tokens), lo que permite resumir o consultar contratos, informes o codebases completos sin fragmentar el contexto.
+- Asistente conversacional con memoria larga: la verificacion anti-bucles (36/36 limpias) y las pruebas de needle en chat reducen el riesgo de degeneracion en conversaciones multi-turno prolongadas.
+- Procesamiento de imagenes con pregunta-respuesta: el proyector de vision INT4 bajo demanda convierte el modelo en un VLM ligero para tareas como extraccion de texto de capturas, clasificacion visual o descripcion de diagramas en un unico servidor de 16 GB.
+- Servicio multi-cliente en GPU de 24 GB o superior: el launcher `glimmer-mid` documenta un perfil por defecto con 16 slots fanout-ready, adecuado para servir peticiones concurrentes de baja latencia con decodificacion especulativa.
+- Investigacion sobre cuantizacion y decodificacion especulativa: el repositorio incluye recibos de build y de verificacion (`build_receipt_v3_mid.json`, `loop_gate_v3_mid.json`, `SHA256SUMS`) y mantiene V1 y V2 para comparativas reproducibles de KLD, PPL y Top-1.
+- Evaluacion de modelos en entornos con VRAM limitada: como referencia de cuantizacion de 3,88 bpw con paridad de perplejidad documentada (KLD 0,00987 en WikiText-2 frente a BF16), sirve para estudiar el compromiso calidad-memoria en modelos de 30B.
+- Prototipado de agentes con contexto largo: aunque no se documenta tool calling, la combinacion de contexto de 512K y modo conversacional permite prototipar flujos de analisis multi-documento, siempre con validacion adicional del comportamiento de herramientas.
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad publicadas por el autor (WT2, contexto de 65K):
+| Metrica | Valor V3 | Valor V2 |
+|---|---|---|
+| WikiText-2 65K KLD medio vs BF16 | 0,00987 (-9,4%) | 0,01090 |
+| WikiText-2 65K Top-1 | 96,09% | 95,93% |
+| WikiText-2 65K PPL | 8,3743 | 8,4180 |
+| Mixed 65K KLD medio | 0,00842 | no disponible |
+| Mixed 65K Top-1 | 97,33% | 97,20% |
+| Mixed 65K PPL | 3,9395 | 3,9510 |
+| PPL en runtime C++ (32x2048) | 8,3834 (\|ΔPPL\| = 0,0092, top1 = 0,5673) | no disponible |
+| Anti-bucle | 36/36 limpias, 0 bucles | no disponible |
+| Needle chat 17.472 tokens | PASS (AMBER-7392-KILO) | no disponible |
+| Needle crudo 17.309 tokens | PASS | no disponible |
+| Vision smoke test | PASS ("red") | no disponible |
 
-| Metrica | Valor |
-|---|---|
-| KLD medio | 0,0224 |
-| Top-1 | 94,09% |
-| PPL | 8,458 |
-| PPL de referencia BF16 | 8,311 |
+Rendimiento en RTX 4090 (A/B V3 vs V2 Mid, `-b 4096 -ub 2048`):
 
-Rendimiento medido con L0xRE-NEXT v0.2.2 (temperatura 0,6, 5 a 12 semillas, Linux):
+| Carga | V3 pp (tok/s) | V2 pp (tok/s) | Variacion |
+|---|---|---|---|
+| Essay | 316,2 | 265,7 | +19,0% |
+| Code | 331,2 | 258,5 | +28,1% |
+| Long (20.208 tokens) | 4.200,4 | 4.255,8 | -1,3% |
 
-| GPU | Ajuste | Decodificacion ensayo / codigo (t/s) | v0.2.1 | Prompt de 83K tokens (t/s) | v0.2.1 | Memoria pico (MiB) |
-|---|---|---:|---:|---:|---:|---:|
-| RTX 5090 | `glimmer-mid` | 193 / 289 | 170 / 271 | 4.751 | 3.228 | 15.664 |
-| RTX 4090 | `glimmer-mid` | 131 / 195 | 122 / 187 | 4.016 | 2.429 | 15.432 |
-| RTX 4090, ajustes 16 GB | `glimmer-mid` | — | — | 3.448 | 2.429 | 15.032 |
-
-Velocidad de prompt con v0.2.0 en RTX 5090 (Linux `sm120`): 3.215 / 3.515 t/s para 10K / 90K tokens. No hay benchmarks estandar (MMLU, HumanEval, GSM8K) publicados.
+No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11,58 GiB para cuerpo y cabeza en GPU, mas 1,03 GiB de embeddings en CPU; memoria pico medida de 15.032 a 15.664 MiB en GPUs de 16 GB.
-- GPUs recomendadas: RTX 5090 y RTX 4090 (datos medidos). Las pruebas se realizaron en Linux; se menciona `sm120` para la RTX 5090.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas (RTX 4090, RTX 5090, y presumiblemente RTX 4080/5080 de 16 GB, aunque no hay mediciones).
-- Opciones de despliegue: exclusivamente L0xRE-NEXT v0.2.0 RC1 o superior (recomendado v0.2.2). No se indica compatibilidad con llama.cpp, vLLM, Ollama o TGI estandar.
-- Latencia y throughput: 193-289 t/s de decodificacion en RTX 5090 y 131-195 t/s en RTX 4090; 3.448-4.751 t/s de prompt en contexto de 83K tokens.
+- VRAM: perfil de 16 GB; footprint total de 13,92 GiB (12,89 GiB de trunk+head en GPU y 1,03 GiB de embeddings en CPU). En uso real medido: 16.752 MiB en reposo en RTX 4090 con el perfil por defecto, y 15.640 MiB en reposo / 15.924 MiB con 17K tokens en el perfil `glimmer-mid`.
+- GPU recomendadas: RTX 4090 (validada oficialmente, 24 GB) y GPU de 16 GB en general; el launcher `glimmer-mid` esta pensado para "16 GB+", con un perfil de 16 slots fanout-ready para GPU de 24 GB o mas.
+- GPU de consumo: si cabe en RTX 4090 y, por especificacion, en tarjetas de 16 GB (RTX 4080/5080, A4000, etc.); no consta soporte en GPU por debajo de 16 GB.
+- Despliegue: runtime propietario L0xRE-NEXT v0.3.2 o superior (compilacion C++ propia); se requiere verificar los digests frente a `SHA256SUMS`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Throughput: en prompt processing con RTX 4090, 316,2 tok/s en texto ensayo, 331,2 tok/s en codigo y 4.200,4 tok/s en contexto largo de 20.208 tokens. La latencia de generacion no esta disponible.
+- Almacenamiento: el artefacto V3 pesa 14,94 GB; el repositorio completo 48,8 GB por las versiones V1/V2 y borradores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|---|
-| L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA | 8,52B (metadatos) / 30B (nombre) | 512k | GGUF + runtime L0xRE | 193-289 t/s decodificacion (RTX 5090) | other | Hugging Face, runtime propio |
-| No disponible | — | — | — | — | — | — |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA (V3) | 8.519.964.173 (metadatos); etiquetado 30B | 512K | GGUF L0xRE (QSA) | other | Hugging Face, runtime L0xRE-NEXT v0.3.2+ |
+| L0xRE-Muse-Glimmer-1.5-30B-V2-Mid-QSA | no disponible | 512K (segun tags del mismo proyecto) | GGUF L0xRE | other | En el mismo repo, para runtime v0.3.0-v0.3.1 |
+| Muse Glimmer 1.5 30B (original BF16) | etiquetado 30B | no disponible | no disponible | no disponible | no disponible en la informacion dada |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La dependencia de un runtime propietario (L0xRE-NEXT) y la ausencia de benchmarks estandar impiden una comparativa rigurosa con alternativas de la misma categoria.
+No se dispone de datos de terceros (por ejemplo, otras cuantizaciones Q4_K_M o modelos de 30B de otros autores) en la informacion proporcionada para establecer una comparativa cuantitativa externa.
 
 ## Limitaciones y advertencias
 
-- Discrepancia entre el nombre (30B) y los metadatos del Hub (8,52B parametros): el autor no la aclara, lo que dificulta evaluar el tamano real del modelo.
-- Dependencia exclusiva del runtime L0xRE-NEXT: no funciona con herramientas estandar como llama.cpp, Ollama, vLLM o TGI.
-- Licencia "other" sin terminos publicados: no se puede confirmar si se permite uso comercial.
-- Idiomas soportados no documentados: se desconoce el rendimiento en castellano u otros idiomas distintos del ingles.
-- Riesgo de alucinacion no cuantificado: solo se publican metricas de perplejidad, no evaluaciones de veracidad.
-- La cuantizacion QSA + INT4 puede degradar tareas sensibles a precision (matematicas, razonamiento complejo); la PPL es ligeramente superior a la referencia BF16 (8,458 frente a 8,311).
-- Contexto de 512k anunciado pero solo verificado hasta 83K-90K tokens en las mediciones publicadas.
-- 0 likes y 759 descargas: proyecto poco validado por la comunidad, con fecha de creacion muy reciente (23-12-2026).
-- El proyector de vision se carga bajo demanda: el rendimiento multimodal no esta medido en la documentacion.
-- Memoria pico cercana a 15,7 GB en GPU de 16 GB: margen muy ajustado, con riesgo de OOM si hay otras aplicaciones usando la GPU.
+- Licencia "other" sin texto legal incluido en la informacion disponible: antes de un uso comercial hay que consultar los terminos completos en el repositorio; no se puede asumir permiso de uso comercial.
+- Requiere un runtime propietario (L0xRE-NEXT v0.3.2+): no es directamente utilizable en ecosistemas GGUF estandar como llama.cpp, Ollama o vLLM, lo que limita la portabilidad y complica la auditoria.
+- El comportamiento del modelo cuantizado no puede extrapolarse sin pruebas: las metricas publicadas son de perplejidad, KLD y aguja, no de tareas de razonamiento, codigo o matematicas.
+- Las pruebas de contexto largo documentadas son de unos 17.000 tokens, no de 512K: el soporte efectivo a 512K no esta verificado en la informacion disponible.
+- Riesgo de alucinacion: inherente a los LLM; el modelo documenta verificacion anti-bucle pero no metricas de factualidad.
+- Idiomas soportados no disponibles: no se puede asumir buen rendimiento en castellano u otros idiomas sin evaluacion previa.
+- Sesgos: no se documenta analisis de sesgo ni composicion del dataset.
+- El repositorio mezcla multiples versiones (V1, V2, V3) y borradores; hay que usar el fichero V3 con el runtime correcto y verificar los SHA256 para evitar cargas erroneas.
+- El proyector de vision se carga bajo demanda y se ha validado solo con una prueba de humo; la calidad multimodal real no esta cuantificada.
+- Los datos de rendimiento proceden de una unica configuracion (RTX 4090, `-b 4096 -ub 2048`) y no deben generalizarse a otras GPU o configuraciones de batching.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA
-- Runtime recomendado (L0xRE-NEXT v0.2.2): https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2
-- Notas de version y limites: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.2.2
+- Modelo en Hugging Face: https://huggingface.co/YourHighnessLA/L0xRE-Muse-Glimmer-1.5-30B-Mid-16GB-QSA
+- Release notes y descargas del runtime L0xRE-NEXT v0.3.2: https://github.com/seanyourhighness/L0xRE-Runtime/releases/tag/l0xre-v0.3.2
+- Paper, blog o demo adicionales: no disponible en la informacion proporcionada.

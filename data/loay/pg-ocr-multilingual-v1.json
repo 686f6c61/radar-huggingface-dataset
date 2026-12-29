@@ -113,6 +113,85 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Baseer CER",
+      "value": 0.157
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Plain Exact-Letter CER",
+      "value": 0.134
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Plain Median CER",
+      "value": 0.051
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "chrF",
+      "value": 86.93
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "TEDS (tables)",
+      "value": 43.21
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "MARS",
+      "value": 65.07
+    },
+    {
+      "task": "Arabic Document OCR",
+      "dataset": "Misraj/Misraj-DocOCR (400p)",
+      "metric": "Token-Multiset F1",
+      "value": 87.97
+    },
+    {
+      "task": "Historical Book OCR",
+      "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
+      "metric": "Reading CER (all pages)",
+      "value": 0.0313
+    },
+    {
+      "task": "Historical Book OCR",
+      "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
+      "metric": "Content CER",
+      "value": 0.0296
+    },
+    {
+      "task": "Historical Book OCR",
+      "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
+      "metric": "Median Page CER",
+      "value": 0.0162
+    },
+    {
+      "task": "Historical Book OCR",
+      "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
+      "metric": "Diplomatic CER",
+      "value": 0.066
+    },
+    {
+      "task": "Historical Book OCR",
+      "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
+      "metric": "Token Recall",
+      "value": 0.9813
+    },
+    {
+      "task": "Historical Book OCR",
+      "dataset": "finebooks/bhl-impact-gt (all 2,165p)",
+      "metric": "Over-Extraction",
+      "value": 0.0207
+    }
+  ],
   "sources": []
 }

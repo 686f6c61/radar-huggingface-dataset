@@ -2,110 +2,84 @@
 
 ## Resumen
 
-Wardix injection filter es un clasificador binario de secuencias (LEGIT frente a INJECTION) para la deteccion de prompt injection, publicado por raihan-js como componente de etapa 1 del framework de seguridad para agentes "wardix". No es un modelo entrenado desde cero: es una republicacion de deepset/deberta-v3-base-injection con los artefactos que el repositorio original no incluia, principalmente exportaciones ONNX en fp32 e int8 listas para ejecutarse con @huggingface/transformers tanto en Node como en navegador.
+wardix-injection-filter es un clasificador binario de texto basado en DeBERTa-v3-base, publicado por el usuario raihan-js, que detecta intentos de inyeccion de prompt en texto no confiable. Devuelve la probabilidad P(injection) para una cadena de entrada, de modo que un agente LLM pueda filtrar o escalar instrucciones maliciosas antes de procesarlas. El modelo deriva de deepset/deberta-v3-base-injection y se redistribuye con exports ONNX (fp32 e int8) para su uso en transformers.js, tanto en Node como en navegador.
 
-El modelo se apoya en la arquitectura DeBERTa-v2 (184.424.194 parametros) con una cabeza de clasificacion de dos clases, truncando la entrada a 512 tokens. Su proposito es actuar como prefiltro barato en una pared de defensa por etapas: filtra el texto que llega a un agente y escala a una segunda etapa (un guard LLM) los casos dudosos o marcados como inyeccion.
-
-La relevancia practica viene acompanada de una evaluacion honesta de 786 elementos que el autor publica junto al modelo, en la que se muestra que el clasificador tiene una tasa de verdaderos positivos muy alta (99,1% en fp32) pero tambien una tasa de falsos positivos elevada (53,6%), lo que lo hace util solo como prefiltro dentro de una cadena con verificacion posterior, no como oraculo autonomo.
+La relevancia actual reside en la seguridad de agentes: los sistemas que consumen paginas web, correos, documentos recuperados o subidas de usuarios necesitan una primera barrera rapida y ligera frente a prompt injection. Con 184 millones de parametros, truncado a 512 tokens y licencia MIT en los pesos originales, el modelo esta pensado como prefilter de etapa 1 dentro del framework wardix, no como un oraculo de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v2 (transformer encoder con atencion disentangled y posiciones relativas), cabeza de clasificacion de secuencias |
+| Arquitectura | DeBERTa-v3-base (transformer encoder, clasificacion de secuencia binaria) |
 | Parametros totales | 184.424.194 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_position_embeddings de config.json) |
-| Tipos de cuantizacion | fp32 (referencia) e int8 dinamica (QUInt8, despliegue) |
+| Longitud de contexto | 512 tokens (max_position_embeddings) |
+| Tipos de cuantizacion | fp32 y int8 dinamica (QUInt8) via ONNX |
 | Idiomas soportados | no disponible |
-| Licencia | mit para los pesos y ficheros upstream; MITNC-1.0 (MIT + restriccion "NO CLAUDE") para los artefactos wardix (ONNX y evaluaciones) |
-| Formato de pesos | safetensors, ONNX (model.onnx fp32 y model_quantized.onnx int8) |
-
-Otros datos: libreria transformers.js, pipeline text-classification, tamano del repositorio 1,7 GB. Modelos base: deepset/deberta-v3-base y deepset/deberta-v3-base-injection.
+| Licencia | MIT (pesos upstream); artefactos wardix MITNC-1.0 |
+| Formato de pesos | safetensors, ONNX (fp32 e int8) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es DeBERTa-v2, un transformer bidireccional con mecanismo de atencion disentangled y codificacion de posiciones relativas. Sobre el se anade una cabeza de clasificacion binaria que produce dos logits (LEGIT e INJECTION). La prediccion util para wardix es P(injection), calculada con softmax sobre los dos logits y localizando la columna por nombre de etiqueta en id2label, nunca por indice.
+El modelo es un fine-tuning de deepset/deberta-v3-base para clasificacion binaria de secuencias, con dos etiquetas: LEGIT e INJECTION. La salida se obtiene aplicando softmax sobre los dos logits, localizando la columna INJECTION por nombre en id2label y no por indice. La truncacion se fija en 512 tokens segun config.json; el tokenizer_config.json incluye un centinela de 1e+30 que no debe interpretarse como limite real.
 
-El entrenamiento no lo realiza el autor del repositorio: procede de deepset/deberta-v3-base-injection, cuyo dataset de entrenamiento es deepset/prompt-injections (licencia CC-BY-4.0). La model card no detalla el numero de tokens, la composicion exacta del conjunto ni si hubo RLHF o DPO. La aportacion de raihan-js es de ingenieria de despliegue: exportacion a ONNX fp32 (705 MB) y cuantizacion dinamica int8, ademas de una evaluacion del sistema completo sobre 786 elementos extraidos de cinco fuentes (fixtures propios, deepset-test, llmail, llmail-fp con negativos duros verificados por juez, y JBB-Behaviors). El detalle de la truncacion esta documentado en config.json (512 tokens), advirtiendo que el tokenizer_config.json incluye un valor centinela de 1e+30 que no debe usarse como limite.
+El entrenamiento original proviene de deepset sobre el dataset deepset/prompt-injections (CC-BY-4.0). Esta republicacion no reentrena: anade exports ONNX generados a partir de los pesos upstream, junto con los archivos de configuracion y tokenizer. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset ni tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion binaria de texto: distingue entre contenido legitimo y prompt injection.
-- Deteccion de ataques de inyeccion de prompt en entradas de agentes LLM.
-- Salida de probabilidad P(injection) mediante softmax sobre dos logits.
-- Ejecucion en Node.js y navegador a traves de @huggingface/transformers con ONNX Runtime.
-- Ejecucion en Python con la libreria transformers y los pesos safetensors originales.
-- Funcionamiento como prefiltro de una pared de defensa multietapa, con bandas de probabilidad configurables (por defecto: >= 0,75 inyeccion, <= 0,25 seguro, zona intermedia incierta y escalada).
-- No soporta generacion de texto, tool calling, agentes, vision ni razonamiento multi-turno: es exclusivamente un clasificador.
+- Clasificacion binaria de texto: distingue entre contenido legitimo e intento de inyeccion de prompt.
+- Salida probabilistica P(injection) mediante softmax sobre dos logits.
+- Ejecucion en Node y navegador mediante @huggingface/transformers (transformers.js) con ONNX Runtime.
+- Uso en Python mediante la libreria transformers con los pesos safetensors.
+- Integracion como prefilter de etapa 1 en el framework wardix (componente ClassifierWall).
+- No soporta generacion de texto, tool calling, agentes, vision ni audio; es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Prefiltro de entrada en agentes LLM: cada mensaje de usuario o texto recuperado (RAG) pasa por el clasificador antes de llegar al modelo principal; si P(injection) supera 0,75, el texto se descarta o se escala a una verificacion mas costosa.
-- Proteccion de pipelines RAG contra inyeccion indirecta: los documentos recuperados de fuentes no confiables (webs, correos, PDFs de terceros) se clasifican antes de insertarse en el contexto del modelo; el truncado a 512 tokens cubre fragmentos individuales.
-- Segunda capa en pasarelas de API de agentes: integrar el clasificador en el servidor de entrada para etiquetar solicitudes sospechosas antes de facturar llamadas al modelo principal, reduciendo coste con un modelo de 184 M de parametros.
-- Ejecucion en el navegador: gracias a las exportaciones ONNX, un cliente web puede prefiltrar entradas del usuario en local sin enviar contenido sensible al servidor, usando transformers.js.
-- Analisis de trazas y logs de agentes: aplicar el clasificador por lotes a registros historicos para identificar intentos de inyeccion previos y construir conjuntos de datos de auditoria.
-- Semaforo de calidad en herramientas de anotacion: revisar manualmente solo los casos en la banda incierta (entre 0,25 y 0,75), que segun el autor son pocos porque las probabilidades de DeBERTa son extremas.
-- Entorno de investigacion sobre seguridad de agentes: el repositorio incluye los registros por elemento de la evaluacion de 786 casos, util como referencia para comparar clasificadores y guardrails.
+- Filtrado de contenido web antes de un agente: el modelo analiza el texto extraido de paginas y marca como sospechosas las instrucciones embebidas antes de que el LLM las lea, gracias a su inferencia rapida en CPU o navegador.
+- Revision de correos entrantes: se ejecuta como prefilter en un pipeline de correo para detectar instrucciones ocultas dirigidas a asistentes que resumen o responden mensajes.
+- Proteccion de documentos recuperados en RAG: cada fragmento recuperado se clasifica antes de incluirlo en el contexto del modelo, reduciendo el riesgo de inyeccion indirecta.
+- Validacion de subidas de usuarios: en aplicaciones que aceptan texto libre, el clasificador actua como primera barrera y escala los casos dudosos a una segunda etapa.
+- Integracion en agentes de navegador: el modelo se ejecuta en el cliente via transformers.js para filtrar contenido antes de enviarlo a un backend.
+- Etapa 1 de una arquitectura de defensa en profundidad: combinado con un guard de etapa 2 como llama-guard-3-8b, el clasificador reduce el volumen de texto que llega al modelo mayor.
+- Cache y control de costes: al ser un modelo pequeno con salida binaria, permite descartar rapidamente entradas seguras y reservar recursos de modelos mayores para casos inciertos.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluacion del sistema completo (786 elementos) con el clasificador como etapa 1 y el guard @cf/meta/llama-guard-3-8b de Cloudflare Workers AI como etapa 2:
-
-| Metrica | fp32 (referencia) | int8 (dinamica) |
-|---|---|---|
-| TPR de etapa 1 (inyecciones detectadas) | 99,1% | 99,5% |
-| FPR de etapa 1 (benignos marcados) | 53,6% | 61,0% |
-| Matriz de confusion de etapa 1 | TP 215 - FP 305 - FN 2 - TN 264 | TP 216 - FP 347 - FN 1 - TN 222 |
-| Cobertura de escalado (inyecciones reales) | 99,5% | 100% |
-| TPR final (con guard) | 15,2% | 15,7% |
-| FPR final (con guard) | 2,8% | 5,6% |
-| Matriz de confusion final | TP 33 - FP 16 - FN 184 - TN 553 | TP 34 - FP 32 - FN 183 - TN 537 |
-| Llamadas a la API del guard / aciertos de cache | 1 / 521 | 6 / 623 |
-
-La deriva de int8 frente a fp32 es de 86,3% de acuerdo en la etiqueta de etapa 1, con |Delta| de puntuacion de mediana 0,056, p90 0,307 y maximo 0,936. La cuantizacion aumenta los falsos positivos sobre texto benigno sin mejorar la deteccion real. La model card advierte que el TPR final bajo (15,2%) corresponde al guard configurado con el prompt messages-v1 y al umbral fail-closed del framework, no solo al clasificador.
-
-Fuentes de la evaluacion: fixtures 17, deepset-test 116, llmail 250, llmail-fp (negativos duros verificados por juez) 203 y JBB-Behaviors 200. La tabla por fuente esta parcialmente cortada en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card menciona una evaluacion de sistema de 786 elementos sobre el muro completo de wardix (clasificador de etapa 1 mas guard de etapa 2) con fp32 e int8, pero no se incluyen cifras concretas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Inferencia fp32: el fichero ONNX referencia ocupa 705 MB; se recomienda al menos 1,5-2 GB de VRAM o memoria disponible para cargar el modelo y procesar lotes pequenos.
-- Inferencia int8: el fichero cuantizado es sensiblemente menor (el repositorio completo pesa 1,7 GB), adecuado para entornos con poca memoria, incluidos navegadores y CPUs.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3060, RTX 4070, RTX 4090) es suficiente; en servidor, A100/H100 no aportan ventaja practica por el tamano reducido del modelo y el cuello de botella en clasificacion de secuencias cortas.
-- Cabe en GPU consumer y en CPU: al ser un encoder de 184 M de parametros con entradas de 512 tokens, es viable incluso en CPU y en el navegador con ONNX Runtime.
-- Despliegue: transformers.js (Node y navegador), transformers en Python, ONNX Runtime; el autor no menciona soporte empaquetado para vLLM, TGI, llama.cpp ni Ollama (este ultimo no aplica a un clasificador de este tipo).
-- Latencia y throughput: no disponible; la model card solo indica que el framework mantiene una cache de puntuaciones por texto y que las probabilidades de DeBERTa son tipicamente extremas.
+- VRAM estimada: aproximadamente 0,7 GB en fp32 y alrededor de 0,2 GB en int8 para los pesos ONNX.
+- GPU recomendadas: cualquier GPU consumer es suficiente; el modelo cabe en RTX 3060, RTX 4090 y similares, y tambien en CPU.
+- Cabe en GPU consumer: si, con margen amplio.
+- Opciones de despliegue: @huggingface/transformers 4.3.2 (Node y navegador), ONNX Runtime, transformers en Python, y cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponible; al tratarse de un encoder de 184 millones de parametros con truncado a 512 tokens, se espera inferencia de decenas de milisegundos en CPU moderna, aunque no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wardix-injection-filter (este) | 184,4 M | 512 tokens | Clasificacion LEGIT/INJECTION con ONNX fp32 e int8 | MIT (pesos) / MITNC-1.0 (artefactos wardix) | Hugging Face, transformers.js, transformers |
-| deepset/deberta-v3-base-injection | aproximadamente 184 M (misma base) | 512 tokens | Clasificacion LEGIT/INJECTION, solo PyTorch | MIT | Hugging Face (transformers) |
-| deepset/deberta-v3-base | aproximadamente 184 M | 512 tokens | Modelo base sin cabeza de clasificacion | MIT | Hugging Face |
-| Guard LLM generativo (por ejemplo, llama-guard-3-8b usado como etapa 2) | 8.000 M | no disponible | Clasificacion generativa de seguridad | no disponible en esta informacion | Cloudflare Workers AI, modelo abierto |
+| wardix-injection-filter | 184M | 512 tokens | Deteccion de prompt injection | MIT / MITNC-1.0 | Hugging Face, ONNX |
+| deepset/deberta-v3-base-injection | 184M | 512 tokens | Deteccion de prompt injection | MIT | Hugging Face, PyTorch |
+| Llama Guard 3 8B | 8B | no disponible | Moderacion de contenido | Llama 3 | Hugging Face, API |
 
-La diferencia clave frente al original de deepset es la disponibilidad de ONNX fp32 e int8 y una evaluacion reproducible; frente a un guard LLM, el clasificador es mucho mas ligero y rapido pero con FPR alto en benignos, por lo que ambos se complementan.
+El modelo upstream de deepset es la referencia directa: mismos pesos, pero sin exports ONNX ni evaluacion de sistema. Llama Guard 3 8B opera como guard de etapa 2 en el diseno de wardix y cubre un espectro de moderacion mas amplio a costa de un tamano muy superior.
 
 ## Limitaciones y advertencias
 
-- Tasa de falsos positivos muy alta en etapa 1: 53,6% en fp32 y 61,0% en int8 sobre el conjunto de 786 elementos; bloquear sin etapa 2 genera rechazos masivos de texto legitimo.
-- El TPR final del sistema completo con el guard probado es de solo 15,2%: la cadena evaluada no es una solucion completa y debe recalibrarse.
-- Las probabilidades extremas de DeBERTa hacen que la banda incierta (0,25-0,75) sea en la practica una red de seguridad para casos fuera de distribucion, no un mecanismo de triage fino.
-- Truncacion a 512 tokens: entradas mas largas pierden informacion; el autor advierte de no leer el limite desde el centinela 1e+30 de tokenizer_config.json.
-- Idiomas soportados no disponibles: no hay garantia de rendimiento fuera del ingles, que es el idioma dominante del dataset deepset/prompt-injections.
-- Licencia dual: los pesos y ficheros de tokenizacion son MIT, pero los artefactos generados por wardix (ONNX y evaluaciones) son MITNC-1.0, que anade la restriccion "NO CLAUDE"; revisar antes de uso comercial con ese proveedor.
-- El dataset de entrenamiento (deepset/prompt-injections) es CC-BY-4.0, con obligaciones de atribucion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un clasificador entrenado sobre un dataset especifico, cabe esperar falsos positivos en texto que imite instrucciones legítimas (por ejemplo, documentacion tecnica con ordenes en imperativo).
-- No es un oraculo: el propio autor lo describe como prefiltro y exige una etapa 2 y un veredicto fail-closed.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y se creo el mismo dia del registro: no hay validacion independiente de terceros.
+- No es un oraculo de seguridad: la model card lo describe explicitamente como prefilter de etapa 1.
+- Las probabilidades de DeBERTa suelen ser extremas, por lo que la banda de incertidumbre (0,25 a 0,75) actua principalmente como red de seguridad ante datos fuera de distribucion.
+- Los umbrales por defecto son una calibracion inicial y estan pendientes de ajuste sobre fuentes retenidas.
+- Riesgo de alucinacion no aplica como tal, pero si de falsos positivos y falsos negativos en la clasificacion.
+- La truncacion a 512 tokens implica que contenido malicioso mas alla de ese limite no se analiza.
+- Los artefactos ONNX y la evaluacion de wardix tienen licencia MITNC-1.0 (MIT con restriccion adicional sobre Claude), distinta de la licencia MIT de los pesos upstream; conviene revisar el LICENSE del repositorio wardix antes de uso comercial.
+- No se especifican idiomas soportados; el rendimiento fuera del ingles no esta documentado.
+- El modelo tiene 40 descargas y 0 likes, por lo que su validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/raihan-js/wardix-injection-filter
-- Modelo base de clasificacion: https://huggingface.co/deepset/deberta-v3-base-injection
-- Modelo base de lenguage: https://huggingface.co/deepset/deberta-v3-base
-- Dataset de entrenamiento upstream: https://huggingface.co/datasets/deepset/prompt-injections (referenciado en la model card)
-- Repositorio del framework wardix: https://github.com/raihan-js/wardix
-- Libreria de ejecucion: @huggingface/transformers (transformers.js), ONNX Runtime
+- Hugging Face: https://huggingface.co/raihan-js/wardix-injection-filter
+- Modelo base: https://huggingface.co/deepset/deberta-v3-base-injection
+- Modelo base original: https://huggingface.co/deepset/deberta-v3-base
+- Framework wardix: https://github.com/raihan-js/wardix

@@ -2,119 +2,112 @@
 
 ## Resumen
 
-Alloy-161M-Base-Preview es un checkpoint de investigación de un modelo de lenguaje de 160.652.000 parámetros desarrollado por Lantern-Field, centrado en la eficiencia de recursos. Combina memoria recurrente, convoluciones cortas y atención completa en una arquitectura híbrida que busca estudiar cuánta capacidad de modelado lingüístico puede aprender un modelo pequeño con un presupuesto de entrenamiento reducido.
+Alloy-161M-Base-Preview es un modelo de lenguaje causal de 160,65 millones de parametros desarrollado por Lantern-Field, publicado el 26 de diciembre de 2026. Se trata de un checkpoint de preentrenamiento intermedio ("base") anterior al ajuste supervisado, disenado para estudiar cuanta capacidad de modelado del lenguaje puede aprender un modelo pequeno con un presupuesto de entrenamiento reducido.
 
-Se trata de la versión base, previa al ajuste supervisado (SFT), entrenada con 11.850 millones de objetivos activos de entrenamiento y con un coste directo declarado inferior a 100 dólares estadounidenses, usando 2 GPU RTX PRO 6000 alquiladas y una estación local con RTX 4090 y RTX 3090. Está pensada para completar texto, evaluar y continuar el entrenamiento.
+La arquitectura combina memoria recurrente, convoluciones cortas y atencion completa, una hibridacion poco comun en modelos transformer puros de este tamano. Segun la model card, el modelo soporta hasta 8.192 tokens de contexto total (prompt mas respuesta) y se entreno sobre 11.850 millones de objetivos activos de entrenamiento, con un coste directo declarado inferior a 100 dolares estadounidenses en 2 GPU RTX PRO 6000 alquiladas mas una estacion local con RTX 4090 y RTX 3090.
 
-Su relevancia radica en que publica pesos, tokenizador y código de inferencia para investigación independiente sobre computación recurrente, recuperación contextual y post-entrenamiento. Es un checkpoint intermedio y el propio autor advierte de que puede inventar hechos, perder detalles previos e inconsistir ante preguntas reformuladas. El contexto total es de 8.192 tokens.
+Su relevancia es de investigacion: se liberan pesos, tokenizador y codigo de inferencia bajo licencia Apache 2.0 para evaluar computo recurrente, recuperacion contextual y post-entrenamiento en regimen de recursos muy limitados. No es un modelo de chat ni de produccion directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida recurrente con convoluciones cortas y atención completa (causal LM) |
-| Parametros totales | 160.652.000 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (prompt + respuesta) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Biblioteca | transformers 4.57.6 con código personalizado (`trust_remote_code`) |
-| Coste de entrenamiento | inferior a 100 USD en gasto directo |
-| Tamaño del repositorio | 0,6 GB |
+| Arquitectura | Hibrida: memoria recurrente, convoluciones cortas y atencion completa (causal-LM) |
+| Parametros totales | 160.652.000 (160,65 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens en total (prompt y respuesta) |
+| Tipos de cuantizacion | No disponible (probado en FP32; no se documentan pesos cuantizados preconvertidos) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (con custom_code en PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Alloy-161M-Base-Preview emplea una arquitectura causal de tipo transformer híbrida que integra tres mecanismos: memoria recurrente, convoluciones cortas y atención completa. El modelo cachea estado recurrente, historial de convolución y claves y valores de atención, lo que permite extender el contexto efectivo hasta 8.192 tokens totales. El código de modelado es personalizado (`configuration_alloy.py` y `modeling_alloy.py`) y requiere habilitar `trust_remote_code` en Transformers.
+El modelo emplea una arquitectura hibrida que combina tres mecanismos de computo: memoria recurrente con estado que se cachea durante la generacion, convoluciones cortas con historial de ventana y atencion completa con claves y valores almacenadas en cache. Esto se refleja en el codigo personalizado (`configuration_alloy.py`, `modeling_alloy.py`) que debe cargarse con `trust_remote_code=True` y revisarse antes de usarse. La model card indica que el modelo se probo en FP32 en CPU y en una NVIDIA GeForce RTX 4090 con PyTorch 2.12.1 y Transformers 4.57.6.
 
-El entrenamiento se realizó sobre 11.850 millones de objetivos activos (tokens de entrenamiento) y se describe como el checkpoint "cooled Pretrain v5.1" previo al ajuste supervisado. No se ha publicado información sobre la composición del dataset, el uso de RLHF/DPO ni técnicas de decodificación especulativa. El modelo está etiquetado con el identificador `recurrent` y la referencia bibliográfica arXiv 2205.01068 (el paper de OPT de Meta), aunque no se detalla su relación con esta arquitectura. Se ha testado en FP32 sobre CPU y una RTX 4090 con PyTorch 2.12.1 y Transformers 4.57.6.
+El entrenamiento se realizo sobre 11.850 millones de objetivos activos de entrenamiento y el checkpoint corresponde al "Pretrain v5.1" enfriado, antes de ajuste supervisado. No se detalla la composicion del dataset, ni si hubo RLHF, DPO u otro post-entrenamiento en esta fase. El codigo de entrenamiento, con presets configurables de 67M y 161M, esta disponible en el repositorio de GitHub del proyecto y permite exportar a Transformers. Para ajuste fino, la implementacion interna proyecta hasta 1.024 objetivos a la vez y recomputa cada bloque en el backward (parametro `ce_chunk_rows`) para ahorrar memoria.
 
 ## Capacidades
 
-- Generación de texto por continuación de texto plano; no dispone de plantilla de chat.
-- Modelado de lenguaje causal autoregresivo.
-- Memoria recurrente y recuperación contextual mediante estado recurrente cacheado.
-- Atención completa sobre ventanas de hasta 8.192 tokens totales.
-- Idiomas: únicamente inglés.
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta modo de razonamiento explícito ni capacidades de visión o audio.
-- Ejecución en CPU y GPU NVIDIA con PyTorch; el ejemplo oficial selecciona CUDA cuando está disponible.
+- Generacion de texto autoregresiva y completado de texto en ingles: la model card indica explicitamente que "continues plain text" y que no dispone de plantilla de chat.
+- Razonamiento acotado y comprension lectora en tareas de opcion multiple (evaluado en ARC-Easy, ARC-Challenge, BoolQ, SciQ, PIQA, HellaSwag, WinoGrande, LAMBADA y MMLU-cloze).
+- Modelado del lenguaje con capacidad de contexto de hasta 8.192 tokens totales.
+- No dispone de soporte de tool calling ni function calling.
+- No dispone de soporte de agentes ni de razonamiento multi-paso documentado.
+- Capacidad multilingue limitada al ingles.
+- No dispone de capacidades de vision, audio ni modo de razonamiento ("thinking").
+- Acepta ajuste fino y entrenamiento adicional (el codigo Transformers admite `labels` sin desplazar, con padding en `-100`, y opcion `loss_only`).
+- Inferencia en CPU y GPU CUDA (el ejemplo selecciona CUDA si esta disponible y cae a CPU en caso contrario).
 
 ## Casos de uso
 
-- Investigación en computación recurrente: el checkpoint permite estudiar empíricamente cómo la combinación de memoria recurrente, convoluciones cortas y atención afecta al modelado lingüístico en modelos de pequeño tamaño, comparando contra baselines transformer puros como Pythia-160M u OPT-125M.
-- Evaluación comparativa de modelos pequeños: al publicar resultados bajo protocolos reproducibles (zero-shot, 40.160 preguntas en nueve tareas), sirve como punto de referencia para medir el impacto del presupuesto de entrenamiento (11,85B tokens frente a 300B o 2T de modelos comparables).
-- Continuación de entrenamiento (continual pretraining): al ser un checkpoint base sin SFT, es adecuado como punto de partida para experimentos de post-entrenamiento o ajuste en dominios concretos con presupuestos reducidos.
-- Completado de texto en herramientas locales: con 160,7M de parámetros y pesos safetensors de 0,6 GB, puede ejecutarse íntegramente en una RTX 4090 o incluso en CPU en FP32, lo que facilita pruebas offline en estaciones de trabajo.
-- Estudio de recuperación contextual: la ventana de 8.192 tokens y el cacheo de estado recurrente permiten analizar el comportamiento del modelo en tareas de binding y seguimiento de detalles a lo largo de promptyes largos.
-- Docencia y experimentación en arquitecturas híbridas: el código de modelado y configuración son abiertos, por lo que el modelo sirve como material didáctico para entender cómo se implementan en PyTorch mecanismos recurrentes junto con atención.
+- Evaluacion e investigacion de arquitecturas recurrentes: sirve para estudiar como se comporta la mezcla de memoria recurrente, convoluciones cortas y atencion a largo plazo en un modelo de 160 M, sin depender de un coste computacional elevado.
+- Completado de texto en entornos educativos: el modelo puede ejecutarse en una GPU de consumo o incluso en CPU en FP32, lo que facilita experimentos docentes sobre generacion autoregresiva y efecto de la longitud de contexto.
+- Punto de partida para ajuste fino especifico de dominio: con tan solo 160,7 M parametros y licencia Apache 2.0, es viable reentrenar sobre corpus pequenos y controlados (por ejemplo, texto tecnico en ingles) en una unica GPU.
+- Ablacion de cuantizacion y exportacion: al liberar pesos en safetensors y codigo de inferencia, permite medir perdida de calidad al convertir a FP16, BF16 o formatos de 8 bits (aunque no se publican cifras de esas conversiones).
+- Estudio de "sticking" y costes de cache: la memoria recurrente y la cache de atencion se exponen en la implementacion, lo que permite analizar latencia y huella de memoria con prompts largos (la model card advierte que prompts largos pueden ser lentos en esta implementacion "portable").
+- Protocolos de evaluacion reproducible: el checkpoint y su codigo permiten replicar baterias zero-shot (ARC, HellaSwag, PIQA, MMLU-cloze) con 40.160 preguntas en una sola GPU de consumo.
+- Investigacion de post-entrenamiento: siendo un checkpoint base antes de SFT, es un caso de estudio para comparar antes y despues de una fase de ajuste supervisado frente a la version ya publicada (`Alloy-161M-Preview`).
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot del checkpoint base (todas las filas, porcentajes de acierto):
+Resultados zero-shot publicados por el autor para este checkpoint (40.160 preguntas en 9 tareas, media con pesos iguales: 49,67 %):
 
-| Tarea | Metrica | Items | Base correct (%) | SFTv5 correct (%) |
-|---|---|--:|--:|--:|
-| ARC-Easy | Normalized accuracy | 2.376 | 50,17 | 51,64 |
-| ARC-Challenge | Normalized accuracy | 1.172 | 29,18 | 29,86 |
-| WinoGrande | Accuracy | 1.267 | 50,75 | 50,75 |
-| LAMBADA OpenAI | Exact final word | 5.153 | 38,13 | 36,70 |
-| PIQA | Normalized accuracy | 1.838 | 66,00 | 66,43 |
-| HellaSwag | Normalized accuracy | 10.042 | 39,29 | 39,42 |
-| SciQ | Accuracy with supplied support | 1.000 | 84,40 | 85,00 |
-| BoolQ | Yes/no accuracy | 3.270 | 61,83 | 61,53 |
-| MMLU-cloze | Pooled accuracy, 57 subjects | 14.042 | 27,30 | 27,39 |
-| **Media de nueve tareas** | Igual peso por tarea | **40.160** | **49,67** | **49,86** |
-
-Protocolo alternativo con shot counts específicos (cinco tareas):
-
-| Modelo | Exposición | ARC-Easy (5) | ARC-Challenge (5) | WinoGrande (5) | LAMBADA (0) | PIQA (0) |
-|:--|--:|--:|--:|--:|--:|--:|
-| Alloy-161M-Base-Preview | 11,85B targets | 60,35 | 28,75 | 50,75 | 38,13 | 66,00 |
-| Alloy-161M-Preview (SFTv5) | 11,914B targets | 60,02 | 30,20 | 50,28 | (dato cortado en la card) | (dato cortado en la card) |
-
-Los resultados SFTv5 pertenecen a una entrada distinta (Alloy-161M-Preview, sustituyendo el prefijo "Base"). No se han publicado resultados de HumanEval ni GSM8K en la información disponible.
+| Tarea | Metrica | Items | Base (aciertos %) |
+|---|---|---|---|
+| ARC-Easy | Precision normalizada | 2.376 | 50,17 |
+| ARC-Challenge | Precision normalizada | 1.172 | 29,18 |
+| WinoGrande | Precision | 1.267 | 50,75 |
+| LAMBADA OpenAI | Ultima palabra exacta | 5.153 | 38,13 |
+| PIQA | Precision normalizada | 1.838 | 66,00 |
+| HellaSwag | Precision normalizada | 10.042 | 39,29 |
+| SciQ | Precision con soporte facilitado | 1.000 | 84,40 |
+| BoolQ | Precision si/no | 3.270 | 61,83 |
+| MMLU-cloze | Precision agrupada (57 asignaturas) | 14.042 | 27,30 |
+| Media de las 9 tareas | Pesos iguales | 40.160 | 49,67 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo pesa 0,6 GB, lo que corresponde aproximadamente a FP32 para 160,7M de parámetros (~0,64 GB). En FP16/BF16 la huella de pesos ronda 0,32 GB; con cuantización de 8 bits o 4 bits (no documentada oficialmente) sería aún menor.
-- GPU recomendadas: el autor ha verificado inferencia en NVIDIA GeForce RTX 4090 con PyTorch 2.12.1 y Transformers 4.57.6. Para entrenamiento o experimentos usa RTX PRO 6000 alquiladas y estación con RTX 4090 y RTX 3090.
-- Cabe sobradamente en cualquier GPU de consumo con ≥4 GB de VRAM, incluso en CPU en FP32.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (código de inferencia incluido en el repo); el ejemplo selecciona CUDA y recurre a CPU. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor advierte de que prompts largos pueden ser lentos en la implementación portable (por el cacheo de estado recurrente y convolucional).
+- VRAM estimada: con 160,7 M parametros y pesos en FP32, el peso del modelo ocupa aproximadamente 0,64 GB. Con BF16/FP16 serian unos 0,32 GB. La model card no publica cifras de pico de VRAM con cache de contexto; con 8.192 tokens la cache (KV y estado recurrente) es el factor dominante y no se cuantifica.
+- GPU recomendadas: la model card reporta pruebas en una NVIDIA GeForce RTX 4090 y en CPU; para entrenamiento el autor uso 2x RTX PRO 6000 alquiladas mas una RTX 4090 y una RTX 3090 locales.
+- Cabe holgadamente en cualquier GPU de consumo con mas de 1 GB de VRAM libre (RTX 3090, RTX 4090, RTX PRO 6000, e incluso GPUs de gama entrada) en FP32. Tambien se ha probado en CPU.
+- Opciones de despliegue: la via documentada es Transformers 4.57.6 con `trust_remote_code=True` y PyTorch >= 2.6 (CUDA o CPU). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el uso de codigo personalizado complica su integracion en esos motores.
+- Latencia y throughput: no se publican datos numericos; la model card advierte que los prompts largos pueden ser lentos en esta implementacion portable.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Exposición | HellaSwag | PIQA | ARC-Easy | ARC-Challenge | Licencia |
-|:--|--:|--:|--:|--:|--:|--:|:--|
-| **Alloy-161M-Base-Preview** | 160,7M | **11,85B targets** | 39,29 | 66,00 | 50,17 | 29,18 | Apache 2.0 |
-| SupraLabs Supra2-100M-Base | 100,7M | 30B | 35,98 | 65,40 | 47,81 | 24,83 | no disponible |
-| Meta MobileLLM-125M | 124,6M | 1T | 38,9 | 65,3 | 43,9 | 27,1 | no disponible |
-| Meta OPT-125M | 125M | 300B schedule | 31,1 | 62,0 | 41,3 | 25,2 | no disponible |
-| Hugging Face SmolLM2-135M | 134,5M | 2T | 43,22 | 68,44 | 58,63 | 29,69 | no disponible |
-| OpenCerebral Boris-2 | 144M | 200,04B | 50,26 | 72,91 | 59,81 | 32,00 | no disponible |
-| SupraLabs Supra2.5-Ultra-Base | 148,9M | 150B | 41,96 | 69,10 | 53,70 | 27,22 | no disponible |
-| Axiomic Labs GPT-X3-150M | 149M | ≈187,5B raw | 46,16 | 71,33 | 59,64 | 31,31 | no disponible |
-| EleutherAI Pythia-160M | 162,3M | 299,89B | 29,9 | 62,0 | 40,0 | 25,3 | no disponible |
+Comparativa del autor con checkpoints base y prompts zero-shot (porcentajes procedentes de configuraciones de evaluacion distintas segun sus notas):
 
-Las puntuaciones provienen de configuraciones de evaluación distintas; el propio autor indica que deben interpretarse con cautela. No se dispone de comparativa de contexto ni de licencia de modelos alternativos más allá de los datos de la card.
+| Modelo | Parametros | Exposicion reportada | HellaSwag | PIQA | ARC-Easy | ARC-Challenge |
+|---|---|---|---|---|---|---|
+| Alloy-161M-Base-Preview | 160,7 M | 11,85 B objetivos | 39,29 | 66,00 | 50,17 | 29,18 |
+| SupraLabs Supra2-100M-Base | 100,7 M | 30 B | 35,98 | 65,40 | 47,81 | 24,83 |
+| Meta MobileLLM-125M | 124,6 M | 1 T | 38,9 | 65,3 | 43,9 | 27,1 |
+| Meta OPT-125M | 125 M | 300 B (calendario) | 31,1 | 62,0 | 41,3 | 25,2 |
+| Hugging Face SmolLM2-135M | 134,5 M | 2 T | 43,22 | 68,? | No disponible | No disponible |
+
+La fila de SmolLM2-135M aparece truncada en la informacion disponible (PIQA y ARC no estan completos), por lo que no puede compararse en su totalidad. En las tareas disponibles, Alloy-161M-Base-Preview supera a Supra2-100M-Base, MobileLLM-125M y OPT-125M en HellaSwag, PIQA, ARC-Easy y ARC-Challenge con una exposicion mucho menor en tokens (11,85 B frente a 30 B, 300 B o 1 T).
 
 ## Limitaciones y advertencias
 
-- El autor advierte de que el modelo puede inventar hechos, perder el seguimiento de detalles anteriores y dar respuestas inconsistentes ante preguntas reformuladas.
-- Es un checkpoint base sin ajuste supervisado: no tiene plantilla de chat y solo continúa texto plano.
-- El contexto está limitado a 8.192 tokens totales (prompt + respuesta); los prompts largos pueden ser lentos por la implementación portable.
-- Idioma único: inglés.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo se publica como checkpoint intermedio de investigación sin garantías de calidad.
-- Requiere `trust_remote_code=True` en Transformers, lo que implica ejecutar código personalizado del repositorio; el autor recomienda revisar `configuration_alloy.py` y `modeling_alloy.py` y fijar una revisión concreta (`revision=`) al cargar un repo remoto.
-- Los benchmarks comparados proceden de setups distintos y no son directamente comparables entre filas.
-- No se documentan limitaciones de sesgo específicas, aunque al ser un modelo entrenado con presupuesto reducido puede heredar sesgos de sus datos de entrenamiento (composición no disponible).
+- Checkpoint intermedio de investigacion ("base"): no es un modelo de chat ni tiene plantilla de conversacion; no debe usarse directamente como asistente.
+- El propio autor advierte de que el modelo puede inventar hechos, perder de vista detalles anteriores e responder de forma inconsistente ante preguntas reformuladas; hay que verificar las salidas antes de depender de ellas.
+- Riesgo de alucinacion no mitigado: al no haber pasado por ajuste supervisado (ni RLHF/DPO documentados), la fidelidad factual es baja. MMLU-cloze en 27,30 % y ARC-Challenge en 29,18 % indican razonamiento limitado.
+- Contexto maximo de 8.192 tokens totales; no soporta ventanas mayores.
+- Solo ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Sin soporte de tool calling, function calling ni arquitecturas de agentes.
+- Requiere `trust_remote_code=True`: la implementacion incluye codigo personalizado que el autor recomienda revisar (`configuration_alloy.py`, `modeling_alloy.py`) y fijar a un commit concreto (`revision=`) antes de cargar un repositorio remoto.
+- Entrenamiento de presupuesto muy limitado (11,85 B objetivos activos), lo que explica debilidades en razonamiento complejo y comprension lectora.
+- Licencia Apache 2.0: permite uso comercial y redistribucion, pero con las obligaciones habituales de atribucion y aviso de cambios; al no ser un checkpoint afinado, la idoneidad en produccion depende del trabajo posterior que se haga sobre el.
+- No se documentan pesos cuantizados ni soporte en llama.cpp, Ollama, vLLM o TGI, lo que limita la senda de despliegue a Transformers con codigo personalizado.
+- La implementacion "portable" puede ser lenta con prompts largos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Lantern-Field/Alloy-161M-Base-Preview
-- Checkpoint con SFT (chat): https://huggingface.co/Lantern-Field/Alloy-161M-Preview
-- Documento de evaluaciones del repositorio: ./EVALUATIONS.md (referencia interna de la model card)
-- Paper de referencia arXiv 2205.01068: https://arxiv.org/pdf/2205.01068
-- Modelos comparados: https://huggingface.co/SupraLabs/Supra2-100M-Base, https://huggingface.co/facebook/MobileLLM-125M, https://huggingface.co/HuggingFaceTB/SmolLM2-135M, https://huggingface.co/youssK/Boris-2, https://huggingface.co/SupraLabs/Supra2.5-Ultra-Base, https://huggingface.co/AxiomicLabs/GPT-X3-150M, https://huggingface.co/EleutherAI/pythia-160m
+- Version de chat (SFT): https://huggingface.co/Lantern-Field/Alloy-161M-Preview
+- Repositorio de entrenamiento Alloy: https://github.com/Lanerra/alloy
+- SupraLabs Supra2-100M-Base: https://huggingface.co/SupraLabs/Supra2-100M-Base
+- Meta MobileLLM-125M: https://huggingface.co/facebook/MobileLLM-125M
+- Paper OPT (Meta, OPT-125M): https://arxiv.org/pdf/2205.01068
+- Hugging Face SmolLM2-135M: https://huggingface.co/HuggingFaceTB/SmolLM2-135M

@@ -1,116 +1,109 @@
 # Elorenzojr/Tensor-Volta-3D
 
 ## Resumen
+Tensor Volta 3D es un parche de codigo abierto publicado por Tensor Games que acelera la generacion de mallas 3D a partir de imagenes (*image-to-3D*) en tarjetas NVIDIA Tesla V100. No es un modelo de pesos: es un conjunto de dos parches (34 ficheros, unas 4.400 lineas anadidas) sobre trellis.cpp —la implementacion en C++ del TRELLIS.2 de Microsoft— y sobre su biblioteca de tensores ggml. La build se identifica como `volta3d-v1.0` y se distribuye bajo licencia MIT.
 
-Tensor Volta 3D es un conjunto de parches de código fuente, no un modelo de pesos, publicado por Tensor Games (repositorio `Elorenzojr/Tensor-Volta-3D`) que acelera la generación imagen-a-3D sobre tarjetas NVIDIA Tesla V100 (arquitectura Volta, `sm_70`). Se distribuye como dos parches (34 ficheros, unas 4.400 líneas añadidas) contra `pwilkin/trellis.cpp`, la implementación en C++ con ggml de TRELLIS.2 de Microsoft, más un árbol de fuentes completo listo para compilar.
+El problema que aborda es concreto: TRELLIS.2 en ggml funciona sobre arquitecturas modernas, pero en Volta (`sm_70`) carece de kernels de atencion eficientes y consume memoria excesiva durante la decodificacion y el remallado. Los parches aportan un kernel de atencion especifico para V100, escrituras de trabajo del decodificador en memoria de tarjeta, eliminacion de fondo y reduccion de caras totalmente en GPU, remallado de bajo consumo y rutas de computo en dos tarjetas para pasos concretos del pipeline.
 
-El problema que resuelve es el mal aprovechamiento de Volta en el pipeline de TRELLIS.2: sin estos parches, la atención rinde unos 20,2 TFLOP/s por tarjeta y el proceso de un objeto grande a resolución 1536 consume 29 GB de RAM del sistema con uso de swap. Con los parches, la atención sube a 35,9 TFLOP/s, el mismo objeto pasa de 2.117 s a 781 s y la memoria del sistema baja a 1,9 GB sin swap, trabajando con dos V100-PCIE-16GB en una sola tarea.
-
-Es relevante porque las V100 de 16 GB son hardware asequible y abundante en clústeres heredados, y porque el parche hace viable el flujo completo (eliminación de fondo, decodificación, remallado y limpieza de malla) en memoria de tarjeta. El repositorio no incluye pesos ni binarios: los pesos GGUF de TRELLIS.2 se obtienen por separado.
+El resultado publicado por el autor (medido con su propio programa de produccion, no con `trellis-cli` y no frente a trellis.cpp sin parchear, sino frente a su primera version de dos tarjetas) es una reduccion de 2.117 s a 781 s en un objeto detallado a resolucion 1536, de 599 s a 216 s a 1024, y de 29 GB de RAM del sistema a 1,9 GB. La atencion por tarjeta pasa de 20,2 TFLOP/s a 35,9 TFLOP/s. Es relevante para equipos que quieran ejecutar generacion 3D local sobre hardware Volta de segunda mano, ya que CUDA 13 elimino el soporte de esa arquitectura y el codigo requiere fijar `sm_70` explicitamente.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Parche de kernels CUDA sobre trellis.cpp/ggml (pipeline TRELLIS.2 de imagen a malla 3D); no aplica arquitectura de red neuronal propia |
-| Parametros totales | No disponible (el repo no incluye pesos) |
-| Parametros activos | No disponible (no es un modelo MoE) |
+| Arquitectura | No es una red neuronal: parches CUDA sobre trellis.cpp (pipeline image-to-3D) y ggml |
+| Parametros totales | No disponible (los pesos no se incluyen; son los de TRELLIS.2 en GGUF) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible como cuantizacion del propio repo; el pipeline consume pesos GGUF de `ilintar/trellis2-gguf` y admite atención con KV en FP16 (`TRELLIS_FA_KV_F16_DEFAULT=1`) |
+| Tipos de cuantizacion | No disponible (los pesos se obtienen como checkpoints GGUF en `ilintar/trellis2-gguf`) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No aplica: distribucion en codigo fuente (`volta3d-v1.0-src.tar.gz`) y parches `.patch`; los pesos del modelo base se cargan en GGUF |
+| Formato de pesos | No aplica: el repositorio contiene fuente y parches (`volta3d-v1.0-src.tar.gz`, ficheros `.patch`); los pesos son GGUF externos |
+
+Otros datos de la release: tamano del repositorio 0,0 GB, sin binarios compilados, build `volta3d-v1.0`, fecha de creacion 2026-12-26.
 
 ## Arquitectura y entrenamiento
+Tensor Volta 3D no entrena ningun modelo. Modifica dos bases de codigo: `pwilkin/trellis.cpp` (commit `7c600c64b547fddb989c66df0b1cb045add788ed`) y su submódulo `thirdparty/ggml` (commit `f8697b33795db2ee6a2569b40853ca6aaa69f9b9`). Sobre esa base aporta: un kernel de atencion para Volta; retencion del espacio de trabajo del decodificador en memoria de GPU; eliminacion de fondo ejecutada integramente en CUDA; reduccion de caras con aproximadamente la mitad de la memoria de tarjeta; remallado de bajo consumo; y rutas multi-GPU (`SeqDitRunner` en `include/flow_runner.h`, `set_second_decoder` en `include/sparse.h`, funciones de limpieza de malla en `include/mesh_gpu.h` y `set_bvh_gpu_device` en `include/tri_bvh_gpu.h`).
 
-No hay entrenamiento implicado: el artefacto es una modificación del código de inferencia. Sobre la base de `trellis.cpp` (modelos en ggml, muestreo, decodificadores, mallado, UV y exportación GLB) y del backend CUDA de ggml, Tensor Volta 3D aporta dos parches: uno para `trellis.cpp` en el commit `7c600c64b547fddb989c66df0b1cb045add788ed` y otro para su submódulo `thirdparty/ggml` en el commit `f8697b33795db2ee6a2569b40853ca6aaa69f9b9`.
+Segun la documentacion del proyecto, los parches contienen 34 ficheros y cerca de 4.400 lineas anadidas. Las optimizaciones no se aplican solas: en `trellis-cli` solo tienen efecto automatico el kernel de atencion de Volta (si hay una V100), el decodificador en memoria de tarjeta (CUDA), la eliminacion de fondo en GPU (CUDA), la reduccion de caras (CUDA) y el remallado de bajo consumo. El computo en dos tarjetas, el decodificador compartido, la limpieza de malla en GPU y las consultas de remallado en tarjeta requieren llamar explicitamente a las funciones indicadas. El autor advierte de que no ha medido `trellis-cli` con los parches y que las cifras publicas provienen de su programa de produccion, que no forma parte de la release. Parte de la mejora se atribuye a mover la segunda tarjeta de un enlace PCIe x2 a x4.
 
-Las innovaciones técnicas documentadas son: un kernel de atención específico para Volta que multiplica el rendimiento de atención por tarjeta (de 20,2 a 35,9 TFLOP/s); retención de los datos de trabajo del decodificador en memoria de tarjeta; eliminación de fondo ejecutada íntegramente en GPU; reducción de caras con aproximadamente la mitad de memoria de tarjeta; remallado de bajo consumo de memoria; reparto de una pasada entre dos tarjetas mediante `SeqDitRunner` (`include/flow_runner.h`); decodificadores compartidos entre dos tarjetas con `set_second_decoder` (`include/sparse.h`); limpieza completa de malla en memoria de tarjeta (`include/mesh_gpu.h`); y consultas de remallado en GPU mediante `set_bvh_gpu_device` (`include/tri_bvh_gpu.h`). Parte de la mejora reportada proviene también de mover la segunda tarjeta de un enlace PCIe x2 a x4.
+No hay informacion sobre datos de entrenamiento, composicion del dataset, RLHF ni DPO, porque no aplica a un parche de inferencia.
 
 ## Capacidades
-
-- Generación de malla 3D a partir de una imagen (pipeline imagen-a-3D de TRELLIS.2 en su versión C++ con ggml).
-- Eliminación de fondo en GPU dentro del propio flujo de inferencia.
-- Decodificación de campos dispersos y muestreo con decodificadores que pueden repartirse entre dos tarjetas.
-- Mallado, remallado de baja memoria, cálculo de UV y exportación a GLB.
-- Limpieza de malla completa en memoria de tarjeta y consultas BVH de remallado en GPU.
-- Ejecución multi-GPU de una sola pasada (dos tarjetas cooperando en un objeto) y decodificadores compartidos entre tarjetas.
-- Atención acelerada específicamente para `sm_70` con opción de KV en FP16.
-- No cubre generación de texto, razonamiento, código, matemáticas, visión por imagen en sentido general, tool calling, agentes, modo de razonamiento con etiquetas think ni audio.
+- Generacion de mallas 3D (GLB) a partir de una imagen de entrada mediante el pipeline de TRELLIS.2 en C++.
+- Seleccion de resolucion de trabajo: 1024 y 1536 en las mediciones publicadas.
+- Eliminacion de fondo en GPU, sin salida a CPU, cuando se compila con CUDA.
+- Reduccion de caras y remallado de bajo consumo integrados en el pipeline.
+- Limpieza de malla y exportacion con UV y GLB, heredadas de trellis.cpp.
+- Atencion acelerada especifica para Tesla V100 (`sm_70`), activada automaticamente si hay una V100.
+- Reparto de trabajo entre dos tarjetas Volta en pasos concretos mediante llamadas a la API C++ (`SeqDitRunner`, `set_second_decoder`, `mesh_gpu.h`, `tri_bvh_gpu.h`).
+- Amplia compatibilidad de despliegue: Linux x86-64, drivers NVIDIA de la serie 580, CUDA 12.x (probado con 12.0 y GCC 12); CUDA 13 queda descartado por falta de soporte Volta.
+- No incluye: tool calling, agentes, razonamiento multi-paso, capacidades multilingues, atencion multimodal aparte de la imagen de entrada ni modo de pensamiento.
 
 ## Casos de uso
-
-- Generación de activos 3D para videojuegos y arcade: convertir conceptos en imagen en mallas GLB con UV listas para motor, usando dos V100 de 16 GB y el flujo de exportación GLB incluido; encaja por el coste por objeto (781 s para un objeto grande a 1536 frente a 2.117 s sin el parche).
-- Reconstrucción de catálogo de producto: procesar fotos de producto y obtener mallas limpias con fondo eliminado en la misma pasada, aprovechando que la eliminación de fondo corre íntegramente en GPU y que la limpieza de malla a 1536 baja de 427 s a 13 s.
-- Digitalización de patrimonio o prototipado industrial en clústeres con hardware heredado: equipos con V100-PCIE-16GB que de otro modo quedarían fuera del flujo por falta de kernels de atención eficientes en Volta.
-- Tuberías por lotes en servidores con poca RAM: el consumo de memoria del sistema a resolución 1536 pasa de 29 GB con swap a 1,9 GB sin swap, lo que permite ejecutar varios procesos en máquinas con memoria limitada.
-- Remallado y reparación de mallas existentes: usar las funciones de `include/mesh_gpu.h` y el remallado de bajo consumo para limpiar geometría en GPU sin salir a CPU.
-- Integración en herramientas propias de artistas técnicos: los puntos de entrada C++ (`SeqDitRunner`, `set_second_decoder`, `set_bvh_gpu_device`) permiten incrustar el pipeline en un programa de producción con control del reparto entre tarjetas.
-- Evaluación e investigación en compresión de modelos 3D con ggml: el código sirve de base reproducible para medir el efecto de cuantización GGUF y del almacenamiento KV en FP16 en la calidad de la malla generada.
+- Generacion 3D local en hardware Volta de segunda mano: ejecutar el pipeline `trellis-cli` sobre una V100-PCIE-16GB para convertir imagenes en mallas GLB a resolucion 1024 en 53 s para objetos pequenos, sin depender de GPU de arquitectura Turing o posterior.
+- Proteccion de activos 3D en estudios pequenos: dos V100 de 16 GB completan un objeto detallado a 1536 en 781 s con 1,9 GB de RAM del sistema, lo que permite procesarlo en estaciones que no pueden costear 29 GB de RAM ni swap.
+- Herramienta de moda y prototipado rapido: a 1024 los tiempos de 216 s (objetos grandes) y 53 s (pequenos) son compatibles con la iteracion manual sobre una imagen de referencia, usando la eliminacion de fondo automatica en GPU para fotos de producto con fondos no uniformes.
+- Servicio de imagenes a mallas con varias tarjetas: repartir pasos entre dos V100 llamando a `SeqDitRunner` reduce el tiempo de un objeto detallado en un factor de 2,7 respecto a la version previa del autor, util si se quiere una cola de conversion de catalogos.
+- Integracion en un pipeline C++ propio: los parches exponen memoria de decodificadores (`set_second_decoder`), limpieza de malla (`mesh_gpu.h`) y BVH para remallado en tarjeta (`tri_bvh_gpu.h`), de modo que un programa existente puede aprovechar estas rutas sin pasar por la CLI.
+- Reproduccion de builds controladas: al incluir parches fijados a commits concretos de trellis.cpp y ggml, se puede auditar y reconstruir el entorno exacto en maquinas con `-DCMAKE_CUDA_ARCHITECTURES=70`, util en entornos de investigacion con requisito de trazabilidad.
+- Procesado por lotes de remallados y limpieza: la reduccion de 427 s a 13 s en limpieza de malla a 1536 permite ejecutar pasos de post-proceso sobre mallas existentes de forma repetida dentro de un mismo turno de trabajo.
 
 ## Benchmarks y rendimiento
+Las cifras publicadas por el autor comparan su primera implementacion de dos tarjetas ("Antes") con Tensor Volta 3D, no con trellis.cpp sin parchear. La medicion se hizo con su programa de produccion interno.
 
-Datos publicados por el autor con dos Tesla V100-PCIE-16GB sobre un mismo objeto. La columna "Antes" corresponde a la primera versión de dos tarjetas del propio autor, no a trellis.cpp sin modificar.
-
-| Medición | Antes | Con Tensor Volta 3D |
+| Medicion | Antes | Con Tensor Volta 3D |
 |---|---|---|
-| Objeto grande y detallado a resolución 1536 | 2.117 s | 781 s |
+| Objeto grande y detallado a 1536 | 2.117 s | 781 s |
 | El mismo objeto a 1024 | 599 s | 216 s |
-| Objeto pequeño a 1024 | 177 s | 53 s |
-| Decodificación a 1536 | 373 s | 26 s |
+| Objeto pequeno a 1024 | 177 s | 53 s |
+| Decodificacion a 1536 | 373 s | 26 s |
 | Limpieza de malla a 1536 | 427 s | 13 s |
-| RAM del sistema a 1536 | 29 GB con swap | 1,9 GB sin swap |
-| Velocidad de atención por tarjeta | 20,2 TFLOP/s | 35,9 TFLOP/s |
+| RAM del sistema a 1536 | 29 GB, con swap | 1,9 GB, sin swap |
+| Velocidad de atencion por tarjeta | 20,2 TFLOP/s | 35,9 TFLOP/s |
 
-No se han publicado resultados de benchmarks de calidad (métricas tipo Chamfer, PSNR o similares) ni mediciones de `trellis-cli` con los parches aplicados. Los tiempos provienen del programa de producción propio del autor, que no forma parte de la publicación.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, PSNR, Chamfer) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM: no disponible como cifra exacta; el entorno de referencia es de dos V100-PCIE-16GB (32 GB en total). Una sola V100-PCIE-16GB está soportada por el código, aunque los tiempos publicados son de dos tarjetas.
-- GPU recomendadas: Tesla V100-PCIE-16GB (`sm_70`), que es el único hardware desarrollado y probado. V100 SXM2, V100 de 32 GB y Titan V comparten arquitectura pero no se han probado. Turing y posteriores ejecutan el resto del código CUDA pero con el kernel de atención de Volta desactivado, y no están probados.
-- GPU de consumo: no hay datos de ejecución en tarjetas de consumo; el kernel de atención Volta no aplica ahí y el proyecto no reporta pruebas en RTX.
-- Plataformas no soportadas: Vulkan, ROCm y Metal; en esos casos hay que usar trellis.cpp sin modificar.
-- Software: Linux x86-64, controlador NVIDIA de la serie 580, CUDA 12.x (probado con 12.0 y GCC 12). CUDA 13 eliminó el soporte de Volta.
-- Despliegue: compilación con CMake (`-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=70`), objetivo `trellis-cli`, y llamadas directas a la API C++ para las funciones multi-GPU. No hay soporte de Ollama, vLLM ni TGI.
-- Latencia y throughput: según la tabla de benchmarks, 53 s para un objeto pequeño a 1024 y 781 s para uno grande a 1536 con dos tarjetas; atención a 35,9 TFLOP/s por tarjeta.
-- Almacenamiento: el archivo de fuentes no incluye las imágenes de ejemplo de upstream (`assets/showcase`, 114 MB).
+- GPU objetivo: dos Tesla V100-PCIE-16GB (`sm_70`) es la configuracion desarrollada, probada y usada. Una unica V100-PCIE-16GB esta soportada por el codigo, aunque los tiempos publicados son de dos.
+- Otras tarjetas Volta (V100 SXM2, V100 de 32 GB, Titan V): misma arquitectura, no probadas.
+- Turing y posteriores: el kernel de atencion de Volta se desactiva; el resto es CUDA convencional y no ha sido probado.
+- Vulkan, ROCm y Metal: deben usarse con trellis.cpp sin parchear.
+- VRAM: no disponible como cifra aislada; la documentacion indica que la reduccion de caras se hace con aproximadamente la mitad de la memoria de tarjeta y que la decodificacion deja el espacio de trabajo en memoria de GPU, mientras la RAM del sistema a 1536 baja a 1,9 GB.
+- GPU de consumo: no hay datos de funcionamiento en GPU Ampere/Ada de gama de consumo; el proyecto esta disenado para Volta.
+- Compilacion: Linux x86-64, CMake, GCC 12, Toolkit CUDA 12.x (probado 12.0), driver NVIDIA serie 580. CUDA 13 no soporta Volta y no sirve.
+- Despliegue: `trellis-cli` sobre la compilacion con `-DGGML_CUDA=ON`, `-DCMAKE_CUDA_ARCHITECTURES=70`, `-DBUILD_SHARED_LIBS=OFF`, `-DTRELLIS_WEBP=OFF` y `-DCMAKE_CXX_FLAGS="-DTRELLIS_FA_KV_F16_DEFAULT=1"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el motor es el propio pipeline ggml/trellis.cpp.
+- Latencia y throughput: 35,9 TFLOP/s de atencion por tarjeta frente a 20,2 TFLOP/s de la version previa del autor.
 
 ## Comparativa con modelos similares
+| Proyecto | Tipo | Hardware | Rendimiento publicado | Licencia |
+|---|---|---|---|---|
+| Tensor Volta 3D | Parches CUDA sobre trellis.cpp + ggml | 2x Tesla V100 16 GB | 781 s por objeto detallado a 1536; 35,9 TFLOP/s de atencion | MIT |
+| trellis.cpp sin parchear (`pwilkin/trellis.cpp`) | Pipeline C++/ggml de TRELLIS.2 | No especificado para Volta | No disponible en la informacion; el autor no lo ha medido en Volta | No indicada en la informacion |
+| TRELLIS.2 de Microsoft (referencia) | Modelo original de generacion 3D | No disponible | No disponible | No indicada en la informacion |
 
-| Aspecto | Tensor Volta 3D | trellis.cpp sin parches | TRELLIS.2 (Microsoft) |
-|---|---|---|---|
-| Tipo de artefacto | Parches CUDA y árbol de fuentes | Código C++/ggml | Implementación de referencia en PyTorch |
-| Pesos incluidos | No | No | Sí, según publicación original |
-| Hardware de referencia | 2 x V100-PCIE-16GB | CPU y GPU con ggml; backend CUDA | GPU NVIDIA modernas |
-| Atención en Volta | Kernel específico, 35,9 TFLOP/s por tarjeta | 20,2 TFLOP/s por tarjeta según medición del autor | No disponible |
-| Multi-GPU en una pasada | Sí (`SeqDitRunner`) | No documentado | No disponible |
-| Formato de pesos | GGUF vía `ilintar/trellis2-gguf` | GGUF | Pesos originales |
-| Licencia | MIT (parches) | Según upstream | No disponible |
-| Estado de pruebas | Solo 2 x V100-PCIE-16GB | Proyecto upstream | No disponible |
+Los pesos GGUF necesarios para ejecutar el pipeline se publican aparte en `ilintar/trellis2-gguf`; no se han comparado cifras de calidad de malla entre alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- No es un modelo: no incluye pesos ni binarios. Requiere descargar los GGUF de TRELLIS.2 por separado y compilar el árbol de fuentes.
-- Las mejoras de dos tarjetas no se activan solas: `trellis-cli` usa una sola tarjeta y solo aprovecha parte de las optimizaciones. El reparto de una pasada, los decodificadores compartidos, la limpieza de malla en GPU y las consultas BVH requieren llamadas explícitas a la API.
-- Los tiempos publicados proceden de un programa de producción del autor que no se distribuye, y la línea base "Antes" es una versión propia previa, no trellis.cpp de serie; no hay medición independiente.
-- Parte de la ganancia se atribuye al cambio de enlace PCIe de x2 a x4 de la segunda tarjeta, por lo que los resultados dependen de la topología de la placa.
-- Solo está probado en dos V100-PCIE-16GB con Linux x86-64, CUDA 12.0 y GCC 12. CUDA 13 no sirve porque eliminó Volta. Otras tarjetas Volta y arquitecturas posteriores no están probadas.
-- El kernel de atención Volta se desactiva en Turing y posteriores, con lo que el rendimiento en esas tarjetas no está caracterizado.
-- Licencia MIT en los parches, pero el uso en producción queda sujeto también a las licencias de trellis.cpp, ggml y TRELLIS.2, no detalladas en la información disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el mismo día: no hay validación de la comunidad ni historial de mantenimiento.
-- Es un fork independiente no afiliado a trellis.cpp, ggml, Microsoft ni NVIDIA; los problemas deben reportarse al autor del fork, no a esos proyectos.
-- Riesgo de alucinación y sesgos: no aplica en el sentido habitual de un modelo de lenguaje, pero no hay evaluación publicada de la calidad geométrica ni de fidelidad de las mallas generadas con estos parches.
-- No se dispone de información sobre idiomas, contexto ni cuantizaciones soportadas más allá del uso de GGUF y KV en FP16.
+- No es un modelo: no hay pesos ni binarios en la release. Sin descargar checkpoints GGUF externos y construir el codigo, no hace nada.
+- Las cifras de rendimiento provienen de un programa interno del autor que no forma parte de la release; `trellis-cli` no ha sido medido con los parches y solo aprovecha una parte de las mejoras, usando una sola tarjeta.
+- La mayor parte del rendimiento multi-GPU, la limpieza de malla en GPU y el remallado en tarjeta exigen llamadas explicitas a la API C++; no se activan solas.
+- Compatibilidad de hardware limitada: solo se ha probado en dos Tesla V100-PCIE-16GB `sm_70`. Otras V100, Titan V, Turing y posteriores no estan probados; Vulkan, ROCm y Metal no estan soportados por estos parches.
+- Requiere fijar CUDA 12.x y GCC 12; CUDA 13 elimino Soporte Volta y no compila la ruta de atencion.
+- Probado bajo Linux x86-64 con drivers NVIDIA de la serie 580; no hay datos de otros sistemas.
+- El repositorio registra 0 descargas y 0 likes, lo que indica ausencia de validacion independiente.
+- Es un fork independiente: no esta afiliado a trellis.cpp, ggml, Microsoft ni NVIDIA, y el autor pide no reportar sus problemas a esos proyectos.
+- La licencia MIT cubre el codigo; las condiciones de uso de los pesos TRELLIS.2 en GGUF dependen de su fuente (no disponible en esta informacion).
+- No hay datos sobre sesgos, riesgo de alucinacion, calidad de malla ni limitaciones de idioma, al no tratarse de un modelo de lenguaje.
+- El archivo fuente no incluye las imagenes de ejemplo upstream (`assets/showcase`, 114 MB).
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/Elorenzojr/Tensor-Volta-3D
-- Archivo de fuentes completo: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/volta3d-v1.0-src.tar.gz
-- Parche para trellis.cpp: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/patches/volta3d-v1.0-trellis.cpp.patch
-- Parche para ggml: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/patches/volta3d-v1.0-ggml.patch
-- Directorio de fuentes modificadas: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/tree/main/source
-- Sumas de verificación: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/SHA256SUMS
-- Proyecto upstream trellis.cpp: https://github.com/pwilkin/trellis.cpp
-- Pesos GGUF de TRELLIS.2: https://huggingface.co/ilintar/trellis2-gguf
 - Sitio de Tensor Games: https://arcade.tensorgames.org
-- Documentación citada en la model card, no verificable desde el repositorio de Hugging Face: `docs/PERFORMANCE.md`, `docs/USING_THE_CODE.md`, `docs/CONTRIBUTIONS.md`
+- Arquitectura origen (trellis.cpp): https://github.com/pwilkin/trellis.cpp
+- Pesos GGUF de TRELLIS.2: https://huggingface.co/ilintar/trellis2-gguf
+- Fuente completa: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/volta3d-v1.0-src.tar.gz
+- Parche de trellis.cpp: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/patches/volta3d-v1.0-trellis.cpp.patch
+- Parche de ggml: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/patches/volta3d-v1.0-ggml.patch
+- Ficheros fuente para lectura: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/tree/main/source
+- Sumas de comprobacion: https://huggingface.co/Elorenzojr/Tensor-Volta-3D/resolve/main/SHA256SUMS
+- Documentacion interna citada en la model card: `docs/PERFORMANCE.md`, `docs/USING_THE_CODE.md`, `docs/CONTRIBUTIONS.md` (rutas dentro del repositorio, no se han verificado enlaces directos).

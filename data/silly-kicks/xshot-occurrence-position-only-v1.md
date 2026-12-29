@@ -1,100 +1,88 @@
 # silly-kicks/xshot-occurrence-position-only-v1
 
 ## Resumen
-
-xShotOccurrence v1 (`sc_extended_position_only`) es un modelo de clasificación tabular desarrollado por silly-kicks que estima la probabilidad P(que el equipo en posesión intente un disparo en aproximadamente 1 segundo desde un frame de tracking). Su particularidad es que utiliza únicamente características posicionales: las 5 características derivadas de velocidad se eliminan (no se rellenan con NaN), de modo que el modelo puede puntuar frames que no contienen velocidad por jugador, como los freeze-frames de StatsBomb-360.
-
-El modelo se distribuye exclusivamente en Hugging Face porque se entrenó con datos restringidos de nivel propietario de SkillCorner (115 partidos: 7 IDSSE y 108 SkillCorner, de ellos 98 propietarios) que no pueden redistribuirse en el paquete. Solo se publican los parámetros aprendidos, no datos crudos del proveedor. Se integra en la librería silly-kicks (>= 4.94.0, excluyendo la 4.159.0) mediante `from_variant("sc_extended_position_only")` y convive con la variante `position_only` incluida en el paquete.
-
-Su relevancia actual radica en que habilita la predicción de propensión al disparo en escenarios de datos de tracking sin velocidades, con una mejora medida de Brier skill de 0,196 frente a 0,153 de la variante incluida (diferencia +0,043, IC 95 % +0,035 a +0,051) en 100 partidos de SkillCorner.
+xShotOccurrence v1 (`sc_extended_position_only`) es un modelo tabular de clasificación binaria desarrollado por silly-kicks que estima la probabilidad de que el equipo en posesión intente un disparo en aproximadamente un segundo tras un fotograma de tracking. Resuelve el problema de puntuar fotogramas sin velocidades por jugador (por ejemplo, freeze-frames de StatsBomb-360), para lo cual prescinde de las cinco características derivadas de velocidad en lugar de rellenarlas con NaN. Su variante `sc_extended_position_only` está entrenada sobre 115 partidos (7 IDSSE y 108 SkillCorner) y 711.059 filas con un 2,78 % de positivos, y se distribuye únicamente en Hugging Face por motivos de licencia de los datos de entrenamiento. Su relevancia es doble: la release 4.159.0 de silly-kicks la retiró y la 4.160.0 la rehabilitó con un ajuste que supera la tasa base en Sportec. El pipeline es `tabular-classification` con 26 características de posición, libro `silly-kicks` y licencia MIT. La evaluación exploratoria sobre 100 partidos SkillCorner arroja un Brier skill de 0,196 frente a 0,153 de la variante empaquetada `position_only` (diferencia +0,043 con intervalo del 95 % de +0,035 a +0,051).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador tabular sobre 26 características posicionales) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (clasificación por frame individual, ventana temporal de ~1 s) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma del repositorio) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (carga mediante `XShotOccurrenceModel.load(folder)` de silly-kicks; sin formato declarado) |
+| Arquitectura | No especificada; clasificador tabular con 26 características de posición en coordenadas relativas a portería (helper `_geometry`) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (modelo tabular sin ventana de contexto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (metadatos `en`); el modelo no procesa texto, las etiquetas de documentación están en inglés |
+| Licencia | MIT para los pesos; los datos de entrenamiento subyacentes (SkillCorner owner-tier) no son redistribuibles |
+| Formato de pesos | No disponible explícitamente; se carga mediante `XShotOccurrenceModel.load(folder)` tras `snapshot_download` de `huggingface_hub` |
 
 ## Arquitectura y entrenamiento
+El modelo es un clasificador tabular binario que consume 26 características puramente posicionales en coordenadas relativas a la portería, calculadas mediante el helper compartido `_geometry`. Respecto a la variante completa, se eliminan cinco características derivadas de velocidad en lugar de sustituirlas por NaN, de modo que puede puntuar fotogramas que no contienen velocidad por jugador. Aplica un filtro de dominio de balón vivo y tercio de ataque. El objetivo de etiqueta es si el equipo en posesión dispara dentro de aproximadamente un segundo tras el fotograma.
 
-El modelo es una clasificación tabular de un único candidato entrenada con 26 características posicionales, con coordenadas relativas a portería obtenidas mediante el helper `_geometry` compartido. Se aplica un filtro de dominio: balón en juego y tercio de ataque. El corpus de entrenamiento comprende 711.265 filas con 19.765 positivos, una tasa positiva del 2,78 %, procedente del mismo corpus propietario que la variante `sc_extended`. Se produjo con una ejecución de un solo candidato y dos proveedores (IDSSE y SkillCorner); el `training_commit` figura en `metadata.json`.
-
-La validación cruzada retenida de 5 pliegues (out-of-fold) arroja PR-AUC 0,3100 (± 0,0062) frente a una tasa base de 0,0278, Brier 0,0220 frente a 0,0270 de la tasa base y Brier skill +0,186. Los diez controles de aceptación (ADR-131, ADR-132) se superan. Respecto a la variante fiel con velocidades, la discriminación baja de PR-AUC 0,330 a 0,310, a cambio de poder ejecutarse en frames sin velocidad. Las versiones anteriores del archivo no son comparables en PR-AUC porque aprendieron de etiquetas distintas: la primera (`1ce63ef`, tasa positiva 18,9 %, PR-AUC 0,528) era defectuosa al contar cualquier acción como disparo (ADR-126); las de 4.138.0 y 4.140.0 usaban la etiqueta corregida (1,34 %, PR-AUC 0,115). En el archivo actual los disparos de los 7 partidos DFL usan el tiempo del tracking (ADR-147) y los frames y acciones provienen del puente (ADR-148).
+El corpus de entrenamiento de la variante `sc_extended_position_only` es de 115 partidos (7 IDSSE y 108 SkillCorner, incluidos 98 de nivel owner-tier), con 711.059 filas y 19.773 positivos, una tasa positiva del 2,78 %. Los archivos anteriores a la release 4.140.0 no son comparables en PR-AUC porque usaban otras etiquetas; el primer archivo (`1ce63ef`, tasa positiva del 18,9 %, PR-AUC 0,528) era defectuoso por contar cualquier acción como disparo (ADR-126). Desde la 4.160.0 los disparos de los 7 partidos DFL llevan la marca temporal del tracking (ADR-147) y los fotogramas y acciones proceden del bridge (ADR-148); frente al archivo de 4.160.0 han desaparecido 206 filas y 8 filas adicionales son positivas. La validación cruzada retenida de 5 pliegues da PR-AUC 0,3204 (± 0,0129), Brier 0,0219 y Brier skill +0,190, superando las diez puertas de aceptación (ADR-131, ADR-132).
 
 ## Capacidades
-
-- Clasificación binaria tabular: estima P(disparo dentro de ~1 s) por frame de tracking.
-- Funcionamiento con frames sin velocidad (position-only), apto para freeze-frames únicos.
-- Filtro de dominio incorporado: balón en juego y tercio de ataque.
-- Coordenadas relativas a portería mediante geometría compartida (`goal-relative-2`, suelo >= 4.74.0).
-- Carga fail-closed: `load()` verifica el contrato de características y la huella de quiralidad (ADR-040).
-- Control de versiones del repositorio: cada release lee el commit con el que fue probado (ADR-149); `from_hub(revision=...)` permite leer otro commit.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling, agentes ni capacidades multilingües.
+- Clasificación binaria tabular: estima P(disparo intentado en ~1 s) a partir de 26 características posicionales.
+- Puntuación de fotogramas sin velocidad: no requiere características de velocidad por jugador, lo que permite aplicar el modelo a freeze-frames (por ejemplo, StatsBomb-360).
+- Filtrado de dominio integrado: solo considera balón vivo y tercio de ataque.
+- Coordenadas relativas a portería mediante el helper `_geometry`.
+- Carga directa de versiones concretas del repositorio con `snapshot_download(..., revision=...)` y `XShotOccurrenceModel.load(folder)`.
+- Integración con la librería `silly-kicks` vía `from_variant("sc_extended_position_only")` desde la versión 4.160.0.
+- No dispone de generación de texto, razonamiento simbólico, visión ni tool calling; su única salida es una probabilidad calibrada.
 
 ## Casos de uso
-
-- Selección de freeze-frames en StatsBomb-360: puntuar frames que carecen de velocidad por jugador y priorizar los instantes con mayor propensión de disparo para anotación manual o análisis posterior.
-- Enriquecimiento de pipelines de datos de tracking sin velocidades: aplicar el modelo a datasets de proveedores que no publican velocidad por jugador y obtener una señal de propensión al disparo comparable.
-- Análisis de posesión en el tercio de ataque: cuantificar la probabilidad de disparo en cada frame para estudiar la progresión de jugadas y la toma de decisiones en zonas de finalización.
-- Evaluación de porteros y defensas sin datos de velocidad: generar métricas contextuales de propensión al disparo en conjuntos de freeze-frames donde los modelos con velocidad no pueden ejecutarse.
-- Segmentación automática de eventos: usar la probabilidad como filtro previo para localizar frames candidatos a disparo antes de aplicar detectores más costosos sobre el vídeo o el tracking completo.
-- Investigación y reproducibilidad: comparar la variante HF con la variante incluida `position_only` en partidos no vistos, replicando la evaluación de Brier skill sobre SkillCorner (100 partidos, diferencia +0,043).
-- Integración en flujos de la librería silly-kicks: sustituir la variante incluida por `sc_extended_position_only` en entornos donde la descarga desde el Hub esté permitida y se busque mayor Brier skill.
+- Selección de marcos candidatos para análisis de xG: el modelo puntúa cada fotograma de tracking en el tercio de ataque y prioriza heurísticamente los marcos con mayor probabilidad de disparo, reduciendo el cómputo de modelos más costosos.
+- Enriquecimiento de datos StatsBomb-360: al no necesitar velocidad por jugador, permite puntuar freeze-frames aislados y anotar contexto ofensivo en el dataset de eventos.
+- Modelos xG player-level y por acción: la probabilidad de intento sirve como covariable para ponderar acciones previas al disparo y ajustar el impacto de acciones sin disparo final.
+- Scouting automatizado de porteros y defensas: el modelo marca momentos de alta propensión al disparo en posesión rival, útiles para evaluar posicionamiento defensivo y anticipación.
+- Detección de sesgos de institucionalización entre proveedores: la comparativa entre `sc_extended_position_only` y `position_only` (Brier skill 0,196 frente a 0,153) permite auditar cómo cambia la estimación según la composición del corpus de entrenamiento.
+- Investigación en analítica deportiva: la variante está documentada con ADR, gates de aceptación y tests reproducibles (`xs100.json`, `xs98.json`) con commits y scripts cuyos hashes se publican, lo que facilita la replicabilidad de experimentos.
+- Filtrado de vistas en aplicaciones en tiempo real: con una salida por fotograma y un coste de inferencia tabular mínimo, puede ejecutarse sobre secuencias de tracking a 25 Hz para alimentar alertas o líneas de tiempo.
 
 ## Benchmarks y rendimiento
-
-| Metrica | Valor (CV 5 pliegues, out-of-fold) | Referencia |
+| Evaluación | Métrica | Resultado |
 |---|---|---|
-| PR-AUC | 0,3100 (± 0,0062) | tasa positiva 0,0278 |
-| Brier | 0,0220 | Brier de tasa base 0,0270 |
-| Brier skill | +0,186 | 0 |
+| Validación cruzada retenida (5 pliegues, out-of-fold) | PR-AUC | 0,3204 (± 0,0129) frente a tasa positiva 0,0278 |
+| Validación cruzada retenida (5 pliegues, out-of-fold) | Brier | 0,0219 frente a Brier de tasa base 0,0270 |
+| Validación cruzada retenida (5 pliegues, out-of-fold) | Brier skill | +0,190 |
+| Ajuste 4.160.0 | PR-AUC | 0,3100 (± 0,0062) |
+| Ajuste 4.160.0 | Brier skill | +0,186 |
+| Test exploratorio en 100 partidos SkillCorner | Brier skill | 0,196 frente a 0,153 de `position_only`; diferencia +0,043 (+0,035 a +0,051) |
+| Subconjunto de 71 partidos sin equipos vistos en entrenamiento | Brier skill | +0,041 (+0,031 a +0,049) |
+| Test exploratorio en 98 partidos SkillCorner (mismo club) | Brier skill | +0,055 (+0,047 a +0,063) |
+| Test en 7 partidos DFL | Brier skill | 0,181 frente a 0,168; diferencia +0,013 (+0,002 a +0,026) |
 
-| Evaluacion exploratoria | Resultado |
-|---|---|
-| 100 partidos SkillCorner (vs `position_only` incluido 4.160.0) | Brier skill 0,196 frente a 0,153; diferencia +0,043 (IC 95 % +0,035 a +0,051) |
-| 71 de esos partidos sin ninguno de los dos equipos visto en entrenamiento | diferencia +0,041 (IC 95 % +0,031 a +0,049) |
-| Evaluacion previa en 98 partidos SkillCorner (un solo club, visto en entrenamiento) | +0,055 (IC 95 % +0,047 a +0,063) |
-| 7 partidos DFL (puntuado con sus cinco ajustes retenidos, no con el archivo del repo) | 0,181 frente a 0,168; diferencia +0,013 (IC 95 % +0,002 a +0,026) |
-
-Las estimaciones de CV no corresponden al ajuste publicado. Dos comprobaciones del script de la evaluacion previa fallaron y se corrigieron antes de leer la puntuacion.
+Los test exploratorios indicados se puntuaron sobre el archivo de 4.160.0 (commit `660e4435`), no sobre el archivo actual del repositorio; un archivo anterior (`1ce63ef`) obtuvo PR-AUC 0,528 con tasa positiva del 18,9 %, pero su etiquetado era defectuoso y no es comparable. La mejora en PR-AUC de CV (0,3204 frente a 0,3100) es inferior a la dispersión entre pliegues (0,0129).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (los parametros totales no estan declarados).
-- GPU recomendadas: no disponible; al ser una clasificacion tabular sobre 26 caracteristicas, la inferencia por fila es de coste reducido respecto a modelos neuronales grandes, aunque no hay mediciones publicadas.
-- Compatibilidad con GPU de consumo: no disponible; por la naturaleza del modelo no se espera que sea un cuello de botella, pero no hay datos confirmados.
-- Opciones de despliegue: carga mediante la librería silly-kicks (`pip install silly-kicks[xshot]`, >= 4.94.0, con suelo de geometria >= 4.74.0), `XShotOccurrenceModel.from_variant("sc_extended_position_only")`, `XShotOccurrenceModel.load(folder)` sobre un `snapshot_download` con `revision=`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Modelo tabular de tamaño no especificado; el coste de inferencia es pequeño y se ejecuta típicamente en CPU sobre filas de 26 características.
+- No se ha publicado VRAM estimada; no aplica cuantización, ya que no es un transformer con pesos en safetensors/GGUF.
+- No se recomienda GPU específica; cualquier CPU moderna es suficiente para lotes de miles a millones de filas.
+- No procede una estimación de latencia y throughput; la clave es el tamaño del lote tabular.
+- Despliegue mediante la librería Python `silly-kicks` (`from_variant("sc_extended_position_only")` o `XShotOccurrenceModel.load`) y `huggingface_hub.snapshot_download`; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Requiere `huggingface_hub` para descargar el snapshot; las releases 4.158.0 a 4.160.0 y posteriores cargan el último commit del repositorio, y la 4.159.0 retiró la variante.
 
 ## Comparativa con modelos similares
+| Modelo | Corpus | Distribución | Brier skill (test SkillCorner) | Uso recomendado |
+|---|---|---|---|---|
+| `sc_extended_position_only` (este repo) | 115 partidos (7 IDSSE + 108 SkillCorner, 98 owner-tier); 711.059 filas | Hugging Face, restringido por licencia | 0,196 (archivo 4.160.0, 100 partidos) | Fotogramas sin velocidad cuando es posible descargar el snapshot |
+| `position_only` (empaquetado) | Corpus público | Incluido en la rueda de `silly-kicks` | 0,153 | Valor por defecto para fotogramas sin velocidad |
+| `sc_extended` | Mismo corpus owner-tier que el 2-Feature | HF en variantes equivalentes | No disponible | Tracking con velocidades |
 
-| Modelo | Corpus | Disponibilidad | Brier skill en evaluacion SkillCorner | PR-AUC CV | Licencia |
-|---|---|---|---|---|---|
-| `sc_extended_position_only` (este repo) | 115 partidos (7 IDSSE + 108 SkillCorner, 98 propietarios) | solo Hugging Face, descarga requerida | 0,196 | 0,3100 (± 0,0062) | MIT |
-| `position_only` (incluido en silly-kicks 4.160.0) | corpus publico | incluido en el paquete | 0,153 | no disponible en la informacion | no disponible en la informacion |
-| `sc_extended` (con velocidades, mismo corpus propietario) | 115 partidos | no disponible en la informacion para este archivo | no aplica (necesita velocidades) | 0,330 | no disponible en la informacion |
-| `default` (incluido, con velocidades) | corpus publico | incluido en el paquete | no disponible | no disponible | no disponible en la informacion |
+No se han publicado resultados de benchmarks de terceros ni comparaciones con modelos de analítica deportiva no incluidos en la librería `silly-kicks` en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Las pruebas se limitan a datos de SkillCorner y DFL; no hay validacion en otros proveedores de tracking.
-- La evaluacion de 100 partidos no permite determinar si la diferencia se debe al numero de partidos de entrenamiento o a su eleccion.
-- El archivo actual leido por versiones de silly-kicks 4.158.0 o anteriores no esta probado: esas versiones leen el ultimo commit del repositorio sin garantia.
-- La version 4.159.0 retiro el modelo porque su ajuste era peor que la tasa base en Sportec; debe evitarse esa version.
-- El archivo de 4.140.0 se recupera solo con una revision concreta (`7aa47a1b4e02d95b44f1fe2cd08adf1f014dc0e7`) y no es comparable en PR-AUC con el actual por usar etiquetas distintas.
-- La evaluacion en los 7 partidos DFL se hizo con los cinco ajustes retenidos y no con el archivo del repositorio, y la muestra es pequena.
-- El modelo necesita frames con balón en juego y en el tercio de ataque; fuera de ese dominio no esta pensado para puntuar.
-- Requiere silly-kicks >= 4.94.0 para reconocer la clave de variante; versiones anteriores no la cargan.
-- Entrenado con datos propietarios de SkillCorner: no se redistribuyen datos crudos, solo parametros; el uso redistributivo del modelo esta cubierto por MIT, pero la dependencia del Hub es obligatoria para cargarlo.
-- No hay datos declarados de sesgos, alucinacion ni limitaciones de idioma mas alla de la etiqueta `en` del repositorio.
+- El test de 100 partidos SkillCorner se realizó sobre el archivo de 4.160.0 (commit `660e4435`), no sobre el archivo actual del repositorio; el archivo actual se entrenó con los mismos 115 partidos y ninguno de los 100 de test, pero no se ha puntuado directamente.
+- El test previo de 98 partidos tiene sesgo de club: un modelo había entrenado con otros partidos del mismo club, y en el caso de 7 partidos DFL la muestra es pequeña (0,181 frente a 0,168, intervalo +0,002 a +0,026); además, ese modelo se puntuó con sus cinco ajustes retenidos, no con su archivo.
+- No se ha determinado si la diferencia observada se debe al número o a la elección de partidos de entrenamiento.
+- La variante está restringida por licencia: los datos owner-tier de SkillCorner no pueden redistribuirse y solo se publican los parámetros aprendidos; no se empaqueta en la rueda.
+- Los archivos anteriores a 4.140.0 no son comparables en PR-AUC porque usaban otras etiquetas; el archivo inicial tenía una tasa positiva errónea del 18,9 %.
+- Tasa positiva muy baja (2,78 %): el PR-AUC de 0,32 exige calibrar y validar umbrales según el caso de uso, ya que precisiones absolutas bajas son el comportamiento esperado.
+- Solo aplica a fotogramas sin velocidad; con tracking con velocidades, la variante `default` empaquetada extrae señal adicional.
+- El idioma de los metadatos es inglés; la salida es numérica, no textual, por lo que no hay comportamiento multilingüe que evaluar.
+- Riesgo de deriva si los datos de entrada (coordenadas, filtro de tercio de ataque, definición de disparo) no coinciden con los del entrenamiento; cambios de etiquetado en versions futuras (ADR-137, ADR-147, ADR-148) ya alteraron el corpus.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/silly-kicks/xshot-occurrence-position-only-v1
-- Articulo referenciado por el tag del modelo: arxiv:2512.00203
+- Artículo de referencia (arXiv:2512.00203): https://arxiv.org/abs/2512.00203
+- Librería `silly-kicks` (documentación de variantes): no disponible como URL en la información proporcionada
+- Snapshot con revisiones concretas: `snapshot_download("silly-kicks/xshot-occurrence-position-only-v1", revision="660e4435c2de18d4e94f498cfb939fe27599d98f")` (archivo 4.160.0–4.163.0) y `revision="7aa47a1b4e02d95b44f1fe2cd08adf1f014dc0e7"` (archivo 4.140.0)

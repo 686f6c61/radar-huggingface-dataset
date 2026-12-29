@@ -1,85 +1,70 @@
 # saddam213/Amuse
 
 ## Resumen
+Amuse es un modelo publicado por el usuario saddam213 en Hugging Face, distribuido en formatos ONNX y GGUF y con un total de 44.305.452 parámetros registrados en los metadatos del Hub. El repositorio ocupa 23,9 GB y acumula 418 descargas y 21 likes desde su creación en febrero de 2026, con última actualización en diciembre de 2026.
 
-Amuse es un modelo publicado en Hugging Face por el usuario saddam213 bajo el identificador `saddam213/Amuse`. El repositorio distribuye pesos en dos formatos de despliegue, ONNX y GGUF, lo que indica que está pensado para ejecución local y para integración en runtimes de inferencia ligeros (llama.cpp, Ollama y similares) sin necesidad de infraestructura de servidor propietaria.
+La model card no documenta arquitectura, datos de entrenamiento, idiomas ni licencia; el único contenido relevante es una restricción geográfica explícita que prohíbe su descarga, acceso o uso a personas ubicadas o residentes en California (Estados Unidos) o en el Reino Unido, citando la legislación de gobernanza de IA de esas jurisdicciones (California Assembly Bill 853 y Senate Bill 1000).
 
-Los metadatos del Hub registran 44.305.452 parámetros en los pesos, un tamaño de repositorio de 23,9 GB y una fecha de creación en febrero de 2026, con actualizaciones hasta diciembre del mismo año. La cifra de parámetros y el tamaño del repositorio no son directamente coherentes entre sí, un desajuste habitual cuando un repositorio contiene múltiples cuantizaciones del mismo modelo o pesos en varios formatos.
+Su relevancia es limitada para desarrollo en producción: la ausencia de especificaciones, licencia y benchmarks, junto con la restricción territorial, lo convierten en un artefacto de interés únicamente para evaluación exploratoria de formatos ONNX/GGUF.
 
-El modelo acumula 310 descargas y 21 likes en el momento de redactar esta ficha. La model card pública no proporciona detalles sobre arquitectura de entrenamiento, licencia, idiomas ni resultados de evaluación, por lo que la evaluación rigurosa queda limitada a lo que revelan los artefactos y los metadatos del Hub.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los artefactos ONNX y GGUF sugieren un transformer de decodificación, sin confirmar) |
-| Parametros totales | 44.305.452 (según metadatos de pesos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | 44.305.452 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible de forma explícita; el repo incluye artefactos GGUF, que admiten cuantizaciones estándar de llama.cpp (Q4, Q5, Q8, K-quants), pero no se publica la lista |
+| Tipos de cuantizacion | no disponible (repo con formatos ONNX y GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | ONNX y GGUF |
+| Tamano del repositorio | 23,9 GB |
+| Descargas | 418 |
+| Likes | 21 |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del Hub. No hay datos sobre tipo de modelo (transformer, MoE, SSM o híbrido), número de capas, dimensión de embeddings, mecanismo de atención ni innovaciones técnicas como decodificación especulativa o atención lineal.
 
-No hay información publicada en los metadatos del Hub sobre la arquitectura interna del modelo: no se documenta si emplea atención completa, atención lineal, MoE híbrido o una arquitectura estado-espacio. La presencia conjunta de ONNX y GGUF es el único dato estructural utilizable: ONNX apunta a un export compatible con ONNX Runtime y ecosistemas que consumen grafos estándar, mientras que GGUF es el formato nativo de llama.cpp y sus derivados (Ollama, LM Studio).
-
-Tampoco se especifican datos de entrenamiento, número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa. Con 44,3 millones de parámetros, el modelo se sitúa en la categoría de modelos pequeños, un rango en el que las técnicas de destilación y el ajuste fino sobre corpus específicos son habituales, pero no hay evidencia documentada en el repositorio que permita confirmarlo.
+Tampoco se documenta el entrenamiento: no hay número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni proceso de cuantización. La presencia conjunta de ONNX y GGUF sugiere exportaciones para inferencia en CPU/GPU y para ecosistemas como llama.cpp, pero el autor no lo confirma.
 
 ## Capacidades
-
-- Generación de texto: capacidades de lenguaje natural asumibles por el tipo de artefacto, aunque no documentadas en la model card.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Vision: no disponible; los formatos publicados no sugieren un modelo multimodal, pero no se indica nada al respecto.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multietapa: no disponible.
-- Capacidades multilingües: no disponible; no se declara ningún idioma.
-- Capacidades especiales (modo de pensamiento, audio, visión): no disponible.
+- Generación de texto: no documentada; no disponible.
+- Razonamiento, matemáticas y código: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo think, visión, audio): no disponible.
 
 ## Casos de uso
-
-- Ejecución local en portátiles y equipos de sobremesa sin GPU: al tratarse de un modelo de 44,3 millones de parámetros exportado a GGUF, es viable cargarlo con llama.cpp u Ollama en CPU y obtener respuestas en segundos, útil para prototipado y pruebas offline.
-- Integración en aplicaciones de escritorio con ONNX Runtime: el artefacto ONNX permite incrustar la inferencia directamente en aplicaciones .NET, Python o JavaScript mediante ONNX Runtime, sin depender de una API externa.
-- Filtrado y clasificación de texto en pipelines de datos: modelos de este tamaño se usan habitualmente como clasificadores rápidos o etiquetadores dentro de procesos ETL, gracias a su reducido coste computacional por elemento procesado.
-- Pruebas de concepto de asistentes conversacionales: permite validar interfaces de chat, gestores de historial y bucles de tool calling antes de escalar a modelos de mayor tamaño.
-- Evaluación comparativa de formatos de cuantización: la disponibilidad simultánea de ONNX y GGUF convierte al repositorio en un caso práctico para medir latencia, memoria y calidad entre formatos con un mismo modelo.
-- Educación y experimentación en inferencia local: por su tamaño reducido, resulta adecuado para demostrar el funcionamiento de cuantización GGUF, grafo ONNX y despliegues en contenedores en entornos de docencia o laboratorio.
-- Despliegue en dispositivos con memoria limitada: el tamaño de un checkpoint de 44,3 millones de parámetros (en torno a 90 MB en fp16, menos aún cuantizado) lo hace apto para Raspberry Pi y dispositivos embebidos, siempre que los artefactos GGUF publicados correspondan a ese tamaño.
+- Evaluación de pipelines de inferencia con GGUF: el repositorio incluye pesos en GGUF, por lo que puede cargarse en llama.cpp u Ollama para comprobar compatibilidad de formato, aunque sin garantías de calidad al no haber benchmarks.
+- Despliegue experimental en ONNX Runtime: los pesos ONNX permiten probar la integración en entornos .NET, JavaScript o Python con ONNX Runtime para validar latencia y consumo de memoria en CPU.
+- Pruebas de cuantización y conversión: al disponer de varios formatos, sirve como banco de pruebas para pipelines de conversión (por ejemplo, ONNX a GGUF o viceversa) y medición de degradación de calidad.
+- Investigación sobre gobernanza de IA: la restricción territorial explícita lo convierte en un caso de estudio sobre cómo se aplican cláusulas de licencia vinculadas a legislación estatal y nacional.
+- Benchmarking interno de infraestructura: puede usarse para medir throughput y uso de VRAM en GPUs concretas durante la validación de servidores de inferencia, sin depender de resultados publicados.
+- Prototipado descartable en entornos de laboratorio fuera de California y Reino Unido: adecuado para probar integraciones de API local (llama.cpp server, ONNX Runtime Server) antes de sustituir por un modelo con documentación completa.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: con 44,3 millones de parámetros, un checkpoint en fp16 ocuparía aproximadamente 90 MB de pesos; en int8 en torno a 45 MB, y en int4 alrededor de 25 MB. No obstante, el repositorio ocupa 23,9 GB, por lo que debe esperarse que los artefactos publicados incluyan múltiples versiones o cuantizaciones y que el tamaño real de cada fichero sea mayor.
-- GPU recomendadas: por tamaño de parámetros, cualquier GPU consumer moderna (GTX 1650, RTX 3060, RTX 4090) es suficiente; incluso GPU integradas o aceleradores de borde como Jetson Nano podrían ejecutarlo.
-- Cabe en GPU consumer: sí, presumiblemente en todas las GPU con al menos varios GB de VRAM, siempre que se use una cuantización acorde al tamaño de cada artefacto.
-- Opciones de despliegue: llama.cpp y Ollama para los artefactos GGUF; ONNX Runtime para los artefactos ONNX; frameworks como Transformers o vLLM solo si se dispone de los pesos en safetensors, que no se publican en este repositorio.
-- Latencia y throughput: no disponible; no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible con precisión; con 44,3 millones de parámetros, en FP16 ocuparía aproximadamente 89 MB de pesos, aunque el repositorio de 23,9 GB indica que contiene múltiples artefactos (posiblemente cuantizaciones, ONNX con grafos duplicados o ficheros auxiliares) cuyo desglose no se documenta.
+- GPU recomendadas: cualquiera con soporte ONNX Runtime o llama.cpp; no hay recomendaciones del autor.
+- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU consumer moderna (RTX 3060 o superior) dado el tamaño de parámetros, aunque no está verificado.
+- Opciones de despliegue: llama.cpp, Ollama (formato GGUF), ONNX Runtime, y servidores compatibles con GGUF como llama.cpp server; vLLM y TGI no están confirmados para estos formatos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formatos | Disponibilidad |
-|---|---|---|---|---|---|
-| saddam213/Amuse | 44.305.452 | no disponible | no disponible | ONNX, GGUF | Hugging Face (310 descargas) |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se identifica en la información proporcionada un conjunto de referentes de la misma categoría (modelos de ~40-50 millones de parámetros con distribución en ONNX y GGUF) con el que construir una comparativa fiable.
+No disponible: la ausencia de arquitectura, licencia y benchmarks impide establecer comparaciones fiables con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Ausencia de model card: no se documenta arquitectura, datos de entrenamiento, idiomas ni limitaciones, lo que dificulta evaluar su idoneidad en producción.
-- Licencia no especificada: sin licencia publicada, no puede asumirse permiso de uso comercial; debe solicitarse al autor o tratarse como uso de investigación hasta aclararlo.
-- Riesgo de alucinación: por su tamaño reducido y su condición de modelo pequeño, la tasa de respuestas factualmente incorrectas puede ser elevada; cualquier uso que requiera fiabilidad debe validarse con pruebas propias.
-- Idiomas y dominio no verificados: no se declara soporte multilingüe ni especialización por dominio, por lo que no debe presuponerse calidad en castellano.
-- Desajuste entre parámetros y tamaño del repo: 23,9 GB para 44,3 millones de parámetros sugiere que se subieron múltiples artefactos o versiones; debe verificarse el tamaño exacto de cada fichero antes de planificar el almacenamiento.
-- Sin datos de evaluación: no existen benchmarks, pruebas de seguridad ni análisis de sesgos publicados.
-- Sin canal de soporte explícito: no se enlaza documentación, paper ni repositorio de código que permita escalar incidencias.
+- Restricción legal expresa: el modelo no debe descargarse, accederse ni usarse desde California (Estados Unidos) ni desde el Reino Unido, según la model card, que cita California Assembly Bill 853 y Senate Bill 1000.
+- Licencia no especificada: sin licencia declarada, no hay autorización explícita para uso comercial, modificación ni redistribución.
+- Documentación ausente: no hay información sobre arquitectura, datos de entrenamiento, idiomas ni evaluación, lo que impide valorar sesgos, alucinación o calidad.
+- Riesgo de alucinación: no evaluable por falta de benchmarks y de descripción del entrenamiento.
+- Limitaciones de contexto e idioma: desconocidas.
+- Idoneidad para producción: no recomendable sin auditoría previa del contenido del repositorio (23,9 GB sin desglose) y sin aclaración de la licencia.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/saddam213/Amuse
-- No se han encontrado otros enlaces (paper, blog, repositorio de código o demo) en la información disponible.
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.

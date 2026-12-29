@@ -2,53 +2,53 @@
 
 ## Resumen
 
-ComfyUI-Hand-Tie-Clips es un paquete de nodos personalizados (custom nodes) para ComfyUI, desarrollado por el usuario sandpies, que actua como estudio multi-toma para el modelo de generacion de video MiniMax H3. No es un modelo de pesos en si, sino una capa de orquestacion que anade a ComfyUI funcionalidades de produccion: tarjetas de plano (shot cards), rail de referencias, cache sin perdidas por salto con retakes individuales, planos largos en una sola toma, intercambios guiados y reescalado a 2 MP. El repo tiene un tamano de 0,3 GB y esta etiquetado con la libreria `minimax-h3` y el pipeline `image-to-video`.
+Hand Tie Clips es un conjunto de nodos personalizados para ComfyUI, desarrollado por el usuario sandpies, que funciona como un estudio multi-plano para el modelo de generacion de video MiniMax H3. No es un modelo de lenguaje ni de vision en si mismo, sino una capa de orquestacion que expone el pipeline de MiniMax H3 dentro de ComfyUI con una interfaz asistida, tarjetas de plano, una pista de referencias y una cache sin perdidas entre saltos de generacion.
 
-La version 5.0 reescribe el proyecto e incorpora un asistente conversacional (la antigua pestana Write) que conoce el nodo y ve el proyecto en curso, la funcion "Fix a part" para redibujar una fraccion de un plano ya generado cambiando incluso una palabra hablada, conversaciones que atraviesan los empalmes entre saltos en `sand_tie`, y la posibilidad de renderizar con una sola tarjeta grafica. Su relevancia actual radica en que convierte un pipeline de generacion de video en un flujo de edicion no destructivo con deshacer, algo poco comun en el ecosistema open source de video generativo.
+El proyecto resuelve el problema de encadenar planos de video generados por IA de forma coherente: permite retakes parciales de una sola toma, conversaciones que cruzan los empalmes entre saltos, tomas largas de una sola vez y un reescalado a 2 MP. La version 5.0 anade un asistente en lenguaje natural que conoce los nodos y el estado del film, cambios aplicables con deshacer, edicion selectiva de fragmentos y soporte para "Sand Tie" (tomas continuas sin cortes).
 
-La licencia es MIT y el proyecto se actualiza con frecuencia (ultima actualizacion el 23 de diciembre de 2026). La documentacion incluye guias de prompting, una pagina de modelos y un changelog, ademas de una demo navegable.
+Es relevante ahora porque MiniMax H3 es un generador de video texto-a-video e imagen-a-video de referencia, y este repositorio facilita su uso practico en flujos de produccion dentro de ComfyUI sin necesidad de escribir el grafo manualmente. El repositorio ocupa 0,3 GB y esta publicado bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: paquete de nodos personalizados para ComfyUI que orquesta MiniMax H3 (modelo de video subyacente no descrito en la model card) |
-| Parametros totales | No disponible (no es un modelo de pesos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Nodos personalizados para ComfyUI (capa de orquestacion sobre MiniMax H3); arquitectura del modelo subyacente no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el contexto se gestiona por saltos/hops de video) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repo contiene codigo de nodos y medios de documentacion; tamano 0,3 GB) |
+| Formato de pesos | no disponible (repo de 0,3 GB con nodos e imagenes/videos de ejemplo; libreria minimax-h3) |
 
 ## Arquitectura y entrenamiento
 
-El proyecto no entrena ni distribuye pesos propios: es un conjunto de custom nodes para ComfyUI que envuelven el modelo MiniMax H3 y anaden logica de orquestacion. Entre los componentes descritos en la model card destacan un asistente conversacional que conoce el nodo y el estado de la pelicula, tarjetas de plano aplicables con opcion de deshacer, un rail de referencias para mantener consistencia visual, y una cache sin perdidas por salto que permite regenerar solo una parte de un plano ("solo retakes"). La version 5.0 incluye tambien soporte de "sand_tie" para conversacion continua entre saltos, "Fix a part" para redibujar un fragmento y cambiar palabras habladas, y un modo de reescalado hasta 2 MP.
+El repositorio no contiene un modelo entrenado por el autor, sino un conjunto de nodos de ComfyUI (`comfyui-nodes`, `custom-nodes`) etiquetados bajo `minimax-h3`. La arquitectura real de generacion corresponde a MiniMax H3, mientras que Hand Tie Clips implementa la logica de composicion: tarjetas de plano, pista de referencias, cache sin perdidas entre saltos ("lossless per-hop cache"), retakes selectivos ("solo retakes") y tomas largas de una sola vez.
 
-La arquitectura concreta del modelo subyacente (MiniMax H3), sus datos de entrenamiento, numero de tokens y tecnicas de entrenamiento como RLHF o DPO no se documentan en la informacion disponible. La model card se centra en la experiencia de usuario del nodo y en los flujos de trabajo, no en la arquitectura del modelo de video. El modo "one graphics card is enough" sugiere que el asistente (probablemente un LLM local) se suspende durante el render para liberar VRAM, aunque no se detallan los mecanismos tecnicos.
+La version 5.0 introduce un asistente que interpreta peticiones en lenguaje natural y las traduce en tarjetas de cambio aplicables con deshacer, ademas de "Fix a part", que redibuja una porcion pequena de un plano terminado, permite cambiar una palabra hablada indicandola entre comillas, y ofrece un modo "Sound only" que modifica solo el audio dejando intacta la imagen. En los films de tipo "Sand Tie" el dialogo puede atravesar los empalmes entre saltos sin pausa. No se dispone de informacion sobre datos de entrenamiento, tokens ni tecnicas de RLHF, ya que no es un modelo entrenado por el autor.
 
 ## Capacidades
 
-- Generacion de video texto-a-video e imagen-a-video mediante MiniMax H3 a traves de ComfyUI.
-- Produccion multi-toma con tarjetas de plano (shot cards) y rail de referencias para consistencia entre tomas.
-- Cache sin perdidas por salto con retakes individuales: regenerar un unico plano sin repetir el resto.
-- Funcion "Fix a part": redibujar un fragmento de un plano ya generado y cambiar palabras habladas (indicando las nuevas palabras entre comillas).
-- Planos largos en una sola toma (one-take): se muestran ejemplos de 65 s y de un videoclip de 2:03 sin cortes.
-- Intercambios guiados (guided swaps) y conversacion que atraviesa empalmes entre saltos en `sand_tie`.
-- Asistente conversacional integrado que interpreta ordenes en lenguaje natural, propone cambios como tarjetas aplicables y permite deshacer.
-- Reescalado (upsample) hasta 2 MP.
-- Edicion de montaje al ritmo de la cancion con `motion_context` y cortes `restart` (ejemplo de videoclip de 2:14 cortado al tema musical).
-- Interfaz con cinco areas de trabajo y cuatro temas visuales, mas una demo navegable en el navegador.
+- Generacion de video texto-a-video e imagen-a-video mediante MiniMax H3 dentro de ComfyUI.
+- Encadenado multi-plano con tarjetas de plano y pista de referencias para mantener coherencia de cast y estilo.
+- Retakes parciales ("Fix a part") limitados a una pequena porcion de un plano ya generado.
+- Edicion de una palabra hablada indicandola entre comillas, y modo "Sound only" para modificar solo el audio.
+- Tomas largas de una sola vez ("one-take long shots") y reescalado a 2 MP.
+- Films "Sand Tie" con conversaciones que cruzan los empalmes entre saltos sin corte visible.
+- Asistente en lenguaje natural que conoce los nodos y el estado del proyecto, con cambios aplicables y deshacer.
+- Interfaz de demo en navegador para probar la UI sin instalar ComfyUI.
+- Gestion de una sola tarjeta grafica: un escritor local se suspende mientras el film se renderiza y se reanuda al terminar.
 
 ## Casos de uso
 
-- Videoclips musicales: el proyecto demuestra varios videoclips completos (2:03 sin cortes y 2:14 cortado al ritmo de la cancion) usando `motion_context` y cortes `restart`, lo que permite sincronizar la generacion con la pista musical.
-- Produccion publicitaria: la showcase de "Editorial Ad Studio" de 20 s con cortes a tiempo de beat muestra el uso para anuncios cortos con estructura ritmica, apoyandose en el asistente para iterar planos.
-- Correccion de dialogos en postproduccion: "Fix a part" permite cambiar una palabra hablada (por ejemplo, "watch" por "locket") sin alterar la imagen, algo adecuado para ajustes de guion de ultima hora.
-- Planos secuencia largos: los ejemplos de 65 s de selfie caminando en una toma y el one-take de 2:03 muestran su utilidad para planos secuencia que requieren coherencia temporal prolongada.
-- Flujos de trabajo con referencias consistentes: el rail de referencias y las tarjetas de plano sirven para mantener la apariencia de personajes concretos (la model card cita el reparto de Momo y Floyd de H3 Studio 2 de Lora-Daddy) a lo largo de varias tomas.
-- Prototipado rapido en navegador: la demo web permite probar la interfaz antes de instalar el nodo en ComfyUI, util para evaluar la experiencia de usuario en un equipo.
-- Render en hardware modesto: la funcion de suspender el asistente durante el render permite generar en una sola tarjeta grafica, orientado a creadores individuales sin estaciones de trabajo dedicadas.
+- Produccion de videoclips con cortes sincronizados a la musica: usando `motion_context` con cortes `restart`, el nodo permite alinear planos a los beats de la cancion, como muestran los ejemplos de 2:14 en el repositorio.
+- Anuncios publicitarios de formato corto: el ejemplo "Editorial Ad Studio" demuestra un anuncio de 20 s con cortes por beat, util para creatividades de redes sociales.
+- Tomas continuas de larga duracion: la demo "Sand Tie" de 65 s en estilo selfie caminando y el videoclip de 2:03 sin cortes encajan en vlogs, recorridos inmersivos o piezas de una sola toma.
+- Correccion de dialogos sin regenerar el plano: cambiar una palabra hablada con "Fix a part" y modo de cambio de texto evita repetir el render completo, ahorrando tiempo de GPU en produccion.
+- Retakes de detalle: dibujar una caja para redibujar solo una cara u objeto permite corregir artefactos localizados sin alterar el resto del plano.
+- Prototipado rapido en ComfyUI: la demo en navegador y el asistente en lenguaje natural permiten a disenadores sin experiencia en grafos construir y ajustar escenas multi-plano.
+- Postproduccion de audio sobre video generado: el modo "Sound only" permite sustituir o ajustar la voz de un personaje manteniendo intacta la imagen.
+- Flujos en una sola GPU: la suspension del escritor local durante el render hace viable este pipeline en estaciones con una unica tarjeta grafica.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +56,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. La model card indica que "una tarjeta grafica es suficiente" para renderizar, pero no concreta modelos ni cuantizaciones.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: la documentacion afirma que basta una GPU, sin especificaciones de modelos concretos.
-- Opciones de despliegue: ComfyUI (nodo personalizado), con la libreria `minimax-h3`; existe una demo web independiente en navegador.
-- Latencia y throughput: no disponibles. El repo ocupa 0,3 GB, lo que no representa el peso del modelo de video subyacente.
+- VRAM estimada: no disponible (depende del modelo MiniMax H3 subyacente, no documentado en la ficha).
+- GPU recomendadas: no disponible; la model card indica que "una tarjeta grafica es suficiente" para ejecutar el nodo y el escritor local.
+- Cabe en GPU consumer: la model card afirma que una sola tarjeta grafica basta, pero no detalla modelos concretos.
+- Opciones de despliegue: ComfyUI (nodos personalizados), con libreria `minimax-h3`; demo de UI en navegador mediante GitHub Pages.
+- Latencia y throughput: no disponibles; se mencionan ejemplos de videos de 20 s a 2:14 renderizados por saltos, sin tiempos explicitos.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Enfoque | Licencia | Relacion con este proyecto |
-|---|---|---|---|
-| ComfyUI-Hand-Tie-Clips (este) | Estudio multi-toma para MiniMax H3 con retakes y cache por salto | MIT | Es el objeto de esta ficha |
-| ComfyUI (base) | Interfaz de nodos para modelos de difusion y video | GPL-3.0 (segun proyecto ComfyUI) | Plataforma anfitriona; aqui no se documentan detalles adicionales |
-| MiniMax H3 (modelo subyacente) | Generacion de video | No disponible | Modelo orquestado por estos nodos; su ficha no se incluye en la informacion disponible |
+| Herramienta | Tipo | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hand Tie Clips | Nodos ComfyUI | Estudio multi-plano sobre MiniMax H3 | MIT | Hugging Face + GitHub |
+| Otros nodos ComfyUI para video | Nodos ComfyUI | Nodos individuales para modelos de video | Variable | Comunidad ComfyUI |
+| Herramientas de edicion de video IA | SaaS | Generacion y edicion de video gestionada | Propietaria | Nube |
 
-No se han facilitado datos sobre proyectos comparables de orquestacion multi-toma para video generativo en ComfyUI.
+No disponible informacion sobre rendimiento comparativo frente a otras herramientas de generacion de video, al no haber benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Al ser un nodo y no un modelo de pesos, sus prestaciones dependen completamente de MiniMax H3 y de ComfyUI; la documentacion no describe el modelo subyacente ni sus limitaciones.
-- La model card no detalla sesgos conocidos del modelo de video ni riesgos de alucinacion visual; conviene asumirlos como riesgos habituales de los modelos generativos de video.
-- No se documentan los idiomas soportados, ni la calidad de la voz o dialogos hablados en idiomas distintos del ingles (los ejemplos de la model card estan en ingles).
-- La licencia MIT cubre el codigo de los nodos, pero las licencias del modelo MiniMax H3 o de los assets de ejemplo (personajes, clips) no se detallan en la informacion disponible; verificar antes de uso comercial.
-- El proyecto se actualiza de forma muy activa (version 5.0 con reescritura completa) y la model card incluye avisos en tono informal sobre su fiabilidad ("should work, don't ask questions"), lo que desaconseja confiar en la estabilidad para produccion sin pruebas previas.
-- La cache sin perdidas y los retakes parciales pueden depender de ficheros temporales o de la version de ComfyUI; no se especifican requisitos de version.
+- No es un modelo autonomo: requiere ComfyUI y el modelo MiniMax H3 para funcionar.
+- No hay datos sobre arquitectura, parametros, contexto, cuantizacion ni idiomas del modelo subyacente.
+- La model card contiene humor y notas informales ("don't ask questions i'm dumb, also i'm on holiday for a week") que no deben interpretarse como documentacion tecnica.
+- Riesgo de alucinacion y sesgos del modelo de video subyacente no cuantificados en la informacion disponible.
+- La licencia MIT cubre los nodos, pero el uso comercial de MiniMax H3 puede tener sus propias restricciones que conviene revisar por separado.
+- El repo incluye videos e imagenes de ejemplo pesados (0,3 GB), lo que puede afectar la descarga en entornos con ancho de banda limitado.
+- No se especifican requisitos minimos reales de GPU, solo la afirmacion generica de que una tarjeta basta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips
-- Demo de la interfaz en navegador: https://sandpies.github.io/ComfyUI-Hand-Tie-Clips/demo.html
-- Guia de prompting (PROMPTING.md): https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/blob/main/PROMPTING.md
-- Documentacion de modelos (docs/MODELS.md): https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/blob/main/docs/MODELS.md
-- Changelog (CHANGELOG.md): https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/blob/main/CHANGELOG.md
+- Repositorio Hugging Face: https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips
+- Demo de interfaz en navegador: https://sandpies.github.io/ComfyUI-Hand-Tie-Clips/demo.html
+- Documentacion de prompting: https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/blob/main/PROMPTING.md
+- Documentacion de modelos: https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/blob/main/docs/MODELS.md
+- Changelog: https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/blob/main/CHANGELOG.md
+- Repositorio GitHub (referenciado en la model card): https://github.com/sandpies/ComfyUI-Hand-Tie-Clips

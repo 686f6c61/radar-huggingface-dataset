@@ -1,104 +1,122 @@
 # mangaba-ai/Mangaba-Nano-1M
 
 ## Resumen
-Mangaba-Nano-1M es un modelo de lenguaje de 1,41 millones de parámetros entrenado desde cero en portugués de Brasil por Mangaba AI. No parte de ningún modelo base: tanto los pesos como el tokenizador BPE (vocabulario de 4.096 tokens) se inicializaron de forma aleatoria y se entrenaron sobre el mismo corpus en portugués, en GPUs NVIDIA L40S situadas en un centro de datos de Brasil.
 
-Es un modelo de investigación y de borde, concebido para estudiar escalas mínimas, hacer ajuste fino en tareas estrechas (clasificación, autocompletado, extracción simple) o ejecutarse en microcontroladores y navegadores. Ocupa 5,6 MB, funciona en cualquier CPU y utiliza una arquitectura decoder estándar al estilo de Qwen3 y Llama (6 capas, dimensión oculta 128, FFN SwiGLU de 256, GQA con 4 cabezas de query y 2 de key/value, QK-norm, RoPE y contexto de 512 tokens).
+Mangaba-Nano-1M es un modelo de lenguaje tiny de 1,41 millones de parámetros desarrollado por Mangaba AI y entrenado desde cero en portugués de Brasil. Se trata de un decoder transformer con el diseño estándar actual (similar a Qwen3 o Llama) cargado mediante `Qwen3ForCausalLM` de Transformers, con 6 capas, dimensión oculta 128, FFN SwiGLU de 256 y atención GQA con 4 cabezas de query y 2 de key/value. El tokenizer BPE se entrenó también desde cero sobre el mismo corpus (vocabulario de 4.096 tokens).
 
-El interés actual reside en su receta de entrenamiento: Muon en lugar de AdamW, programación WSD y 2,85.000 millones de tokens en portugués, que le permiten superar a baselines del mismo tamaño con AdamW (Qwen3 y GPT-2) en bits por byte. La versión v2, destilada a partir de Mangaba-Base-91M, mejora ligeramente fuera de dominio pero empeora dentro de él, por lo que la rama principal sigue siendo la v1.
+El modelo está pensado como ejercicio de investigación en escalas minúsculas y como base para ajuste fino en tareas estrechas (clasificación, autocompletado, extracción simple) o para despliegue en entornos de borde: microcontroladores, navegadores y CPU sin GPU. Cabe en 5,6 MB. No es un asistente conversacional ni almacena conocimiento factual: a esta escala, el modelo aprende ortografía, morfología y sintaxis del portugués y muy poca semántica.
 
-## Especificaciones tecnicas
+Su relevancia actual reside en la combinación de receta de entrenamiento (optimizador Muon, schedule WSD, arquitectura moderna con QK-norm y GQA) y los benchmarks publicados frente a baselines de tamaño idéntico (Qwen3 y GPT-2 con AdamW sobre los mismos datos). El `main` corresponde a la versión v1; una variante destilada v2 con 7,5 veces más datos está disponible redirigida a un branch.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (estilo Qwen3/Llama), `Qwen3ForCausalLM`; 6 capas, dim. oculta 128, FFN SwiGLU 256, 4 cabezas query / 2 KV (GQA), head_dim 32, QK-norm, RoPE (theta 10.000), RMSNorm pre-capa, embeddings atados |
-| Parametros totales | 1.411.072 (~1,41 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder (Qwen3ForCausalLM), RoPE θ=10.000, RMSNorm pre-capa, GQA (4 Q / 2 KV), QK-norm, embeddings atados |
+| Parámetros totales | 1.411.072 (1,41 M) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | GGUF (cuantizaciones disponibles en el repo); no se detallan niveles concretos |
-| Idiomas soportados | portugués (pt-PT/PT-BR); entrenado específicamente en portugués de Brasil |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantización | GGUF (el repo incluye formato GGUF); cuantizaciones específicas no disponibles |
+| Idiomas soportados | Portugués de Brasil (pt) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y GGUF |
+
+Actualmente no existe una variante MoE ni publicaciones de pesos en formatos adicionales fuera de safetensors y GGUF.
 
 ## Arquitectura y entrenamiento
-Se trata de un transformer decoder convencional con los componentes habituales de los modelos modernos: atención con agrupación de key/value (GQA), QK-norm, RoPE con theta 10.000, FFN SwiGLU, RMSNorm pre-capa y embeddings de entrada y salida atados. El vocabulario es de 4.096 tokens BPE entrenado sobre el mismo corpus. Aunque el `config.json` declara `model_type: qwen3` por compatibilidad con la clase de Transformers, ningún peso proviene de Qwen: todos empezaron aleatorios.
 
-El entrenamiento partió de cero con 2,85.000 millones de tokens en portugués de Brasil procedentes de GigaVerbo-v2 y GigaVerbo-v2-synth, usando Muon como optimizador y un plan de tasa de aprendizaje WSD (warmup-stable-decay). Se publican ablaciones que comparan esta receta con baselines de igual tamaño entrenados con AdamW y tasa coseno sobre exactamente los mismos datos y vocabulario, así como un control v2 sin destilación que se desestabilizó a mitad de entrenamiento (Muon sin weight decay en entrenamiento largo). La v2 destilada usa 4,9.000 millones de tokens más destilación desde un profesor propio de 91,25 millones entrenado también desde cero.
+Decoder transformer con 6 capas, dimensión oculta 128 y FFN SwiGLU de 256. La atención usa 4 cabezas de query y 2 de key/value (GQA) con head_dim de 32, normalización QK (QK-norm), RoPE con θ=10.000 y ventana de contexto de 512 tokens. Los embeddings de entrada y salida están atados y el vocabulario es de 4.096 tokens BPE entrenado desde cero sobre el mismo corpus. Aunque el `config.json` declara `model_type: qwen3`, los pesos se inicializaron aleatoriamente y no se transfirió ninguno de un modelo Qwen3.
+
+El entrenamiento se realizó sobre 2,85 mil millones de tokens de portugués de Brasil (corpus GigaVerbo-v2 y GigaVerbo-v2-synth) usando el optimizador Muon con un schedule WSD. La versión v2 (branch `v2-destilado`) amplía a 4,9 mil millones de tokens e incorpora destilación desde Mangaba-Base-91M, un modelo de 91,25 M entrenado también desde cero en portugués. El entrenamiento se ejecutó en GPUs NVIDIA L40S propiedad de Mangaba AI, en datacenter en Brasil.
+
+Como innovación destacable frente a modelos del mismo tamaño, la receta (Muon + WSD + QK-norm + GQA) obtiene 1,282 BPB en la validación separada de GigaVerbo, frente a 1,323 del baseline Qwen3+AdamW y 1,425 del baseline GPT-2+AdamW entrenados con los mismos 2,85 B de tokens y el mismo tokenizer. Están documentadas además ablaciones y controles en el informe técnico enlazado desde el repo.
 
 ## Capacidades
-- Generación de texto en portugués de Brasil a nivel de ortografía, morfología y sintaxis; la semántica es muy limitada.
-- Autocompletado y continuación de secuencias cortas dentro de un contexto de 512 tokens.
-- Base para ajuste fino supervisado en tareas estrechas: clasificación de texto corto, extracción de campos simples, normalización ortográfica.
-- Capacidad incipiente de puntuación y modelado de lenguaje probabilístico útil para reordenar o puntuar candidatos por perplejidad.
-- Sin soporte de tool calling o function calling.
-- Sin soporte de razonamiento multi-paso, agentes ni modo de pensamiento.
-- Sin capacidades multimodales (visión, audio).
-- Multilingüismo: no soportado; el modelo está pensado solo para portugués.
+
+- Generación de texto en portugués de Brasil en secuencias cortas (hasta 512 tokens).
+- Ortografía, morfología y sintaxis del portugués, con nociones muy limitadas de semántica.
+- Modelado de secuencias y scoring por log-verosimilitud (evaluado en CALAME-PT y Story Cloze PT).
+- Base para ajuste fino supervisado en tareas estrechas: clasificación, autocompletado, extracción estructurada simple.
+- Despliegue en entornos de borde: microcontroladores, navegadores y CPU sin GPU.
+- No soporta tool calling ni function calling.
+- No soporta agentes, razonamiento multi-paso ni modo thinking.
+- No soporta visión, audio ni multimodalidad.
+- No es un modelo de chat ni mantiene diálogo multi-turno fiables.
 
 ## Casos de uso
-- Investigación en escalas mínimas: punto de partida reproducible para estudiar aprendizaje a 1,4 M de parámetros, comparar optimizadores (Muon frente a AdamW) y analizar fenómenos de ajuste en modelos diminutos.
-- Ajuste fino para clasificación de textos muy cortos: entrenando una cabeza de clasificación sobre 512 tokens de contexto, se puede usar como detector de categorías en comentarios o titulares breves, con coste de entrenamiento mínimo en CPU.
-- Puntuación de fluidez local: usar la perplejidad o bits por byte para filtrar frases mal formadas o detectar errores ortográficos en portugués en pipelines de limpieza de corpus.
-- Despliegue en microcontroladores o navegador: los 5,6 MB de pesos permiten embeber el modelo en aplicaciones web con WebAssembly o en dispositivos con memoria restringida para tareas de texto ultra-ligeras, como autocompletar etiquetas.
-- Prototipado rápido de juguetes y demos didácticas: generar continuaciones de palabras o frases para explicar conceptos de tokenización BPE y modelado probabilístico en cursos de PLN.
-- Base para comparaciones controladas con modelos similares: sirve como modelo de referencia portugués a 1 M de parámetros en pruebas de ablación de optimizador, vocabulario o receta de datos.
+
+- Evaluación de recetas de entrenamiento a escala minúscula: sirve como objeto de estudio para comparar optimizadores (Muon frente a AdamW), schedules (WSD frente a coseno) y arquitecturas modernas (QK-norm, GQA) en modelos de 1,41 M, con los baselines ya publicados en la model card.
+- Ajuste fino de clasificación de texto corto: partiendo de pesos preentrenados en portugués de Brasil y una ventana de 512 tokens, se puede especializar para etiquetar fragmentos sintácticamente homogéneos en dominios estrechos.
+- Autocompletado en formularios o campos estructurados: los pesos atados y el vocabulario pequeño (4.096 tokens) permiten generar completados locales sin llamar a un servicio externo, usando inferencia en CPU.
+- Extracción simple de campos en entornos de borde: con 5,6 MB y despliegue GGUF, cabe en dispositivos con memoria muy limitada y puede integrarse en pipelines offline que operen sobre texto en portugués.
+- Investigación educativa en LLMs: la combinación de receta completa, ablaciones y baselines publicados lo convierte en un juguete experimental reproducido en GPUs L40S y valido en CPU para enseñar estadios del entrenamiento.
+- Ejecución en navegador o microcontroladores: por tamaño (1,41 M de parámetros, 5,6 MB) puede cargarse en WebAssembly o en dispositivos con restricciones severas de memoria, aunque la utilidad semántica a esa escala es muy limitada.
+- Scoring de hipótesis en tareas de selección léxica: con la la log-verosimilitud por byte (como en CALAME-PT o Story Cloze PT) puede servir de componente auxiliar en pipelines que elijan entre candidatos cortos generados por otro sistema.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Resultados declarados por el autor (model-index, `verified: false`) sobre validación separada de GigaVerbo-v2 (`edu_high + synth`):
 
-| Modelo | Parámetros | Datos | BPB GigaVerbo ↓ | BPB Wikipedia PT ↓ | CALAME-PT ↑ | Story Cloze PT ↑ |
+| Métrica | Valor |
+|---|---|
+| bits per byte (BPB) | 1,282 |
+| Perplexity | 22,57 |
+
+Tabla comparativa publicada en la model card:
+
+| Modelo | Parámetros | Datos de entrenamiento | BPB GigaVerbo ↓ | BPB Wikipedia PT ↓ | CALAME-PT ↑ | Story Cloze PT ↑ |
 |---|---:|---|---:|---:|---:|---:|
 | Mangaba-Nano-1M | 1,41 M | PT-BR, 2,85 B tokens | 1,282 | 1,593 | 17,1 % | 56,2 % |
-| Mangaba-Nano-1M v2 (destilado) | 1,41 M | PT-BR, 4,9 B + destilación 91M | 1,296 | 1,569 | 17,8 % | 55,4 % |
-| Mangaba-Nano-1M v2 (control sin destilación) | 1,41 M | PT-BR, 33,8 B (inestabilizó) | 1,370 | 1,674 | 11,8 % | 58,0 % |
-| Baseline Qwen3 + AdamW | 1,41 M | mismos 2,85 B | 1,323 | 1,635 | 16,2 % | 55,9 % |
-| Baseline GPT-2 + AdamW | 1,42 M | mismos 2,85 B | 1,425 | 1,736 | 11,7 % | 56,7 % |
-| TinyStories-1M | 3,75 M (~1 M sin embedding) | inglés | 6,407 | 6,273 | 0,0 % | 50,0 % |
-| Mangaba-Base-91M (profesor) | 91,25 M | PT-BR, 2,5 B | 0,886 | 1,091 | 45,7 % | 57,8 % |
+| Mangaba-Nano-1M v2 (destilado) | 1,41 M | PT-BR, 4,9 B tokens + destilación de Base-91M | 1,296 | 1,569 | 17,8 % | 55,4 % |
+| Mangaba-Nano-1M v2 (control, sin destilación) | 1,41 M | PT-BR, 33,8 B tokens (inestabilizó a mitad de entrenamiento) | 1,370 | 1,674 | 11,8 % | 58,0 % |
+| Baseline Qwen3 + AdamW | 1,41 M | PT-BR, 2,85 B tokens (idénticos) | 1,323 | 1,635 | 16,2 % | 55,9 % |
+| Baseline GPT-2 + AdamW | 1,42 M | PT-BR, 2,85 B tokens (idénticos) | 1,425 | 1,736 | 11,7 % | 56,7 % |
+| TinyStories-1M | 3,75 M | inglés (TinyStories) | 6,407 | 6,273 | 0,0 % | 50,0 % |
+| Mangaba-Base-91M (profesor) | 91,25 M | PT-BR, 2,5 B tokens | 0,886 | 1,091 | 45,7 % | 57,8 % |
 | Tucano-160m | 162 M | PT-BR (GigaVerbo v1) | 0,929 | 0,955 | 45,6 % | 61,7 % |
 
-Cifras obtenidas con `bench.py` del repositorio, ejecutado en CPU en float32. En Story Cloze PT (1.511 ítems, azar 50 %) la margen de error es de ±2,5 puntos, por lo que los modelos PT de ~1 M empatan estadísticamente. Tamaño del repo en el Hub: 0,0 GB; los pesos ocupan unos 5,6 MB.
+Notas sobre las métricas: BPB es la pérdida medida por byte de texto (independiente del tokenizer). CALAME-PT evalúa la generación exacta de la última palabra de un texto (dataset de 2.076 textos); Story Cloze PT evalúa la elección del final correcto entre dos (1.511 historias, margen ±2,5 puntos con IC 95 %). Todos los números vienen del `bench.py` del repositorio ejecutado en CPU con float32.
 
 ## Requisitos de hardware
-- Inferencia en CPU: cabe holgadamente en cualquier CPU moderna; el propio autor indica que ocupa 5,6 MB y se ejecuta en cualquier CPU. Con 1,4 M de parámetros en float32, los pesos rondan los 5,6 MB; en quantización GGUF (int8/int4) bajan por debajo de 3 MB.
-- VRAM: carga completa en GPU con menos de 100 MB de VRAM si se usa float32; no requiere GPUs de gama alta.
-- GPUs recomendadas: cualquier GPU consumer basta (GTX, RTX, incluso GPU integrada); para entrenamiento del tamaño pequeño funcionan desde RTX 4090 hasta L40S, H100 o A100 sin limitaciones de memoria (este modelo se entrenó en NVIDIA L40S).
-- Despliegue: compatible con Transformers (`Qwen3ForCausalLM`), llama.cpp, Ollama y TGI (el repo incluye tags `text-generation-inference` y `gguf`); también se puede embeder en navegador y microcontroladores.
-- Latencia y throughput: no se publican mediciones; dado el tamaño, la generación en CPU es prácticamente instantánea para secuencias cortas.
+
+- VRAM para inferencia: insignificante. Con 1,41 M de parámetros, los pesos ocupan ~5,6 MB en float32 y menos aún cuantizados; se puede ejecutar enteramente en CPU o incluso en memoria de microcontroladores.
+- GPUs recomendadas: no aplica en inferencia; cualquier CPU sirve. Para ajuste fino, incluso una RTX 4090 queda sobredimensionada; el entrenamiento original se realizó en GPUs NVIDIA L40S.
+- ¿Cabe en GPU de consumo? Sí, en cualquier GPU de consumo actual y en la mayoría de CIs modernos. También en entornos sin GPU.
+- Opciones de despliegue: Transformers (`Qwen3ForCausalLM`), llama.cpp u Ollama mediante los GGUF publicados, y ejecución en navegador o dispositivos embebidos por su tamaño.
+- Latencia y throughput estimados: no disponibles. Los benchmarks publicados se obtuvieron en CPU con float32, pero no se proporcionan tiempos por token ni cifras de throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | BPB GigaVerbo ↓ | CALAME-PT ↑ | Licencia | Disponibilidad |
 |---|---:|---:|---:|---:|---|---|
-| Mangaba-Nano-1M | 1,41 M | 512 | 1,282 | 17,1 % | Apache-2.0 | Hugging Face, GGUF |
-| Baseline Qwen3 + AdamW (mismo autor) | 1,41 M | 512 | 1,323 | 16,2 % | Apache-2.0 (según repositorio) | no disponible públicamente como repo |
-| Baseline GPT-2 + AdamW (mismo autor) | 1,42 M | 512 | 1,425 | 11,7 % | no disponible | no disponible |
-| TinyStories-1M | 3,75 M (~1 M sin embedding) | ~512 (no especificado) | 6,407 (en inglés) | 0,0 % | no disponible en la información | Hugging Face |
-| Tucano-160m | 162 M | no disponible | 0,929 | 45,6 % | no disponible en la información | Hugging Face |
+| Mangaba-Nano-1M | 1,41 M | 512 | 1,282 | 17,1 % | Apache 2.0 | Hugging Face |
+| Baseline Qwen3+AdamW (mismo equipo) | 1,41 M | 512 | 1,323 | 16,2 % | no disponible | Hugging Face |
+| TinyStories-1M | 3,75 M (~1 M sin embedding) | no disponible | 6,407 | 0,0 % | licencia de TinyStories no detallada en la info disponible | Hugging Face |
+| Tucano-160m | 162 M | no disponible | 0,929 | 45,6 % | no disponible | Hugging Face |
+| Mangaba-Base-91M (profesor) | 91,25 M | no disponible | 0,886 | 45,7 % | Apache 2.0 | Hugging Face |
 
-Las comparativas son orientativas. El TinyStories-1M es un modelo de inglés y sirve como referencia de tamaño, no de idioma; Tucano-160m es más de 100 veces mayor y actúa como techo de rendimiento. Los baselines Qwen3 y GPT-2 del autor son entrenados de forma aislada y no están publicados como modelos autónomos.
+Notas de interpretación: TinyStories-1M fue entrenado en inglés y aparece como referencia de escala, no de idioma. Tucano-160m es más de 100 veces mayor y sirve de techo de referencia. El rango de contexto y licencia no están documentados en la información disponible para esos modelos.
 
 ## Limitaciones y advertencias
-- No es un asistente de chat y no conoce hechos: a 1,41 M de parámetros solo aprende ortografía, morfología y sintaxis del portugués, con nociones semánticas muy superficiales.
-- Alta probabilidad de alucinación y de salidas incoherentes en interacciones dialogadas o consultas factuales.
-- Ventana de contexto limitada a 512 tokens: no es adecuado para documentos largos, resúmenes extensos ni conversaciones multi-turno largas.
-- El idioma soportado es exclusivamente portugués; el rendimiento en castellano o inglés no está documentado y previsiblemente es muy pobre.
-- La v2 destilada no reemplaza a la v1: aunque mejora ligeramente fuera de dominio (BPB Wikipedia -1,5 %, CALAME +0,7 puntos, dentro del margen de error), empeora un 1,1 % en la validación del dominio de entrenamiento; por eso la rama principal sigue siendo la v1.
-- El control v2 sin destilación se desestabilizó a mitad de entrenamiento debido a Muon sin weight decay en entrenamiento largo; su rendimiento no es representativo.
-- Los resultados de benchmark están declarados por el autor y no han sido verificados externamente (`verified: false`).
-- Licencia Apache-2.0: permite uso comercial y modificación, pero el modelo no está pensado para aplicaciones de producción con requisitos de fiabilidad. Se debe citar a Mangaba AI en la atribución.
-- Los datos de entrenamiento (GigaVerbo-v2 y GigaVerbo-v2-synth) pueden contener sesgos y contenido no filtrado; no se documenta una evaluación de seguridad ni de sesgo.
+
+- No es un asistente de chat ni almacena conocimiento factual: a 1,41 M de parámetros aprende ortografía, morfología y sintaxis del portugués, con semántica muy limitada.
+- Ventana de contexto muy corta (512 tokens): no apto para documentos largos ni conversaciones multi-turno.
+- Sólo portugués de Brasil: no tiene cobertura multilingüe.
+- Riesgo alto de alucinación en cualquier tarea factual: la mayoría de generaciones serán gramaticalmente plausibles pero factualmente vacías.
+- Sin soporte de tool calling, function calling ni razonamiento multi-paso.
+- La versión `v2-destilado` tiene resultados mixtos: mejora 1,5 % en BPB de Wikipedia PT y +0,7 puntos en CALAME-PT (dentro del margen de error) pero empeora 1,1 % en la validación del dominio de entrenamiento. Por eso el `main` sigue siendo la v1.
+- El control de v2 sin destilación y con 33,8 B tokens inestabilizó a mitad de entrenamiento (Muon sin weight decay en entrenamientos largos), lo que advierte sobre la estabilidad de la receta a escalas más allá de los 3 B de tokens.
+- Los resultados de benchmark publicados tienen `verified: false` (declarados por el autor), no verificados por un tercero.
+- Licencia Apache 2.0: sin restricciones documentadas de uso comercial, aunque con el resto de limitaciones técnicas de la escala mencionadas arriba.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Nano-1M
-- Rama v2 destilada: https://huggingface.co/mangaba-ai/Mangaba-Nano-1M/tree/v2-destilado
-- Informe técnico completo en Space: https://huggingface.co/spaces/mangaba-ai/mangaba-nano-artigo
-- Colección Modelos base do zero: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-base-do-zero-6b0c19c808e24bb8c2fa4471
-- Modelo profesor Mangaba-Base-91M: https://huggingface.co/mangaba-ai/Mangaba-Base-91M
-- Baseline TinyStories-1M: https://huggingface.co/roneneldan/TinyStories-1M
-- Referencia Tucano-160m: https://huggingface.co/TucanoBR/Tucano-160m
-- Dataset GigaVerbo-v2: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2
-- Dataset GigaVerbo-v2-synth: https://huggingface.co/datasets/Polygl0t/gigaverbo-v2-synth
-- Dataset CALAME-PT: https://huggingface.co/datasets/Polygl0t/CALAME-PT
-- Dataset Story Cloze PT: https://huggingface.co/datasets/portuguese-benchmark-datasets/story_cloze_pt
+- Branch de v2 destilada: https://huggingface.co/mangaba-ai/Mangaba-Nano-1M/tree/v2-destilado
+- Informe técnico (Space): https://huggingface.co/spaces/mangaba-ai/mangaba-nano-artigo
+- Colección «Modelos base do zero»: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-base-do-zero-6b0c19c808e24bb8c2fa4471
+- Mangaba-Base-91M (profesor): https://huggingface.co/mangaba-ai/Mangaba-Base-91M
+- TinyStories-1M: https://huggingface.co/roneneldan/TinyStories-1M
+- Tucano-160m: https://huggingface.co/TucanoBR/Tucano-160m
+- Dataset de evaluación CALAME-PT: https://huggingface.co/datasets/Polygl0t/CALAME-PT
+- Dataset de evaluación Story Cloze PT: https://huggingface.co/datasets/portuguese-benchmark-datasets/story_cloze_pt

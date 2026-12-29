@@ -2,83 +2,89 @@
 
 ## Resumen
 
-`seedling-326m-a124m-moe-seed2015-training` es un modelo de generación de texto de la serie Seedling, publicado por la organización `psychometrics-ai` en Hugging Face. El nombre indica una arquitectura de mezcla de expertos (MoE) con 326 millones de parámetros totales y 124 millones de parámetros activos, entrenada con la semilla 2015. El repositorio declara la etiqueta `text-generation`, la librería `transformers` y el idioma inglés.
+seedling-326m-a124m-moe-seed2015-training es el repositorio de estado de entrenamiento (checkpoint intermedio con optimizador) del modelo seedling-326m-a124m-moe-seed2015, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por psychometrics-ai dentro de su familia Seedling, orientada a experimentos de psicometría de modelos de lenguaje. El modelo tiene 326 millones de parámetros totales y 124 millones activos por token, y se entrenó sobre un flujo de datos FineWeb-mix reconstruible con versiones fijadas de los datasets.
 
-Se trata de un checkpoint de entrenamiento en curso: la model card del autor indica explícitamente que el modelo forma parte de la suite Seedling y que la documentación completa se añadirá cuando finalice el entrenamiento. En el momento de la consulta el repositorio acumula 0 descargas y 0 likes, con un tamaño de 4,0 GB, lo que sugiere pesos en precisión alta (probablemente FP32 o BF16/FP16 con artefactos de entrenamiento incluidos).
+El repositorio no contiene el modelo listo para inferencia, sino los archivos necesarios para reanudar el entrenamiento desde el paso 76.293: pesos, estado de AdamW, posición del data-loader, estado del generador aleatorio, configuración de la ejecución, métricas de entrenamiento, evaluaciones de validación cada 250 pasos y resúmenes de atención. Para usar el modelo en inferencia debe cargarse el repositorio del modelo final, no este.
 
-Su relevancia actual es limitada pero informativa: permite inspeccionar el diseño de un MoE pequeño con ratio de activación aproximado del 38 % (124M activos sobre 326M totales), un régimen interesante para experimentación en entornos con poca VRAM. No obstante, al no existir benchmarks ni model card técnica publicada, cualquier evaluación de calidad debe considerarse pendiente.
+Su relevancia es metodológica: documenta de forma reproducible (semillas, manifiesto de datos, verificaciones de conversión de checkpoints y métricas por posición) el proceso de entrenamiento de un MoE pequeño, lo que resulta útil para investigación en escalado de expertos, análisis de atención y estudios psicométricos sobre modelos de 326M parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) según el nombre del modelo; detalles de capas, número de expertos y mecanismo de enrutamiento no disponibles |
-| Parametros totales | 326M (según el nombre del modelo) |
-| Parametros activos | 124M (según el nombre del modelo) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no se publican pesos GGUF ni cuantizaciones) |
-| Idiomas soportados | Inglés (`language: en`) |
+| Arquitectura | Mixture of Experts (MoE) basada en transformer; el autor no detalla el número de capas, dimensión ni número de expertos |
+| Parametros totales | 326M |
+| Parametros activos | 124M |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio contiene un checkpoint PyTorch `latest.pt`, no pesos cuantizados) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | Pesos de `transformers` en el repositorio (safetensors presumiblemente; no confirmado en la información disponible) |
+| Formato de pesos | PyTorch (`latest.pt`) con estado de AdamW, data-loader y RNG; el repositorio mide 4,0 GB |
+| Pipeline | text-generation |
+| Librería | transformers |
+| Datos de entrenamiento | Flujo FineWeb-mix de 40e9 tokens (40.000 millones), reconstruible con versiones fijadas de datasets |
+| Estado del checkpoint | Paso 76.293 (`latest.pt`), con evaluaciones cada 250 pasos |
 
 ## Arquitectura y entrenamiento
 
-El identificador del modelo especifica una arquitectura MoE con 326M parámetros totales y 124M activos, lo que implica que aproximadamente el 38 % de los parámetros participan en cada paso de inferencia. No se dispone de información pública sobre el número de expertos, la estrategia de enrutamiento (top-1, top-k), la dimensionalidad de las capas, el número de capas ni el tipo de atención empleado.
+El modelo es un MoE de 326M parámetros totales con 124M activos por token, lo que implica que solo una fracción de los expertos se activa en cada token. La model card no especifica el número de expertos, el criterio de enrutamiento ni la dimensión del modelo; el código de entrenamiento y la definición de la arquitectura están en el repositorio GitHub del autor (carpeta `part2-how-llms-learn/seedling/moe/seedling-326m-a124m-moe-seed2015`). El entrenamiento emplea el esquema `--schedule dense` y semillas explícitas: `--init-seed 2015`, `--data-seed 1974`, `--train-seed 1974` y `--sample-seed 1974`, lo que permite reproducir la inicialización y el orden de los datos.
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el número de tokens procesados, la composición del dataset, si hubo fases de ajuste supervisado, RLHF o DPO, ni si se aplicaron técnicas como decodificación especulativa o atención lineal. La model card señala únicamente que el entrenamiento está en progreso y que la documentación se completará al finalizar. El sufijo `seed2015` sugiere una ejecución experimental repetible con semilla fija, probablemente orientada a estudios de escalado o de psicometría de modelos dentro de la suite Seedling.
+El flujo de datos se construye con `python tokenization.py --source fineweb-mix --tokens 40e9`, leyendo versiones fijadas de los datasets para garantizar que el flujo sea idéntico al usado en el entrenamiento original; el orden de documentos y el manifiesto de datos son compartidos por toda la familia Seedling y se documentan en `seedling-124m-gpt2-training`. El repositorio de estado incluye `run/metrics.jsonl` (pérdida de entrenamiento, learning rate, norma del gradiente y throughput por paso), `run/evals.jsonl` (pérdida de validación cada 250 pasos, con pérdida por posición y muestras de texto), `run/attention/` (resúmenes de atención cada 250 pasos) y `run/verification/` (comprobación de conversión de cada checkpoint). No se indica en la información disponible si hubo RLHF, DPO u otro ajuste posterior.
 
 ## Capacidades
 
-- Generación de texto en inglés, según la etiqueta `pipeline_tag: text-generation` y el campo `language: en`.
-- Compatibilidad declarada con `transformers` y con la etiqueta `endpoints_compatible`, lo que permite servirlo mediante la infraestructura de endpoints de Hugging Face.
-- Soporte de tool calling / function calling: no disponible en la información publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponibles.
+- Generación de texto autoregresiva en inglés (pipeline `text-generation`).
+- Modelo base: no se documenta ajuste por instrucciones ni modo de razonamiento explícito.
+- Capacidad multilingüe limitada al inglés según la etiqueta `en` de la model card.
+- No se documenta soporte de tool calling, function calling, agentes ni visión.
+- Uso principal como objeto de estudio: el repositorio permite inspeccionar atención, pérdida por posición y dinámica de entrenamiento de un MoE pequeño.
 
 ## Casos de uso
 
-- Experimentación en investigación sobre MoE de escala reducida: el modelo permite estudiar el comportamiento de un MoE con 326M parámetros totales y 124M activos en un único dispositivo consumer, útil para reproducir curvas de escalado o comparar estrategias de enrutamiento.
-- Evaluación de dinámicas de entrenamiento con semilla fija: el sufijo `seed2015` facilita comparar ejecuciones con distinta semilla para medir varianza de entrenamiento en arquitecturas MoE pequeñas.
-- Pruebas de integración con `transformers`: al ser un checkpoint estándar de la librería, sirve para validar pipelines de carga, tokenización y generación antes de invertir en modelos mayores.
-- Servicio de generación de texto en inglés de bajo coste para prototipos internos: 124M parámetros activos reducen el coste computacional por token frente a modelos densos de tamaño comparable en total.
-- Base para ajuste fino (fine-tuning) en tareas de dominio con presupuesto de GPU limitado: el tamaño del checkpoint (4,0 GB en el repositorio) cabe en GPUs consumer de gama media-alta para adaptación con LoRA.
-- Referencia negativa o línea base en estudios psicométricos de modelos: al no estar documentado ni evaluado, puede emplearse como control en comparativas de rendimiento dentro de la suite Seedling.
+- Reproducción de experimentos de entrenamiento: cargando `latest.pt` con `torch.load(path, weights_only=False)` y ejecutando `training.py --resume` con las semillas documentadas se continúa exactamente el entrenamiento desde el paso 76.293, útil para validar resultados de investigación.
+- Estudio de enrutamiento en MoE: los resúmenes de atención en `run/attention/` y las métricas de gradiente permiten analizar cómo se activan los expertos a lo largo del entrenamiento en un modelo de 326M/124M.
+- Análisis psicométrico de modelos de lenguaje: la familia Seedling está orientada a psicometría; este checkpoint sirve para medir propiedades psicométricas de modelos durante el entrenamiento y comparar con los modelos finales de la familia.
+- Benchmarking de eficiencia de MoE pequeños: con 124M parámetros activos y 40.000 millones de tokens de entrenamiento, es un caso de referencia para estudiar la relación entre parámetros totales, activos y pérdida de validación.
+- Generación de texto base en inglés: el modelo final asociado puede usarse para completado de texto y experimentos de perplejidad, aunque este repositorio concreto es de estado de entrenamiento.
+- Educación y divulgación técnica: el código y los registros de métricas permiten ilustrar el ciclo completo de entrenamiento (tokenización, conversión de checkpoints, evaluación cada 250 pasos) con un modelo de tamaño asequible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo referencia métricas de entrenamiento y validación (pérdida, learning rate, norma del gradiente, throughput y pérdida por posición) almacenadas en `run/metrics.jsonl` y `run/evals.jsonl`, sin valores publicados en el texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamaño del repositorio de 4,0 GB, los pesos en FP32 ocuparían aproximadamente 1,3 GB (326M × 4 bytes) y en BF16/FP16 unos 0,65 GB; el repositorio de 4,0 GB probablemente incluye además estados de entrenamiento u otros artefactos.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño de parámetros, cualquier GPU con 8 GB o más de VRAM debería poder cargar los pesos en precisión completa.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores, aunque no hay confirmación oficial ni pruebas publicadas.
-- Opciones de despliegue: `transformers` (confirmado por `library_name`), endpoints de Hugging Face (etiqueta `endpoints_compatible`). vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 326M parámetros totales, en precisión completa (fp32) los pesos ocupan aproximadamente 1,3 GB, y en fp16/bf16 unos 0,65 GB, a lo que se suma el estado del optimizador si se reanuda el entrenamiento.
+- El repositorio ocupa 4,0 GB, coherente con pesos más estado de AdamW (dos momentos por parámetro) y archivos de registro.
+- GPU recomendadas: no disponible; por el tamaño, cualquier GPU consumer con al menos 8 GB de VRAM debería poder cargar el modelo en precisión reducida, aunque el autor no publica requisitos.
+- Caben en GPU consumer: sí, previsiblemente en tarjetas como RTX 3060, RTX 4070 o RTX 4090; no hay cifras oficiales.
+- Opciones de despliegue: el checkpoint es un archivo PyTorch (`latest.pt`) pensado para `torch.load` y `training.py --resume`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Para inferencia debe usarse el repositorio del modelo final, cargable con `transformers`.
+- Latencia y throughput: no disponibles; el repositorio registra throughput por paso en `run/metrics.jsonl`, pero los valores no se publican en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Estado |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| seedling-326m-a124m-moe-seed2015-training | 326M | 124M | No disponible | MIT | Entrenamiento en curso, sin documentación |
-| Alternativas MoE pequeñas de código abierto | No disponible | No disponible | No disponible | No disponible | No disponible |
+| seedling-326m-a124m-moe-seed2015-training | 326M | 124M | no disponible | MIT | Hugging Face (estado de entrenamiento) |
+| seedling-124m-gpt2 | 124M | no aplica (denso) | no disponible | no disponible en la información | Hugging Face, mismo autor |
+| Alternativas MoE de ~300M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer comparativas cuantitativas con modelos de la misma categoría; el autor no publica benchmarks ni referencias a modelos comparables.
+La única comparación directa documentada es con `seedling-124m-gpt2`, de la misma familia y autor, que comparte manifiesto de datos y orden de documentos; no se dispone de datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de entrenamiento en curso: la model card advierte de que el modelo no está finalizado y que la documentación se añadirá al terminar; los pesos actuales pueden ser incompletos o no representativos.
-- Ausencia total de benchmarks: no existe ninguna evaluación pública de MMLU, HumanEval, GSM8K ni de calidad de generación, por lo que no se puede avalar su rendimiento.
-- Riesgo de alucinación: desconocido, pero esperable en un modelo pequeño de 124M parámetros activos sin fases de alineación documentadas.
-- Idioma: los metadatos limitan el modelo al inglés; no hay evidencia de capacidades multilingües.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas.
-- Sin datos sobre sesgos: no se ha publicado ninguna evaluación de sesgo o toxicidad.
-- Licencia MIT: permisiva para uso comercial, pero al tratarse de un checkpoint en entrenamiento conviene verificar la licencia definitiva y los términos del dataset de entrenamiento cuando se publique la model card completa.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso o validación por la comunidad.
+- Este repositorio no es un modelo listo para inferencia: contiene el estado de entrenamiento; para usar el modelo hay que cargar el repositorio `seedling-326m-a124m-moe-seed2015`.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- Es un modelo base sin ajuste por instrucciones documentado: no se espera un comportamiento fiable de seguimiento de instrucciones, tool calling ni agentes.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de sesgo ni de seguridad; al ser un modelo base entrenado sobre FineWeb-mix, hereda los sesgos y ruido de esa fuente.
+- El contexto máximo no está publicado, por lo que no debe asumirse una ventana larga en producción.
+- Licencia MIT: permite uso comercial y modificación, pero sin garantías; conviene conservar el aviso de copyright.
+- El archivo `latest.pt` requiere `torch.load(..., weights_only=False)`, lo que implica confiar en el origen del archivo por el riesgo de deserialización de código.
+- Los datos de benchmark y de hardware son inexistentes en la documentación; cualquier decisión de despliegue debe basarse en mediciones propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe-seed2015-training
-- Repositorio del autor en Hugging Face: https://huggingface.co/psychometrics-ai
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.
+- Repositorio de estado de entrenamiento: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe-seed2015-training
+- Repositorio del modelo: https://huggingface.co/psychometrics-ai/seedling-326m-a124m-moe-seed2015
+- Repositorio de datos compartidos de la familia Seedling: https://huggingface.co/psychometrics-ai/seedling-124m-gpt2-training
+- Código del modelo y entrenamiento: https://github.com/mistr3ated/ai-psychometrics/tree/main/part2-how-llms-learn/seedling/moe/seedling-326m-a124m-moe-seed2015

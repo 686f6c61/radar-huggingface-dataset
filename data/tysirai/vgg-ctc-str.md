@@ -2,102 +2,106 @@
 
 ## Resumen
 
-VGG-CTC-STR es un modelo de reconocimiento de texto en escena (Scene Text Recognition, STR) publicado por el usuario tysirai en Hugging Face. Resuelve la tarea de image-to-text: dada una imagen que contiene texto, devuelve la cadena de caracteres correspondiente. Es un modelo compacto, con 5.570.853 parametros, pensado para ser ligero y desplegable en entornos con recursos limitados.
+VGG-CTC-STR es un modelo de reconocimiento de texto en escenas (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Resuelve la tarea de image-to-text aplicada a recortes de palabras en imágenes naturales: recibe una imagen y devuelve la cadena de texto que contiene. Es relevante porque combina una arquitectura VGG (extractor de características convolucional) con una cabeza CTC (Connectionist Temporal Classification), un enfoque clasico pero eficiente, muy usado como linea base en pipelines de OCR.
 
-La arquitectura combina un extractor de caracteristicas de tipo VGG con una cabeza de decodificacion CTC (Connectionist Temporal Classification), un esquema clasico y bien establecido en reconocimiento de texto. Se ha entrenado sobre los datasets sinteticos MJSynth y SynthText, que son la base habitual para preentrenar modelos STR antes de ajustarlos a dominios reales.
+El modelo es extremadamente compacto: 5.570.853 parametros totales, con pesos en formato safetensors y licencia Apache-2.0. Su creador reporta resultados en un tablero propio (TysirAI str board 2026.6) sobre diez conjuntos de evaluacion STR estandar mas benchmarks de Union14M-L, con una traduccion a texto exacta (word accuracy) del 81,55 % en IC13 y del 76,47 % en IIIT5K.
 
-Es relevante ahora por su tamano reducido y su licencia Apache-2.0, que permiten integrarlo en pipelines de OCR sin restricciones comerciales y con requisitos de hardware minimos. No obstante, sus resultados en benchmarks de texto curvo, multi-orientado o artistico son muy bajos, lo que lo situa como una solucion para texto horizontal relativamente limpio y no como un OCR universal.
+Su utilidad practica esta en escenarios de OCR de palabras individuales, lectura de rotulos, matricula, etiquetas y documentos escaneados donde no se requiere un modelo de vision-lenguaje completo. Al tener solo ~5,6 M de parametros, es apto para entornos con recursos muy limitados, CPUs o GPUs de gama baja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN tipo VGG con cabeza de decodificacion CTC |
+| Arquitectura | VGG (extractor convolucional) + cabeza CTC |
 | Parametros totales | 5.570.853 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo imagen-a-texto; longitud de secuencia de salida determinada por CTC) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (conjuntos de entrenamiento y evaluacion en latin/ingles) |
 | Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: unknown |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el paradigma clasico de reconocimiento de texto en escena: una red convolucional de tipo VGG extrae un mapa de caracteristicas de la imagen de entrada y una capa CTC transforma esa secuencia de features en la cadena de texto final, sin necesidad de segmentacion explicita por caracteres. Este diseno es eficiente y adecuado para imagenes de una sola linea de texto.
+El modelo sigue el esquema clasico de STR: un backbone de extraccion de caracteristicas de tipo VGG procesa la imagen de entrada (recorte de palabra) y produce una secuencia de vectores; una cabeza CTC decodifica esa secuencia en una cadena de caracteres sin necesidad de segmentacion previa por caracter. Se trata de un modelo supervisado puramente de vision, sin componentes de lenguaje ni atencion autoregresiva.
 
-El entrenamiento se realizo sobre MJSynth y SynthText, dos datasets sinteticos generados por composicion de texto sobre fondos variados. No se dispone de informacion sobre el numero de tokens o muestras, la composicion exacta del dataset, ni sobre si hubo etapas de ajuste fino supervisado, RLHF o DPO (no aplicables en esta tarea). La model card no detalla innovaciones tecnicas adicionales como atencion lineal o decodificacion especulativa.
+Los datos de entrenamiento proceden, segun la model card, de MJSynth y SynthText, los dos conjuntos sinteticos estandar para STR. No se detalla en la informacion disponible el numero exacto de imagenes, la composicion final del dataset ni si hubo etapas de ajuste fino, RLHF o DPO (no aplica en esta familia). Tampoco se especifica el vocabulario de caracteres ni el tamano de entrada esperado por el modelo.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagenes (image-to-text) sobre lineas de texto horizontales.
-- Decodificacion CTC sin segmentacion previa de caracteres.
-- Salida de cadena de texto directa a partir de la imagen recortada de la linea.
-- No dispone de tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-step.
-- Capacidades multilingues: no disponibles (entrenado sobre datasets sinteticos en ingles, segun la convencion de MJSynth y SynthText).
-- No dispone de modo thinking, vision general, audio ni otras capacidades especiales.
+- Reconocimiento de texto en escena (scene text recognition) sobre recortes de palabras: tarea principal, pipeline image-to-text.
+- Salida de cadena de caracteres mediante decodificacion CTC, sin segmentacion explicita.
+- Eficiencia computacional propia del backbone VGG con solo ~5,6 M de parametros.
+- No soporta tool calling, function calling ni agentes.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
+- No soporta vision de imagen completa con grounding, ni audio, ni generacion generica de texto: es un modelo especializado en OCR de palabras.
+- Capacidad multilingue no documentada; los benchmarks reportados corresponden a conjuntos en latin/ingles.
 
 ## Casos de uso
 
-- Digitalizacion de tickets y recibos: recortando la linea de texto y pasandola al modelo, se obtiene la cadena para su volcado a un sistema de gestion; es adecuado por su bajo coste computacional y su buen rendimiento en texto horizontal limpio (word accuracy superior al 80 % en IC03 e IC13).
-- Lectura de matriculas y placas en imagenes controladas: para texto horizontal y con buena resolucion, el modelo ofrece una precision razonable; requiere preprocesado de recorte y correccion de perspectiva.
-- Extraccion de texto de capturas de pantalla y documentos escaneados: al tratarse de texto horizontal y limpio, encaja con el perfil de entrenamiento sintetico del modelo.
-- Preprocesado en pipelines de OCR mas complejos: puede usarse como primer detector-reconocedor para lineas simples, dejando los casos curvos o artisticos a modelos especializados.
-- Prototipado rapido y pruebas de concepto: con 5,5 M de parametros se puede ejecutar en CPU o en GPUs de gama baja, lo que facilita iterar sin infraestructura dedicada.
-- Clasificacion y enrutado de documentos: reconocer palabras clave en imagenes de formularios para dirigirlos al flujo correcto, aprovechando la licencia Apache-2.0 para uso comercial.
+- Lectura de rotulos y senalizacion en imagen fija: preprocesar la imagen con un detector de texto, recortar cada region y pasar cada recorte a VGG-CTC-STR para obtener la cadena; su tamano reducido permite procesar miles de recortes por segundo en GPU o CPU.
+- Digitalizacion de etiquetas de producto y tickets: reconocer nombres y codigos alfanumericos de recortes escaneados, integrandolo como paso posterior a un detector tipo CRAFT o DBNet.
+- Lectura de matriculas y codigos en flotas o aparcamientos: por su pequeno tamano y ligereza, encaja en dispositivos embebidos o edge con GPU integrada.
+- OCR de formularios y documentos escaneados: aplicar el modelo sobre campos recortados (nombre, DNI, codigo postal) para obtener el texto antes de una capa de validacion por reglas.
+- Enriquecimiento de catalogos multimedia: extraer texto de fotos de escaparate o producto para indexacion de busqueda en un motor interno.
+- Investigacion y linea base de STR: al ser un modelo pequeno y con resultados reproducidos en el tablero TysirAI, sirve como referencia para comparar con modelos mas modernos (CRNN, TRBA, SVTR, PARSeq) en conjuntos como IIIT5K, SVT, IC03 o IC13.
+- Filtrado previo en pipelines de RAG visual: reconocimiento rapido de texto de baja densidad para decidir si merece la pena pasar una imagen a un VLM mas grande y costoso.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Datos declarados por el autor del modelo en su model-index (no verificados por el Hub). Metricas: word accuracy (exactitud al caracter de la palabra completa) y 1 - NED (normalized edit distance).
 
-| Dataset | Word accuracy | 1 - NED |
-|---|---|---|
-| IIIT5K | 76,47 | 91,23 |
-| SVT | 75,43 | 90,54 |
-| IC03 | 81,53 | 90,36 |
-| IC13 | 81,55 | 91,53 |
-| IC15 | 52,62 | 77,62 |
-| SVTP | 56,59 | 81,99 |
-| CUTE80 | 51,39 | 76,76 |
-| SVHN | 42,44 | 44,58 |
-| COCO-Text-V2 (valid) | 39,98 | 62,77 |
-| TextZoom | 71,84 | 85,17 |
-| Union14M-L curve | 2,39 | 28,59 |
-| Union14M-L multi-oriented | 0,29 | 5,74 |
-| Union14M-L artistic | 15,44 | no disponible en la informacion |
+| Dataset | Split | Word accuracy | 1 - NED |
+|---|---|---|---|
+| IIIT5K | test | 76,47 | 91,23 |
+| SVT | test | 75,43 | 90,54 |
+| IC03 | test | 81,53 | 90,36 |
+| IC13 | test | 81,55 | 91,53 |
+| IC15 | test | 52,62 | 77,62 |
+| SVTP | test | 56,59 | 81,99 |
+| CUTE80 | test | 51,39 | 76,76 |
+| SVHN | test | 42,44 | 44,58 |
+| COCO-Text-V2 | valid | 39,98 | 62,77 |
+| TextZoom | test | 71,84 | 85,17 |
+| Union14M-L (curve) | benchmark_curve | 2,39 | 28,59 |
+| Union14M-L (multi-oriented) | benchmark_multi_oriented | 0,29 | 5,74 |
+| Union14M-L (artistic) | benchmark_artistic | 15,44 | no disponible en el fragmento citado |
 
-Los resultados son solidos en benchmarks de texto horizontal relativamente controlado (IC03, IC13, IIIT5K, SVT) y caen drasticamente en texto curvo, multi-orientado o artistico, lo que confirma el sesgo del entrenamiento sintetico hacia lineas horizontales.
+La brecha entre los conjuntos curados (IC13, IC03, IIIT5K) y los benchmarks mas duros de Union14M-L (curva, multi-orientation, artistic) es muy marcada, lo que sugiere un rendimiento solido solo en texto horizontal limpio o poco deformado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 dado el tamano del modelo (5,5 M de parametros, aproximadamente 22 MB de pesos en FP32); en la practica cabe en cualquier GPU moderna.
-- GPU recomendadas: cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, sin problemas, e incluso en dispositivos de bajos recursos.
-- Opciones de despliegue: al usar la libreria `tysirai` y pesos safetensors, el despliegue depende de esa libreria; no se documenta soporte nativo en vLLM, llama.cpp, Ollama o TGI (no disponibles para esta tarea).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: al contar con ~5,6 M de parametros, los pesos ocupan del orden de decenas de MB en fp32/fp16, por lo que la inferencia puede hacerse en CPU o en cualquier GPU consumer con poca memoria (estimacion por tamano; no hay medicion publicada).
+- GPU recomendadas: cualquier GPU consumer moderna (GTX 16xx, RTX 20xx/30xx/40xx) es sobrada; tambien A10, L4, T4 o superiores para despliegues en produccion.
+- Cabe en consumer GPU sin problema, incluso en iGPU o CPU con un buen pipeline de preprocesado.
+- Opciones de despliegue: el modelo se publica como safetensors dentro de la libreria propia `tysirai`; no consta soporte oficial para vLLM, TGI, llama.cpp u Ollama (no disponibles en la informacion). Despliegue tipico mediante inferencia PyTorch/ONNX propia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, los modelos STR clasicos basados en CNN + CTC (por ejemplo, variantes de CRNN) comparten el mismo enfoque y perfil de rendimiento, pero no se aportan cifras verificables en esta ficha.
+No se han proporcionado en la informacion disponible datos de modelos comparables directos (mismos parametros, mismo dataset de evaluacion) en esta ficha. Como referencias de la misma tarea pueden citarse los clasicos CRNN, TRBA, SVTR y PARSeq, pero no se dispone aqui de sus cifras para una comparativa rigurosa; se indica como no disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VGG-CTC-STR | 5.570.853 | no aplica | Apache-2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto / tarea | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tysirai/VGG-CTC-STR | 5.570.853 | image-to-text (STR de palabra) | IIIT5K 76,47 %; IC13 81,55 % | Apache-2.0 | Hugging Face |
+| CRNN | no disponible | STR de palabra | no disponible | no disponible | no disponible |
+| TRBA | no disponible | STR de palabra | no disponible | no disponible | no disponible |
+| SVTR | no disponible | STR de palabra | no disponible | no disponible | no disponible |
+| PARSeq | no disponible | STR de palabra | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy bajo en texto curvo (2,39 % word accuracy en Union14M-L curve) y multi-orientado (0,29 %), por lo que no es apto para escenas naturales complejas.
-- Rendimiento bajo en texto artistico (15,44 %) y en imagenes de calle tipo SVHN (42,44 %), lo que limita su uso en fotografia urbana.
-- Entrenado solo con datos sinteticos (MJSynth, SynthText); puede generalizar mal a dominios reales no vistos.
-- Riesgo de alucinacion de caracteres: la decodificacion CTC puede producir cadenas plausibles pero incorrectas en imagenes borrosas o con ruido.
-- Sesgos conocidos: no documentados, pero el sesgo hacia texto horizontal en ingles derivado de los datos sinteticos es previsible.
-- Licencia Apache-2.0 permite uso comercial del codigo y los pesos, pero la procedencia de los datos de entrenamiento figura como `unknown`, lo que conviene revisar antes de un despliegue en produccion.
-- No se documentan idiomas soportados; el modelo no esta disenado para texto multilingue ni para escrituras no latinas.
-- La libreria `tysirai` es necesaria para cargar el modelo, lo que anade una dependencia no estandar frente a frameworks como PyTorch o Transformers.
+- Sesgos conocidos: no documentados por el autor; la evaluacion se limita a conjuntos en latin/ingles, por lo que el comportamiento con alfabetos no latinos (cirilico, arabe, CJK) no esta respaldado.
+- Riesgo de alucinacion: aunque un modelo CTC no genera texto libre, si puede producir cadenas erroneas en recortes poco legibles; los benchmarks en Union14M-L (curve 2,39 %, multi-oriented 0,29 %, artistic 15,44 %) muestran degradacion severa con texto curvado, rotado o estilizado.
+- Limitaciones de contexto o idioma: al ser un modelo de palabra unica, no maneja parrafos, lineas multiples ni documentos completos; requiere un detector de texto previo.
+- Rendimiento en SVHN (42,44 %) y COCO-Text-V2 (39,98 %) bajo, indicativo de dificultades con digitos sueltos y texto en escenas no controladas.
+- Restricciones de licencia: licencia Apache-2.0 para codigo y pesos; la procedencia y licencia de los datos de entrenamiento figuran como "unknown" en la model card, lo que puede ser un riesgo de compliance en proyectos comerciales.
+- Advertencia de verificacion: los resultados del model-index estan marcados como no verificados por el Hub y provienen del tablero propio del autor, no de terceros independientes.
+- Despliegue: la libreria `tysirai` no es estandar en el ecosistema; integrarlo en produccion puede requerir portarlo a ONNX/TorchScript o reimplementar la decodificacion CTC.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/VGG-CTC-STR
-- Dataset de resultados del leaderboard: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
-- Paper de referencia citado en los tags (arxiv:1904.01906): https://arxiv.org/abs/1904.01906
+- Tablero de resultados del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Conjuntos de evaluacion referenciados en la model card: tysirai/IIIT5K-STR, tysirai/SVT-STR, tysirai/IC03-STR, tysirai/IC13-STR, tysirai/IC15-STR, tysirai/SVTP-STR, tysirai/CUTE80-STR, tysirai/SVHN-STR, tysirai/COCO-Text-V2-STR, tysirai/TextZoom-STR, tysirai/Union14M-L-STR (en https://huggingface.co/datasets/).
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/1904.01906 (MJSynth/STR corpus)

@@ -1,102 +1,98 @@
 # CloudedQuartz/qwen4-onw-npu
 
 ## Resumen
+`CloudedQuartz/qwen4-onw-npu` es un stack de inferencia optimizado para ejecutar el modelo **Qwen4-35B-A3B** sobre la NPU Intel AI Boost (NPU 4000) de procesadores Lunar Lake mediante OpenVINO. Lo desarrolla el usuario CloudedQuartz y extiende el proyecto `onw` de ryugyosoft. No contiene pesos del modelo: es una implementación de motor (código Python, operadores OpenVINO opset13, acelerador SIMD en C++17 para AVX2/F16C y servidores HTTP compatibles con OpenAI) diseñada para aprovechar al máximo la NPU integrada en un portátil.
 
-`qwen4-onw-npu` es un repositorio de código que implementa un stack de inferencia optimizado para el modelo **Qwen4-35B-A3B** sobre la NPU Intel AI Boost (arquitectura Lunar Lake / NPU 4000) mediante OpenVINO. Lo publica el usuario `CloudedQuartz` y extiende el proyecto `onw` de `ryugyosoft`. No contiene pesos del modelo: es un motor de ejecución y un conjunto de librerías de aceleración.
+El proyecto implementa Qwen Sparse Attention (QSA), Gated DeltaNet (GDN), prefill agrupado para MoE, decodificación especulativa MTP e hiperconexiones de cuatro flujos con PLE y tablas de n-gramas. Se orienta a desarrolladores que quieran desplegar el modelo Qwen4-35B-A3B en local sobre hardware Lunar Lake sin GPU dedicada.
 
-El paquete implementa técnicas específicas para este modelo: Qwen Sparse Attention (QSA), Gated DeltaNet (GDN), MoE agrupado en prefill, decodificación especulativa con MTP y un acelerador SIMD AVX2 + F16C independiente de la plataforma. El objetivo es ejecutar un modelo MoE de 35.000 millones de parámetros en hardware de portátil con NPU integrada y 32 GB de RAM.
-
-Es relevante por sus cifras medidas en un Core Ultra 7 258V: 14,95-15,02 tok/s de decodificación en caliente con contexto de 128K, 162,5-199,6 tok/s de prefill y una latencia de recuperación de aguja en el medio de 3.726 tokens de 19,8-20,8 s. Publicado el 26 de diciembre de 2026 con licencia Apache 2.0.
+Es relevante por su rendimiento medido en un Core Ultra 7 258V con 32 GB de RAM y contexto de 128K: entre 14,95 y 15,02 tok/s en decodificación caliente, 162–199 tok/s en prefill y recuperación de aguja en mitad de 3.726 tokens en 19,8–20,8 s. Todo el código es Apache-2.0 y no requiere `onw` para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4-35B-A3B: MoE con Qwen Sparse Attention (QSA) y Gated DeltaNet (GDN), 4-stream hyper-connections, PLE |
-| Parametros totales | 35B (según el nombre del modelo Qwen4-35B-A3B) |
-| Parametros activos | A3B, aproximadamente 3B activos (según nomenclatura) |
-| Longitud de contexto | 128K (configurado en las mediciones) |
-| Tipos de cuantizacion | INT4, NF4 (empaquetado), INT8 (GQA attention y KV), FP16 (logits y RMSNorm), IQ4_NL (tabla PLE) |
+| Arquitectura | Modelo subyacente: Qwen4-35B-A3B (MoE con QSA, Gated DeltaNet y MTP); el repositorio aporta un motor de inferencia OpenVINO opset 13 + acelerador SIMD C++17 |
+| Parametros totales | 35B (según la denominación Qwen4-35B-A3B) |
+| Parametros activos | A3B (aprox. 3B activos según la denominación) |
+| Longitud de contexto | 131.072 tokens (128K) configurado por defecto en los lanzamientos |
+| Tipos de cuantizacion | INT4, NF4 (packing de pesos), INT8 (atención GQA y KV), IQ4_NL (tablas PLE) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; el motor usa grafos OpenVINO IR opset13 y un banco de expertos mmap de solo lectura) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No se distribuyen pesos; el motor consume exportaciones/IR para OpenVINO generadas a partir del modelo Qwen4-35B-A3B |
 
 ## Arquitectura y entrenamiento
+El repositorio no entrena ni publica pesos; su artefacto es una pila de inferencia. El modelo objetivo Qwen4-35B-A3B es una arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos, más atención dispersa QSA, recurrencia Gated DeltaNet (GDN) y decodificación especulativa MTP. El motor implementa RMSNorm con preescalado/maxscale para respetar el rango de la NPU 4000, rotación Hadamard de Kronecker, matmul asimétrica por fila y recurrencia GDN con recorte de rollback compacto.
 
-El repositorio no documenta el entrenamiento del modelo Qwen4-35B-A3B; solo su arquitectura de ejecución. El motor (`src/qwen4_npu/`) implementa un constructor de segmentos completo con hyper-connections de 4 flujos, PLE (Per-Layer Embeddings con hashing n-grama `IQ4_NL`), recurrencia Gated DeltaNet con rollback compacto, QSA con indexador explícito y puntuación en lote, atención GQA empaquetada en INT8 y MoE por fila con banco de expertos mmap y streaming LRU.
-
-Incluye además un decodificador especulativo MTP compartido (`K=1`/`S=2` y `K=3`/`S=4`) con token bonus y rollback, y un acelerador nativo C++17 con AVX2 + F16C (activado por CPUID en tiempo de ejecución) que cubre cuantización/descuantización de KV en INT8, pooling + RMSNorm + RoPE de QSA, top-k/argmax exacto en FP16, combinación de MoE agrupado a 16 vías, decodificación PLE `IQ4_NL` y RMSNorm en FP16. También incorpora rotación Kronecker Hadamard y RMSNorm con `prescale`/`maxscale` para el rango de la NPU 4000.
+El prefill agrupa Mixture-of-Experts con ventanas de 4.096 filas y lotes cortos `32×8` con empaquetado de cola de despacho y ejecución asíncrona de doble buffer, mientras que la decodificación usa un decodificador MTP (K=2/S=4 en producción, con bonus token, rollback y telemetría). El código nativo cubre cuantización/descualización KV INT8, pooling QSA + RMSNorm + RoPE, top‑k/argmax FP16 exacto, combinación agrupada MoE de 16 elementos con prefetch y decodificación PLE IQ4_NL. La clave de las hiperconexiones de cuatro flujos y PLE se consulta con resets de historia en EOS.
 
 ## Capacidades
-
-- Generación de texto autoregresiva con contexto de hasta 128K.
-- Razonamiento y recuperación de información en contexto largo (needle retrieval medido a 3.726 tokens de profundidad).
-- Decodificación especulativa con MTP (multi-token prediction) y token bonus.
-- Prefill agrupado de MoE con ventana de 4.096 filas y ejecución asíncrona con doble búfer.
-- Caché de prefijo reutilizable y rollback posicional de claves crudas.
-- Servidor HTTP/SSE compatible con la API OpenAI (`/v1/chat/completions`, `/v1/completions`, `stop`, `include_usage`).
-- Proxy supervisor bajo demanda con parada por inactividad (libera unos 20 GiB de RAM).
-- Tool calling / function calling: no disponible explícitamente en la documentación.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponible.
+- Generación de texto autoregresiva con ventana efectiva de 128K tokens.
+- Atención dispersa QSA con indexador explícito y máscaras causales de prefijo, apta para contexto largo.
+- Recurrencia Gated DeltaNet que reduce el coste de memoria de las capas recurrentes frente a atención densa.
+- Capacidad de razonar y responder con decodificación especulativa MTP (K=1/S=2 y K=3/S=4) con rollback y detección de bonus tokens.
+- Ejecución de MoE agrupada por lotes (batch 32×8) con combinador SIMD ordenado.
+- Interoperabilidad con la NPU Intel AI Boost (NPU 4000) vía OpenVINO opset13.
+- Servidor HTTP/SSE compatible con OpenAI: `/v1/chat/completions` y `/v1/completions`, parámetros `stop` e `include_usage`.
+- Proxy supervisor con parada por inactividad y comprobación TCP de disponibilidad.
+- Prefijos en caché (prefix cache reuse) y enrutado de prefill agrupado por bloques alineados NMAX.
+- Acelerador AVX2 + F16C de C++17 con gating por CPUID y fallback escalar/NumPy exacto.
+- No se declara soporte de vision, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
-
-- Inferencia local de un MoE de 35B en portátil con NPU: el motor ejecuta Qwen4-35B-A3B sobre Lunar Lake NPU 4000 con 14-15 tok/s y 128K de contexto, sin GPU dedicada.
-- Asistentes de código en local: el modelo MoE con 3B activos y prefill de 162-200 tok/s permite autocompletado y generación de código en un portátil, manteniendo el contexto del repositorio en la ventana de 128K.
-- Atención al cliente en tiempo real: el servidor OpenAI-compatible (`/v1/chat/completions` con SSE y `stop`) permite integrarlo en backends existentes sin código de adaptación.
-- Recuperación sobre documentos largos: la medición de needle retrieval a 3.726 tokens (19,8-20,8 s) sirve para QA sobre contratos, informes o manuales de decenas de miles de tokens.
-- Despliegue en edge con ahorro de memoria: el supervisor detiene el backend tras 900 s de inactividad y lo relanza bajo demanda, liberando unos 20 GiB de RAM en equipos con 32 GB.
-- Integración en pipelines CI/CD o pruebas: el auditor estructural (`audit.py`) y los tests de matemáticas, SIMD, caché QSA, PLE, MoE agrupado y servidor HTTP se ejecutan en cualquier CPU sin OpenVINO ni pesos.
-- Prototipado de decodificación especulativa: el módulo `speculative.py` expone configuración K/S, rollback y telemetría, útil para investigar latencias en hardware heterogéneo.
+- Asistente local en portátil con Lunar Lake: el motor ofrece 14–15 tok/s en decodificación con 128K de contexto sin GPU dedicada, suficiente para chats multi-turno locales.
+- Recuperación sobre documentos largos (needle-in-a-haystack): con 128K de contexto y QSA es viable hacer preguntas sobre 3700 tokens intermedios en unos 20 s.
+- Desarrollo sin conexión: API compatible con OpenAI en `localhost:8000`, de modo que clientes existentes (`openai-python`, `curl`) funcionan sin cambios.
+- Pruebas unitarias y CI sin hardware: el motor ejecuta toda la aritmética central, bit-plane SIMD y tests de servidor en CPU, saltando pruebas NPU cuando no hay hardware configurado.
+- Benchmarking reproducible de técnicas de eficiencia: MTP, prefill agrupado y QSA se comparan con tablas en `BENCHMARKS.md`, útil para validar hipótesis en investigación aplicada.
+- Servicio bajo demanda: el supervisor `supervisor.py` con parada por inactividad reduce consumo energético en entornos de desarrollo o demostraciones.
+- Integración con pipelines `onw`: los builders y reescritores IR permiten parchear exportaciones de `onw` y lanzar Qwen4 sobre NPU con scripts PowerShell/Python.
+- Evaluación de cuantizaciones: soporte para INT4, NF4, INT8 e IQ4_NL permite medir impacto de cuantización en calidad y latencia.
 
 ## Benchmarks y rendimiento
+Datos declarados en la model card, medidos en Core Ultra 7 258V, 32 GB RAM, contexto 128K, turbo desactivado y 2 hilos de host:
 
-Mediciones del autor en Core Ultra 7 258V, 32 GB de RAM, contexto 128K, turbo desactivado y 2 hilos de host:
-
-| Metrica | Resultado |
+| Prueba | Resultado |
 |---|---|
-| Decodificacion en caliente (pico) | 14,95-15,02 tok/s |
-| Decodificacion E2E | 14,21-14,38 tok/s |
-| Latencia por bloque | 138,0 ms minimo / 142,0 ms medio (MTP K=2, S=4) |
-| Recuperacion de aguja (3.726 tokens, centro) | 19,8-20,8 s sin contencion; 22,1-23,7 s con carga ligera |
-| Throughput de prefill | 162,5-199,6 tok/s (S=64, ventana de 4.096 filas) |
-| Top-k/argmax FP16 sobre 4 x 248.320 logits | 0,116 ms (vs 6,01 ms en NumPy, 52x) |
-| Puntuacion directa FP16 a 32.768 bloques | 0,37-0,39 ms/capa (vs 1,54-1,57 ms escalonado, 4x) |
+| Decodificación caliente (pico) | 14,95–15,02 tok/s (E2E 14,21–14,38 tok/s) |
+| Tiempo por bloque | 138,0 ms mín. / 142,0 ms medio (MTP K=2, S=4) |
+| Aguja en 3.726 tokens (posición media) | 19,8–20,8 s sin carga (prefill 18.634–19.504 ms); 22,1–23,7 s con carga ligera |
+| Throughput de prefill | 162,5–199,6 tok/s (S=64 MoE agrupado, ventana 4.096) |
+| Top-k/argmax FP16 exacto (4 × 248.320 logits) | 0,116 ms (6,01 ms en NumPy; 52× más rápido) |
+| Scoring directo FP16 a 32.768 bloques | 0,37–0,39 ms/capa (1,54–1,57 ms por etapas; 4× más rápido) |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- NPU objetivo: Intel AI Boost NPU 4000 (Lunar Lake), con OpenVINO opset13; en las mediciones, Core Ultra 7 258V con 32 GB de RAM.
-- Memoria: el supervisor indica que la carga del backend ocupa del orden de 20 GiB de RAM.
-- GPUs: no se documentan GPUs dedicadas; el motor está orientado a la NPU y el acelerador nativo funciona en cualquier CPU con AVX2 + F16C.
-- Despliegue: OpenVINO para la NPU, librería nativa C++17 (`build.py` autodetecta g++, clang++, MSVC o CMake), servidor HTTP propio y supervisor reverse proxy (`:8001 → :8000`).
-- Opciones como vLLM, llama.cpp, Ollama y TGI: no disponibles para este stack.
-- Latencia y throughput: según la tabla de benchmarks (142 ms/bloque, 162,5-199,6 tok/s de prefill).
+- NPU: Intel AI Boost / NPU 4000 (Lunar Lake), requerida para ejecución completa.
+- CPU de referencia: Core Ultra 7 258V con 32 GB de RAM y 2 hilos de host configurados en mediciones; el proyecto también corre en CPU con AVX2/F16C.
+- VRAM: no aplica en el flujo principal; en lugar de VRAM se requiere memoria de sistema para el banco de expertos en mmap y las cachés QSA/GDN.
+- GPU dedicada: no requerida; opcionalmente puede usarse OpenVINO en otros dispositivos, aunque la ruta optimizada está enfocada a NPU Lunar Lake.
+- Sistema: Windows (launchers y enlaces `-static` con MSVC) o Linux (compilación con g++/clang++/CMake).
+- Despliegue: servidor stdlib compatible con OpenAI en `:8000`, proxy `:8001`, integración con OpenVINO; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia/throughput: ~142 ms/bloque en decodificación y 162–199 tok/s en prefill en la configuración medida.
 
 ## Comparativa con modelos similares
 
-| Modelo / stack | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo/stack | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `qwen4-onw-npu` (motor Qwen4-35B-A3B) | 35B MoE (A3B) | 128K | 14,2-15,0 tok/s decode; 162,5-199,6 tok/s prefill en NPU Lunar Lake | Apache 2.0 | Hugging Face (código, sin pesos) |
-| `ryugyosoft/onw` | no disponible | no disponible | no disponible | no disponible | Hugging Face (base del proyecto) |
-| Qwen4-35B-A3B (modelo base) | 35B MoE (A3B) | no disponible | no disponible | no disponible | no disponible en la información |
+| `CloudedQuartz/qwen4-onw-npu` | 35B totales / ~3B activos (Qwen4-35B-A3B) | 128K | 14,95–15,02 tok/s decod. en Core Ultra 7 258V | Apache-2.0 | Motor en HF; pesos no incluidos |
+| `ryugyosoft/onw` | Depende del modelo cargado | no disponible | no disponible | no disponible | Upstream referenciado |
+| Qwen4-35B-A3B (pesos originales) | 35B / ~3B activos | 128K | no disponible | no disponible | Pesos no incluidos aquí |
+| Motores OpenVINO genéricos para LLM en NPU | Depende del modelo | hasta 4K–32K típicamente | no disponible | Apache-2.0 / MIT (variable) | Disponibles |
 
 ## Limitaciones y advertencias
-
-- El repositorio no incluye pesos del modelo, binarios de `onw` ni DLL de Intel `npukit`: hay que obtenerlos por separado antes de ejecutar inferencia real.
-- Las cifras de rendimiento corresponden a un único hardware (Core Ultra 7 258V con 32 GB de RAM y turbo desactivado); no hay mediciones en otras configuraciones.
-- Los tests de NPU (`tests/test_qsa_npu.py`) se omiten automáticamente si no hay NPU configurada, por lo que la cobertura real de hardware es limitada en CI.
-- La cuantización agresiva (INT4/NF4/INT8) y el empaquetado de expertos pueden degradar la calidad frente a pesos en FP16 o BF16; no se documentan evaluaciones de calidad.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Idiomas soportados: no disponibles; no hay garantías multilingües documentadas.
-- Licencia Apache 2.0 permite uso comercial con atribución, pero el proyecto extiende `onw`, cuyas condiciones de licencia no se especifican aquí.
-- No se documenta soporte de tool calling ni de capacidades multimodales.
-- El supervisor solo detiene servidores que él mismo inició, lo que limita la gestión de instancias lanzadas manualmente.
+- El repositorio **no incluye pesos** del modelo, ni binarios upstream de `onw`, ni DLL de Intel `npukit`; hay que obtenerlos aparte.
+- El pipeline de Hugging Face figura como "no disponible" y no se declaran idiomas soportados.
+- Las mediciones son específicas de un Core Ultra 7 258V con turbo apagado y 2 hilos; el rendimiento en otros SKU puede variar.
+- No hay benchmarks de calidad del modelo (MMLU, HumanEval, etc.) ni evaluación de alucinación o sesgos.
+- La ejecución completa depende del hardware Intel Lunar Lake; en otras plataformas solo quedan las rutas CPU/AVX2/F16C, con menor rendimiento.
+- El proyecto está muy focalizado en optimización de sistemas; no cubre tool calling, agentes ni multimodalidad.
+- Los scripts de lanzamiento están probados en Windows (PowerShell); en Linux dependen de compilación manual.
+- Reglas de uso comercial: Apache-2.0 permite uso comercial del código, pero el modelo subyacente está sujeto a su propia licencia no especificada aquí.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/CloudedQuartz/qwen4-onw-npu
-- Proyecto base `onw` (ryugyosoft): https://huggingface.co/ryugyosoft/onw
-- Documentación interna referenciada: `ARCHITECTURE.md`, `BENCHMARKS.md`, `onw_integration/README.md` (en el propio repositorio)
+- Modelo en Hugging Face: https://huggingface.co/CloudedQuartz/qwen4-onw-npu
+- Upstream `onw`: https://huggingface.co/ryugyosoft/onw
+- Documentación interna: `ARCHITECTURE.md`, `BENCHMARKS.md`, `onw_integration/README.md` (referenciados en el repositorio)
+- OpenVINO: https://github.com/openvinotoolkit/openvino
+- Intel NPU resources: no disponible en la información proporcionada

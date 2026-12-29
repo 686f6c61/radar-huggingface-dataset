@@ -2,54 +2,53 @@
 
 ## Resumen
 
-YuNet-FaceDet es un modelo de deteccion de rostros publicado por el usuario tysirai en Hugging Face bajo el identificador `tysirai/YuNet-FaceDet`. No se trata de un modelo de lenguaje, sino de un detector facial ligero basado en la arquitectura YuNet descrita por Wu y Yu en el articulo "YuNet: A Tiny Millisecond-level Face Detector" (Machine Intelligence Research, 2023). El modelo devuelve, para cada imagen de entrada, un conjunto de cajas delimitadoras, cinco puntos faciales (landmarks), puntuaciones de confianza y una mascara de validez.
+YuNet-FaceDet es un modelo de deteccion de rostros publicado por tysirai en Hugging Face bajo el identificador `tysirai/YuNet-FaceDet`. Se trata de una encapsulacion (modelo `hosted`) de los pesos originales de YuNet, el detector facial diminuto de Shiqi Yu (paper en Machine Intelligence Research, 2023), cargados desde el repositorio `opencv/opencv_zoo` en el commit `eb9f4f2d`. El modelo resuelve dos tareas simultaneas: localizacion de rostros con cajas delimitadoras y prediccion de cinco puntos clave faciales.
 
-El repositorio actua como una envoltura ("hosted") sobre los pesos originales de YuNet alojados en `opencv/opencv_zoo` en el commit `eb9f4f2d4b79b58e5513b5d25d5f0243a8357bf4`. Es decir, no redistribuye los pesos, sino que los carga desde su repositorio de origen y los verifica mediante SHA-256. La interfaz se expone a traves de la libreria propietaria `tysirai`, que permite cargar el modelo con `tysirai.load("hf://tysirai/YuNet-FaceDet@v1")`.
+Su relevancia practica radica en que YuNet es un detector disenado para inferencia de nivel milisegundo en CPU, con un tamano de parametros muy reducido, lo que lo hace idoneo para sistemas embebidos, procesado de video en tiempo real y pipelines que no disponen de GPU. La publicacion de tysirai anade una interfaz tipada (`images`, `boxes`, `landmarks`, `scores`, `valid`) y resultados de evaluacion en la tabla de deteccion facial TysirAI 2026.1 sobre WIDER FACE.
 
-Su relevancia radica en que ofrece una integracion estandarizada (entradas y salidas tipadas, con mascara de validez y padding por lote) de un detector facial milisegundo ya ampliamente utilizado en OpenCV, lo que facilita su uso en pipelines de vision por computador. El modelo esta entrenado sobre WIDER FACE (split de entrenamiento) y evaluado sobre el split de validacion, con resultados declarados de AP@easy 88,44, AP@medium 86,57 y AP@hard 75,04.
+El repositorio ocupa 0,0 GB y el modelo se distribuye como dependencia externa: en lugar de copiar los pesos, el nodo carga el fichero ONNX de `opencv_zoo` y verifica su SHA-256. No se especifican en la informacion disponible la arquitectura interna detallada, el numero exacto de parametros ni la longitud de contexto, ya que no es un modelo de lenguaje sino un detector de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YuNet (detector facial CNN ligero, segun paper de Wu y Yu, 2023) |
+| Arquitectura | Red neuronal de deteccion facial (YuNet) distribuida como grafo `hosted`; detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | no disponible (pesos originales ONNX en opencv_zoo) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; el fichero original es ONNX |
+| Idiomas soportados | no aplica (deteccion de rostros; sin idioma) |
 | Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento CC-BY-NC-ND-4.0 |
-| Formato de pesos | safetensors en el repo; carga ONNX externo desde opencv_zoo |
+| Formato de pesos | ONNX cargado externamente desde `opencv/opencv_zoo` (commit `eb9f4f2d`) |
 
 ## Arquitectura y entrenamiento
 
-YuNet es un detector facial de tipo CNN disenado para inferencia en milisegundos, pensado para ejecutarse en CPU y en dispositivos con recursos limitados. La envoltura de tysirai expone las salidas del modelo original de OpenCV: cajas en formato `x, y, w, h` en pixeles de la imagen de entrada, cinco landmarks faciales por rostro (`Tensor(B, N, 5, 2)`), puntuaciones de confianza (`Tensor(B, N)`) y una mascara booleana de validez (`Tensor(B, N) bool`). Las salidas se rellenan (padding) hasta el maximo numero de rostros del lote y se ordenan por puntuacion.
+YuNet es un detector facial de baja complejidad computacional presentado en el articulo "YuNet: A Tiny Millisecond-level Face Detector" (Wu, Peng y Yu, 2023). El modelo realizado en esta publicacion es un envoltorio de inferencia que expone cuatro salidas tensorizadas: cajas `boxes` con formato `[B, N, 4]` en coordenadas x, y, w, h en pixeles de la imagen de entrada; `landmarks` con forma `[B, N, 5, 2]`; puntuaciones `scores` `[B, N]`; y una mascara booleana `valid` `[B, N]` que indica que detecciones son reales. Las salidas se rellenan al maximo numero de rostros del lote, ordenadas por puntuacion descendente.
 
-El entrenamiento se realizo sobre el split de entrenamiento de WIDER FACE (`CUHK-CSE/wider_face`), cuyos datos estan bajo licencia CC-BY-NC-ND-4.0 segun la model card. La evaluacion se realizo con la configuracion de opencv_zoo: imagen a su tamano original, umbral de puntuacion 0,3 y umbral de NMS 0,45. Los pesos no se copian en el repositorio: se cargan desde `opencv/opencv_zoo` en el commit `eb9f4f2d` y se verifica su integridad mediante SHA-256. El autor declara ademas un conjunto de fidelidad con tolerancias `atol`/`rtol` para cada salida (por ejemplo, `boxes` con atol 0,05 y rtol 0; `scores` con atol 0,001 y rtol 0).
+El modelo se entreno sobre la particion `train` de `CUHK-CSE/wider_face` (WIDER FACE). La evaluacion del autor sigue la configuracion de `opencv_zoo`: imagen a su tamano original, umbral de puntuacion 0,3 y umbral de NMS 0,45. No se dispone de informacion sobre volumen de datos, composicion exacta del dataset, tecnicas de regularizacion ni procesos de ajuste fino adicionales.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes, con cajas delimitadoras en formato `x, y, w, h` en pixeles.
-- Localizacion de cinco landmarks faciales por rostro (ojos, nariz y comisuras de la boca, segun el esquema habitual de YuNet).
-- Puntuaciones de confianza por deteccion y mascara de validez para filtrar resultados.
-- Procesamiento por lotes con padding hasta el maximo numero de rostros del lote.
-- Ordenacion de detecciones por puntuacion descendente.
-- Inferencia en CPU (los outputs de fidelidad se generaron en CPU).
-- No soporta tool calling, agentes, razonamiento multi-paso, texto, audio ni capacidades multilingues, ya que es un modelo puramente de vision.
+- Deteccion de rostros en imagenes RGB con salida de cajas delimitadoras en pixeles (x, y, w, h).
+- Localizacion de cinco puntos clave faciales (dos ojos, nariz y dos comisuras de la boca) por rostro detectado.
+- Puntuacion de confianza por deteccion (`scores`) y mascara de validez (`valid`).
+- Procesamiento por lotes de imagenes (`Tensor(B, N, ...)`), con relleno al maximo numero de rostros del lote.
+- Inferencia en CPU, segun la ejecucion de ejemplo declarada por el autor con `tysirai 0.1.8` el 2026-12-29.
+- Sin soporte de tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas: no es un modelo de proposito general.
 
 ## Casos de uso
 
-- Preprocesado en pipelines de reconocimiento facial: el modelo detecta rostros y devuelve landmarks que se pueden usar para alinear las caras antes de pasarlas a un modelo de embedding facial, mejorando la precision del reconocimiento.
-- Anonimizacion automatica de imagenes: deteccion de rostros en lotes de fotografias para aplicar desenfoque o pixelado antes de publicar contenido, aprovechando la salida `boxes` y la mascara `valid`.
-- Analisis de aforo y presencia en imagenes: conteo de rostros detectados por fotograma en sistemas de vision para retail o seguridad, gracias a la inferencia en CPU y a la baja latencia propia del diseno YuNet.
-- Etiquetado y curacion de datasets: generacion automatica de cajas y landmarks sobre imagenes nuevas para acelerar el etiquetado humano en proyectos de vision por computador.
-- Control de calidad en captura de documentos de identidad: verificacion de que existe exactamente un rostro valido y que sus landmarks estan dentro de margenes aceptables antes de aceptar una foto.
-- Filtrado previo en sistemas de videovigilancia: descarte rapido de fotogramas sin rostros antes de invocar modelos mas costosos (reconocimiento, analisis de emociones), reduciendo el coste computacional global.
-- Integracion en aplicaciones de escritorio o moviles mediante OpenCV: al cargar los pesos originales de `opencv_zoo`, el modelo puede desplegarse con el modulo `cv2.FaceDetectorYN` en entornos sin GPU.
+- **Control de acceso y verificacion biométrica**: el modelo localiza el rostro y sus cinco puntos clave, lo que permite alinear la cara antes de pasarla a un sistema de reconocimiento facial; la salida `valid` facilita descartar imagenes sin rostro.
+- **Procesado de video en tiempo real en dispositivos sin GPU**: al ejecutarse en CPU, puede integrarse en camaras IP, ordenadores de placa reducida o sistemas embebidos para conteo de personas o segmentacion de escenas.
+- **Preprocesado de datasets de vision**: uso como etapa previa para recortar y normalizar rostros en pipelines de etiquetado o de entrenamiento de otros modelos faciales.
+- **Aplicaciones de edicion fotografica**: deteccion automatica de caras para aplicar retoques, desenfoques o filtros solo en las regiones faciales identificadas.
+- **Moderacion de contenido**: deteccion de la presencia de personas en imagenes subidas por usuarios, combinada con otras etapas de clasificacion.
+- **Analitica de afluencia y retail**: conteo de rostros por fotograma en camaras de tienda o de eventos, con el umbral de score configurable (0,3 por defecto) para ajustar sensibilidad.
+- **Prototipado rapido con la API `tysirai`**: carga directa mediante `tysirai.load("hf://tysirai/YuNet-FaceDet@v1")` para validar pipelines de deteccion antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre WIDER FACE (split de validacion, revision v1), fuente "TysirAI face-detection board 2026.1, run 3816dc43e196fb84". No estan verificados (`verified: false`).
+Resultados declarados por el autor en la tabla de evaluacion TysirAI (run `3816dc43e196fb84`, dataset `tysirai/WIDER-FACE-Detection`, split `val`, revision `v1`). Los valores **no estan verificados** (`verified: false`):
 
 | Metrica | Valor |
 |---|---|
@@ -57,46 +56,42 @@ Resultados declarados por el autor sobre WIDER FACE (split de validacion, revisi
 | AP@medium | 86,57 |
 | AP@hard | 75,04 |
 
-Los mismos valores se repiten en la entrada "face/wider@v1 average" del leaderboard interno del autor. No se han publicado en la informacion disponible resultados comparativos con otros detectores faciales.
+Los mismos valores aparecen como promedio en el dataset `face/wider@v1 average` de la tabla `tysirai/Face-Detection-Leaderboard-results` revision `2026.1`. No se han publicado otros resultados (ni comparativas con otros detectores) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; al ser un detector ligero tipo YuNet, es compatible con ejecucion en CPU y consume muy poca memoria en GPU.
-- GPU recomendadas: no disponible; el modelo esta pensado para CPU y no requiere GPU dedicada.
-- Compatibilidad con GPU de consumo: previsiblemente si en cualquier GPU moderna (RTX 3060, RTX 4090, etc.), aunque no se aportan cifras oficiales.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/YuNet-FaceDet@v1")`); los pesos originales pueden usarse con OpenCV mediante `cv2.FaceDetectorYN` cargando el ONNX de `opencv_zoo` en el commit indicado. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
-- Latencia y throughput: no disponibles en la informacion proporcionada; el paper de YuNet describe latencias del orden de milisegundos, pero no se aportan cifras concretas para esta envoltura.
+- **VRAM**: no disponible de forma explicita; al ser un detector diminuto y poder ejecutarse en CPU, el consumo de memoria es bajo, aunque no se aportan cifras.
+- **GPU recomendadas**: no se especifican; el modelo esta pensado para inferencia en CPU.
+- **Consumer GPU**: cabe con holgura en cualquier GPU consumer, aunque no se documenta el requisito minimo.
+- **Opciones de despliegue**: la libreria `tysirai` (ejemplo oficial con `tysirai.load("hf://tysirai/YuNet-FaceDet@v1")`) o el fichero ONNX original de `opencv/opencv_zoo` mediante OpenCV DNN u otros runtimes ONNX.
+- **Latencia y throughput**: no se publican cifras; el paper de YuNet describe inferencia de nivel milisegundo, pero no se aporta medicion en esta ficha.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos alternativos en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas conocidas de deteccion facial, marcando como "no disponible" los datos que no se pueden contrastar.
+No se dispone de datos comparativos en la informacion proporcionada para modelos alternativos (por ejemplo, detectores MTCNN, RetinaFace o BlazeFace). La tabla siguiente recoge unicamente los datos disponibles del propio modelo:
 
-| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | AP@easy WIDER FACE | Licencia |
 |---|---|---|---|---|
-| tysirai/YuNet-FaceDet | Detector facial CNN (YuNet) | Imagenes; salida cajas + 5 landmarks | MIT (pesos), Apache-2.0 (codigo) | Hugging Face + opencv_zoo |
-| OpenCV YuNet (original) | Detector facial CNN (YuNet) | Imagenes; salida cajas + 5 landmarks | MIT | opencv_zoo |
-| MTCNN | Detector facial multi-etapa | Imagenes; cajas + 5 landmarks | MIT (implementaciones) | Multiples repositorios |
-| RetinaFace | Detector facial con landmarks | Imagenes; cajas + 5 landmarks | MIT (implementaciones) | Multiples repositorios |
-
-No se aportan cifras comparativas de AP entre estos modelos en la informacion disponible.
+| tysirai/YuNet-FaceDet | no disponible | no aplica | 88,44 | MIT (pesos) |
+| Alternativas (RetinaFace, BlazeFace, MTCNN) | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks estan declarados por el autor y no han sido verificados (`verified: false`); deben tomarse como orientativos.
-- El modelo esta entrenado sobre WIDER FACE, cuyo split de entrenamiento tiene licencia CC-BY-NC-ND-4.0; esto puede condicionar el uso comercial de los pesos derivados, aunque los pesos publicados se declaren bajo MIT.
-- La licencia de los pesos es MIT, pero el codigo de la envoltura es Apache-2.0 y los datos de entrenamiento son CC-BY-NC-ND-4.0; conviene revisar cada componente por separado antes de un uso en produccion.
-- Es un detector facial puramente de vision: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingues.
-- No se documentan sesgos demograficos, de iluminacion o de pose; al entrenarse sobre WIDER FACE, puede heredar los sesgos de ese conjunto (por ejemplo, menor rendimiento en rostros pequenos u ocluidos, reflejado en el AP@hard de 75,04).
-- El modelo devuelve salidas con padding y mascara de validez; es responsabilidad del usuario filtrar por `valid` y por umbral de puntuacion.
-- La dependencia de la libreria `tysirai` para cargar el modelo limita la portabilidad frente a usar directamente el ONNX de `opencv_zoo`.
-- No se dispone de informacion sobre latencia, throughput ni consumo de memoria en produccion.
+- **Licencia de datos de entrenamiento**: el dataset WIDER FACE se distribuye como CC-BY-NC-ND-4.0, lo que restringe usos comerciales sobre los datos; los pesos se liberan como MIT, pero conviene revisar la compatibilidad legal en produccion.
+- **Pesos no incluidos en el repo**: el modelo depende de `opencv/opencv_zoo` en un commit concreto (`eb9f4f2d`). Cualquier cambio o desaparicion de ese repositorio afecta a la reproducibilidad.
+- **Sin verificacion de resultados**: los valores AP del model-index tienen `verified: false` y proceden de la propia tabla del autor; no hay validacion independiente.
+- **Sin datos de sesgo ni robustez**: no se documentan sesgos por demografia, iluminacion, oclusion o angulos extremos.
+- **Sin informacion sobre cuantizacion ni precision numerica**: no se indica si los pesos ONNX estan en FP32 o FP16 ni el impacto en precision.
+- **Contexto limitado a la interfaz declarada**: solo se ofrecen deteccion y cinco landmarks; no hay reconocimiento de identidad, emociones ni atributos faciales.
+- **Dependencia de umbrales fijos**: la evaluacion usa score 0,3 y NMS 0,45; en produccion estos umbrales deberan ajustarse segun el caso de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/YuNet-FaceDet
-- Dataset de evaluacion (leaderboard): https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1
-- Dataset de entrenamiento: https://huggingface.co/datasets/CUHK-CSE/wider_face
-- Paper YuNet: Wu, Peng and Yu, YuNet: A Tiny Millisecond-level Face Detector, Machine Intelligence Research 20(5), 2023
-- Codigo original de entrenamiento: https://github.com/ShiqiYu/libfacedetection.train
-- Pesos originales en opencv_zoo: https://github.com/opencv/opencv_zoo/tree/eb9f4f2d4b79b58e5513b5d25d5f0243a8357bf4/models/face_detection_yunet
-- Repositorio opencv_zoo en Hugging Face: https://huggingface.co/opencv/opencv_zoo
+- [Hugging Face: tysirai/YuNet-FaceDet](https://huggingface.co/tysirai/YuNet-FaceDet)
+- [Paper YuNet (Machine Intelligence Research, 2023)](https://github.com/ShiqiYu/libfacedetection.train)
+- [Codigo original libfacedetection.train](https://github.com/ShiqiYu/libfacedetection.train)
+- [Pesos originales opencv_zoo](https://github.com/opencv/opencv_zoo/tree/eb9f4f2d4b79b58e5513b5d25d5f0243a8357bf4/models/face_detection_yunet)
+- [Repositorio de pesos externos en Hugging Face](https://huggingface.co/opencv/opencv_zoo)
+- [Dataset WIDER FACE (CUHK-CSE/wider_face)](https://huggingface.co/datasets/CUHK-CSE/wider_face)
+- [Resultados de la tabla TysirAI 2026.1](https://huggingface.co/datasets/tysirai/Face-Detection-Leaderboard-results/tree/2026.1)
+- [Ejemplo de imagen de entrada (tysirai/examples)](https://github.com/tysirai/examples/blob/samples-v1/samples/face/portrait.jpg)

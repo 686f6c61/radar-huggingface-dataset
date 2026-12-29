@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Tabahi/mbfa-urdu",
+  "slug": "tabahi-mbfa-urdu",
+  "author": "Tabahi",
+  "url": "https://huggingface.co/Tabahi/mbfa-urdu",
+  "created_at": "2026-12-29T15:14:18.000Z",
+  "updated_at": "2026-12-29T15:14:24.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "ur"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "forced-alignment",
+    "phoneme-recognition",
+    "phoneme-segmentation",
+    "speech",
+    "multilingual",
+    "ur",
+    "dataset:google/fleurs",
+    "license:agpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14757314,
+  "parameters_human": "14.8M",
+  "storage_bytes": 118096507,
+  "storage_human": "118 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

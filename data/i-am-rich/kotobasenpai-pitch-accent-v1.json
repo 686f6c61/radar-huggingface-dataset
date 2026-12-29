@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "I-AM-RICH/kotobasenpai-pitch-accent-v1",
+  "slug": "i-am-rich-kotobasenpai-pitch-accent-v1",
+  "author": "I-AM-RICH",
+  "url": "https://huggingface.co/I-AM-RICH/kotobasenpai-pitch-accent-v1",
+  "created_at": "2026-12-29T14:42:33.000Z",
+  "updated_at": "2026-12-29T14:43:43.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "japanese",
+    "pitch-accent",
+    "prosody",
+    "unidic",
+    "kotobasenpai",
+    "ja",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8192268,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Type I with Accent Mark Í, Ì, Î, Ĩ, Ï, Ī or í, ì, î, ĩ, ï, ī",
+      "url": "https://ilifehacks.com/i-with-accent/",
+      "snippet": "4 days ago · The letter I with accent marks —such as Í, Ì, Î, Ĩ, Ï, Ī and their lowercase forms (í, ì, î, ĩ, ï, ī)—is commonly used in …"
+    }
+  ]
+}

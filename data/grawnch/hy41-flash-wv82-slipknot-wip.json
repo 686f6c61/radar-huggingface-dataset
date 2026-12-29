@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Grawnch/hy41-flash-wv82-slipknot-wip",
+  "slug": "grawnch-hy41-flash-wv82-slipknot-wip",
+  "author": "Grawnch",
+  "url": "https://huggingface.co/Grawnch/hy41-flash-wv82-slipknot-wip",
+  "created_at": "2026-12-28T16:55:29.000Z",
+  "updated_at": "2026-12-29T19:48:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "hy_v4_flash",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 223,
+  "trending_score": 0,
+  "parameters": 109627639780,
+  "parameters_human": "109.63B",
+  "storage_bytes": 189305416928,
+  "storage_human": "189.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

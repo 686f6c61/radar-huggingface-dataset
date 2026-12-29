@@ -2,86 +2,90 @@
 
 ## Resumen
 
-`sapc2-streaming-asr-verifier-tunned` es un modelo de reconocimiento automatico del habla (ASR) en streaming desarrollado por el usuario ShayenCH y publicado en Hugging Face. Se trata de un ajuste fino del checkpoint `vanshnawander/sapc2-streaming-fastconformer-114m-low-latency`, una arquitectura FastConformer de 114 millones de parametros orientada a baja latencia y transcripcion en tiempo real.
+sapc2-streaming-asr-verifier-tunned es un checkpoint de reconocimiento automático del habla (ASR) creado por el usuario ShayenCH y publicado en Hugging Face el 26 de diciembre de 2026. Se trata de un ajuste fino (fine-tune) del modelo vanshnawander/sapc2-streaming-fastconformer-114m-low-latency, un FastConformer de 114 millones de parámetros orientado a transcripción en streaming con baja latencia, según indican los metadatos del repositorio.
 
-El modelo se distribuye como un verificador completo de segmentos ASR: ademas del checkpoint acustico en formato NeMo (`model.nemo`), el repositorio incluye un contenedor Docker con un pipeline que recibe un WAV mono de 16 kHz de hasta 28 segundos y un JSON con la transcripcion de primera pasada (incluyendo spans de palabras en muestras y confianzas por palabra) y devuelve segmentos corregidos con un campo `reason`. Esto lo convierte en una pieza de post-procesado para sistemas de transcripcion en produccion, no en un ASR autonomo.
+El modelo está empaquetado con la librería NeMo de NVIDIA y el repositorio incluye, además del checkpoint acústico en formato `.nemo`, un flujo de verificación completo basado en Docker que recibe un WAV mono PCM16 a 16 kHz y un JSON con la transcripción de primera pasada (segmentos, marcas temporales por palabra en muestras y puntuaciones de confianza). El sistema devuelve por `stdout` una lista de segmentos revisados con texto y motivo de verificación.
 
-Su relevancia radica en el enfoque de "verificador" sobre un modelo pequeno (114M) y de baja latencia: permite mejorar transcripciones de primera pasada sin recurrir a modelos grandes, lo que facilita despliegues en GPU de consumo o entornos con restricciones de latencia. El repo ocupa 0,9 GB y fue creado el 26 de diciembre de 2026.
+Su relevancia práctica radica en que propone una etapa de verificación posterior al ASR en lugar de un simple decodificador: permite corregir transcripciones de primera pasada usando las propias marcas temporales y confidencias por palabra, algo útil en pipelines de subtitulado o transcripción con requisitos de precisión y de baja latencia. La información pública disponible es escasa: no se documentan idiomas, licencia ni resultados de evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (familia NeMo), base `sapc2-streaming-fastconformer-114m-low-latency` |
-| Parametros totales | 114 millones (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el verificador acepta audio de hasta 28 segundos por invocacion |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en la ficha del modelo; el modelo base se distribuye bajo CC BY 4.0 |
-| Formato de pesos | NeMo (`model.nemo`); distribucion adicional como imagen Docker con script `--check` y `SHA256SUMS` |
+| Arquitectura | FastConformer (NeMo), explicitado en el nombre del modelo base; detalles completos no disponibles |
+| Parametros totales | ~114 M (según el nombre del modelo base) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible; la entrada de audio del flujo de verificación admite hasta 28 segundos por WAV |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible en los metadatos del modelo; el modelo base se publica como CC BY 4.0 |
+| Formato de pesos | Checkpoint NeMo (`.nemo`); el repositorio incluye además un entorno Docker y fichero `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `vanshnawander/sapc2-streaming-fastconformer-114m-low-latency`, un FastConformer de 114M de parametros disenado para ASR en streaming con baja latencia. FastConformer es una variante de Conformer que sustituye parte de la atencion completa por atencion con submuestreo, reduciendo el coste computacional en secuencias largas y permitiendo inferencia por bloques.
+El modelo deriva de vanshnawander/sapc2-streaming-fastconformer-114m-low-latency, un FastConformer de 114 millones de parámetros diseñado para transcripción en streaming con baja latencia. La arquitectura FastConformer combina el bloque Conformer con downsampling por módulos conformes para reducir la secuencia de entrada y soportar inferencia incremental en streaming, lo que explica el sufijo "streaming" y "low-latency" del modelo base.
 
-Sobre ese checkpoint, el autor ha realizado un ajuste fino orientado a tarea de verificacion: el pipeline recibe la transcripcion de primera pasada junto con spans de palabras (`[start, end]` en muestras) y confianzas por palabra, y opcionalmente entradas `prior` de tipo `[word_offset, text]`, para producir segmentos corregidos con justificacion (`reason`). No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni detalles del procedimiento de tuning. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia arquitectura FastConformer y el esquema de verificacion.
+Este checkpoint concreto corresponde a un ajuste fino orientado a tarea de verificación: además del checkpoint acústico (`.nemo`), el repositorio aporta un flujo Docker que consume transcripciones de primera pasada con marcas temporales por palabra en muestras, puntuaciones de confianza por palabra y, opcionalmente, entradas `prior` con `[word_offset, text]`. La salida es una lista JSON con `text` y `reason`, lo que indica una tarea de detección y corrección de errores sobre la transcripción inicial. No se dispone de información sobre volumen de datos de entrenamiento, composición del dataset, técnicas de alineamiento ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en streaming de baja latencia (modelo base FastConformer de 114M).
-- Verificacion y correccion de transcripciones ASR de primera pasada a partir de spans de palabras y confianzas.
-- Procesamiento de audio mono PCM16 WAV a 16 kHz con duracion de hasta 28 segundos por invocacion.
-- Salida estructurada en JSON con texto corregido y campo `reason` por segmento.
-- Soporte opcional de entradas `prior` para sesgar o contextualizar la verificacion (`[word_offset, text]`).
-- Ejecucion reproducible en contenedor Docker con red deshabilitada (`--network none`) y verificacion de integridad mediante `SHA256SUMS`.
-- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento explicito.
+- Reconocimiento automático del habla (pipeline `automatic-speech-recognition`) con la librería NeMo.
+- Inferencia en streaming con baja latencia, heredada de su modelo base.
+- Verificación de transcripciones de primera pasada: procesa segmentos con marcas temporales por palabra (en muestras desde el inicio del audio) y una entrada de confianza por palabra.
+- Manejo de entradas `prior` opcionales en formato `[word_offset, text]` para incorporar contexto previo.
+- Salida estructurada en JSON por `stdout` con los campos `text` y `reason` por segmento, apta para consumo automatizado en pipelines.
+- Procesamiento de WAV mono PCM16 a 16 kHz de hasta 28 segundos por fichero.
+- Ejecución reproducible y sin red: el contenedor Docker se ejecuta con `--network none` y verifica integridad con `SHA256SUMS`.
+- Soporte de *tool calling*, agentes, visión, audio bidireccional o modo de razonamiento: no disponible o no documentado.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones en tiempo real: integrar el verificador aguas abajo de un ASR en streaming para corregir errores de la primera pasada usando las confianzas por palabra y los spans temporales, manteniendo la latencia acotada por el modelo de 114M.
-- Subtitulado y transcripcion de reuniones: procesar segmentos de hasta 28 segundos con marcas temporales por palabra para generar subtitulos alineados y corregidos antes de su publicacion.
-- Atencion al cliente con voz: mejorar la precision de transcripciones en sistemas de IVR o call centers donde el ASR de primera pasada produce errores en nombres propios o terminos tecnicos, aprovechando las entradas `prior` para sesgar la verificacion.
-- Pipelines de accesibilidad: generar transcripciones mas fiables para personas con discapacidad auditiva en directo, usando el contenedor Docker para un despliegue reproducible en servidores con GPU NVIDIA.
-- Verificacion de calidad en archivos de audio: ejecutar el modo `--check` y el ejemplo incluido para validar instalaciones y comparar transcripciones de referencia frente a la salida del verificador.
-- Entornos aislados y con requisitos de reproducibilidad: el contenedor funciona con `--network none` y verifica checksums, lo que encaja en despliegues con requisitos de auditoria o sin acceso a red.
-- Investigacion en ASR: usar el checkpoint NeMo (`model.nemo`) como punto de partida para experimentar con tecnicas de rescoring o verificacion sobre modelos FastConformer pequenos.
+- Subtitulado automático con control de calidad: se genera una primera transcripción con marcas temporales por palabra y el verificador revisa cada palabra o segmento y devuelve correcciones con motivo, lo que facilita auditar segmentos dudosos antes de publicar subtítulos.
+- Transcripción de reuniones y llamadas: en un pipeline de ASR en dos etapas, la primera pasada produce texto y confidencias, y este verificador corrige nombres propios o términos técnicos mal reconocidos en segmentos de menos de 28 segundos.
+- Post-procesado de transcripciones de baja confianza: filtrando por las confidencias por palabra incluidas en `segments.json`, solo se envían al verificador los segmentos con menor puntuación, reduciendo coste de cómputo.
+- Archivado de audio legal o periodístico: la salida estructurada con `text` y `reason` por segmento permite dejar trazas de por qué se modificó cada fragmento de transcripción, útil en flujos con requisitos de auditoría.
+- Integración en despliegues aislados: el paquete Docker con `--network none` y sin dependencias de red permite ejecutar la verificación en entornos con restricciones de conectividad, como instalaciones locales.
+- Sistemas de subtitulado en directo o cuasi-directo: al heredar la naturaleza de streaming y baja latencia del FastConformer base, el modelo puede usarse en segundo plano mientras el decodificador principal emite la transcripción preliminar.
+- Evaluación de motores ASR: el verificador sirve como referencia de corrección para medir la calidad de distintos decodificadores sobre el mismo audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye métricas de WER, latencia ni comparativas en la model card, y la información proporcionada no contiene más datos. Tampoco hay throughput ni latencia medidos documentados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 114M de parametros el checkpoint acustico es ligero (del orden de cientos de MB en precision completa), pero el pipeline Docker incluye componentes adicionales no detallados.
-- GPU recomendadas: el autor documenta ejecucion con NVIDIA GPU y NVIDIA Container Toolkit (`--gpus 1`); no se especifican modelos concretos como A100, H100 o RTX 4090.
-- GPU de consumo: no se confirma compatibilidad explicita, aunque el tamano del modelo base (114M) sugiere que cabria en GPU de consumo; no disponible como dato verificado.
-- Opciones de despliegue: Docker con NVIDIA Container Toolkit (flujo documentado por el autor) y NeMo para el checkpoint `model.nemo`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el modelo base se describe como de baja latencia, pero no se aportan cifras.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 114 millones de parámetros en el modelo base, la inferencia en precisión de 16 bits rondaría aproximadamente 0,2 a 0,5 GB de pesos, a lo que se sumaría el consumo del flujo de verificación (asignación estimada, no publicada por el autor).
+- GPU recomendadas: el flujo de verificación está documentado para Linux con GPU NVIDIA y NVIDIA Container Toolkit, sin modelo concreto especificado.
+- GPU consumer: por el tamaño del modelo base (114 M de parámetros), es plausible ejecutarlo en GPUs consumer como RTX 3060 o RTX 4090, aunque el autor no lo declara explícitamente.
+- Opciones de despliegue: NeMo para el checkpoint `.nemo` y el contenedor Docker incluido en el repositorio (`docker build`, `docker run --gpus 1`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `ShayenCH/sapc2-streaming-asr-verifier-tunned` | 114M (base) | hasta 28 s por invocacion | Verificador ASR sobre FastConformer | no disponible (base CC BY 4.0) | Hugging Face, Docker |
-| `vanshnawander/sapc2-streaming-fastconformer-114m-low-latency` | 114M | no disponible | ASR streaming baja latencia | CC BY 4.0 | Hugging Face |
-| Otras alternativas de ASR en streaming | no disponible | no disponible | no disponible | no disponible | no disponible |
+La información proporcionada no incluye datos de benchmarks ni de otros modelos de la misma categoría, por lo que la comparativa cuantitativa no está disponible. A título estructural, el propio modelo base actúa como referencia directa:
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ShayenCH/sapc2-streaming-asr-verifier-tunned | ~114 M (según modelo base) | Hasta 28 s por WAV en el flujo de verificación | No disponible | No disponible (base CC BY 4.0) | Hugging Face, librería NeMo |
+| vanshnawander/sapc2-streaming-fastconformer-114m-low-latency | ~114 M | No disponible | No disponible | CC BY 4.0 | Hugging Face |
+
+No hay otros modelos comparables identificados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo ajustado no esta especificada en la ficha; el modelo base es CC BY 4.0, por lo que conviene verificar las condiciones antes de uso comercial.
-- No se documentan los idiomas soportados; no asumir multilingue.
-- El pipeline esta disenado para audio mono PCM16 WAV a 16 kHz y segmentos de hasta 28 segundos; entradas fuera de ese formato o duracion pueden no funcionar.
-- Requiere un JSON de primera pasada con spans de palabras y confianzas por palabra; sin esa entrada el verificador no puede operar segun la documentacion.
-- El despliegue documentado exige Linux, GPU NVIDIA y Docker con NVIDIA Container Toolkit; no se documenta soporte para CPU ni para otros sistemas operativos.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de robustez en entornos ruidosos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion comunitaria publica.
-- El nombre del repositorio contiene "tunned" (probable errata de "tuned"); usar el identificador exacto al descargar.
+- La model card no documenta idiomas soportados, dominio de entrenamiento ni composición del dataset; no es posible asumir cobertura multilingüe.
+- No hay licencia declarada en los metadatos del checkpoint ajustado; aunque el modelo base es CC BY 4.0, el autor debe explicitar los términos del modelo derivado para uso comercial.
+- El flujo de verificación está restringido a WAV mono PCM16 a 16 kHz de hasta 28 segundos por fichero, lo que obliga a segmentar audios más largos.
+- El formato de entrada `segments.json` exige marcas temporales por palabra en muestras y una entrada de confianza por palabra; si el ASR de primera pasada no las proporciona, el verificador no puede usarse según lo documentado.
+- El flujo Docker está documentado exclusivamente para Linux con GPU NVIDIA; no hay soporte declarado para macOS, Windows ni aceleradores alternativos.
+- No se han publicado evaluaciones de WER ni de precisión de la corrección, por lo que el impacto real sobre la calidad de la transcripción es desconocido.
+- Riesgo de alucinación en la corrección: al ser un modelo de verificación, puede introducir cambios no respaldados por el audio; la salida incluye el campo `reason`, que conviene revisar en producción.
+- El repositorio tiene 0 likes y 721 descargas en el momento de la consulta; el modelo es muy reciente (creado el 26 de diciembre de 2026) y no ha sido validado de forma independiente.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ShayenCH/sapc2-streaming-asr-verifier-tunned
+- Modelo en Hugging Face: https://huggingface.co/ShayenCH/sapc2-streaming-asr-verifier-tunned
 - Modelo base: https://huggingface.co/vanshnawander/sapc2-streaming-fastconformer-114m-low-latency
 - Licencia del modelo base (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+- No se han encontrado en los datos proporcionados otros enlaces a papers, blogs, repositorios o demos.

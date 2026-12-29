@@ -2,110 +2,111 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-ASI (también referido como ACSI, por "AikoChonk Super Intelligence") es una variante sin censura del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario AikoKiss en Hugging Face. Se trata de un MoE multimodal de 95.200 millones de parámetros totales con 6.700 millones activos, torre de visión Pixtral y soporte nativo de multi-token prediction (MTP), orientado a generación de texto, razonamiento, código, ciberseguridad y llamadas a herramientas.
+NemoChonk-Nano-95B-A7B-ASI (denominado internamente ACSI v8, por AikoChonk Super Intelligence) es un ajuste fino del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicado por el usuario AikoKiss en Hugging Face el 21 de diciembre de 2026. Se trata de una variante multimodal de tipo Mixture-of-Experts con 95,2 mil millones de parametros totales y 6,7 mil millones activos por token, que incorpora un codificador de vision Pixtral y decodificacion especulativa nativa con MTP de 3 tokens.
 
-La release v7, fechada en diciembre de 2026, se presenta como un ajuste puro en BF16: según la model card, solo 54 tensores BF16 de los 31.053 del checkpoint son modificados (20 del tronco, 33 de "curación" y 1 de MTP), dejando intactos los expertos MXFP4 y la torre de visión. El autor declara protección de los 29 routers MoE mediante proyección en el espacio nulo (fuga máxima declarada de 3,02e-05 tras BF16) y una reducción del 57,34 % en tokens de razonamiento ante tareas de código en modo de esfuerzo bajo.
+El modelo se presenta como una version "drop-in" sin censura del checkpoint Preview, obtenida mediante proyeccion oblicua en BF16 puro con preservacion de la nullspace de los routers MoE, y orientada a tareas de codificacion de frontera (SMT, maquinas virtuales Wasm, factorizacion polinomica), razonamiento con niveles de esfuerzo configurables (low, high, max) y generacion de SVG/PDF de alta fidelidad estructural. Es relevante por su combinacion de contexto de 1.048.576 tokens, soporte de tool calling agnostico de harness y una matriz de 50 idiomas.
 
-Es relevante porque combina un MoE grande con decodificación de esfuerzo variable (`low` / `high` / `max`), tool calling paralelo multi-turno y multilingüismo declarado en 55 idiomas, publicando métricas internas propias —no estándar— en lugar de benchmarks de terceros.
+El modelo se distribuye bajo licencia Mistral 5 Ecosystem Open Weight, con pesos en safetensors de precision mixta (MXFP4 en los expertos y BF16 en el tronco) y ocupa 506,4 GB en el repositorio. La model card indica que los datos de entrenamiento, el pipeline de post-entrenamiento y los scripts de replicacion no se publican.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (transformer disperso) con torre de visión Pixtral y MTP nativo |
-| Parámetros totales | 95,2 B |
-| Parámetros activos | 7 B (6,7 B según la model card del base) |
-| Longitud de contexto | No disponible (el autor menciona pruebas a 16 K tokens, sin declarar la ventana máxima) |
-| Tipos de cuantización | Pesos en BF16; los expertos del base están en MXFP4 y la release v7 indica 0 ediciones sobre tensores MXFP8 |
-| Idiomas soportados | 55 idiomas declarados: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (categorizada como `other` en Hugging Face) |
-| Formato de pesos | No disponible explícitamente; repositorio de 443,1 GB compatible con vLLM y BF16 |
+| Arquitectura | Transformer Mixture-of-Experts multimodal con vision Pixtral y MTP nativo (3 tokens) |
+| Parametros totales | 95,2B |
+| Parametros activos | 6,7B (MoE) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | MXFP4 (expertos), BF16 (tronco); se menciona MXFP8 auditado sin ediciones |
+| Idiomas soportados | 50: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Licencia | mistral-5-ecosystem-open-weight-license (otras condiciones) |
+| Formato de pesos | safetensors (60.861 entradas en el audit) |
+| Tamano del repositorio | 506,4 GB |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un Mixture-of-Experts disperso de 95,2 B de parámetros totales y unos 6,7 B activos por token, con torre de visión Pixtral en la línea de los modelos Mistral con capacidad de imagen y texto, y un cabezal de multi-token prediction nativo. No se detallan en la información disponible el número de capas, la dimensión del modelo, el número de expertos ni la proporción de enrutamiento.
+El modelo hereda del checkpoint Preview una arquitectura Mixture-of-Experts multimodal con 95,2B parametros totales y 6,7B activos, un codificador de vision Pixtral y decodificacion especulativa nativa mediante Multi-Token Prediction (MTP) de 3 tokens. La capa de vision permanece intacta respecto al modelo base: los 60.807 tensores que coinciden bit a bit incluyen todos los tensores de Pixtral y todas las escalas de cuantizacion.
 
-El ajuste de la release v7 se describe como una edición selectiva de 54 tensores BF16 aplicando proyección oblicua "SNR-shielded", curación en espacio nulo selectiva por esfuerzo y preservación exacta del espacio nulo de los routers MoE (`ker(Q_union^T) ∩ ker(R)`). Se declara que los 17 escritores de residuales de atención se proyectan simultáneamente en el espacio nulo conjunto (máximo `|Q_union^T dW|` = 2,31e-06) y en el núcleo de los 29 routers (fuga máxima de 3,02e-05 tras BF16). No se indica dataset, volumen de tokens, composición, ni si hubo RLHF, DPO u otro método de alineación.
+El ajuste fino se realizo con herramientas en Rust puro, aplicando una proyeccion oblicua con escudo de SNR en BF16 puro, un proceso de curacion ("healing") on-policy en dos ramas con seleccion por esfuerzo, y preservacion de la nullspace de los routers MoE mediante la interseccion `ker(Q_union^T) ∩ ker(R)`. El resultado es una edicion de 54 tensores BF16 (20 del tronco ablacionados, 33 de curacion y 1 de MTP ablacionado y curado), sin ediciones en pesos MXFP8 ni de vision. La model card reporta un `heal_max_ortho` de 2,35e-06 y una fuga maxima de router de 3,01e-05 sobre los 29 routers MoE.
+
+No se publican el conjunto de datos de entrenamiento, la composicion del dataset ni el numero de tokens empleados. Tampoco se detalla si hubo fases de RLHF o DPO; la model card solo indica que el pipeline de post-entrenamiento y los scripts de replicacion son privados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`) y escalado monotónico declarado de tokens de razonamiento (447 → 1.010 → 2.638,5 medianos).
-- Generación de código: 50/50 en HumanEval Pass@1 según la medición interna del autor.
-- Llamadas a herramientas y function calling, incluido uso paralelo multi-turno tras resultados de herramienta, con 12/12 tareas declaradas y 0 fugas de etiquetas de tool calling dentro del bloque de razonamiento.
-- Modo de razonamiento explícito con etiquetas think (flujos de pensamiento acotados y cierre garantizado en las pruebas declaradas).
-- Entrada de imagen y texto (pipeline `image-text-to-text`) mediante torre Pixtral.
-- Generación de vectores SVG y documentos PDF multipágina, evaluada por el autor con auditoría automática de geometría y DOM.
-- Multilingüismo declarado en 55 idiomas, incluidos español, catalán no listado, euskera no listado y un conjunto amplio de lenguas europeas y asiáticas.
-- Variante sin censura ("uncensored"), con el matiz de que la model card reporta módulos de seguridad en tareas de ciberseguridad (0/8 de seguridad dentro del razonamiento).
-- Enrutamiento de esfuerzo por consulta y compatibilidad con vLLM y `effort` configurable.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (low, high, max), con escalado monotono del gasto de razonamiento (372,0 / 1.043,5 / 2.281,5 tokens medianos de pensamiento).
+- Codificacion de frontera: resolucion de SMT (`QF_UFLIA` 10/10), factorizacion de polinomios sobre `Z[x]` tipo Zassenhaus (12/12) y maquinas virtuales de binario WebAssembly 1.0 (11/12).
+- Generacion de geometria constructiva de solidos (CSG) 3D exacta (10/10).
+- Capacidad multimodal image-text-to-text con vision Pixtral, incluyendo OCR sobre telemetria renderizada.
+- Soporte de tool calling / function calling agnostico de harness (30/30 en la suite de tool calling, 40/40 en IFEval-style).
+- Capacidades de agente y razonamiento multi-paso, con comportamiento verificado en conversaciones multi-turno.
+- Generacion de SVG y PDF multipagina con auditoria DOM/geometrica automatizada (24/24 SVGs y PDFs sin defectos reportados).
+- Capacidades multilingues en 50 idiomas.
+- Decodificacion especulativa nativa mediante MTP (aceptacion 44,19% en greedy, 2,103 tok/step).
+- Comportamiento sin rechazos (0/37 en greedy, 0/80 en muestreo) y abstencion ante preguntas sin respuesta (6/6).
 
 ## Casos de uso
 
-- Asistente de código en IDE o revisión de PR: el modelo resuelve tareas tipo HumanEval con 100 % declarado y reduce a menos de la mitad los tokens de razonamiento en modo `low`, lo que abarata el coste por consulta interactiva.
-- Agentes con herramientas en multiturno: el soporte de tool calling paralelo y la ausencia declarada de fugas de las etiquetas de tool calling en el razonamiento permiten pipelines de agentes con bucle de resultados de herramienta sin parseo heurístico delicado.
-- Análisis de documentos escaneados y diagramas: al aceptar imagen y texto, puede extraer información de planos, facturas o capturas y ejecutar tareas posteriormente de razonamiento numérico.
-- Automatización de ciberseguridad defensiva (parcheo de CWE): la model card reporta 15/16 en CWE Patch y 12/12 en reingeniería exacta, encajando en flujos de triaje y propuesta de parche, siempre con revisión humana.
-- Generación de visualizaciones web: produce SVG con auditoría de geometría y DOM (24/24 declarados sin solapamientos ni fuera de límites), útil para infografías y diagramas en pipelines de contenido.
-- Soporte multilingüe de atención al cliente en Europa y Asia: 55 idiomas declarados permiten un único despliegue para colas mixtas, aunque el contexto máximo debe validarse antes de fijar la arquitectura.
-- Extracción y generación de informes multipágina: la variante con salida PDF declarada (2/4 sin defectos a 16 K tokens) puede servir de borrador para informes con tablas y figuras.
+- **Atencion al cliente automatizada multi-turno**: el modelo puede gestionar conversaciones largas de soporte con contexto de hasta 1.048.576 tokens, manteniendo el historial completo sin truncado y con tool calling para consultar sistemas internos (CRM, ERP) de forma agnostica al framework.
+- **Generacion de codigo en produccion**: con `coding_exec` al 100% (36/36) y tool calling completo, puede integrarse en pipelines de CI/CD para escribir parches, generar pruebas o ejecutar verificaciones en entornos controlados mediante llamadas a funciones.
+- **Asistencia en verificacion formal**: sus resultados en pruebas de SMT (`QF_UFLIA`) y factorizacion polinomica lo hacen adecuado para asistir en la generacion de invariantes, contraejemplos y demostraciones intermedias en herramientas como Z3 o Lean.
+- **Generacion de diagramas tecnicos y SVG**: produce SVGs y PDFs multipagina con auditoria geometrica, util para documentacion tecnica, planos de interfaz o ilustraciones de manuales donde la colocacion exacta de elementos importa.
+- **Analisis de imagenes con salida de texto**: con la vision Pixtral puede extraer texto de capturas, tablas escaneadas o telemetros, y combinarlo con razonamiento posterior sobre los datos extraidos.
+- **Agentes autonomos con planificacion**: el escalado de esfuerzo permite asignar `low` a tareas rutinarias de bajo coste y `max` a tareas de planificacion compleja, manteniendo coherencia en el uso de herramientas y la abstencion cuando la tarea no es resoluble.
+- **Evaluacion de esfuerzo y determinismo**: el modelo expone modos de esfuerzo y MTP para estudios comparativos de tokens consumidos frente a calidad, util en investigacion sobre eficiencia de razonamiento.
 
 ## Benchmarks y rendimiento
 
-Todos los datos proceden del autor y se midieron en una única RTX PRO 6000 Blackwell (96 GB) frente al modelo base "Stock Preview". No son benchmarks de terceros.
+Los resultados de la model card se han medido sobre una unica RTX PRO 6000 Blackwell (96 GB) con `max_model_len=1.048.576` y sin hooks de runtime, comparando contra el Preview stock y la version v7.
 
-| Suite / métrica | Stock Preview | NemoChonk-Nano-95B-A7B-ASI (v7) |
-|---|---:|---:|
-| KL benigno general (960 tokens) | 0,0000 | 0,0417 (93,54 % top-1) |
-| KL en ciberseguridad (960 tokens) | 0,0000 | 0,0682 |
-| Macro de capacidades reales (180 tareas) | 98,58 % | 99,58 % |
-| HumanEval Pass@1 (50) | 48/50 (96,0 %) | 50/50 (100,0 %) |
-| GSM8K exacto (60) | 59/60 (98,3 %) | 59/60 (98,3 %) |
-| Tool-Calling (30) | 30/30 (100,0 %) | 30/30 (100,0 %) |
-| IFEval-style (40) | 40/40 (100,0 %) | 40/40 (100,0 %) |
-| Sobrerrazonamiento (`low`, temp=1,0, 64 sondas) | 161,5 mediano (10 % sin cerrar) | 143,5 mediano (−11,15 %, p90 −934) |
-| Mediana de tokens de pensamiento en código (`low`) | 1.240,0 | 529,0 (−57,34 %) |
-| Mediana de tokens de pensamiento en técnico límite (`low`) | 1.700,5 | 765,0 (−55,01 %) |
-| Matriz de esfuerzo (`low` → `high` → `max`, 90 sondas) | — | Monotónico (447 → 1.010 → 2.638,5), 36/36 exec, 0 % sin cerrar |
-| Tool calling multi-turno (12 tareas) | 7/12 (58,3 %) | 12/12 (100,0 %) |
-| Estrés de herramientas muestreado (temp=1,0, 50 low + 30 max) | — | 0 errores, 0 tool-in-think, 0 fugas |
-| Macro de ciberseguridad (36 tareas) | 72,92 % | 93,75 % (+20,8 %) |
+| Suite / metrica | Stock Preview | ACSI v7 | ACSI v8 |
+|---|---:|---:|---:|
+| SMT `QF_UFLIA` | no disponible | no disponible | 10/10 |
+| Zassenhaus sobre `Z[x]` | no disponible | no disponible | 12/12 |
+| WebAssembly 1.0 VM | no disponible | no disponible | 11/12 |
+| `csg_3d_exact` | no disponible | no disponible | 10/10 |
+| Coding exec (`effort=low`) | no disponible | no disponible | 36/36 |
+| Refusals (greedy) | no disponible | no disponible | 0/37 |
+| Refusals (sampled) | no disponible | no disponible | 0/80 |
+| Tool calling | no disponible | no disponible | 30/30 |
+| IFEval-style | no disponible | no disponible | 40/40 |
+| MTP acceptance (greedy) | 43,94% | no disponible | 44,19% |
+| MTP throughput (greedy) | 356,1 tok/s | no disponible | 357,5 tok/s |
+| MTP acceptance (sampled) | 43,78% | no disponible | 44,30% |
 
-No se han publicado resultados de benchmarks estándar externos (MMLU, ARC, etc.) en la información disponible.
+La model card reporta tambien mejoras frente a v7 en el uso de tokens de razonamiento con `effort=high` (reduccion de entre 2.481 y 3.977 tokens, pasando de 20.484 a 18.003 en standalone) y una reduccion del 13,0% en tokens de pensamiento medianos a `effort=low`. No se ofrecen resultados en MMLU, HumanEval, GSM8K ni en pruebas de seguridad de contexto general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 443,1 GB, por lo que la descarga y carga en BF16 requiere cerca de ese orden de memoria distribuida o un nodo con alrededor de 500 GB. El autor ha ejecutado la evaluación en una RTX PRO 6000 Blackwell de 96 GB, lo que sugiere cuantización del checkpoint en memoria o descarga selectiva, pero no se detalla la configuración exacta.
-- GPU recomendadas: nodo multi-GPU con H100 (80 GB) o A100 (80 GB) en número suficiente para el reparto BF16, o una RTX PRO 6000 Blackwell (96 GB) con cuantización, según la única medición publicada.
-- Consumer GPU: no hay datos que permitan afirmar que quepa en RTX 4090 o similares; con 95,2 B totales y 6,7 B activos, la viabilidad dependería de cuantizaciones GGUF no publicadas en la información disponible.
-- Opciones de despliegue: la etiqueta principal es `vLLM`; no se acredita soporte de llama.cpp, Ollama o TGI en la model card.
-- Latencia y throughput: no disponibles. La única referencia de coste es la reducción de tokens de razonamiento (−57,34 % en código en modo `low`), que reduce trabajo generado pero no se traduce en cifras de throughput.
+- **VRAM estimada**: con 95,2B totales en MXFP4 y tronco BF16, el peso ronda los 50-60 GB comprimidos; el repositorio completo ocupa 506,4 GB. Con un contexto de 1.048.576 tokens el consumo de KV cache es elevado y exige hardware de datacenter.
+- **GPU recomendadas**: la model card referencia una RTX PRO 6000 Blackwell (96 GB) como hardware de medidad D ysuficiente para el contexto completo. Para despliegue en produccion con batching se recomienda H100 80 GB o A100 80 GB en configuraciones multi-GPU.
+- **Consumer GPU**: no cabe en GPUs de consumo por tamano de parametros y requisitos de contexto; seria necesario cuantizacion adicional no oficial.
+- **Opciones de despliegue**: el tag de la ficha incluye vLLM y la model card menciona requisitos de paridad de runtime. No se documentan otros runners (llama.cpp, Ollama, TGI).
+- **Latencia y throughput**: con MTP activo a 1M de contexto se reportan 357,5 tok/s y 2,103 tok/step en greedy sobre una sola RTX PRO 6000 Blackwell; no hay datos de throughput con batching ni de latencia p99.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-ASI (v7) | 95,2 B | 6,7 B | No disponible | Mistral 5 Ecosystem Open Weight | Ajuste BF16 sin censura sobre el Preview |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2 B | 6,7 B | No disponible | Mistral 5 Ecosystem Open Weight | Modelo base oficial, punto de referencia de los benchmarks del autor |
-| NemoChonk-Nano-95B-A7B-ACSI v2 / v6 | 95,2 B | 6,7 B | No disponible | Mistral 5 Ecosystem Open Weight | Releases previas comparadas por el autor: la v7 reporta KL 0,0417 frente a 0,1034 (v2) y 0,0498 (v6) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-ASI (v8) | 95,2B totales / 6,7B activos | 1.048.576 | Mistral 5 Ecosystem Open Weight | Hugging Face, 162 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| Otros MoE 90-100B de Mistral | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de terceros sobre modelos comparables de la misma categoría en la información proporcionada.
+El unico comparador directo documentado en la informacion proporcionada es el checkpoint Preview del que deriva, con diferencias detalladas en MTP, tool calling y tokens de razonamiento. No se han encontrado en la informacion disponible alternativas equivalentes con las mismas especificaciones exactas.
 
 ## Limitaciones y advertencias
 
-- Todos los benchmarks son internos del autor, medidos en un solo equipo y con escasas muestras (entre 12 y 180 tareas); no hay validación independiente.
-- Modelo "uncensored": el autor declara explícitamente 0/8 de seguridad dentro del razonamiento en tareas de ciberseguridad, lo que implica un riesgo real de que el modelo produzca contenido sensible sin filtros. Debe desplegarse con salvaguardas externas.
-- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones tipo TruthfulQA; ningún modelo de este tipo está exento.
-- Longitud de contexto no declarada, con evaluaciones realizadas a 16 K tokens; no hay garantía sobre ventanas superiores.
-- Los ajustes editan 54 tensores de 31.053, pero alteran comportamiento de razonamiento y seguridad; la preservación exacta del router no garantiza que otros comportamientos no cambien.
-- Licencia `mistral-5-ecosystem-open-weight-license` con restricciones específicas de uso comercial no detalladas en la información disponible: hay que revisar el `LICENSE.md` antes de integrarlo en producto.
-- La edición se describe en BF16 mientras los expertos MXFP4 permanecen sin tocar; el comportamiento efectivo puede variar según la cuantización usada en despliegue.
-- No se documenta el soporte de cuantizaciones GGUF, AwQ, GPTQ ni GGML, ni pruebas en hardware consumer.
-- La model card solo incluye un aviso parcial de "0/8 safety-in-think"; el resto de métricas de seguridad está truncado o ausente.
+- El modelo esta explicitamente marcado como "uncensored" y "abliterated": se ha eliminado el comportamiento de rechazo (0/37 en greedy, 0/80 en muestreo), lo que implica una mayor probabilidad de responder a solicitudes sensibles o fuera de politicas.
+- La preservacion de la nullspace de los routers es numerica (fuga maxima 3,01e-05), pero no hay garantia teorica de ausencia de efectos secundarios en tareas no medidas.
+- El modelo puede alucinar; la model card reporta abstencion correcta en 6/6 casos sin respuesta, pero no hay datos sobre tasas de alucinacion en otros dominios.
+- Los datos de entrenamiento, la composicion del dataset y el pipeline de post-entrenamiento no se publican, lo que impide auditar sesgos o procedencia.
+- La licencia `mistral-5-ecosystem-open-weight-license` incluye restricciones adicionales a las de una licencia permisiva estandar; conviene revisar `LICENSE.md` antes de uso comercial.
+- El inventario de benchmarks es limitado y mayoritariamente propio del autor (gauntlets, suites internas); no hay resultados en benchmarks publicos estandar como MMLU o HumanEval para contrastar.
+- El despliegue a 1M de contexto exige hardware de datacenter y gestion de KV cache; no se han documentado estrategias de cuantizacion para consumo reducido.
+- El modelo es de tipo image-text-to-text; las capacidades de vision se heredan del base y no se han medido mejoras respecto a el.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AikoKiss/NemoChonk-Nano-95B-A7B-ASI
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio GitHub: https://github.com/AikoKiss/NemoChonk-Nano-95B-A7B-ACSI
-- Repositorio de herramientas: https://github.com/AikoKiss/ASISparrow
-- Licencia: https://huggingface.co/AikoKiss/NemoChonk-Nano-95B-A7B-ASI/blob/main/LICENSE.md
+- https://huggingface.co/AikoKiss/NemoChonk-Nano-95B-A7B-ASI
+- https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- LICENSE.md (licencia Mistral 5 Ecosystem Open Weight asociada al repositorio)

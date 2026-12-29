@@ -2,98 +2,97 @@
 
 ## Resumen
 
-VX-Hy4.1-flash-Abliterated-VTQ-5.1bpw es una conversion cuantizada en formato GGUF v3 del modelo multimodal Hy4.1-flash-Abliterated, un transformer de arquitectura MoE de la familia Hunyuan (Tencent) cuyo linaje base es `tencent/Hy4.1-flash`. El autor de la conversion es el usuario de Hugging Face `karwin7664`, que aplica su propia receta de cuantizacion vectorial/lattice VTQ 1.0 a 5,1 bits por peso (bpw) y publica los pesos en 6 shards de alrededor de 18 GiB cada uno (103,5 GB en total).
+VX-Hy4.1-flash-Abliterated-VTQ-5.1bpw es una cuantización GGUF v3 del modelo Hy4.1-flash-Abliterated (derivado de tencent/Hy4.1-flash), publicada por el usuario karwin7664. Se trata de una conversión sin calibración mediante el cuantizador vectorial VTQ 1.0 a 5,1 bits por peso, distribuida en seis shards GGUF que suman 103,55 GB (96,44 GiB). El modelo base es un Mixture-of-Experts multimodal abliterated —sin filtros de rechazo— con aproximadamente 155.577.737.805 parámetros totales según los metadatos del Hub.
 
-El modelo base original ronda los 155.577 millones de parametros totales segun los metadatos del Hub, aunque al ser MoE solo se activa una fraccion por token (no disponible). La variante Abliterated indica que se han eliminado las direcciones de rechazo para desbloquear respuestas sin censura, y la conversion conserva la modalidad image-text-to-text, es decir, entrada de imagen y texto con salida de texto.
+El modelo resuelve el problema de desplegar un MoE multimodal de gran tamaño en GPUs con VRAM limitada, manteniendo un backbone MLA/dense en Q8_0 y los embeddings y cabezales en BF16. Es relevante ahora por su soporte en el ecosistema CUDAXceed/VoltaXceed, que ofrece ejecución nativa por arquitectura (Volta, Turing, Ampere, Ada, Hopper y Blackwell) y porque permite inferencia imagen-texto en entornos de investigación que requieren modelos sin censura.
 
-Su relevancia tecnica reside en dos puntos: permite ejecutar un MoE multimodal de 155 B en GPUs de gama profesional o consumer con motores especificos (CUDAXceed y sus forks por arquitectura, con soporte nativo para Volta, Turing, Ampere, Ada y Blackwell) y aporta verificación de integridad (SHA-256 por shard y comprobacion de cabeceras GGUF), algo poco habitual en cuantizaciones comunitarias.
+La ficha corresponde a una cuantización comunitaria: la licencia subyacente es tencent-hy-license, los idiomas soportados son inglés, coreano, chino y japonés, y no se han publicado resultados de benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), backbone MLA/dense en Q8_0 y embd/head en BF16 |
-| Parametros totales | 155.577.737.805 (155,58 B) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal; backbone MLA/dense en Q8_0 y embeddings/cabezal en BF16 |
+| Parametros totales | 155.577.737.805 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | VTQ 1.0 5,1 bpw (cuantizacion vectorial/lattice calibration-free, GGUF v3); backbone MLA/dense en Q8_0 y embd/head en BF16 |
-| Idiomas soportados | ingles, coreano, chino simplificado, japones (en, ko, zh, ja) |
-| Licencia | tencent-hy-license (etiquetada como "other" en la model card) |
-| Formato de pesos | GGUF v3 (6 shards, 103,55 GB / 96,44 GiB) |
+| Tipos de cuantizacion | VTQ 1.0 a 5,1 bpw (vectorial/lattice, sin calibración); backbone Q8_0; embd/head BF16 |
+| Idiomas soportados | en, ko, zh, ja |
+| Licencia | tencent-hy-license (etiquetada como "other") |
+| Formato de pesos | GGUF v3 en 6 shards (103,55 GB / 96,44 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de tipo Mixture of Experts (etiqueta `moe` y `hy_v4_flash`) con un backbone que en esta cuantizacion se conserva en Q8_0 para las capas MLA (multi-head latent attention) y densas, mientras que los tensores de embedding y cabeza de salida permanecen en BF16. La pipeline es `image-text-to-text`, por lo que integra un codificador visual combinado con el LLM MoE para recibir imagenes junto con texto.
+El modelo base es un Mixture-of-Experts multimodal de aproximadamente 155,6 mil millones de parámetros totales, con un backbone de atención MLA/dense. La cuantización VTQ 1.0 a 5,1 bpw se aplica de forma vectorial y sin calibración, manteniendo el backbone en Q8_0 y los embeddings y el cabezal en BF16 para preservar precisión en capas críticas. Los pesos se empaquetan en formato GGUF v3, con verificación de integridad de cabeceras, alineación y escalas de bloque mediante SHA256SUMS.
 
-No se dispone de informacion detallada sobre el dataset de entrenamiento, numero de tokens, proceso de RLHF/DPO ni innovaciones especificas del modelo original. La unica informacion operativa procedente de la model card es el procedimiento de cuantizacion: receta `convert_hy41_abliterated_vtq.py --mode tiers --tiers 5.1bpw --source-repo mazinb/Hy4.1-flash-Abliterated`, que produce una cuantizacion "calibration-free" mediante VTQ 1.0, un cuantizador vectorial/lattice sobre GGUF v3, junto con una verificacion independiente de cabeceras GGUF, alineamiento y escalas finitas de bloque.
-
-Abliterated indica que el modelo base intermedio `mazinb/Hy4.1-flash-Abliterated` fue podado para eliminar direcciones de rechazo en el espacio de activaciones, de modo que el modelo puede responder a peticiones que normalmente se censuran.
+No se dispone de información sobre los datos de entrenamiento (número de tokens, composición del dataset, técnicas de RLHF/DPO) ni sobre innovaciones técnicas internas del modelo original más allá de su naturaleza MoE multimodal. La variante "Abliterated" indica una eliminación dirigida de las direcciones de rechazo, lo que da lugar a un modelo sin filtros de seguridad conversacionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue en ingles, coreano, chino y japones.
-- Comprension de imagenes (`image-text-to-text`), con procesamiento conjunto de imagenes y texto en la entrada.
-- Arquitectura MoE que activa una fraccion de los 155 B por token para mantener un coste por token inferior al de un modelo denso de igual tamano.
-- Comportamiento sin censura (uncensored/abliterated) para casos de uso en ciberseguridad, investigacion de contenido sensible o generacion sin filtros de rechazo.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- Ejecucion nativa en motores CUDAXceed y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, BlackwellXceed).
-- Soporte de tool calling, agentes y modo de razonamiento: no confirmado en la informacion disponible.
+- Generación de texto conversacional multimodal (pipeline image-text-to-text).
+- Razonamiento y generación de código (capacidad heredada del modelo base, sin benchmarks verificados).
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado.
+- Capacidades multilingües en inglés, coreano, chino y japonés.
+- Modelo "uncensored": respuesta sin los rechazos habituales del modelo base tras el proceso de abliteración.
+- Integración con los motores de inferencia CUDAXceed y sus forks (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con una ventana de contexto no disponible publicamente, la arquitectura MoE permite mantener conversaciones multi-turno con coste por token controlado; la cuantizacion a 5,1 bpw facilita desplegarlo en servidores con GPUs de gama profesional.
-- Analisis multimodal de documentos y capturas: el pipeline image-text-to-text permite extraer informacion de imagenes (recibos, capturas, diagramas) y combinarla con texto en la respuesta.
-- Generacion de codigo en pipelines de CI/CD: el formato GGUF y la compatibilidad con motores CUDAXceed permiten servir el modelo en entornos de produccion; conviene validar manualmente la calidad del codigo por ser una cuantizacion de 5,1 bpw.
-- Asistentes de investigacion sin filtros de rechazo: el proceso de abliteration lo hace adecuado para analisis de contenido sensible (auditoria de seguridad, estudios de toxicidad) donde un modelo censurado se negaria a responder.
-- Inferencia en hardware economico de datacenter: el soporte nativo en VoltaXceed/TuringXceed/AmpereXceed permite reutilizar GPUs antiguas (V100, T4, A100) que normalmente quedan fuera de los motores modernos.
-- Chat multilingue en Asia oriental: los cuatro idiomas soportados (en, ko, zh, ja) cubren el mercado de Asia oriental para asistentes conversacionales y traduccion asistida.
-- Evaluacion comparativa off-line: los checksums SHA-256 y el layout check documentados facilitan auditar la integridad del artefacto antes de usarlo en experimentos reproducibles.
+- Investigación sobre seguridad y sesgos: permite analizar el comportamiento de un MoE sin filtros de rechazo para estudiar mecanismos de abliteración y su efecto sobre la calidad y los sesgos del modelo.
+- Despliegue multimodal en GPUs Volta: el fork VoltaXceed permite ejecutar el modelo en V100 o Titan V, equipos que normalmente no pueden cargar un MoE de 155B sin cuantización.
+- Procesamiento de documentos con imágenes: el pipeline image-text-to-text permite describir capturas, diagramas o capturas de pantalla dentro de aplicaciones de chat.
+- Chat conversacional multilingüe en inglés, coreano, chino y japonés, orientado a usuarios que requieren respuestas sin restricciones temáticas.
+- Investigación comparativa de cuantización: el modelo sirve como caso de estudio de VTQ 1.0 a 5,1 bpw frente a cuantizaciones conventionales (Q4_K_M, Q8_0) para medir degradación de calidad.
+- Desarrollo de pipelines de inferencia con CUDAXceed: permite probar kernels nativos por arquitectura GPU (Ampere, Ada, Hopper) y medir throughput de un MoE multimodal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 96,44 GiB (103,55 GB) en disco por los pesos a 5,1 bpw; en VRAM se necesita espacio adicional para KV cache y activaciones, por lo que en la practica se requieren varios cientos de GB gestionados en multi-GPU o con offload.
-- GPU recomendadas: configuraciones multi-GPU profesionales (A100 80 GB x2 o x4, H100 80 GB x2, L40S, RTX 6000 Ada, B200), ya que 155 B a 5,1 bpw no caben en una sola GPU consumer de 24 GB.
-- GPU consumer: no cabe en tarjetas de gama consumer actuales (RTX 4090 de 24 GB, RTX 5090), salvo con offload parcial a RAM del sistema.
-- Opciones de despliegue: motores CUDAXceed y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, BlackwellXceed) indicados explicitamente en la model card; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: alrededor de 97 GB en carga completa en VRAM (96,44 GiB de pesos más overhead de contexto y KV cache). Con offloading a memoria del sistema puede ejecutarse en GPUs con 24-48 GB, penalizando el throughput.
+- GPU recomendadas: H100/H200 (80-141 GB) para ejecución completa en VRAM; A100 80 GB; L40S 48 GB (con offloading); RTX 6000 Ada / RTX PRO 6000 (48-96 GB).
+- GPU consumer: no cabe en GPUs consumer x86 (RTX 4090 24 GB) sin offloading agresivo a CPU. En DGX Spark (Blackwell, soportado por BlackwellXceed) con memoria unificada sería viable.
+- Opciones de despliegue: CUDAXceed (hub unificado) y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed). El modelo referencia el repositorio auxiliar karwin7664/VX-Hy4.1-flash-Abliterated-Shared. Otros runners compatibles con GGUF no están confirmados como soportados.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-Hy4.1-flash-Abliterated-VTQ-5.1bpw | 155,58 B (MoE) | no disponible | GGUF v3 (VTQ 1.0 5,1 bpw) | tencent-hy-license | Hugging Face, motores CUDAXceed |
-| mazinb/Hy4.1-flash-Abliterated | no disponible | no disponible | safetensors | no disponible | Hugging Face |
-| tencent/Hy4.1-flash | no disponible | no disponible | safetensors | tencent-hy-license | Hugging Face |
+| VX-Hy4.1-flash-Abliterated-VTQ-5.1bpw | 155,6B (metadatos) | no disponible | GGUF v3 VTQ 5,1 bpw | tencent-hy-license | Hugging Face (484 descargas) |
+| mazinb/Hy4.1-flash-Abliterated | no disponible en la información | no disponible | safetensors (no confirmado) | licencia del modelo base | Hugging Face |
+| tencent/Hy4.1-flash | no disponible en la información | no disponible | no disponible | tencent-hy-license | Hugging Face |
 
-No se dispone de datos de rendimiento comparados ni de otros modelos cuantizados de la misma familia publicados por el autor en la informacion proporcionada.
+No se dispone de modelos comparables adicionales de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 5,1 bpw puede degradar la calidad en tareas sensibles a precision (matematicas, razonamiento largo), aunque el backbone MLA/dense se mantiene en Q8_0 y el embd/head en BF16.
-- El proceso de abliteration puede aumentar el riesgo de alucinacion, respuestas inapropiadas o filtrado de instrucciones peligrosas; no es adecuado para aplicaciones de cara al publico sin capas de moderacion adicionales.
-- Sesgos conocidos: no disponibles, pero al estar entrenado principalmente en en/ko/zh/ja puede tener un rendimiento inferior en castellano u otros idiomas.
-- La licencia tencent-hy-license impone restricciones de uso comercial que conviene revisar antes de desplegar en produccion; la model card enlaza a `LICENSE` con 13.942 bytes.
-- Con 0 descargas y 0 likes en el momento del analisis, la comunidad apenas ha validado el artefacto; conviene probar los checksums SHA-256 antes de servir el modelo.
-- El soporte se limita al ecosistema CUDAXceed y sus forks; no hay integracion confirmada con vLLM, llama.cpp, Ollama ni TGI, lo que complica la adopcion en stacks estandar.
-- No se dispone de informacion sobre la longitud de contexto maxima real, por lo que no se deben asumir ventanas largas sin medir.
+- Modelo abliterated: se eliminan deliberadamente los mecanismos de rechazo, lo que puede producir respuestas dañinas o inapropiadas. No es adecuado para producción sin un filtro de salida.
+- Licencia tencent-hy-license: es una licencia "other" con condiciones de uso específicas. Debe revisarse el texto de LICENSE antes de usar el modelo comercialmente.
+- La cuantización a 5,1 bpw introduce degradación de calidad respecto al modelo base; no hay benchmarks publicados que la cuantifiquen.
+- Idiomas limitados a en, ko, zh, ja; no hay soporte declarado de español ni de otros idiomas europeos.
+- Riesgo de alucinación y sesgos: no se han publicado análisis de sesgo ni evaluaciones de seguridad específicas del modelo abliterated.
+- Repo de 103,5 GB: los requisitos de memoria son elevados y el modelo no cabe en GPUs consumer sin offloading.
+- La ejecución depende del ecosistema CUDAXceed; el soporte en otros runners GGUF (llama.cpp, Ollama, vLLM) no está confirmado.
+- El modelo fue creado el 26 de diciembre de 2026 y tiene muy pocas descargas (484), por lo que su validación comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/karwin7664/VX-Hy4.1-flash-Abliterated-VTQ-5.1bpw
-- Modelo base intermedio: https://huggingface.co/mazinb/Hy4.1-flash-Abliterated
-- Modelo base original: https://huggingface.co/tencent/Hy4.1-flash
+- Hugging Face: https://huggingface.co/karwin7664/VX-Hy4.1-flash-Abliterated-VTQ-5.1bpw
+- Modelo base (abliterated): https://huggingface.co/mazinb/Hy4.1-flash-Abliterated
+- Repositorio auxiliar: https://huggingface.co/karwin7664/VX-Hy4.1-flash-Abliterated-Shared
 - Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Simulador de setup GPU: https://wjsghk7664.github.io/CUDAXceed/
+- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
+- Simulador y configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- Cuenta X del autor: https://x.com/CudaXceed
+- X (Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664
-- Fork VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Fork TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- Fork AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- Fork AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- Fork BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Herramienta VTQ: https://github.com/wjsghk7664/VTQ

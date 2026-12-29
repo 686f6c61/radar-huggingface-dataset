@@ -1,107 +1,94 @@
 # xThr45hx/Tensor_G4-NPU-kernels
 
 ## Resumen
+Tensor_G4-NPU-kernels es un repositorio de programas NPU compilados por xThr45hx que permiten ejecutar el modelo LFM2.5-8B-A1B (un transformer MoE de 8.000 millones de parametros totales y 1.000 millones activos) sobre la NPU del SoC Google Tensor G4, integrado en los smartphones Pixel 9. No contiene pesos del modelo: los programas fueron compilados con pesos placeholder y el backend `ggml-g4npu` de llama.cpp empaqueta los pesos reales desde un GGUF en tiempo de carga. El repositorio ocupa aproximadamente 0,2 GB y esta pensado para inferencia on-device con cuantizacion int4.
 
-Tensor_G4-NPU-kernels es un repositorio de programas compilados para la NPU del Google Tensor G4 (presente en Pixel 9) que el backend `ggml-g4npu` de llama.cpp carga para ejecutar en el acelerador el modelo LFM2.5-8B-A1B-Tensor_G4, un modelo de lenguaje MoE con pesos cuantizados en int4. No contiene pesos de modelo: los programas se compilaron con pesos aleatorios de relleno y el backend inyecta los pesos reales desde el GGUF en tiempo de carga, con formas especificas para LFM2.5-8B-A1B. El repositorio ocupa 0,2 GB e incluye conjuntos de kernels para matmul int4 y bf16, atencion sobre cache K/V, expertos MoE completos y la cabeza de vocabulario de 128.000 tokens.
+El interes radica en que, segun la informacion del autor, un telefono Pixel 9 Pro XL alcanza una decodificacion de 12,2 a 12,5 tokens por segundo y un procesamiento de prompt de 105,7 a 113,4 tokens por segundo con el paquete `g4npu-kernels16`. En modo sin root el rendimiento baja a 6,3-8,4 tokens por segundo y necesita unos 6,5 GB de memoria libre. Estas cifras, verificadas el 21 de diciembre de 2026, corresponden a una prueba reducida con tres prompts y no a un benchmark formal.
 
-El interes reside en que permite ejecutar un modelo de 8.000 millones de parametros totales con unos 1.000 millones activos (patron MoE) en un telefono Android con root, fuera de la GPU, usando la NPU del Tensor G4. Segun el autor, el conjunto `g4npu_kernels16` alcanza 12,2-12,5 tok/s de decodificacion y 105,7-113,4 tok/s de procesamiento de prompt en un Pixel 9 Pro XL, medido el 21 de diciembre de 2026 con tres prompts de chat. Es un proyecto comunitario de un solo autor, no oficial de Google, y con soporte limitado a un dispositivo concreto.
-
-La relevancia practica es acotada pero clara: es una de las pocas rutas documentadas para inferencia LLM sobre la NPU del Tensor G4 con llama.cpp, con kernels especificos para MoE, atencion y vocabulario grande. Tambien incluye un directorio `no_compiler` con 23 programas pequenos de 8, 4, 2 y 1 bit generados sin compilador, y la capacidad de ejecutar matrices grandes de modelos ONNX convencionales.
+La relevancia inmediata reside en que demuestra un flujo completo de inferencia de un modelo MoE de 8B en una NPU movil mediante llama.cpp y GGUF, algo poco habitual en hardware de Google Tensor. Presenta restricciones fuertes: solo funciona en Tensor G4, requiere `--no-repack`, cache KV en `q8_0` para la atencion en NPU y la licencia `tensor-g4-npu-programs` no es estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Repositorio de kernels NPU (no es un modelo); orientado a LFM2.5-8B-A1B, transformer MoE con atencion y SwiGLU en expertos |
-| Parametros totales | No aplica al repositorio; el modelo objetivo es LFM2.5-8B-A1B (8B totales segun el nombre) |
-| Parametros activos | No aplica al repositorio; ~1B activos segun el nombre del modelo objetivo |
-| Longitud de contexto | Hasta 128.000 tokens en la configuracion de ejemplo (`-c 128000`); kernels de atencion para 1.024, 4.096 y 16.384 posiciones cacheadas |
-| Tipos de cuantizacion | int4 (matmul con escala per-tensor 1 y escalas por fila mas rotacion Hadamard aplicadas en host), bf16 para pesos, fp16 para K/V, cache KV q8_0 |
-| Idiomas soportados | No disponibles |
-| Licencia | `tensor-g4-npu-programs` (licencia `other`, enlace a NOTICE del repositorio GitHub del autor) |
-| Formato de pesos | No incluye pesos; los programas son binarios `.dgc0`, `.lay` y `lfm2moe_d1.bin`; el modelo objetivo se distribuye en GGUF |
+| Arquitectura | Programas NPU compilados para Google Tensor G4; modelo objetivo LFM2.5-8B-A1B (transformer MoE) |
+| Parametros totales | 8B (modelo objetivo LFM2.5-8B-A1B); el repo no incluye pesos |
+| Parametros activos | 1B (modelo objetivo, sufijo A1B) |
+| Longitud de contexto | Hasta 128.000 tokens segun la orden de ejemplo (`-c 128000`); programas de atencion para 1.024, 4.096 y 16.384 posiciones cacheadas |
+| Tipos de cuantizacion | int4 (matmul i4), bf16 en programas `f32_*`; cache KV `q8_0` obligatoria para atencion NPU; programas experimentales de 8, 4, 2 y 1 bit en `no_compiler/` |
+| Idiomas soportados | no disponible |
+| Licencia | `other` / `tensor-g4-npu-programs` |
+| Formato de pesos | Programas propietarios `.dgc0`, metadatos `.lay`, `manifest.txt`; modelo asociado en GGUF |
 
 ## Arquitectura y entrenamiento
+El repositorio no contiene un modelo entrenado por el autor, sino kernels y programas compilados con el SDK de Tensor de Google a partir de grafos generados para este proyecto. Los programas cubren las operaciones concretas del modelo LFM2.5-8B-A1B: multiplicaciones de matrices int4 con forma `N x K` (16 filas por llamada en `g4npu_kernels16/`), una especializacion MoE `fx_expert` que ejecuta en una sola llamada compuerta y proyeccion hacia arriba, activacion SwiGLU, rotacion de Hadamard y proyeccion hacia abajo, y kernels de atencion `af_B*` y `af16_T16_B*` para 1, 16 tokens de prompt y ventanas de 1.024, 4.096 y 16.384 posiciones. La cabeza de vocabulario de 128.000 tokens se reparte en 16 rebanadas `i4_8000x2048`.
 
-El repositorio no entrena ningun modelo. Contiene programas NPU compilados con el Tensor SDK de Google a partir de grafos escritos para este proyecto, con formas fijas adaptadas a LFM2.5-8B-A1B. El conjunto principal, `g4npu_kernels16` (49 MB), usa 16 filas por llamada tanto en decodificacion como en prompts e incluye atencion ejecutada en NPU. El conjunto anterior, `g4npu_kernels` (140 MB), es de una fila por llamada, solo decodificacion, sin programas de atencion, e incluye variantes `f32_*` con pesos bf16; no se volvio a probar el 21 de diciembre de 2026.
-
-Los kernels cubren las piezas criticas del modelo: `i4_<N>x<K>[_m16].dgc0` para matmul int4 de N salidas por K entradas, `f32_<N>x<K>.dgc0` para matmul con pesos bf16, `i4_8000x2048` como una de las 16 porciones de la cabeza de vocabulario de 128.000 tokens, `fx_expert[_m16].dgc0` para un experto MoE completo en una llamada (gate y up, SwiGLU, Hadamard y down) y `af_B*.dgc0` / `af16_T16_B*.dgc0` para atencion de un token o de 16 tokens de prompt sobre caches de 1.024, 4.096 o 16.384 posiciones con K/V en fp16. Los ficheros `*.lay` describen la ubicacion de cada peso en el bloque de parametros del programa, medida en la NPU, y `lfm2moe_d1.bin` guarda el vector de signos de la rotacion de expertos.
-
-El directorio `no_compiler` (7 MB) contiene 23 programas pequenos de 8, 4, 2 y 1 bit escritos sin compilador, junto con el generador y una herramienta para inyectar pesos propios. Segun el autor, `g4npu_kernels16` tambien ejecuta las matrices grandes de modelos ONNX convencionales a traves de `g4/backends` en el repositorio GitHub.
+La escala por tensor es 1 dentro del kernel y las escalas reales por fila, junto con la rotacion de Hadamard, se aplican en el host; el vector de signos de la rotacion de expertos se guarda en `lfm2moe_d1.bin`. El paquete `no_compiler/` incluye 23 programas pequenos de 8, 4, 2 y 1 bit generados sin compilador, con su generador y una herramienta para cargar pesos propios. No se publica informacion sobre datos de entrenamiento, ajuste por RLHF/DPO ni innovaciones del modelo base, porque no forma parte de este repositorio.
 
 ## Capacidades
-
-- Ejecucion de inferencia de LFM2.5-8B-A1B en la NPU del Tensor G4 mediante el backend `ggml-g4npu` de llama.cpp, para decodificacion y para procesamiento de prompts (16 filas por llamada).
-- Atencion ejecutada en NPU sobre caches K/V en fp16, con variantes para 1.024, 4.096 y 16.384 posiciones cacheadas y atencion de 16 tokens de prompt.
-- Ejecucion de expertos MoE completos en una sola llamada, incluyendo gate, up, SwiGLU, rotacion Hadamard y down.
-- Matmul int4 con escalas por fila y rotacion Hadamard aplicadas en host, y matmul con pesos bf16.
-- Cabeza de vocabulario de 128.000 tokens partida en 16 porciones de 8.000 x 2.048.
-- Generacion de texto via `llama-server` con plantilla `--jinja`, por lo que hereda las capacidades del modelo objetivo: chat y generacion autoregresiva.
-- Ejecucion sin compilador de matrices grandes de modelos ONNX convencionales (carpeta `g4/backends`).
-- No disponible: soporte de tool calling, agentes, vision, audio o modo de razonamiento; el repositorio no documenta capacidades propias mas alla de las del modelo objetivo.
+- Generacion de texto mediante llama.cpp y llama-server con plantilla Jinja (`--jinja`).
+- Ejecucion de un modelo MoE de 8B con 1B de parametros activos en la NPU de Tensor G4.
+- Matmul int4 y bf16 acelerado en NPU, con escalas por fila y rotacion de Hadamard aplicadas en host.
+- Atencion en NPU con cache KV cuantizada en `q8_0`, incluyendo prompts de hasta 16 tokens en una llamada.
+- Ejecucion de las matrices grandes de modelos ONNX convencionales sin compilador, segun `g4/backends`.
+- Soporte de contexto largo configurable en la llamada de ejemplo hasta 128.000 tokens (sin confirmar rendimiento a esa longitud).
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento para este paquete. Los idiomas soportados no se indican en la model card.
 
 ## Casos de uso
-
-- Inferencia local en Pixel 9 con root: cargar `g4npu_kernels16` y el GGUF `g4npu-stock` en `llama-server` permite servir un MoE de 8B-a~1B en el propio telefono con 12,2-12,5 tok/s de decodificacion, util para asistentes sin conexion que no quieren consumir bateria en GPU.
-- Clasificacion y resumen de texto largo en dispositivo: con la opcion `-c 128000` y atencion en NPU, se pueden procesar documentos extensos (correos, notas, transcripciones) en local hasta el limite de contexto configurado, sin enviar datos a la nube.
-- Prototipado de inferencia MoE sobre aceleradores moviles: los kernels `fx_expert` y `*.lay` sirven para estudiar como mapear expertos y matrices a la NPU de un SoC movil y medir latencias reales con `--poll 0` y 4 hilos de batch.
-- Evaluacion comparativa de GGUF: el autor reporta una prueba de tres prompts con `g4npu-stock` (3 de 3 respuestas correctas: un dato factual, un calculo de hora y una funcion en C) frente a `g4npu-thinkswitch3` (1 de 3), util como test de humo al elegir variante de pesos.
-- Ejecucion de matrices ONNX en NPU sin compilador: a traves de `g4/backends`, los programas de matmul permiten acelerar capas densas de modelos ONNX ya existentes en el Tensor G4.
-- Experimentacion con cuantizacion de muy baja precision: la carpeta `no_compiler` incluye programas de 8, 4, 2 y 1 bit y una herramienta para inyectar pesos propios, adecuada para investigar precisiones sub-int4 en NPU.
+- Asistentes locales en Pixel 9: ejecutar un modelo de 8B con contexto largo directamente en el telefono sin conexion, aprovechando la NPU para reducir el consumo frente a GPU o CPU.
+- Prototipado de inferencia movil: validar el backend `ggml-g4npu` y el formato GGUF en un dispositivo concreto antes de llevarlo a producto.
+- Investigacion en cuantizacion int4: analizar el impacto de escalas por fila y rotacion de Hadamard en la calidad y velocidad de un MoE en NPU.
+- Aplicaciones privadas con datos sensibles: mantener el procesamiento en el dispositivo, sin enviar prompts a servidores externos.
+- Pruebas de atencion con contexto largo en movil: usar los kernels `af_B*` para ventanas de 1.024, 4.096 y 16.384 posiciones en tareas de resumen o busqueda local.
+- Despliegue de matrices ONNX en NPU: ejecutar operaciones pesadas de modelos ONNX sobre Tensor G4 mediante la ruta `g4/backends` sin necesidad de compilador.
+- Evaluacion de agentes conversacionales cortos: medir velocidad de decodificacion (12,2-12,5 tok/s) y de prompt (105,7-113,4 tok/s) en un telefono real para decidir si sirve como backend local.
 
 ## Benchmarks y rendimiento
+La model card no presenta benchmarks formales; solo una prueba cualitativa con tres prompts el 21 de diciembre de 2026, ejecutada con `g4npu_kernels16`:
 
-Datos publicados por el autor en la model card, medidos el 21 de diciembre de 2026 en un Pixel 9 Pro XL con `g4npu_kernels16` y tres prompts de chat a traves de `llama-server`:
-
-| GGUF | Decodificacion (tok/s) | Prompt (tok/s) | Respuestas correctas |
+| GGUF | Decode (tok/s) | Prompt (tok/s) | Respuestas correctas |
 |---|---|---|---|
-| `g4npu-stock` (recomendado) | 12,2-12,5 | 105,7-113,4 | 3 de 3 (dato factual, calculo de hora, funcion en C) |
-| `g4npu-thinkswitch3` | 12,4-12,5 | 113,5-125,7 | 1 de 3 (calculo de hora erroneo, sin codigo para la funcion en C) |
+| `g4npu-stock` (recomendado) | 12,2-12,5 | 105,7-113,4 | 3 de 3 |
+| `g4npu-thinkswitch3` | 12,4-12,5 | 113,5-125,7 | 1 de 3 |
 
-El propio autor advierte de que se trata de una comprobacion pequena y no de un benchmark; los ratios de decodificacion excluyen el primer prompt, cuya respuesta fue de muy pocos tokens. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Segun el autor, estas cifras excluyen el primer prompt, cuya respuesta fue de pocos tokens, y no constituyen un benchmark. En modo sin root se menciona un rango de 6,3-8,4 tok/s. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- NPU Google Tensor G4 (Pixel 9); probado unicamente en un Pixel 9 Pro XL. Los programas no funcionan en Tensor G6 (existe un repositorio separado, Tensor_G6-NPU-kernels).
-- Requiere dispositivo con root y Android con acceso a la NPU; el SDK de Tensor no se redistribuye.
-- Almacenamiento: 0,2 GB para los kernels, 49 MB en el caso de `g4npu_kernels16`, mas el GGUF del modelo objetivo descargado aparte.
-- Memoria: no disponible de forma explicita; la configuracion de ejemplo usa cache KV q8_0 (`-ctk q8_0 -ctv q8_0`) y atencion flash (`-fa on`), con variables `G4_WL_TPU=6` y `G4_WL_MEM=6`.
-- Despliegue: llama.cpp compilado con el backend `g4npu` (`g4/backends/ggml/wire_g4npu.sh`) y servido con `llama-server`. Opciones obligatorias: `--no-repack`, `-t 1 -tb 4 --poll 0 --jinja`; el cambio de contexto (context shift) debe permanecer desactivado porque no se refleja en la copia de KV de la NPU.
-- Rendimiento medido: 12,2-12,5 tok/s de decodificacion y 105,7-113,4 tok/s de prompt con `g4npu-stock`. No hay datos de latencia por token ni de consumo energetico.
-- No cabe en GPU de consumo en el sentido habitual del termino: no usa GPU, usa la NPU del SoC. No hay estimaciones de VRAM publicadas.
+- Dispositivo: Pixel 9 o Pixel 9 Pro XL con SoC Google Tensor G4. No funciona en Tensor G6.
+- Memoria: alrededor de 6,5 GB libres en modo sin root para el flujo experimental de LFM2.5.
+- Verificacion: realizada solo en un Pixel 9 Pro XL el 21 de diciembre de 2026 con `g4npu_kernels16`.
+- Tamanos: `g4npu_kernels16/` ocupa 49 MB; el set anterior `g4npu_kernels/` 140 MB; `no_compiler/` 7 MB; repo completo aproximadamente 0,2 GB.
+- Despliegue: llama.cpp compilado con el backend `ggml-g4npu` (`g4/backends/ggml/wire_g4npu.sh`) y llama-server. Flags obligatorios: `--no-repack`, `-ctk q8_0 -ctv q8_0` para atencion NPU.
+- Variables de entorno relevantes: `G4NPU_KERNELS`, `G4NPU_EXPERTS=rot`, `G4_WL_TPU=6`, `G4_WL_MEM=6`.
+- Latencia y throughput: 12,2-12,5 tok/s en decodificacion y 105,7-113,4 tok/s en prompt con `g4npu-stock` en modo con root; 6,3-8,4 tok/s en modo sin root.
+- No se describen opciones para vLLM, TGI ni Ollama en la informacion disponible.
 
 ## Comparativa con modelos similares
+No aparece en la informacion una comparativa frente a otros repositorios de kernels NPU ni frente a otros backends moviles. La unica referencia cruzada es el repositorio hermano Tensor_G6-NPU-kernels, orientado a otro SoC.
 
-| Elemento | Tensor_G4-NPU-kernels | LFM2.5-8B-A1B-Tensor_G4 | Tensor_G6-NPU-kernels |
-|---|---|---|---|
-| Tipo | Kernels NPU compilados | Pesos GGUF del modelo | Kernels NPU para Tensor G6 |
-| Hardware | Tensor G4 (Pixel 9) | Tensor G4 via backend g4npu | Tensor G6 |
-| Tamano del repo | 0,2 GB | No disponible | No disponible |
-| Licencia | tensor-g4-npu-programs | No disponible | No disponible |
-| Uso | Carga en llama.cpp con `G4NPU_KERNELS` | Modelo a ejecutar | Alternativa para Pixel con Tensor G6 |
-
-No se dispone de informacion sobre otros repositorios de kernels NPU comparables en la busqueda proporcionada, por lo que la comparativa con alternativas de terceros queda como no disponible.
+| Proyecto | Hardware objetivo | Modelo asociado | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tensor_G4-NPU-kernels | Google Tensor G4 (Pixel 9) | LFM2.5-8B-A1B | tensor-g4-npu-programs | Hugging Face, 143 descargas |
+| Tensor_G6-NPU-kernels | Google Tensor G6 | no disponible | no disponible | Hugging Face (enlazado) |
 
 ## Limitaciones y advertencias
-
-- No incluye pesos de modelo; sin el GGUF LFM2.5-8B-A1B-Tensor_G4 los kernels no generan texto.
-- Las formas de los programas estan fijadas para LFM2.5-8B-A1B; no sirven para otros modelos sin recompilar o sin usar la ruta generica de ONNX.
-- Solo probado en Pixel 9 Pro XL; no funciona en Tensor G6. Otras variantes de Pixel 9 no estan verificadas.
-- Requiere root, compilacion propia de llama.cpp con el backend y variables de entorno especificas (`G4NPU_KERNELS`, `G4NPU_EXPERTS=rot`, `G4_WL_TPU`, `G4_WL_MEM`).
-- `--no-repack` es obligatorio y la atencion en NPU exige cache KV en q8_0; el context shift debe estar desactivado porque no se sincroniza con la copia KV de la NPU.
-- El conjunto `g4npu_kernels` antiguo (1 fila, sin atencion, con variantes bf16) no se volvio a validar el 21 de diciembre de 2026.
-- La variante `g4npu-thinkswitch3` dio 1 de 3 respuestas correctas en la prueba del autor, frente a 3 de 3 de `g4npu-stock`; usar la segunda salvo motivo justificado.
-- La evaluacion de calidad es una prueba de tres prompts, no un benchmark; no hay datos de sesgos, alucinacion ni rendimiento multilingue.
-- Licencia `tensor-g4-npu-programs` (categoria `other`): las condiciones de uso comercial deben consultarse en el NOTICE enlazado antes de cualquier despliegue en produccion.
-- El SDK de Tensor de Google no se redistribuye; los programas se compilaron con el, lo que puede afectar a la portabilidad y a la replicabilidad.
-- Proyecto de un solo autor, con 87 descargas y 1 like en el momento de la consulta; soporte y mantenimiento no garantizados.
+- No contiene pesos del modelo: hay que descargar el GGUF desde `xThr45hx/LFM2.5-8B-A1B-Tensor_G4`, concretamente la variante `g4npu-stock`.
+- Las formas de los programas son especificas de LFM2.5-8B-A1B; no son reutilizables con otros modelos sin recompilacion.
+- Compatible solo con Tensor G4: los programas no se ejecutan en Tensor G6.
+- Probado unicamente en un Pixel 9 Pro XL; el resto de dispositivos Pixel 9 no esta verificado.
+- Requiere `--no-repack` y cache KV en `q8_0`; ademas, el desplazamiento de contexto (context shift) no se refleja en la copia KV de la NPU y debe desactivarse.
+- El paquete `g4npu-thinkswitch3` obtuvo 1 de 3 respuestas correctas frente a 3 de 3 de `g4npu-stock`; no es aconsejable para uso general.
+- El modo sin root es experimental, con menor velocidad (6,3-8,4 tok/s) y unos 6,5 GB de memoria libre necesarios.
+- La licencia `tensor-g4-npu-programs` es propietaria y distinta de las licencias abiertas habituales; el SDK de Tensor de Google no se redistribuye y debe revisarse el NOTICE antes de cualquier uso comercial.
+- No se especifican idiomas soportados, sesgos conocidos ni evaluaciones de alucinacion para este repositorio.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/xThr45hx/Tensor_G4-NPU-kernels
-- Modelo objetivo (GGUF): https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G4
-- Directorio `no_compiler`: https://huggingface.co/xThr45hx/Tensor_G4-NPU-kernels/tree/main/no_compiler
-- Codigo del runtime y backend: https://github.com/xThr45hx-npu/pixel-tensor-npu (carpeta `g4/`)
-- Backends ONNX: https://github.com/xThr45hx-npu/pixel-tensor-npu/tree/main/g4/backends
+- Hugging Face del repositorio: https://huggingface.co/xThr45hx/Tensor_G4-NPU-kernels
+- Modelo asociado: https://huggingface.co/xThr45hx/LFM2.5-8B-A1B-Tensor_G4
+- Repositorio del runtime y backend: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Carpeta `g4/` del backend: https://github.com/xThr45hx-npu/pixel-tensor-npu/tree/main/g4
+- Instrucciones sin root: https://github.com/xThr45hx-npu/pixel-tensor-npu/blob/main/g4/README.md#without-root-android-tensor-g3-and-g4
+- Backends para ONNX: https://github.com/xThr45hx-npu/pixel-tensor-npu/tree/main/g4/backends
 - Licencia (NOTICE): https://github.com/xThr45hx-npu/pixel-tensor-npu/blob/main/NOTICE
-- Kernels para Tensor G6: https://huggingface.co/xThr45hx/Tensor_G6-NPU-kernels
+- Carpeta `no_compiler/`: https://huggingface.co/xThr45hx/Tensor_G4-NPU-kernels/tree/main/no_compiler
+- Repositorio hermano Tensor G6: https://huggingface.co/xThr45hx/Tensor_G6-NPU-kernels

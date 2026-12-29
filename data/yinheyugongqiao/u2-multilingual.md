@@ -2,102 +2,105 @@
 
 ## Resumen
 
-U2-ASR es un modelo propietario de reconocimiento automático del habla (ASR) desarrollado por Unisound y distribuido exclusivamente como servicio gestionado a través de su plataforma MaaS (Model as a Service). Convierte audio en texto para un idioma especificado mediante un parámetro de configuración, con soporte declarado para trece idiomas en los metadatos del repositorio (árabe, alemán, español, francés, indonesio, italiano, japonés, coreano, portugués, ruso, tailandés, turco y vietnamita), aunque la documentación de la API y los resultados de evaluación publicados cubren únicamente cinco: alemán, italiano, portugués, español y francés.
+U2-ASR (publicado en el repositorio `yinheyugongqiao/U2-multilingual`) es un modelo de reconocimiento automatico del habla (ASR) multilingue de caracter propietario desarrollado por Unisound, distribuido unicamente como servicio API gestionado (MaaS) en la plataforma de la compania. No se publican pesos ni codigo del modelo: el repositorio contiene un script cliente (`transcribe.py`) que abre una conexion WebSocket al endpoint `wss://maas-api.unisound.com/v2/audio/asr/realtime?model=u2-asr` y envia audio para su transcripcion.
 
-El modelo no se distribuye como pesos descargables: el repositorio de Hugging Face contiene la model card y un script cliente (`transcribe.py`) que se conecta por WebSocket al endpoint `wss://maas-api.unisound.com/v2/audio/asr/realtime?model=u2-asr`. La autenticación se realiza con un token Bearer en la cabecera HTTP `Authorization`, y el precio es de pago por uso: 1 CNY por hora de audio (aproximadamente 0,15 USD/hora según el tipo de cambio del 3 de diciembre de 2026).
+El modelo transcribe audio en una lengua especificada mediante el parametro `language` y cubre, segun la model card, seis idiomas operativos: aleman (`de-DE`), italiano (`it-IT`), portugues (`pt-BR`), espanol (`es-MX`), frances (`fr-FR`) y vietnamita (`vi-VN`). Los metadatos de Hugging Face amplian la lista a trece idiomas (arabe, aleman, espanol, frances, indonesio, italiano, japones, coreano, portugues, ruso, tailandes, turco y vietnamita), si bien la documentacion de la API solo detalla los seis primeros.
 
-Su relevancia radica en el coste por hora de audio y en los resultados de autoevaluación publicados: un WER medio de 2,8235 % ponderando por igual los cinco idiomas evaluados sobre 58.498 muestras de audio y 13 combinaciones de dataset e idioma, siguiendo la normalización de texto y el procedimiento de puntuación del Open ASR Leaderboard. No obstante, se trata de una evaluación propia del proveedor y no de una verificación independiente.
+Su relevancia actual reside en el modelo de acceso y precio: registro sin aprobacion manual, clave API inmediata y tarifa de pago por uso de 1 CNY por hora de audio (aproximadamente 0,15 USD/hora segun el tipo de cambio del 3 de diciembre de 2026), con resultados de WER autoevaluados por debajo del 2 % en varios conjuntos de FLEURS para italiano, aleman y espanol.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (servicio propietario accesible solo por API) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica en el sentido de ventana de texto; el límite relevante es la duración de audio por sesión, no publicada) |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
-| Idiomas soportados | 13 en metadatos: ar, de, es, fr, id, it, ja, ko, pt, ru, th, tr, vi. Documentados en la API y evaluados: de-DE, it-IT, pt-BR, es-MX, fr-FR |
-| Licencia | no disponible en el repositorio; el uso se rige por los terminos de servicio de la plataforma Unisound MaaS |
-| Formato de pesos | no disponible (modelo propietario, sin pesos publicados) |
+| Arquitectura | No disponible (servicio propietario; no se publica la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
+| Idiomas soportados | Documentados en la API: aleman, italiano, portugues, espanol, frances y vietnamita. Etiquetas de Hugging Face: ar, de, es, fr, id, it, ja, ko, pt, ru, th, tr, vi |
+| Licencia | No disponible; uso sujeto a los terminos de servicio de la plataforma Unisound MaaS |
+| Formato de pesos | No disponible (solo acceso via API WebSocket; sin safetensors, GGUF ni ONNX) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo: la model card no describe si se trata de un transformer encoder-decoder, un modelo CTC, un sistema híbrido ni un modelo basado en attention linear. Tampoco se detallan el numero de parametros, la composicion del dataset de entrenamiento, el volumen de horas de audio utilizadas ni si hubo etapas de ajuste fino supervisado o preferencias.
+No se ha publicado informacion sobre la arquitectura del modelo, el numero de parametros, la composicion del corpus de entrenamiento, el volumen de tokens de audio ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La model card unicamente describe el mecanismo de acceso: una conexion WebSocket autenticada con Bearer token contra el endpoint `wss://maas-api.unisound.com/v2/audio/asr/realtime?model=u2-asr`, con el modelo identificado como `u2-asr` en la plataforma MaaS.
 
-La unica informacion tecnica verificable es la relativa a la interfaz de inferencia: el servicio expone un endpoint WebSocket de reconocimiento en tiempo real (`/v2/audio/asr/realtime`), lo que sugiere soporte de streaming, y el cliente de referencia requiere audio mono, 16 kHz y PCM16 en contenedor WAV. El parametro `language` selecciona el idioma de transcripcion entre los cinco valores documentados (`de-DE`, `it-IT`, `pt-BR`, `es-MX`, `fr-FR`), lo que indica un modelo multilingue con seleccion explicita de idioma en lugar de deteccion automatica documentada.
+El unico dato tecnico de evaluacion disponible es la metodologia: la autoevaluacion del autor cubre 17 combinaciones de conjunto de datos e idioma y 61.057 muestras de audio, empleando los procedimientos oficiales de normalizacion de texto multilingue y calculo de WER del Open ASR Leaderboard. El audio de entrada debe ser WAV mono, PCM16 y 16 kHz (la model card propone convertirlo con `ffmpeg -i input_audio.wav -ac 1 -ar 16000 -c:a pcm_s16le test.wav`).
 
 ## Capacidades
 
-- Transcripcion de voz a texto en tiempo real mediante conexion WebSocket persistente.
-- Seleccion explicita del idioma de reconocimiento mediante el parametro `language` (valores documentados: `de-DE`, `it-IT`, `pt-BR`, `es-MX`, `fr-FR`).
-- Soporte multilingue declarado en metadatos para trece idiomas, aunque solo cinco estan documentados y evaluados.
-- Entrada de audio restringida a mono, 16 kHz, PCM16 WAV en el ejemplo oficial (requiere conversion previa con `ffmpeg` si el audio original no cumple estos requisitos).
-- Autenticacion por token Bearer en la cabecera HTTP `Authorization`.
-- Alta autonomа en la plataforma MaaS: registro, inicio de sesion y obtencion de clave API sin aprobacion manual.
-- No se documentan capacidades de diarizacion de hablantes, puntuacion, marcas de tiempo a nivel de palabra, traduccion, identificacion de idioma automatica ni procesamiento de audio distinto de la transcripcion.
+- Transcripcion de voz a texto en tiempo real mediante API WebSocket, con seleccion explicita de idioma por parametro.
+- Reconocimiento en seis idiomas documentados: aleman, italiano, portugues, espanol, frances y vietnamita.
+- Normalizacion de texto compatible con los criterios del Open ASR Leaderboard para el calculo de WER.
+- Integracion por clave API con autenticacion Bearer en cabecera HTTP `Authorization`.
+- Procesamiento con factor de tiempo real (RTF) medio de 0,3814 y RTFx medio de 2,6394 en la autoevaluacion.
+- No se documentan capacidades de traduccion, diarizacion de hablantes, puntuacion, deteccion de idioma automatica, tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en tiempo real: el endpoint WebSocket de tipo realtime permite enviar audio conforme se captura y recibir texto parcial, lo que encaja con actas automaticas y subtitulado en directo en entornos empresariales con varios idiomas europeos.
-- Subtitulado de contenido audiovisual: el WER de autoevaluacion en FLEURS para italiano (1,38 %), español (1,90 %) y portugues (2,12 %) lo hace adecuado para generar subtitulos en esos idiomas antes de una revision humana, con coste de 0,15 USD por hora de audio, muy por debajo del coste tipico de transcripcion manual.
-- Atencion al cliente por voz: integracion en centralitas o IVR para transcribir las intervenciones del usuario en español, frances, aleman, italiano o portugues y pasarlas a un sistema de gestion de tickets; la autenticacion por API key y el alta sin aprobacion manual simplifican la puesta en marcha.
-- Analitica de grabaciones de contact center: procesamiento por lotes de horas de audio archivadas para extraer texto indexable y alimentar busquedas o analisis de calidad; el modelo de precios por hora de audio hace predecible el coste a escala.
-- Accesibilidad y transcripcion de notas de voz: conversion de mensajes de voz de usuarios en aplicaciones moviles a texto en los cinco idiomas documentados, con la advertencia de que la entrada debe remuestrearse a 16 kHz mono PCM16.
-- Generacion de datos de entrenamiento para modelos de texto: transcripcion masiva de corpus de audio en varios idiomas para construir datasets de ASR o de texto, aprovechando el WER bajo reportado en los conjuntos FLEURS, MCV y MLS.
-- Integracion en pipelines de documentacion clinica o legal: dictado en consultas o despachos con transcripcion en español (`es-MX`) o frances (`fr-FR`), siempre con revision humana dado que no se publican garantias de cumplimiento normativo ni de residencia de datos.
+- Transcripcion de reuniones y llamadas en espanol o portugues: el modelo admite seleccion de variante regional (`es-MX`, `pt-BR`) y procesa audio mono a 16 kHz, lo que encaja con grabaciones de telefonia y videoconferencia convertidas con `ffmpeg`.
+- Subtitulado de contenido audiovisual en frances y aleman: el WER autoevaluado de 2,48 % en FLEURS para frances y 1,74 % en FLEURS para aleman lo hace adecuado como primer paso de generacion de subtitulos, con revision humana posterior.
+- Atencion al cliente por voz en italiano y vietnamita: el endpoint WebSocket en tiempo real permite enviar flujos de audio continuos y recibir transcripciones incrementales para agentes conversacionales o analitica posterior.
+- Analitica de calidad en centros de contacto: el precio de 1 CNY por hora de audio permite transcribir grandes volumenes de grabaciones a coste marginal bajo, con RTFx de 2,66 en aleman y espanol segun la autoevaluacion.
+- Cumplimiento y auditoria de llamadas: la transcripcion de audio telefonico (donde el WER sube a 14,95 % en ESLO Telephony y 21,26 % en Accueil UBS para frances) sirve como indexacion de busqueda, aunque no para transcripcion literal sin revision.
+- Prototipado rapido de aplicaciones de voz en Python: el cliente oficial requiere Python 3.11 o superior y solo la dependencia `websockets`, con registro y obtencion de clave sin aprobacion manual en la plataforma MaaS.
+- Accesibilidad y documentacion hablada: transcripcion de notas de voz y dictados en portugues y espanol con WER de 2,16 % y 1,81 % respectivamente en FLEURS.
 
 ## Benchmarks y rendimiento
 
-Resultados de autoevaluacion publicados por el proveedor sobre 13 combinaciones de dataset e idioma y 58.498 muestras de audio, con normalizacion de texto y puntuacion WER del Open ASR Leaderboard:
+Resultados de autoevaluacion del autor (17 combinaciones de conjunto de datos e idioma, 61.057 muestras, normalizacion y WER segun el Open ASR Leaderboard):
 
-| Idioma | FLEURS WER | MCV WER | MLS WER | WER medio del idioma |
-|---|---:|---:|---:|---:|
-| Aleman | 2,71 % | 3,23 % | — | 2,9673 % |
-| Italiano | 1,38 % | 2,16 % | 4,33 % | 2,6253 % |
-| Portugues | 2,12 % | — | 3,31 % | 2,7139 % |
-| Español | 1,90 % | 2,93 % | 2,71 % | 2,5114 % |
-| Frances | 2,91 % | 4,38 % | 2,62 % | 3,2993 % |
+| Idioma | Conjunto de datos | Muestras | WER | RTF (menor es mejor) | RTFx (mayor es mejor) |
+|---|---|---:|---:|---:|---:|
+| Aleman | FLEURS | 862 | 1,74 % | 0,391 | 2,56 |
+| Aleman | Common Voice | 13.511 | 2,09 % | 0,376 | 2,66 |
+| Italiano | FLEURS | 865 | 0,90 % | 0,392 | 2,55 |
+| Italiano | Common Voice | 8.951 | 1,86 % | 0,376 | 2,66 |
+| Italiano | MLS | 657 | 3,72 % | 0,405 | 2,47 |
+| Portugues | FLEURS | 919 | 2,16 % | 0,365 | 2,74 |
+| Portugues | MLS | 192 | 2,85 % | 0,377 | 2,65 |
+| Espanol | FLEURS | 908 | 1,81 % | 0,412 | 2,43 |
+| Espanol | Common Voice | 13.221 | 2,23 % | 0,384 | 2,61 |
+| Espanol | MLS | 1.527 | 2,10 % | 0,372 | 2,69 |
+| Frances | FLEURS | 676 | 2,48 % | 0,414 | 2,42 |
+| Frances | Common Voice | 14.760 | 4,76 % | 0,377 | 2,65 |
+| Frances | MLS | 1.449 | 2,12 % | 0,377 | 2,65 |
+| Frances | Accueil UBS | 118 | 21,26 % | 0,358 | 2,79 |
+| Frances | ESLO Telephony | 217 | 14,95 % | 0,373 | 2,68 |
+| Vietnamita | Common Voice | 1.367 | 5,61 % | 0,4393 | 2,28 |
+| Vietnamita | FLEURS | 857 | 2,74 % | 0,2962 | 3,38 |
 
-El WER medio ponderado por igual entre los cinco idiomas es de 2,8235 %. El guion (—) indica que no se publico resultado para esa combinacion de idioma y dataset. Se trata de cifras de autoevaluacion del propio proveedor, sin verificacion independiente ni comparacion con modelos de referencia en la informacion disponible.
+Media aritmetica de las 17 combinaciones: RTF de 0,3814 y RTFx de 2,6394. El autor advierte de que se trata de resultados de autoevaluacion y que las puntuaciones finales de la leaderboard las determina la evaluacion oficial. No se proporcionan comparativas contra otros modelos.
 
 ## Requisitos de hardware
 
-- El modelo no se ejecuta en hardware propio: la inferencia ocurre en la infraestructura de Unisound y se consume por API, por lo que no se requiere VRAM ni GPU local.
-- El cliente oficial es un script de Python 3.11 o superior cuya unica dependencia es la libreria `websockets`, ejecutable en cualquier maquina con conectividad saliente al endpoint `maas-api.unisound.com`.
-- No hay opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI) porque no se distribuyen pesos del modelo.
-- La latencia y el throughput dependen de la red y del servicio remoto; no se publican cifras de latencia ni de factor de tiempo real.
-- El requisito de hardware mas relevante en el lado cliente es el coste de conversion de audio: el ejemplo oficial usa `ffmpeg` para remuestrear a mono, 16 kHz y PCM16, lo que puede hacerse en CPU.
-- Para volumenes altos, el cuello de botella practico es el numero de conexiones WebSocket concurrentes permitidas por la plataforma, dato no publicado.
+- No aplica: el modelo no se distribuye como pesos, por lo que no hay requisitos de VRAM ni de GPU del lado del usuario.
+- Todo el computo de inferencia se ejecuta en la infraestructura de Unisound a traves del endpoint MaaS; el cliente unicamente necesita Python 3.11 o superior y la libreria `websockets`.
+- No hay opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI) ni versiones cuantizadas.
+- Latencia y rendimiento reportados por el autor en regimen de servidor: RTF entre 0,2962 (vietnamita, FLEURS) y 0,4393 (vietnamita, Common Voice), con una media de 0,3814, lo que equivale a un procesamiento aproximadamente 2,6 veces mas rapido que el tiempo real.
+- El requisito de red es una conexion WebSocket persistente a `maas-api.unisound.com`, con audio preconverted a WAV mono PCM16 de 16 kHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| U2-ASR (Unisound) | no disponible | no disponible | WER medio 2,8235 % en 5 idiomas (autoevaluacion) | no disponible; sujeto a terminos de la plataforma MaaS | Solo API de pago (1 CNY/hora de audio) |
-| Whisper large-v3 (OpenAI) | 1.550 M | 30 s por ventana, con troceado para audio largo | no disponible en esta ficha | MIT (pesos abiertos) | Pesos descargables, inferencia local |
-| Whisper small / medium (OpenAI) | 244 M / 769 M | 30 s por ventana | no disponible en esta ficha | MIT | Pesos descargables, inferencia local |
-| Otros ASR multilingues del Open ASR Leaderboard | no disponible | no disponible | no disponible en esta ficha | variable | variable |
-
-La comparacion cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada: la model card no incluye comparaciones con Whisper ni con otros sistemas, y las cifras de Whisper no se han aportado en esta ficha. La diferencia estructural principal frente a modelos abiertos como la familia Whisper es el modo de distribucion: U2-ASR solo se ofrece como servicio gestionado de pago, sin pesos descargables ni ejecucion local.
+No disponible: la informacion proporcionada no incluye datos de modelos comparables en parametros, contexto, rendimiento o licencia. Como referencia estructural, este servicio se posiciona frente a otros sistemas ASR multilingues accesibles por API o por pesos abiertos, pero no se dispone de cifras para establecer la comparacion.
 
 ## Limitaciones y advertencias
 
-- Modelo propietario sin pesos publicados: imposibilita auditoria, ajuste fino, cuantizacion, ejecucion en local y evaluacion reproducible por terceros.
-- Los resultados de WER son de autoevaluacion del proveedor; no se ha publicado verificacion independiente ni detalle del protocolo de evaluacion mas alla de la referencia al Open ASR Leaderboard.
-- Cobertura documentada limitada a cinco idiomas (`de-DE`, `it-IT`, `pt-BR`, `es-MX`, `fr-FR`) pese a que los metadatos declaran trece; el comportamiento en arabe, indonesio, japones, coreano, ruso, tailandes, turco y vietnamita no esta documentado ni evaluado.
-- No se documenta deteccion automatica de idioma: es obligatorio indicar el codigo de idioma, lo que puede degradar la transcripcion de audio con cambios de idioma o con variantes dialectales distintas de la etiqueta seleccionada (por ejemplo, `es-MX` frente a variedades de España).
-- Entrada de audio restringida en el ejemplo oficial a mono, 16 kHz, PCM16; audio con otra frecuencia de muestreo, canales o codec requiere preprocesado.
-- Licencia no disponible en el repositorio: el uso comercial esta sujeto a los terminos de servicio de la plataforma Unisound MaaS, que deben revisarse antes de integrar el modelo en produccion.
-- Coste recurrente por hora de audio (1 CNY, aproximadamente 0,15 USD): a diferencia de un modelo local, el gasto escala linealmente con el volumen procesado.
-- Dependencia de un servicio externo: la disponibilidad, los limites de concurrencia, la latencia y la continuidad del endpoint no estan garantizados por contrato publico en la informacion disponible.
-- No se publican medidas de sesgo, robustez frente a ruido, acentos o audio de baja calidad, ni garantias de cumplimiento normativo (RGPD u otros) sobre el tratamiento de las grabaciones enviadas a la API.
-- Riesgo de alucinacion en ASR: no se documenta el comportamiento del modelo ante silencios, ruido o audio ininteligible, escenarios en los que los sistemas de reconocimiento pueden generar texto espurio.
+- Modelo propietario: no se publican pesos, arquitectura, numero de parametros ni dataset de entrenamiento, lo que impide auditar su comportamiento o desplegarlo en local.
+- La licencia no esta disponible en el repositorio; el uso queda sujeto a los terminos de servicio de la plataforma Unisound MaaS y puede modificarse sin preaviso en el repositorio.
+- Los resultados de WER son autoevaluados por el autor y no han sido verificados por la evaluacion oficial del Open ASR Leaderboard.
+- Rendimiento degradado en audio telefonico y de call center en frances: 14,95 % de WER en ESLO Telephony y 21,26 % en Accueil UBS, frente al 2,48 % en FLEURS. No es fiable para transcripcion literal en dominios con ruido, codecs telefonicos o acentos marcados sin revision humana.
+- El vietnamita muestra la tasa de error mas alta en Common Voice (5,61 %), por lo que su uso en produccion en este idioma requiere evaluacion previa con datos propios.
+- Los metadatos listan trece idiomas, pero la API solo documenta seis; el comportamiento en arabe, indonesio, japones, coreano, ruso, tailandes y turco no esta verificado.
+- El parametro `language` es obligatorio en la practica: no se documenta deteccion automatica de idioma.
+- Dependencia de un proveedor unico y de disponibilidad de red: caidas del endpoint o cambios en la politica de precios afectan directamente a la aplicacion cliente.
+- Sin soporte documentado de diarizacion, puntuacion, marcas de tiempo por palabra ni identificacion de hablantes.
+- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopcion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yinheyugongqiao/U2-multilingual
+- Hugging Face: https://huggingface.co/yinheyugongqiao/U2-multilingual
 - Plataforma Unisound MaaS: https://maas.unisound.com/
-- Pagina de precios de Unisound MaaS: https://maas.unisound.com/docs/price/overview
-- Endpoint de reconocimiento en tiempo real: wss://maas-api.unisound.com/v2/audio/asr/realtime?model=u2-asr
-- Script cliente de referencia: `transcribe.py`, incluido en el repositorio de Hugging Face
+- Pagina oficial de precios: https://maas.unisound.com/docs/price/overview
+- Endpoint de la API: wss://maas-api.unisound.com/v2/audio/asr/realtime?model=u2-asr
+- Script cliente incluido en el repositorio: `transcribe.py`

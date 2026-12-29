@@ -1,108 +1,85 @@
 # DENLIAI/Notix-PMbase-19M
 
 ## Resumen
+Notix-PMbase-19M (también denominado NOTEIX-PMbase-20M en la model card) es un modelo generativo de música para piano que transforma descripciones textuales en inglés en archivos MIDI. Lo desarrolla DENLIAI y se publica bajo licencia MIT en Hugging Face con el pipeline `text-to-audio`. El modelo está pensado para entornos con pocos recursos: con 19,5 millones de parámetros cabe en una GPU de consumo e incluso puede ejecutarse en CPU.
 
-NOTEIX-PMbase-20M (publicado en el repositorio como `DENLIAI/Notix-PMbase-19M`) es un modelo de generación de música para piano que convierte descripciones textuales en inglés en archivos MIDI. Lo desarrolla DENLIAI y está construido como un transformer decoder-only de 19.494.912 parámetros (aproximadamente 19,5 M), con dimensión de embedding de 512, 6 capas, 8 cabezas de atención y dimensión feed-forward de 2048. La salida no es audio directo, sino tokens MIDI en representación REMI (vocabulario de 422 tokens) que después pueden renderizarse a WAV y MP3 con FluidSynth y FFmpeg.
+Se trata de un transformer decoder-only de 6 capas, dimensión de embedding 512, 8 cabezas de atención y dimensión feed-forward 2048, con una longitud de contexto de 512 tokens. La salida se representa mediante el tokenizador REMI de MIDI (vocabulario de 422 tokens) y el texto de entrada se codifica a nivel de carácter. El modelo se entrenó sobre el dataset MAESTRO v3.0.0, orientado a interpretaciones de piano clásico.
 
-El modelo está entrenado sobre el corpus MAESTRO v3.0.0 (`projectlosangeles/maestro-v3.0.0`), un conjunto de interpretaciones de piano clásico con alineación temporal. Su relevancia radica en que es un modelo muy pequeño (repo de 0,3 GB) que puede ejecutarse en Google Colab con una GPU Tesla T4 de 14,56 GB, e incluso en CPU, lo que lo hace útil como banco de pruebas para generación condicional de MIDI y para experimentar con muestreo Top-K/Top-P en un entorno de recursos limitados.
-
-La ficha se publica el 26 de diciembre de 2026 con 0 descargas y 0 likes, y la model card advierte de que los checkpoints (`best_model.pt`, `latest.pt`) no incluyen el código de arquitectura ni el entorno de ejecución: es necesario aportar un módulo de carga compatible que definya las variables `model`, `tokenizer`, `char_to_id` y `DEVICE`.
+Su relevancia actual radica en que demuestra que la generación condicional de música simbólica (texto a MIDI) es viable con modelos de menos de 20 millones de parámetros, lo que facilita su uso educativo, la experimentación rápida y el despliegue en equipos modestos. La contrapartida es una calidad y duración limitadas: según el autor, genera fragmentos de entre 33 segundos y 1 minuto y puede producir notas incoherentes en piezas largas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only |
-| Parametros totales | 19.494.912 (aproximadamente 19,5 M) |
+| Parametros totales | 19.494.912 (aprox. 19,5 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 (contexto de entrenamiento); longitud máxima de secuencia 706; longitud máxima de texto 192 |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `float32` por defecto; no se documentan variantes GGUF ni cuantizadas) |
-| Idiomas soportados | Inglés (`en`) para las descripciones textuales |
+| Longitud de contexto | 512 tokens (longitud máxima de secuencia: 706; longitud máxima de texto: 192) |
+| Tipos de cuantizacion | no disponible (checkpoint en PyTorch fp32/fp16 estándar; no se documentan variantes cuantizadas) |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`best_model.pt`, `latest.pt`) más `remi_tokenizer.json` |
-| Dimension de embedding | 512 |
-| Capas del transformer | 6 |
-| Cabezas de atencion | 8 |
-| Dimension feed-forward | 2048 |
-| Tokenizador MIDI | REMI, vocabulario de 422 tokens |
-| Rango de pitch | 21–109 |
-| Resolucion de beat | 8 y 4 |
-| Niveles de velocity | 32 |
-| Rango de tempo | 40–250 BPM |
-| Instrumento objetivo | Piano |
-| Framework | PyTorch |
-| Dataset de entrenamiento | MAESTRO v3.0.0 |
-| Hardware de entrenamiento declarado | Google Colab, GPU Tesla T4, 14,56 GB |
-| Tamano del repositorio | 0,3 GB |
+| Formato de pesos | PyTorch (`best_model.pt`, `latest.pt`); tokenizador REMI en JSON (`remi_tokenizer.json`) |
+
+Otros parámetros de la arquitectura: dimensión de embedding 512, 6 capas transformer, 8 cabezas de atención, dimensión feed-forward 2048. Tokenizador MIDI REMI con vocabulario de 422 tokens, rango de pitch 21-109, resolución de beat 8 y 4, 32 niveles de velocity, tempo 40-250 BPM, soporte de compás, pedal de sustain y silencios.
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer decoder-only autoregresivo de 19,5 M de parámetros. La entrada de texto se procesa mediante una codificación a nivel de carácter (el mapa `char_to_id` debe recuperarse tal como se usó durante el entrenamiento), y la salida musical se serializa con el tokenizador REMI de `miditok` (versión 3.0.6 en el entorno de ejecución documentado). La generación es autoregresiva token a token sobre el vocabulario REMI de 422 entradas.
 
-El modelo sigue una arquitectura transformer decoder-only autorregresiva con 19.494.912 parámetros, dimensión de embedding 512, 6 capas de atención con 8 cabezas y dimensión feed-forward 2048. La entrada combina una descripción textual en inglés (hasta 192 tokens, codificada mediante un mapa de caracteres `char_to_id` reconstructible a partir del entrenamiento) con la secuencia de tokens MIDI; la salida se genera token a token en el espacio REMI, que codifica pitch (21–109), beat con resolución 8 y 4, velocity en 32 niveles, tempo en rango 40–250 BPM, compás (time signature), pedal de sustain y silencios (rest). El vocabulario REMI completo tiene 422 tokens.
-
-El entrenamiento se realizó sobre MAESTRO v3.0.0, un dataset de interpretaciones de piano clásico con anotaciones MIDI y audio alineados. La model card no documenta el número exacto de tokens de entrenamiento, la composición detallada del dataset, ni si se aplicaron etapas de RLHF o DPO; tampoco describes innovaciones como decodificación especulativa o atención lineal. El único dato de cómputo aportado es que el entrenamiento se ejecutó en Google Colab con una GPU Tesla T4 de 14,56 GB. La model card insinúa que el checkpoint se guarda junto a un tokenizador REMI y una tabla de caracteres del texto, lo que indica una tokenización a nivel de carácter para la condición textual.
+El entrenamiento se realizó sobre el dataset `projectlosangeles/maestro-v3.0.0` (MAESTRO v3.0.0), compuesto por interpretaciones de piano clásico. La model card indica que el entrenamiento se llevó a cabo en Google Colab con una GPU Tesla T4 de 14,56 GB. No se documentan el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones; la condicionalidad texto-MIDI parece aprenderse directamente a partir de pares texto-MIDI derivados de MAESTRO. No se describe ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
-
 - Generación de música de piano en formato MIDI a partir de descripciones textuales en inglés.
-- Generación de melodías nuevas e independientes a partir de un prompt de texto.
-- Control de creatividad y variabilidad mediante temperature, Top-K, Top-P, repetition penalty y bloqueo de n-gramas repetidos.
-- Soporte de Top-K sampling y Top-P (nucleus sampling).
-- Generación de varias versiones (por defecto 3 variaciones) para una misma descripción.
-- Exportación de la salida a MIDI editable, conversión a WAV con FluidSynth y a MP3 con FFmpeg.
-- Reproducción directa del audio dentro de Google Colab.
-- Tokenización MIDI REMI con soporte de tempo, time signature, sustain pedal y silencios.
-- No se documentan capacidades de razonamiento general, código, matemáticas, visión ni audio más allá de la renderización MIDI.
-- No se documenta soporte de tool calling, function calling ni comportamiento de agente multi-paso.
+- Generación de melodías nuevas e independientes (no es un modelo de continuación sobre audio existente, sino condicional sobre texto).
+- Control de la creatividad mediante muestreo: temperatura, Top-K, Top-P, penalización de repetición y bloqueo de n-gramas repetidos.
+- Generación de múltiples variaciones de una misma petición (por defecto 3 en el estudio documentado).
+- Salida MIDI editable y conversión posterior a WAV (FluidSynth) y MP3 (FFmpeg).
+- Reproducción directa del audio en Google Colab.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; tampoco visión ni audio de entrada.
+- Capacidad multilingüe limitada al inglés; la model card recomienda explícitamente usar prompts en inglés.
 
 ## Casos de uso
-
-- Prototipado de música de fondo para vídeo y juegos: el modelo genera MIDI a partir de prompts como "peaceful solo piano piece with soft dynamics", que se renderiza a WAV/MP3 en Colab y se usa como pista provisional.
-- Educación musical y demostraciones de IA generativa: al ser un modelo de 19,5 M con código de carga sencillo y licencia MIT, sirve para enseñar cómo funciona un transformer autorregresivo condicionado por texto y un tokenizador REMI.
-- Generación de variaciones de una idea musical: con `Number of Variations = 3` y los parámetros de muestreo (temperature 0,90, Top-K 40, Top-P 0,92), se producen varias propuestas comparables a partir del mismo prompt.
-- Creación de datasets sintéticos de MIDI: se pueden generar piezas de piano etiquetadas por descripción textual para aumentar datos de entrenamiento en tareas de texto-a-MIDI.
-- Integración en herramientas DAW para composición asistida: el MIDI exportado puede cargarse en una estación de trabajo de audio y editarse manualmente (cambiar compás, velocity, nota) manteniendo la estructura generada.
-- Benchmarking y pruebas de inundación de cielos con recursos limitados: el modelo cabe en una GPU consumer y en CPU, lo que permite ejecutar experimentos de sampling y comparar configuraciones sin infraestructura de datacenter.
-- Generación rápida de demos en entornos sin GPU: al poder ejecutarse en CPU con PyTorch, se puede lanzar en un portátil para obtener MIDI de prueba en segundos a minutos, limitado por la longitud máxima de 768 tokens de generación por defecto.
+- Prototipado educativo de generación musical: usar el modelo en un cuaderno de Colab para que estudiantes de música o de machine learning exploren cómo un transformer decoder-only aprende a mapear descripciones textuales a eventos MIDI, dado su tamaño reducido y su licencia MIT.
+- Generación de ideas melódicas para compositores: introducir una descripción (por ejemplo, "emotional solo piano with gentle harmonies") y obtener tres variantes MIDI que el compositor puede editar en un DAW, aprovechando el control de temperatura y Top-P para ajustar la diversidad.
+- Música de fondo para vídeos cortos o demos: generar clips de 30-60 segundos, convertir MIDI a WAV con FluidSynth y a MP3 con FFmpeg, y usarlos como banda sonora provisional en vídeos de menos de un minuto, donde la duración limitada del modelo no es un problema.
+- Pruebas de infraestructura de pipelines texto-a-MIDI: integrar el modelo en un flujo de CI/CD que verifique que el checkpoint carga, que el tokenizador REMI produce secuencias válidas y que la conversión a audio funciona en un entorno limpio (Colab o contenedor con Python 3 y PyTorch).
+- Aumento de datos sintéticos para investigación musical: generar pares texto-MIDI adicionales a partir de prompts variados para entrenar o evaluar modelos de etiquetado musical o de recuperación texto-MIDI, teniendo en cuenta que el modelo solo cubre piano y el estilo clásico de MAESTRO.
+- Demostraciones interactivas en entornos sin GPU: al tener 19,5 M de parámetros, el modelo puede ejecutarse en CPU en un portátil, lo que permite desplegar una demo ligera de generación de piano a partir de texto sin infraestructura de GPU.
+- Evaluación de estrategias de muestreo: servir como banco de pruebas para comparar temperatura, Top-K, Top-P, penalización de repetición y no-repeat n-gram en un modelo pequeño y determinista antes de aplicar esas configuraciones a modelos musicales más grandes.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de música (por ejemplo, FAD, precision de notas o cobertura de pitch). Tampoco se documentan mediciones de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas (FAD, precisión de pitch, similitud con MAESTRO, etc.) ni comparaciones cuantitativas con otros modelos; solo afirma cualitativamente que el modelo puede generar notas incoherentes en piezas largas y que su rango de generación práctica es de 33 segundos a 1 minuto.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 19,5 M de parámetros en `float32`, el modelo ocupa en torno a 78 MB de pesos; la inferencia cabe holgadamente en cualquier GPU con más de 1 GB de VRAM y también en CPU. El cuello de botella real será el tiempo de generación autorregresiva (hasta 768 tokens por pieza) y la renderización con FluidSynth.
-- GPU recomendadas: el propio autor indica que se entrenó en una Tesla T4 con 14,56 GB. Para inferencia basta una GPU integrada o consumer; también funciona en A100, H100, RTX 4090, RTX 3090, RTX 3050 o inferior sin problemas de memoria. El modelo no requiere GPU dedicada.
-- GPU consumer: cabe en cualquier consumer GPU (RTX serie 20/30/40, GTX serie 10, incluso iGPU); no hay limitación de memoria señalada.
-- Opciones de despliegue: el flujo documentado es Google Colab con Python 3, PyTorch, `miditok==3.0.6`, `huggingface_hub`, FluidSynth, `fluid-soundfont-gm` y `ffmpeg`. No se documentan servidores de inferencia como vLLM, TGI, llama.cpp ni Ollama, ni conversión a GGUF. Al ser un modelo de PyTorch con tokenizador MIDI, no encaja en los servidores LLM estándar sin un adaptador específico.
-- Latencia y throughput: no se han publicado datos. Dado el tamaño de 19,5 M, la generación de 768 tokens en una T4 o GPU consumer será de segundos; en CPU puede ser de decenas de segundos a pocos minutos por pieza, dependiendo del número de variaciones.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 (19,5 M de parámetros, aprox. 78 MB de pesos) más el estado del KV cache para 512 tokens, despreciable en la práctica.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor entrenó en una Tesla T4 de 14,56 GB, pero para inferencia basta una GPU integrada o una RTX de gama baja.
+- Cabe en GPU de consumo: sí, en cualquier RTX, GTX, Apple Silicon o GPU integrada; también funciona en CPU.
+- Opciones de despliegue: no se documentan exportaciones a GGUF, ONNX ni integraciones con vLLM, llama.cpp, Ollama o TGI. El único flujo documentado es cargar el checkpoint `.pt` en PyTorch (con código de arquitectura compatible) y usar `miditok==3.0.6` para el tokenizador REMI; la conversión a audio requiere `fluidsynth`, `fluid-soundfont-gm` y `ffmpeg`.
+- Latencia y throughput estimados: no disponibles. La model card no proporciona tiempos de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Salida | Disponibilidad |
-|---|---|---|---|---|---|
-| NOTEIX-PMbase-20M (Denliai) | 19,5 M | 512 (706 secuencia máxima) | MIT | Texto (en) -> MIDI REMI -> audio vía FluidSynth | Hugging Face, PyTorch |
-| Music Transformer (Google, referencia clásica) | No disponible en esta ficha | No disponible | No disponible | MIDI | Publicado como research code |
-| MuseNet (OpenAI, referencia) | No disponible | No disponible | Propietaria | MIDI | No disponible como pesos abiertos |
-| AIVA / servicios comerciales de piano | No disponible | No disponible | Propietaria | Audio | SaaS |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Notix-PMbase-19M | 19,5 M | 512 tokens | Texto a MIDI (piano) | MIT | Hugging Face (DENLIAI) | Checkpoint PyTorch, tokenizador REMI, requiere código de arquitectura externo |
+| Music Transformer (Huang et al.) | no disponible | no disponible | Generación simbólica continua | no disponible | Repositorios académicos | No condicional por texto; referencia clásica en modelado simbólico |
+| Pop Music Transformer | no disponible | no disponible | Generación simbólica de música pop | no disponible | Repositorios académicos | Enfoque REMI similar, sin condicionalidad textual documentada |
+| MusicGen (Meta) | disponible en varias tallas (300 M a 3,3 G) | no disponible | Texto a audio musical | Licencia propia de Meta | Hugging Face, repositorios oficiales | Genera audio directamente, no MIDI; mucho más pesado |
 
-No se dispone en la información proporcionada de datos comparativos de parámetros, contexto y rendimiento de los modelos alternativos; la comparativa anterior se limita a señalar disponibilidad y licencia, sin métricas cuantitativas de calidad musical. Para una evaluación objetiva de benchmarks de música, habría que consultar fuentes externas a esta ficha.
+La comparativa cuantitativa con benchmarks no está disponible porque la model card no publica métricas ni comparaciones frente a otros modelos.
 
 ## Limitaciones y advertencias
-
-- La model card no reporta sesgos conocidos, pero el entrenamiento con MAESTRO v3.0.0 (piano clásico) sesga el modelo hacia estilos de piano clásicos e instrumental, con menor cobertura de otros géneros o instrumentos.
-- Riesgo de alucinación: al ser un modelo autorregresivo de 19,5 M entrenado con MAESTRO, puede generar pasajes musicales repetitivos, estructuras armónicas incoherentes o progresiones no plausibles. La model card incluye mecanismos (repetition penalty 1.08, bloqueo de n-gramas) precisamente para mitigar la repetición.
-- Limitaciones de contexto e idioma: el contexto es de 512 tokens (706 de secuencia máxima), lo que restringe la duración de las piezas; el texto de condición debe escribirse en inglés (hasta 192 caracteres/tokens) y no se documenta soporte de otros idiomas de prompt.
-- Restricciones de licencia: la licencia es MIT, lo que permite uso comercial, modificación y redistribución siempre que se conserve el aviso de copyright y la atribución. Aun así, el dataset MAESTRO v3.0.0 tiene licencias propias (no detalladas en esta ficha) que conviene revisar antes de distribuir modelos derivados o datos.
-- Caveat de producción: los checkpoints (`best_model.pt`, `latest.pt`) no incluyen el código de arquitectura ni el entorno; hay que aportar un módulo de carga compatible con las variables `model`, `tokenizer`, `char_to_id` y `DEVICE`. La model card enlaza además un repositorio distinto (`DENLIAI/Notix-PMbase-5M`) en el ejemplo de descarga, lo que puede causar confusión.
-- La generación se limita a piano (target instrument: Piano) y a MIDI REMI; no produce audio directamente, por lo que una instalación funcional requiere FluidSynth, banco de sonidos GM y FFmpeg.
-- La model card está redactada en persa e inglés; no hay documentación en castellano ni auditoría independiente del modelo.
-- Con 0 descargas y 0 likes en el momento de la ficha, no hay retroalimentación de la comunidad ni validación externa de la calidad de las piezas generadas.
+- Sesgos conocidos: el entrenamiento se limita a MAESTRO v3.0.0 (piano clásico), por lo que el modelo reproducirá sesgos de ese corpus en estilo, armonía y estructura; no cubre otros instrumentos, géneros modernos ni música no occidental.
+- Riesgo de alucinación: la model card advierte de que en piezas largas el modelo puede generar notas incoherentes; el rango práctico de calidad se sitúa entre 33 segundos y 1 minuto.
+- Limitaciones de idioma y contexto: los prompts solo funcionan bien en inglés, con una longitud máxima de texto de 192 tokens y una ventana de contexto de 512 tokens; la secuencia MIDI máxima es de 706 tokens.
+- Restricciones de licencia: el modelo se publica bajo MIT, permisiva para uso comercial, pero el dataset MAESTRO v3.0.0 tiene su propia licencia y condiciones que deben revisarse antes de usos comerciales derivados.
+- Empaquetado incompleto: el repositorio solo incluye `best_model.pt`, `latest.pt` y `remi_tokenizer.json`; no se proporciona el código de arquitectura ni el script de carga, por lo que el usuario debe implementar una arquitectura compatible con el checkpoint y recuperar el mapa `char_to_id` tal como se usó en entrenamiento.
+- Dependencias de audio: la conversión MIDI a WAV y MP3 requiere FluidSynth, el soundfont GM y FFmpeg instalados en el entorno.
+- Inconsistencia de nombre: el identificador del repositorio es `Notix-PMbase-19M`, mientras que la model card usa `NOTEIX-PMbase-20M`; conviene verificar el nombre al referenciarlo en documentación o scripts.
+- Valoración cautelosa en producción: con 0 descargas y 1 like en el momento de la consulta, el modelo no tiene un historial de uso público que permita avalar su estabilidad; se recomienda validarlo internamente antes de integrarlo en flujos automatizados.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/DENLIAI/Notix-PMbase-19M
-- Dataset de entrenamiento: https://huggingface.co/datasets/projectlosangeles/maestro-v3.0.0
-- Librería de tokenización MIDI: https://huggingface.co/docs/hub/miditok (referencia a `miditok==3.0.6` citada en la model card)
-- Repositorio citado en la model card (posible error de nombre): https://huggingface.co/DENLIAI/Notix-PMbase-5M
+- Dataset MAESTRO v3.0.0: https://huggingface.co/datasets/projectlosangeles/maestro-v3.0.0
+- Librería miditok (tokenizador REMI): https://github.com/Natooz/MidiTok
+- FluidSynth: https://www.fluidsynth.org/
+- FFmpeg: https://ffmpeg.org/

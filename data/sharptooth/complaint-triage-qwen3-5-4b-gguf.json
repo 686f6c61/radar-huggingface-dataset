@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Sharptooth/complaint-triage-qwen3.5-4b-gguf",
+  "slug": "sharptooth-complaint-triage-qwen3-5-4b-gguf",
+  "author": "Sharptooth",
+  "url": "https://huggingface.co/Sharptooth/complaint-triage-qwen3.5-4b-gguf",
+  "created_at": "2026-12-28T19:27:48.000Z",
+  "updated_at": "2026-12-29T13:54:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "complaint-triage",
+    "qlora",
+    "unsloth",
+    "cfpb",
+    "en",
+    "base_model:unsloth/Qwen3.5-4B",
+    "base_model:quantized:unsloth/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4326350848,
+  "parameters_human": "4.33B",
+  "storage_bytes": 2815892544,
+  "storage_human": "2.8 GB",
+  "context_length": 262144,
+  "base_model": "unsloth/Qwen3.5-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

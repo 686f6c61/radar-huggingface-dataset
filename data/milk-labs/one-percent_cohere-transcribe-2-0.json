@@ -5,7 +5,7 @@
   "author": "milk-labs",
   "url": "https://huggingface.co/milk-labs/one-percent_cohere-transcribe-2.0",
   "created_at": "2026-12-16T19:26:37.000Z",
-  "updated_at": "2026-12-23T17:50:38.000Z",
+  "updated_at": "2026-12-29T03:57:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "safetensors",
+    "cohere_asr_v2",
     "asr",
     "nf4",
     "bitsandbytes",
@@ -28,8 +29,8 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 0,
+  "likes": 3,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": 1130360536,
   "parameters_human": "1.13B",

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "mmalicki/mc-five-minute-regularization",
+  "slug": "mmalicki-mc-five-minute-regularization",
+  "author": "mmalicki",
+  "url": "https://huggingface.co/mmalicki/mc-five-minute-regularization",
+  "created_at": "2026-12-29T14:19:35.000Z",
+  "updated_at": "2026-12-29T14:19:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "speech",
+    "text-to-speech",
+    "pytorch",
+    "pl",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10466896,
+  "storage_human": "10 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

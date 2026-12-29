@@ -2,83 +2,93 @@
 
 ## Resumen
 
-Egypt Whisper Arabic es un adaptador LoRA (Low-Rank Adaptation) entrenado sobre el modelo base `openai/whisper-small` de OpenAI, publicado por GanatullahKhaled. Su proposito es transcribir preguntas habladas en arabe, especificamente en el contexto de un chatbot RAG sobre patrimonio del antiguo Egipto (Egypt RAG Chatbot). No es un modelo completo, sino un conjunto de pesos delta que se acoplan al modelo base mediante la libreria PEFT.
+Egypt Whisper Arabic LoRA es un adaptador LoRA entrenado sobre el modelo base `openai/whisper-small` para reconocimiento automático del habla (ASR) en arabe, desarrollado por la usuaria de Hugging Face GanatullahKhaled. Su proposito concreto es transcribir preguntas habladas en arabe sobre patrimonio del antiguo Egipto dentro del proyecto Egypt RAG Chatbot, un pipeline de generacion aumentada por recuperacion documentado en GitHub.
 
-El adaptador resuelve un problema acotado: permitir entrada de voz en arabe dentro del pipeline del chatbot, de modo que las preguntas dictadas por el usuario se conviertan en texto que alimenta la recuperacion y generacion. La transcripcion fuerza la decodificacion en arabe (`language="ar"`).
+El adaptador se distribuye como repo PEFT con pesos en safetensors (el repo ocupa 0.0 GB, coherente con un adaptador de rango bajo) y requiere cargar `openai/whisper-small` como base y acoplar el adaptador mediante PEFT. La configuracion LoRA usa r=32, lora_alpha=64, lora_dropout=0.05 y modulos objetivo q_proj, k_proj, v_proj y out_proj, con dependencia de `peft>=0.19.1`.
 
-Es relevante como ejemplo de especializacion ligera: un adaptador LoRA que reutiliza un Whisper small (~244 M de parametros en el base) y anade un ajuste de bajo rango para un dominio concreto. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamano declarado es 0.0 GB; se trata, por tanto, de un artefacto experimental de un proyecto personal, sin evaluacion publicada.
+Es relevante como ejemplo de adaptacion de bajo coste de un modelo ASR multilingue a un dominio vertical muy especifico (preguntas sobre patrimonio egipcio) con datos sinteticos generados por TTS. La mejora reportada sobre el base es notable en ese dominio cerrado: WER normalizado de 11.33% frente a 27.53% del whisper-small sin ajustar, sobre un conjunto de evaluacion de 150 frases sinteticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Whisper (encoder-decoder transformer) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base `openai/whisper-small` tiene ~244 M) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer encoder-decoder Whisper (base: openai/whisper-small) |
+| Parametros totales | No disponible (adaptador de rango bajo; tamano de repo 0.0 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper base usa ventanas de audio de 30 s) |
+| Longitud de contexto | No disponible en la informacion proporcionada (ventana de audio de whisper-small, no detallada en la model card) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Arabe (`ar`) |
-| Licencia | `other` (se aplican los terminos del modelo base Whisper) |
-| Formato de pesos | `safetensors` (formato PEFT) |
+| Licencia | other (se aplican los terminos del modelo base Whisper) |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre `openai/whisper-small`, un modelo encoder-decoder de tipo transformer disenado para reconocimiento automatico del habla, que procesa audio en ventanas de 30 segundos y genera tokenes de texto. El ajuste se realiza con LoRA, una tecnica que congela los pesos del modelo base e inserta matrices de bajo rango entrenables, reduciendo de forma notable el numero de parametros actualizados y el coste de almacenamiento del adaptador.
+El modelo es un adaptador LoRA acoplado a `openai/whisper-small`, un transformer encoder-decoder de reconocimiento de voz de OpenAI. El adaptador modifica las proyecciones de atencion `q_proj`, `k_proj`, `v_proj` y `out_proj` con rango r=32, alpha=64 y dropout 0.05. La decodificacion fuerza el idioma arabe.
 
-No se dispone de informacion sobre el conjunto de datos de entrenamiento (numero de horas de audio, composicion, origen de las grabaciones), el regimen de optimizacion ni si se aplicaron tecnicas de regularizacion. La model card indica que el adaptador esta ajustado para el escenario de preguntas y respuestas del chatbot (preguntas habladas en arabe sobre patrimonio egipcio) y que la transcripcion fuerza la decodificacion en arabe. No se documenta ninguna innovacion tecnica adicional.
+El entrenamiento se realizo sobre 2.829 frases en arabe generadas sobre patrimonio del antiguo Egipto, convertidas a voz con Google TTS a 16 kHz mono, y aumentadas con cambios de velocidad y ruido de fondo hasta 7.872 muestras. La particion se hizo a nivel de frase: 5.508 de entrenamiento, 1.180 de validacion y 296 de test (originales, sin aumento). No se mencionan en la informacion disponible etapas de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en arabe con decodificacion forzada en `ar`.
-- Transcripcion de preguntas de voz para alimentar pipelines RAG.
-- Integracion con el ecosistema PEFT: carga mediante `PeftModel` sobre el base `openai/whisper-small`.
-- Compatible con el pipeline `automatic-speech-recognition` de Hugging Face (cosas como el base, no documentado explicitamente para el adaptador).
-- No dispone de documentacion sobre soporte de tool calling, agentes, vision, audio adicionales ni modo de razonamiento.
-- Capacidades multilingues no documentadas mas alla del arabe; el ajuste es monoidioma de facto.
+- Transcripcion de voz a texto en arabe (`automatic-speech-recognition`) forzando decodificacion en arabe.
+- Reconocimiento de preguntas habladas sobre patrimonio del antiguo Egipto, orientado al flujo de entrada de voz de un chatbot RAG.
+- Integracion con PEFT para cargar el adaptador sobre `openai/whisper-small`.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio generativo ni modo de pensamiento en la informacion disponible.
+- Soporte multilingue limitado al arabe segun la etiqueta de idioma de la model card.
 
 ## Casos de uso
 
-- Entrada de voz en un chatbot RAG sobre patrimonio egipcio: el adaptador transcribe la pregunta hablada en arabe, el texto se usa para recuperar documentos y generar una respuesta. Es el caso de uso para el que se diseno.
-- Asistente turistico en movil: permite a un visitante formular preguntas en arabe sin teclado; el modelo pequeno cabe en dispositivos modestos.
-- Prototipado rapido de ASR en arabe: al ser un adaptador LoRA sobre Whisper small, el coste de computo y almacenamiento es bajo para experimentar.
-- Integracion en pipelines de PEFT: util como referencia para cargar adaptadores LoRA de audio con el stack `transformers` + `peft`.
-- Transcripcion de dominio restringido: preguntas de historia egipcia en audio, con supuesta mejor adecuacion que el base sin ajuste.
-- Evaluacion de transferencia LoRA en ASR: sirve como caso practico para estudiar si un adaptador pequeno mejora en un dominio concreto frente al base.
+- Entrada de voz para un chatbot RAG sobre patrimonio egipcio: el adaptador transcribe preguntas habladas en arabe y el pipeline RAG las responde usando la base documental. Es el caso de uso para el que fue entrenado y el que la model card declara verificado.
+- Asistentes turisticos en arabe: transcripcion de consultas de visitantes sobre monumentos y periodos historicos, integrada como capa ASR previa a un motor de recuperacion.
+- Demo de bajo coste de adaptacion de ASR a un dominio cerrado: sirve como referencia metodologica para afinar whisper-small con LoRA sobre datos sinteticos generados con TTS.
+- Prototipado de interfaces voice-first en arabe: entrada de voz en aplicaciones web o moviles de caracter educativo o cultural, siempre que el dominio se acerque al de entrenamiento.
+- Evaluacion comparativa de adaptadores LoRA frente al modelo base: util para medir el impacto del ajuste fino en WER/CER sobre conjuntos sinteticos respecto a whisper-small.
+- Investigacion sobre sesgo de dominio con datos TTS: permite analizar hasta que punto un adaptador entrenado con voz sintetica transfiere a habla real, dado que esa transferencia es una limitacion declarada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no existe una evaluacion publicada de word error rate (WER).
+Resultados reportados por el autor sobre 150 frases de test con voz sintetica (gTTS), cuyas plantillas comparten estructura con los datos de entrenamiento:
+
+| Modelo | Evaluacion | WER | CER | Coincidencias exactas |
+|---|---|---|---|---|
+| whisper-small | raw | 31.66% | 7.77% | 4/150 |
+| whisper-small | normalizada | 27.53% | 6.48% | 12/150 |
+| Fine-tuned (LoRA) | raw | 12.08% | 4.04% | 77/150 |
+| Fine-tuned (LoRA) | normalizada | 11.33% | 3.75% | 79/150 |
+
+La evaluacion normalizada ignora diacriticos, puntuacion y variantes de alef/hamza sobre alef.
+
+Sobre un conjunto independiente de 296 frases sinteticas originales, el modelo ajustado obtuvo WER 11.09%, CER 3.11% y 157/296 coincidencias exactas. La mayoria de errores restantes son nombres propios historicos. No hay otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia, el base `openai/whisper-small` (~244 M de parametros) necesita aproximadamente 1-2 GB en FP16/FP32, y el adaptador LoRA anade una cantidad marginal de memoria.
-- GPU recomendadas: no documentadas. Por tamano, el base y el adaptador pueden ejecutarse en GPU consumer (GTX 1660, RTX 3060 6 GB, RTX 4090) y en GPU de datacenter (A100, H100) sin problemas de capacidad.
-- Cabe en GPU consumer: si, por el tamano del base.
-- Opciones de despliegue: PEFT + `transformers` (unico documentado en el repositorio). No consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por tamano del base (whisper-small) y del adaptador LoRA cabe previsiblemente en GPU consumer, aunque no se detalla.
+- GPU recomendadas: no especificadas por el autor.
+- Cabe en consumer GPU: no confirmado en la informacion disponible; el modelo base whisper-small y un adaptador de rango 32 son ligeros en comparacion con modelos de miles de millones de parametros.
+- Opciones de despliegue: carga via PEFT sobre `openai/whisper-small` siguiendo `src/speech.py` del repositorio GitHub. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Egypt Whisper Arabic (adaptador LoRA) | No disponible (base ~244 M) | Ventanas de 30 s (base) | Arabe | `other` | Hugging Face + GitHub del proyecto |
-| `openai/whisper-small` | ~244 M | Ventanas de 30 s | Multilingue (~99 idiomas) | MIT (Whisper) | Hugging Face |
-| `openai/whisper-base` | ~74 M | Ventanas de 30 s | Multilingue | MIT (Whisper) | Hugging Face |
+| Egypt Whisper Arabic LoRA (este) | Adaptador LoRA sobre whisper-small (repo 0.0 GB) | No disponible | WER normalizado 11.33% (test sintetico, dominio egipcio) | other | Hugging Face, 36 descargas, 0 likes |
+| openai/whisper-small (base) | No disponible en la informacion | No disponible | WER normalizado 27.53% en el mismo test | Terminos de Whisper | Hugging Face |
+| Otros modelos ASR en arabe | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Nota: la comparativa se limita al modelo base y su variante de tamano inferior; no se dispone de informacion sobre otros adaptadores arabes comparables en la busqueda realizada.
+No hay comparativas externas documentadas en la informacion proporcionada. La unica comparacion disponible es frente al propio modelo base.
 
 ## Limitaciones y advertencias
 
-- No existe evaluacion publicada de WER; el rendimiento real es desconocido.
-- El adaptador esta ajustado exclusivamente al escenario de preguntas sobre patrimonio egipcio; el rendimiento en otros dominios de habla arabe no esta verificado.
-- Repositorio sin descargas ni likes en el momento de la consulta; se trata de un artefacto experimental, no de un modelo en produccion.
-- La licencia es `other`: hay que verificar los terminos del base `openai/whisper-small` antes de cualquier uso comercial.
-- La decodificacion forzada en arabe limita la utilidad con habla en otros idiomas o con mezcla de codigos.
-- No hay informacion sobre sesgos, datos de entrenamiento, riesgo de alucinacion en transcripcion, latencia ni compatibilidad con servidores de inferencia.
-- El tamano declarado del repo es 0.0 GB, lo que sugiere que los artefactos pueden no estar completos o que el adaptador es muy pequeno; conviene verificar antes de integrarlo.
+- Evaluado exclusivamente sobre voz sintetica (gTTS); no hay evaluacion con hablantes reales.
+- Ajustado para el contexto de preguntas y respuestas del chatbot; el rendimiento en otros dominios del habla arabe no esta verificado.
+- Las plantillas de las frases de test comparten estructura con las de entrenamiento, lo que puede sobreestimar la calidad en uso abierto.
+- Los errores residuales son mayoritariamente nombres propios historicos, lo que afecta a consultas sobre entidades concretas.
+- La licencia es `other` y se aplican los terminos del modelo base Whisper; deben revisarse antes de uso comercial.
+- No hay datos de cuantizacion, latencia ni requisitos de hardware documentados.
+- Las etiquetas incluyen `ancient-egypt`, lo que refleja un dominio muy estrecho; el modelo puede degradar fuera de ese ambito.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GanatullahKhaled/egypt-whisper-arabic-lora
-- Repositorio del proyecto: https://github.com/ganatullahkhaled/egypt-rag-chatbot
+- Repositorio GitHub del chatbot RAG: https://github.com/ganatullahkhaled/egypt-rag-chatbot
 - Modelo base: https://huggingface.co/openai/whisper-small

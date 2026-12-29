@@ -2,116 +2,126 @@
 
 ## Resumen
 
-strizh-hy-retriever es un modelo de embeddings entrenado por AGmind para recuperación de pasajes (retrieval) en armenio y ruso, con una peculiaridad importante: también entiende preguntas en armenio escritas con letras latinas (transliteración informal). Se construye mediante destilación de conocimiento a partir de intfloat/multilingual-e5-small (118 M parámetros) recortando su vocabulario a los tokens necesarios para armenio y ruso y conservando solo seis de sus doce capas, resultando en un modelo de 28,7 M parámetros.
+Strizh-hy-retriever es un modelo de embeddings para recuperación de información (retrieval) especializado en armenio, desarrollado por AGmind. Genera un vector de 384 dimensiones por texto y está pensado para búsqueda semántica dentro de colecciones documentales propias en entornos sin GPU, con un tamaño de 28,7 millones de parámetros y una ventana de 512 tokens.
 
-El interés práctico inmediato es su tamaño: ocupa unos 100 MB en formato safetensors y 32 MB en GGUF Q8_0, por lo que puede ejecutarse en CPU de servidor sin GPU con un throughput alto (según la model card, 110,4 pasajes/segundo con 8 hilos de un Ryzen 9 9955HX). Esto lo convierte en una opción realista para búsqueda local y pipelines RAG en entornos con recursos limitados y documentos mayoritariamente en armenio.
+El modelo parte de intfloat/multilingual-e5-small, al que se le recortaron el vocabulario y la profundidad, y se destila a partir de bge-m3 usando 200.000 pares consulta-párrafo extraídos de Wikipedia en armenio. Su rasgo diferencial es que también entiende armenio escrito con letras latinas, un fenómeno habitual en la práctica real de usuarios armenios, donde los modelos multilingües genéricos caen drásticamente.
 
-El punto débil del modelo es la recuperación entre idiomas: se entrenó con pares armenio-armenio únicamente, y su rendimiento en inglés o en búsqueda ruso→armenio cae considerablemente frente a alternativas más grandes como BAAI/bge-m3. Para búsqueda multiidioma o multilingüe real, la propia model card recomienda bge-m3.
+Es relevante ahora porque cubre un hueco poco servido: pipelines RAG en armenio sobre hardware modesto. Frente a bge-m3 (568 M de parámetros) es unas 20 veces menor y procesa más pasajes por segundo en CPU, a costa de un rendimiento inferior en texto armenio limpio y en consultas cruzadas entre idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo BERT (encoder de 6 capas; destilado de multilingual-e5-small con vocabulario recortado y la mitad de capas) |
+| Arquitectura | Transformer encoder BERT (12 capas en el modelo base; 6 capas conservadas en el finetune) |
 | Parametros totales | 28,7 M |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Dimensionalidad del embedding | 384 (normalizado) |
-| Tipos de cuantizacion | GGUF Q8_0 (tamano 32 MB; similitud coseno 0.9998 frente al modelo original) |
-| Idiomas soportados | armenio (hy) y ruso (ru) |
+| Tipos de cuantizacion | GGUF Q8_0 y F16 (pagina GGUF separada); safetensors en precision original |
+| Idiomas soportados | armenio (hy) y ruso (ru); ingles soportado de forma residual pero degradado |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF (llama.cpp) |
+| Formato de pesos | safetensors, GGUF (llama.cpp) |
+| Dimension del embedding | 384 |
 | Libreria | sentence-transformers |
-| Prefijos requeridos | `query: ` y `passage: ` |
+| Pipeline | feature-extraction / sentence-similarity |
+| Tamano del repo | 0,1 GB |
+| Modelo base | intfloat/multilingual-e5-small (MIT) |
+| Profesor de destilacion | BAAI/bge-m3 (MIT) |
+| Dataset de entrenamiento | wikimedia/wikipedia (CC BY-SA) |
+| Descargas | 228 |
+| Fecha de creacion | 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de intfloat/multilingual-e5-small (BERT multilingue con 12 capas y 118 M de parametros). Durante el entrenamiento se recortó el vocabulario a los pieces necesarios para armenio (en ambas grafias: alfabeto armenio y transcripcion en letras latinas) y ruso, y se conservaron solo 6 de las 12 capas, reduciendo el tamaño a 28,7 M de parametros. El resultado es un encoder BERT de 6 capas con dimensionalidad de 384 por embedding.
+El modelo es un encoder tipo BERT derivado de multilingual-e5-small. Del modelo base se conservaron unicamente las piezas de vocabulario necesarias para armenio (en sus dos grafias: alfabeto armenio y transliteracion latina) y ruso, y se redujo la profundidad de 12 a 6 capas, lo que explica el recorte hasta 28,7 M de parámetros.
 
-El entrenamiento siguió un esquema de destilación: se tomaron 200.000 pares consulta-párrafo generados automaticamente a partir de la Wikipedia en armenio (dataset wikimedia/wikipedia), y BAAI/bge-m3 actuando como profesor reordenando los párrafos de cada lote. El estudiante aprendió el mismo orden con 6 epochs en 23 minutos sobre una RTX 5070 Ti. Adicionalmente, en cada consulta se aplicaba una probabilidad del 35 % de presentarla en la grafia informal que usan los hablantes reales (armenio transcrito con letras latinas), lo que refuerza el comportamiento con texto mal escrito o transcrito. Los scripts y experimentos están publicados en el repositorio github.com/botAGI/AGmind-ML.
+El entrenamiento siguió un esquema de destilacion de conocimiento: se construyeron 200.000 pares consulta-párrafo a partir de Wikipedia abierta en armenio sin anotacion humana; bge-m3 genero los embeddings de referencia de cada texto y el estudiante aprendio a ordenar los párrafos de un lote igual que el profesor. El entrenamiento duro 6 epocas, 23 minutos en una RTX 5070 Ti. Durante el entrenamiento, cada consulta tenia un 35% de probabilidad de presentarse con la ortografia que usan realmente los hablantes (armenio en letras latinas). El pipeline usa prefijos obligatorios `query: ` y `passage: `, gestionados automaticamente por `encode_query` y `encode_document` en sentence-transformers. El script de entrenamiento es generico y no esta atado a un idioma concreto.
 
 ## Capacidades
 
-- Generacion de embeddings de 384 dimensiones (normalizados) para recuperacion y similitud de frases, orientado a pipelines de RAG y busqueda semantica.
-- Manejo de armenio en alfabeto armenio y en transcripcion con letras latinas (sin necesidad de reglas de normalizacion previas).
-- Manejo de ruso como segundo idioma, aunque con menor calidad que en el modelo original (ver benchmarks).
-- Compatibilidad con `encode_query` y `encode_document` de sentence-transformers, que aplican automaticamente los prefijos de entrenamiento `query: ` y `passage: `.
-- Exportacion a GGUF para llama.cpp; puede servirse como endpoint de embeddings HTTP (`/v1/embeddings`).
-- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con el protocolo de endpoints de Hugging Face.
-- No soporta tool calling, agentes, visión ni modo de razonamiento: es un modelo puramente de embeddings.
+- Generacion de embeddings de 384 dimensiones para similitud semantica y recuperacion de pasajes.
+- Codificacion de consultas y documentos con prefijos especificos (`query: ` y `passage: `).
+- Comprension de armenio en alfabeto armenio y en transliteracion latina (armenio escrito con teclado latino).
+- Soporte de ruso como idioma secundario.
+- Uso en pipelines RAG, busqueda semantica y sentence-similarity.
+- Compatible con llama.cpp mediante GGUF y con text-embeddings-inference / endpoints compatibles con la API de OpenAI (`/v1/embeddings`).
+- Vectores del GGUF Q8_0 coinciden con el original con una similitud coseno de 0,9998.
+- No soporta tool calling, agentes, generacion de texto, vision ni audio: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- **Busqueda semantica en wikipedia o corpus enciclopedico armenio**: el modelo fue entrenado con pares extraidos de Wikipedia en armenio y obtiene 66,2 % de top-1 en Belebele (armenio-armenio), por lo que es adecuado para construir indices locales de articulos enciclopedicos y responder a consultas semantica sin busqueda exacta.
-- **RAG sobre documentación en armenio en servidor sin GPU**: sus 32 MB en GGUF Q8_0 permiten servir el modelo en un endpoint llama.cpp (`--embedding -c 4096 -b 4096 -ub 4096 -np 8`) y atender 110,4 pasajes/segundo con 8 hilos de CPU, lo que lo hace viable para servicios de bajo coste.
-- **Manejo de consultas de usuarios reales con transliteración**: una parte de los hablantes escribe armenio en letras latinas. El modelo (48,1 % top-1 con el mismo Belebele en latin) supera ampliamente a multilingual-e5-small (8,9 %) y bge-m3 (18,1 %) para esas consultas, por lo que reduce la necesidad de normalizar la entrada.
-- **Buscador de soporte o base de conocimiento en armenio**: puede integrarse en un chatbot que antes de llamar a un LLM recupere pasajes relevantes de contratos, procedimientos o articulos. La model card advierte que no se ha probado en dominios como contratos o medicina, por lo que conviene validar con cincuenta consultas propias.
-- **Indexación masiva de documentos para motores de busqueda**: el coste de embedding es muy bajo (6 capas, 28,7 M parámetros), lo que permite indexar grandes volumenes en CPU y recalcular indices sin GPU dedicada.
-- **Pipeline de búsqueda dentro de una aplicación de escritorio o edge**: por su reducido tamaño y su exportación Q8_0 se puede empotrar en aplicaciones offline en armenio sin depender de APIs externas.
-- **Clasificación por similitud de frases**: al devolver embeddings normalizados de 384 dimensiones puede usarse para tareas de agrupamiento, deduplicación o clasificación zero-shot a nivel de frase en armenio.
+- Busqueda dentro de una base documental en armenio en servidor sin GPU: el modelo procesa 110,4 pasajes por segundo en 8 hilos de un Ryzen 9 9955HX, suficiente para indexacion incremental y consultas en tiempo real sobre corpus de tamaño medio.
+- RAG sobre documentacion interna en armenio: con 384 dimensiones por vector y 512 tokens de contexto por fragmento, se pueden mantener decenas de miles de fragmentos en memoria y recuperar los pasajes relevantes para alimentar un LLM generador.
+- Atencion al usuario en armenio con consultas escritas en teclado latino: el modelo puntua 48,1% frente al 8,9% de multilingual-e5-small en consultas en latin, lo que lo hace adecuado para buscadores donde los usuarios teclean armenio con caracteres latinos.
+- Busqueda en centros de documentacion bilingües armenio-ruso: aunque la consulta en ruso sobre pasajes armenios es su punto debil (45,4%), la consulta rusa sobre pasajes rusos alcanza 73,8%, util para secciones diferenciadas por idioma.
+- Despliegue en dispositivos o contenedores ligeros via llama.cpp: un unico fichero GGUF Q8_0 de 32 MB con `llama-server --embedding` permite servir embeddings en 8080 sin dependencias de Python ni GPU.
+- Filtrado y deduplicacion semantica de corpus armenios: la generacion de vectores normalizados permite agrupar y detectar duplicados en bases de noticias o articulos antes de indexarlos.
+- Prototipado rapido de buscadores academicos en armenio: 23 minutos de entrenamiento de referencia y un modelo de 28,7 M permiten iterar sobre dominios especificos (por ejemplo, catalogos bibliograficos) con hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card corresponden al porcentaje de preguntas con el pasaje correcto en primera posición (top-1) sobre Belebele (900 preguntas, 488 pasajes, no usados en entrenamiento) y ArmBench gold set (184 preguntas humanas, 5.055 pasajes). La comparación se hace con el modelo base multilingual-e5-small (118 M) y BAAI/bge-m3 (568 M).
+Resultados publicados por el autor: porcentaje de preguntas con el pasaje correcto en primera posicion, sobre Belebele (900 preguntas, 488 pasajes, no usado en entrenamiento) y ArmBench gold set (184 preguntas humanas, 5.055 pasajes).
 
-| Tarea | strizh-hy-retriever | multilingual-e5-small | bge-m3 |
+| Metrica | strizh-hy-retriever | multilingual-e5-small | bge-m3 |
 |---|---:|---:|---:|
-| Pregunta armenia, pasaje armenio (Belebele) | 66,2 | 53,7 | 81,0 |
-| Misma pregunta escrita en letras latinas | 48,1 | 8,9 | 18,1 |
-| Cada escritor a su modo | 50,8 | 8,3 | 16,4 |
+| Pregunta armenia, pasaje armenio | 66,2 | 53,7 | 81,0 |
+| Misma pregunta en letras latinas | 48,1 | 8,9 | 18,1 |
+| Misma, cada escritor a su manera | 50,8 | 8,3 | 16,4 |
 | Pregunta rusa, pasaje armenio | 45,4 | 64,1 | 80,6 |
 | Pregunta rusa, pasaje ruso | 73,8 | 87,1 | 90,0 |
 | Pregunta inglesa, pasaje ingles | 56,3 | 90,9 | 91,6 |
 | ArmBench gold set | 32,1 | 26,1 | 55,4 |
-| ArmBench en letras latinas | 22,3 | 2,7 | 6,0 |
+| Mismas preguntas en letras latinas | 22,3 | 2,7 | 6,0 |
 | Parametros (M) | 28,7 | 118 | 568 |
-| Pasajes/segundo (8 hilos Ryzen 9 9955HX) | 110,4 | 68,7 | 6,5 |
+| Pasajes por segundo (8 hilos Ryzen 9 9955HX) | 110,4 | 68,7 | 6,5 |
 
-La model card tambien menciona que si se aplica la regla de normalizacion de github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py antes de la busqueda, bge-m3 obtiene 61,9 % frente al 50,8 % de strizh-hy-retriever sin regla, es decir, bge-m3 con normalizacion sigue siendo superior cuando hay mezcla de grafias.
+Con la regla externa de conversion de letras latinas aplicada antes de la busqueda, bge-m3 obtiene 61,9% frente al 50,8% de este modelo sin regla en el escenario de escritura heterogenea.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU. En safetensors el repo ocupa 0,1 GB (modelo de 28,7 M de parametros). En inferencia en CPU el consumo de RAM ronda las decenas de MB para el modelo y las decenas de KB por embedding almacenado en el indice (384 dimensiones).
-- **GPU recomendadas**: cualquier GPU consumer puede ejecutarlo; no se requiere A100 ni H100. La model card indica que el entrenamiento completo del estudiante cupo en una RTX 5070 Ti en 23 minutos.
-- **Cabe en GPU consumer**: sí, en cualquier GPU con al menos unos cientos de MB de VRAM libre (por ejemplo RTX 3060, RTX 4060, RTX 4090). En la practica se usa principalmente en CPU.
-- **Opciones de despliegue**: sentence-transformers (Python), llama.cpp / llama-server (`--embedding`), Text Embeddings Inference (te) y endpoints de Hugging Face (tag `endpoints_compatible`).
-- **Latencia y throughput estimados**: 110,4 pasajes/segundo con 8 hilos de Ryzen 9 9955HX en CPU; se desconoce la latencia por peticion individual, aunque al ser un modelo de 6 capas y 384 dimensiones debe ser del orden de milisegundos.
-- **Cuantizacion**: GGUF Q8_0 de 32 MB con similitud coseno 0.9998 frente a los pesos originales. El script de llama-server en la model card refiere `-c 4096 -b 4096 -ub 4096 -np 8`.
+- VRAM estimada: el modelo tiene 28,7 M de parametros. En precision original ocupa menos de 150 MB en memoria, y el GGUF Q8_0 ocupa 32 MB; cabe en CPU sin GPU.
+- GPU recomendadas: no requiere GPU. En GPU, cualquier tarjeta con al menos 1 GB de memoria es suficiente; una RTX 4090 o superior solo aporta ventaja en latencia de lotes muy grandes.
+- Cabe en cualquier GPU de consumo (incluso integradas) por su tamano reducido.
+- Opciones de despliegue: sentence-transformers, llama.cpp (`llama-server --embedding -c 4096 -b 4096 -ub 4096 -np 8`), text-embeddings-inference y endpoints compatibles con la API de OpenAI.
+- Throughput medido: 110,4 pasajes por segundo en 8 hilos de un Ryzen 9 9955HX, frente a 68,7 de multilingual-e5-small y 6,5 de bge-m3 en el mismo procesador.
+- Latencia por lotes no disponible en la informacion proporcionada.
+- En llama.cpp, textos de mas de 512 tokens se rechazan; en sentence-transformers se truncan. Hay que trocear documentos en fragmentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Armenian-armenian top-1 | Latin-script top-1 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Armenio (Belebele) | Armenio en latin | Licencia | Disponibilidad |
 |---|---:|---:|---:|---:|---|---|
-| strizh-hy-retriever | 28,7 M | 512 | 66,2 | 48,1 | MIT | Hugging Face (safetensors, GGUF) |
-| intfloat/multilingual-e5-small | 118 M | 512 | 53,7 | 8,9 | MIT | Hugging Face |
-| BAAI/bge-m3 | 568 M | 8.192 | 81,0 | 18,1 | MIT | Hugging Face |
+| strizh-hy-retriever | 28,7 M | 512 | 66,2% | 48,1% | MIT | HF, GGUF, llama.cpp |
+| multilingual-e5-small | 118 M | 512 | 53,7% | 8,9% | MIT | HF |
+| bge-m3 | 568 M | no disponible | 81,0% | 18,1% | MIT | HF |
+| bge-m3 + regla de transliteracion | 568 M | no disponible | 81,0% | 61,9% (escritura heterogenea) | MIT | HF + script externo |
 
-Resumen de la comparativa: strizh-hy-retriever gana en consultas con grafia latina y en coste/throughput (20 veces mas pequeño y 17 veces mas rapido que bge-m3 en el test de Ryzen 9 9955HX), pero bge-m3 es mejor en armenio limpio (81,0 frente a 66,2), en recuperacion multilingue (pregunta rusa o inglesa frente a pasaje armenio) y en ArmBench (55,4 frente a 32,1). Si la GPU no es un limite, bge-m3 es la opcion recomendada por el propio autor. La model card no menciona otras alternativas especificas para armenio.
+La eleccion depende del escenario: bge-m3 lidera en armenio limpio y en consultas cruzadas entre idiomas; strizh-hy-retriever gana en coste computacional, velocidad en CPU y consultas escritas en letras latinas.
 
 ## Limitaciones y advertencias
 
-- **Entrenado solo con pares armenio-armenio**: la recuperacion entre idiomas (ruso o ingles contra pasajes armenios) da resultados claramente inferiores a multilingual-e5-small y bge-m3 (por ejemplo 45,4 frente a 64,1 y 80,6 en ruso→armenio).
-- **Ingles degradado frente al modelo base**: 56,3 frente a 90,9 en ingles-ingles. No es un modelo para uso general en ingles ni como sustituto de multilingual-e5-small.
-- **Dominio limitado a enciclopedico**: los datos de entrenamiento provienen de Wikipedia en armenio. La model card advierte explicitamente que no se ha probado en contratos, medicina ni catalogos comerciales, y recomienda validar con cincuenta consultas propias antes de produccion.
-- **Transliteracion modelada por reglas**: el manejo de letras latinas se simulo con reglas, no con mensajes reales; los mensajes reales mezclan idiomas y contienen erratas que el modelo puede no resolver correctamente.
-- **Contexto limitado a 512 tokens**: sentence-transformers corta el texto y llama.cpp rechaza entradas mas largas. Es necesario dividir los documentos en pasajes.
-- **Prefijos obligatorios**: si se usa la API directamente hay que anteponer `query: ` y `passage: ` con el espacio incluido; sin ellos los resultados empeoran.
-- **Riesgo de alucinacion**: como modelo de embeddings no genera texto, pero su retrieval no es infalible (ArmBench top-1 32,1, es decir, casi dos de cada tres preguntas no tienen el pasaje correcto en primer lugar) y puede degradar un sistema RAG si se presenta el resultado sin verificacion.
-- **Idiomas soportados solo hy y ru**: no es multilingue en sentido amplio.
-- **Licencia MIT**: no impone restricciones comerciales, pero la model card recuerda que el modelo se apoya en multilingual-e5-small (MIT), bge-m3 (MIT) como profesor y Wikipedia (CC BY-SA) como textos, cuyos terminos podrian repercutir en la distribucion de datos derivados.
+- Entrenado solo con textos enciclopedicos: contratos, textos medicos y catalogos comerciales no se han probado. El autor recomienda validar con cincuenta preguntas propias antes de usarlo en produccion.
+- La transliteracion latina se imito mediante reglas; los mensajes reales mezclan idiomas y tienen erratas que el modelo no cubre.
+- El autor no habla armenio con fluidez suficiente para juzgar cualitativamente y se apoya solo en pruebas automaticas.
+- Debilidad en consultas en ruso o ingles sobre textos armenios (45,4% y 56,3% respectivamente), porque solo aprendio de pares en armenio. Para busqueda entre idiomas se recomienda bge-m3.
+- El rendimiento en ingles cae respecto al modelo base (56,3% frente a 90,9%); no debe usarse como modelo generalista multilingue.
+- Ventana de 512 tokens: documentos largos deben dividirse en fragmentos antes de indexarlos.
+- Riesgo de alucinacion no aplicable en sentido generativo (no produce texto), pero si hay riesgo de recuperar pasajes incorrectamente cuando la consulta mezcla idiomas.
+- Licencia MIT con creditos obligatorios: modelo base intfloat/multilingual-e5-small (MIT), profesor bge-m3 (MIT) y textos de Wikipedia (CC BY-SA), lo que puede condicionar la redistribucion de derivados si el corpus de entrenamiento se considera cubierto por la licencia de Wikipedia.
+- Sin soporte de tool calling ni funciones de generacion: solo devuelve embeddings.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AGmind/strizh-hy-retriever
-- Página del autor: https://agmind.ai
-- Informe de evaluacion (RU): https://agmind.ai/ru/reports/armenian-embedding-model/
-- Informe de evaluacion (EN): https://agmind.ai/reports/armenian-embedding-model/
-- Informe sobre entrenamiento multiidioma: https://agmind.ai/reports/train-search-model-any-language/
-- Repositorio de experimentos: https://github.com/botAGI/agmind-lab/tree/main/experiments
-- Codigo de entrenamiento: https://github.com/botAGI/AGmind-ML/tree/main/strizh-any-language
-- Regla de normalizacion de texto latino: https://github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py
+- Repositorio GGUF: https://huggingface.co/AGmind/strizh-hy-retriever-GGUF
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Modelo profesor: https://huggingface.co/BAAI/bge-m3
-- Dataset utilizado: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset de evaluacion: https://huggingface.co/datasets/facebook/belebele
+- Profesor de destilacion: https://huggingface.co/BAAI/bge-m3
+- Dataset de entrenamiento: https://huggingface.co/datasets/wikimedia/wikipedia
+- Dataset de evaluacion Belebele: https://huggingface.co/datasets/facebook/belebele
+- Informe del autor: https://agmind.ai/reports/armenian-embedding-model/
+- Informe en ruso: https://agmind.ai/ru/reports/armenian-embedding-model/
+- Repositorio de experimentos y scripts: https://github.com/botAGI/agmind-lab/tree/main/experiments
+- Codigo de entrenamiento generico: https://github.com/botAGI/AGmind-ML/tree/main/strizh-any-language
+- Regla de transliteracion de letras latinas: https://github.com/botAGI/AGmind-ML/blob/main/strizh-any-language/typed.py
+- Informe multilingue del pipeline: https://agmind.ai/reports/train-search-model-any-language/
+- Sitio del autor: https://agmind.ai
 - llama.cpp: https://github.com/ggml-org/llama.cpp

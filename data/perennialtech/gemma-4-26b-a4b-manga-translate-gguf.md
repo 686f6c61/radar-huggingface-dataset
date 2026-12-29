@@ -1,91 +1,90 @@
 # perennialtech/gemma-4-26b-a4b-manga-translate-gguf
 
 ## Resumen
+`perennialtech/gemma-4-26b-a4b-manga-translate-gguf` es un ajuste fino del modelo `google/gemma-4-26B-A4B-it` (26 000 millones de parametros totales, 4 000 millones activos en arquitectura MoE) especializado en traducir paginas de manga y comic de japones, chino y coreano a ingles estadounidense. Lo publica el usuario de Hugging Face perennialtech y se distribuye en formato GGUF cuantizado Q4_0, pensado para explotarse en local a traves de `llama-server` y del cliente Koharu.
 
-Gemma 4 26B A4B Manga Translate (GGUF) es un ajuste fino del checkpoint `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized` publicado por perennialtech, orientado exclusivamente a la traduccion de paginas de manga y comic de japones, chino y coreano al ingles. El modelo se distribuye en formato GGUF Q4_0 (con embeddings de tokens en Q6_K) y se integra en Koharu, la herramienta de traduccion del mismo autor, mediante un contrato de mensajes JSON estricto.
+El modelo mantiene intactos el torre de vision y el proyector multimodal del modelo base; el ajuste se concentra en la tarea de translateccion estructurada: recibe la imagen completa de la pagina junto con segmentos OCR en JSON y devuelve un objeto JSON con las traducciones indexadas. Su relevancia actual reside en que ofrece traduccion trilingue de comics en GPU de consumo (RTX 3080, 10 GB de VRAM con offload de expertos MoE) con una latencia mediana de 2,00 s por pagina y sin fugas de texto fuente en la evaluacion publicada.
 
-Su relevancia radica en que combina un modelo multimodal de gran tamano (25.233.142.046 parametros totales segun los metadatos del Hub) con un formato de salida estructurado y decodificacion greedy sin razonamiento, lo que permite traducir paginas completas con segmentos indexados en una sola pasada. No esta pensado como modelo de chat generalista, sino como un componente especializado de un pipeline de traduccion visual.
-
-El checkpoint conserva el torre de vision y el proyector multimodal del modelo base sin modificar, e incluye un `mmproj-BF16.gguf` (1,11 GiB) identico al publicado por Google. El repositorio completo ocupa 15,6 GB y la licencia declarada es Apache 2.0.
+No esta pensado como modelo de chat general: la model card indica explicitamente que debe usarse con decodificacion voraz, sin modo de razonamiento y con esquema JSON estricto.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4) con mezcla de expertos; torre de vision y proyector multimodal heredados del modelo base |
-| Parametros totales | 25.233.142.046 (metadatos del Hub) |
-| Parametros activos | 4B (segun la nomenclatura A4B del checkpoint base) |
-| Longitud de contexto | No disponible en la informacion proporcionada; la configuracion de ejemplo de `llama-server` usa `-c 8192` |
-| Tipos de cuantizacion | GGUF Q4_0 (embeddings de tokens en Q6_K); proyector multimodal en BF16 |
-| Idiomas soportados | Ingles, japones, chino y coreano |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`gemma-4-26b-a4b-manga-translate-q4_0.gguf` y `mmproj-BF16.gguf`) |
+| Arquitectura | Transformer multimodal con mezcla de expertos (MoE), vision + texto (image-text-to-text) |
+| Parametros totales | 25.233.142.046 (~25,2 B) |
+| Parametros activos | ~4 B (segun model card: 26B total / 4B active) |
+| Longitud de contexto | 8192 tokens en la configuracion de referencia (`-c 8192`); limite maximo del modelo base no disponible |
+| Tipos de cuantizacion | Q4_0 GGUF con embeddings de tokens en Q6_K (658 tensores, 13,45 GiB); proyector multimodal BF16 (1,11 GiB) |
+| Idiomas soportados | Ingles (en-US), japones, chino, coreano |
+| Licencia | Apache 2.0 (enlaza a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (Q4_0) + `mmproj-BF16.gguf` |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`, un checkpoint multimodal con arquitectura MoE de 26B parametros totales y 4B activos por token, entrenado con cuantizacion QAT q4_0. El ajuste fino realizado por perennialtech conserva integramente las capas de vision y el proyector multimodal del modelo base (el `mmproj` incluido es el BF16 original de `google/gemma-4-26B-A4B-it-qat-q4_0-gguf`). El export a GGUF usa cuantizacion Q4_0 para los pesos del transformer y Q6_K para los embeddings de tokens.
 
-El modelo parte de `google/gemma-4-26B-A4B-it-qat-q4_0-unquantized`, un checkpoint multimodal con cuantizacion consciente del entrenamiento (QAT) y una nomenclatura que indica 26B de parametros totales con 4B activos, lo que corresponde a una arquitectura de mezcla de expertos (MoE). El proceso de ajuste fino del autor no se detalla en la model card: no se especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
-
-La innovacion tecnica destacable esta en el postprocesado y exportacion: los pesos se exportaron a Q4_0 GGUF con 658 tensores y embeddings de tokens en Q6_K, y se mantuvo el proyector multimodal upstream en BF16 porque, segun el autor, cuantizarlo (por ejemplo a Q8_0) degrada la precision del texto visual y de la escena. El modelo esta especializado en generar JSON estructurado para traduccion de paginas, con decodificacion greedy y sin modo de razonamiento (`--temp 0 --reasoning off --reasoning-budget 0`).
+El modelo base es un ajuste instruccional con cuantizacion consciente (QAT), pero la model card no detalla la composicion del dataset de preentrenamiento del base, el numero de tokens utilizados ni si se aplicaron RLHF o DPO. Para el ajuste fino especifico de traduccion de manga no se publican tampoco el volumen de datos, la estrategia de alineacion ni el metodo de congelacion de capas; solo se reporta que el modelo esta especializado en traduccion de paginas de comic con contexto de capitulo y decodificacion sin razonamiento (etiquetas think desactivadas mediante `--reasoning off --reasoning-budget 0`). Como innovacion practica destaca el uso de decodificacion especulativa con el borrador MTP oficial de Google (`mtp-gemma-4-26B-A4B-it.gguf`), que acepta el 72,4 % de los tokens propuestos y reduce la latencia por pagina.
 
 ## Capacidades
-
-- Traduccion de paginas de manga y comic de japones, chino y coreano al ingles con salida en JSON indexado por segmentos.
-- Comprension multimodal de imagen y texto (pipeline `image-text-to-text`): recibe la imagen de la pagina y un mensaje JSON con los segmentos a traducir.
-- Generacion de JSON estricto compatible con `json_schema` en `llama.cpp`.
-- Conversacion multi-turno segun los tags del repositorio, aunque el autor advierte que no es un modelo de chat de proposito general.
-- Capacidad de ahorro de VRAM en GPUs de 10-12 GB mediante offload de expertos MoE a RAM del sistema (`-ncmoe 30 --moe-cache-mib`).
-- Compatibilidad con decodificacion especulativa usando el modelo borrador MTP Q4_0 de Gemma 4 26B-A4B de Google.
-- Soporte multilingue en ingles, japones, chino y coreano (los cuatro idiomas declarados en los metadatos).
+- Traduccion de paginas de manga y comic de japones, chino y coreano a ingles estadounidense, tanto a nivel de pagina individual como con contexto de capitulo multipagina.
+- Entrada multimodal: imagen completa de la pagina combinada con segmentos OCR estructurados en JSON.
+- Salida JSON estricta con claves indexadas correspondientes a los segmentos de entrada, validable mediante `json_schema`.
+- Manejo de casos especiales: paginas con un unico segmento, paginas solo de SFX, paginas de puntuacion y paginas con ruido de OCR (verificado en 30 paginas de estres).
+- Decodificacion voraz sin razonamiento con temperatura 0 para maximizar la consistencia de la traduccion.
+- Soporte de decodificacion especulativa (MTP draft) en `llama-server`.
+- Sin soporte documentado de tool calling, function calling, agentes generales ni uso como asistente conversacional fuera del formato de traduccion.
 
 ## Casos de uso
-
-- Traduccion automatizada de paginas de manga en Koharu: el modelo recibe la imagen de la pagina y un JSON con los segmentos numerados, y devuelve un objeto `translations` con las traducciones al ingles; es el caso de uso principal para el que fue ajustado.
-- Localizacion de comics de origen japones, chino o coreano al mercado angloparlante: el formato JSON indexado facilita reconstruir el texto en las bocadillos y cartelas sin perder la correspondencia con el segmento original.
-- Integracion en pipelines editoriales de referencia de tipos: la salida JSON con claves numeradas se puede mapear directamente a las cajas de texto detectadas por un OCR previo.
-- Servicio OpenAI-compatible de traduccion visual: desplegado con `llama-server` y `KOHARU_TRANSLATORS=openai-compatible`, expone un endpoint multimodal consumible por otras herramientas.
-- Traduccion asistida con contexto: el campo `context` del mensaje JSON permite pasar contexto adicional de la pagina o de capitulos previos para mejorar la coherencia terminologica.
-- Investigacion sobre traduccion visual con modelos MoE cuantizados: sirve como referencia de un pipeline completo (deteccion de texto, JSON estricto, decodificacion greedy) en entornos con VRAM limitada gracias al offload de expertos.
-- Procesado por lotes en CPU/GPU mixta: con `-ncmoe 30` y cache de expertos en RAM, se pueden servir paginas en equipos de 10-12 GB de VRAM sin reentrenar el modelo.
+- Traduccion de manga de escaneos locales en Koharu: el modelo se integra con el traductor `openai-compatible` de Koharu enviando la imagen de la pagina y los segmentos OCR en JSON, y devolviendo las traducciones indexadas; la inferencia corre en local con `llama-server` en una RTX 3080 en unos 2,00 s por pagina.
+- Traduccion de capitulos con coherencia de contexto: la entrada admite el campo `context` con segmentos previos, lo que permite mantener consistencia terminologica y de nombres entre paginas consecutivas de un mismo capitulo.
+- Traduccion de manga coreano y comic chino a ingles: el modelo esta evaluado sobre un conjunto trilingue (ja/zh/ko -> en-US) de 134 paginas y 1011 segmentos, con 0 fugas de texto fuente.
+- Pipeline de localizacion automatizada en editoriales pequenas: el JSON de salida con segmentos indexados se puede mapear directamente a las cajas de texto del OCR para regenerar paginas traducidas sin intervencion manual.
+- Postprocesado de OCR ruidoso: el modelo demuestra capacity para manejar paginas con ruido de OCR (6 paginas de estres con 0 fugas y 0 salidas vacias), lo que resulta util cuando el motor OCR no esta calibrado sobre tipografias de manga.
+- Traduccion de SFX y onomatopeyas: se han probado 6 paginas con solo SFX sin fugas ni salidas vacias, por lo que el modelo puede emplearse especificamente en la capa de efectos de sonido cuando el flujo principal la trata por separado.
+- Prototipos e investigacion sobre traduccion visual: al distribuirse en GGUF Q4_0 con 15,6 GB de repo y offload de expertos, se puede desplegar en estaciones de trabajo sin GPU de datacenter para comparar estrategias de prompting, decodificacion especulativa y politicas de contexto.
 
 ## Benchmarks y rendimiento
+Evaluacion publicada por el autor sobre un conjunto de retencion trilingue separado por artista (134 paginas / 1011 segmentos OCR, 78 artistas no vistos, ja/zh/ko -> en-US) con `llama-server` sobre una NVIDIA GeForce RTX 3080:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Barrido determinista en retencion (134 paginas / 1011 segmentos) | 132/134 conformes a esquema (98,5 %) | 0 fugas de texto fuente en 1011 segmentos |
+| Estres de casos limite sin filtrar (30 paginas) | 0 fugas, 0 salidas vacias | 15 de un solo segmento, 6 solo SFX, 6 solo puntuacion, 3 con ruido de OCR |
+| Calidad ciega (escala 1-5, 60 paginas / 48 artistas) | Alineacion 4,90 · Naturalidad 4,30 · Contexto 3,88 · Precision 3,58 | Evaluacion bidireccional contrabalanceada (93,3 % de acuerdo de intercambio, kappa = 0,88) |
+| Rendimiento (RTX 3080 + MTP opcional) | 2,00 s mediana/pagina (2,24 s media) | 102,5 tok/s de decodificacion media (72,4 % de aceptacion MTP) |
+
+No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible; el autor evalua exclusivamente la tarea de traduccion.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el fichero Q4_0 pesa 13,45 GiB y el proyector BF16 1,11 GiB, por lo que la carga completa de pesos y proyector ronda los 14,5-15 GB; con KV cache y buffers de contexto el consumo efectivo es mayor.
-- GPU recomendadas: no especificadas por el autor; por tamano, GPUs con 24 GB o mas (RTX 4090, A10G, L4 de 24 GB, A100, H100) pueden alojar el modelo completo con `-ngl 999`.
-- Cabe en GPU de consumo con 24 GB (RTX 4090) de forma holgada; en GPUs de 10-12 GB es posible mediante offload de expertos MoE a RAM del sistema con `-ncmoe 30 --moe-cache-mib <MiB>`, manteniendo atencion, capas densas, KV cache y proyector en GPU.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (documentado por el autor con flags concretos), `-fa on` para flash attention, `-ctk f16 -ctv f16` para KV cache; no se mencionan vLLM, Ollama ni TGI como soportados.
-- Decodificacion especulativa opcional con el borrador MTP `mtp-gemma-4-26B-A4B-it.gguf` (`--spec-draft-n-max 2 --spec-draft-p-min 0.20`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM de referencia: el autor reporta ejecucion en una RTX 3080 con 10 GB de VRAM configurando offload de expertos MoE a RAM del sistema (`-ncmoe 30 --moe-cache-mib <MiB>`), manteniendo atencion, capas densas, cache KV y `mmproj` en GPU.
+- Tamanos de fichero: 13,45 GiB el GGUF Q4_0 principal y 1,11 GiB el proyector BF16, sobre un repositorio de 15,6 GB.
+- GPU recomendadas: tarjetas de consumo de 10-12 GB o superiores (RTX 3080, 4070 Ti, 4080, 4090) con offload de expertos; en GPU de datacenter (A100, H100) se pueden cargar mas capas MoE en VRAM, aunque no hay cifras publicadas de latencia para esas configuraciones.
+- Despliegue: `llama-server` de llama.cpp como backend principal, con soporte de API compatible con OpenAI, decodificacion especulativa MTP (`--spec-type draft-mtp`) e imagenes con `--image-max-tokens 1120 --mtmd-batch-max-tokens 1280`. No se documentan otros runtimes (vLLM, TGI, Ollama) en la model card.
+- Rendimiento observado: 102,5 tok/s de media en decodificacion con el borrador MTP oficial y aceptacion del 72,4 %; sin MTP no se publica cifra concreta.
+- Nota de cuantizacion: cuantizar el proyector (por ejemplo a Q8_0) degrada la precision de texto visual y de escena; se recomienda usar el `mmproj` BF16 incluido.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 26B A4B Manga Translate (este) | 25.233.142.046 totales, 4B activos | No disponible (ejemplo con 8192) | Sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face |
-| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized (base) | 26B totales, 4B activos | No disponible | Sin datos en esta ficha | Apache 2.0 | Hugging Face (checkpoint base) |
-| google/gemma-4-26B-A4B-it-qat-q4_0-gguf (upstream GGUF) | 26B totales, 4B activos | No disponible | Sin datos en esta ficha | Apache 2.0 | GGUF en Hugging Face |
+| perennialtech/gemma-4-26b-a4b-manga-translate-gguf | 25,2 B totales / ~4 B activos | 8192 en configuracion de referencia | Traduccion de manga ja/zh/ko -> en-US con JSON estricto | Apache 2.0 | GGUF en Hugging Face |
+| google/gemma-4-26B-A4B-it-qat-q4_0-unquantized | 26 B totales / 4 B activos | No disponible | Modelo instruccional multimodal generalista | Apache 2.0 | Pesos completos en Hugging Face |
+| google/gemma-4-26B-A4B-it-qat-q4_0-gguf | 26 B totales / 4 B activos | No disponible | Version GGUF sin ajuste de traduccion de manga | Apache 2.0 | GGUF en Hugging Face |
 
-La comparativa se limita al modelo base y su exportacion GGUF upstream, ya que no se dispone de datos de otros modelos de traduccion de manga en la informacion proporcionada. La diferencia clave de este checkpoint es el ajuste fino para el contrato JSON de Koharu y la configuracion de decodificacion greedy sin razonamiento.
+Frente al modelo base, la version de perennialtech gana en fidelidad de esquema JSON y en consistencia de tarea especifica, a cambio de perder versatilidad conversacional. Las cifras detalladas del modelo base en tareas generales no se han publicado en la informacion disponible. No se dispone de cifras comparativas con otros modelos especializados en traduccion de manga (por ejemplo, grandes modelos de traduccion de Vision-LLM lanzados por otros autores) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El autor indica explicitamente que el modelo esta especializado en traduccion de paginas con JSON estructurado y no debe usarse como modelo de chat de proposito general.
-- Requiere decodificacion greedy sin modo de razonamiento (`--temp 0 --reasoning off --reasoning-budget 0`); otros ajustes de muestreo pueden degradar la calidad.
-- El proyector multimodal debe mantenerse en BF16: cuantizarlo a Q8_0 o similar reduce la precision en texto visual y escena.
-- Los tokens 623, 885, 6791, 4119 y 11058 terminan en comilla doble ASCII sin escapar y pueden truncar prematuramente las cadenas JSON bajo `json_schema`; el autor los sesga a `-inf` como medida correctiva, lo que es un caveat de robustez del pipeline.
-- Solo traduce al ingles desde japones, chino y coreano; no cubre otros pares de idiomas.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad de traduccion frente a alternativas.
-- Riesgo de alucinacion en la reconstruccion de texto de bocadillos, comun en modelos multimodales de este tipo; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no se documentan sesgos conocidos en la model card.
-- La licencia es Apache 2.0, lo que permite uso comercial, pero el modelo deriva de los checkpoints de Google y se incluye un fichero NOTICE con atribuciones que deben respetarse.
+- No es un modelo de proposito general: la model card advierte explicitamente que no esta pensado como chat general; usarlo como asistente conversacional puede degradar calidad y producir formatos inesperados.
+- Requiere decodificacion voraz y sin razonamiento (`--temp 0 --reasoning off --reasoning-budget 0`): temperaturas distintas de cero degradan la consistencia de la traduccion.
+- La cuantizacion del proyector multimodal degrada la precision visual; hay que usar el BF16 `mmproj` incluido.
+- Para `json_schema` con `llama.cpp` es necesario aplicar sesgos de logits a `-inf` sobre los tokens 623, 885, 6791, 4119 y 11058 (tokens que terminan en comilla doble ASCII sin escapar) para evitar truncamientos prematuros de los valores de cadena.
+- Riesgo de alucinacion y fuga de texto fuente: aunque la evaluacion reporta 0 fugas en 1011 segmentos y 0 en 30 paginas de estres, cualquier sistema en produccion debe validar schema JSON antes de publicar.
+- Cobertura de idiomas limitada a ja, zh, ko hacia en-US; no se contemplan otros pares de traduccion ni idiomas intermedios.
+- La evaluacion ciega muestra la precision como el eje mas debil (3,58 sobre 5) frente a alineacion (4,90); conviene revision humana en originales con tipografia compleja, ocultacion de texto o ruido de OCR intenso.
+- Licencia Apache 2.0 con enlace a la licencia de Gemma 4 de Google: revisar `LICENSE` y `NOTICE` del repositorio para condiciones adicionales antes de uso comercial.
+- Repositorio de reciente creacion (25 de diciembre de 2026) con 770 descargas y 0 likes en el momento de la consulta; el mantenimiento no esta garantizado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/perennialtech/gemma-4-26b-a4b-manga-translate-gguf
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
-- GGUF upstream: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf
-- Repositorio Koharu: https://github.com/perennialtech/koharu
-- Licencia del modelo: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo en Hugging Face: https://huggingface.co/perennialtech/gemma-4-26b-a4b-manga-translate-gguf
+- Modelo base (pesos sin cuantizar): https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-unquantized
+- Modelo base en GGUF: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf
+- Cliente Koharu: https://github.com/perennialtech/koharu
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

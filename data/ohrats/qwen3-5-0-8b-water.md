@@ -2,92 +2,97 @@
 
 ## Resumen
 
-OhRats/Qwen3.5-0.8B-Water es un paquete de cuantizaciones del modelo Qwen/Qwen3.5-0.8B, un modelo de lenguaje de 0,8 mil millones de parámetros desarrollado por Qwen (Alibaba) y modificado por el usuario OhRats para ser ejecutado con la herramienta Water. El repositorio no contiene un modelo nuevo entrenado desde cero, sino versiones cuantizadas del modelo base que reducen el peso de las matrices, embeddings y cabeza de salida mediante error feedback calculado sobre las activaciones del propio modelo.
+OhRats/Qwen3.5-0.8B-Water es un conjunto de cuantizaciones del modelo Qwen/Qwen3.5-0.8B, un modelo base de 0,8B de parámetros desarrollado por el equipo Qwen (Alibaba), publicado por OhRats como reempaquetado bajo el formato y la herramienta "Water". El paquete contiene cuatro variantes de cuantización (`4.0b`, `5.0b`, `6.0b` y `8.0b`) que ocupan entre 0,61 GiB y 0,91 GiB en disco, lo que sitúa el modelo cuantizado en el rango de modelos realmente pequeños.
 
-El objetivo es hacer viable la inferencia del modelo base en GPUs NVIDIA con un consumo de memoria muy reducido: los paquetes ocupan entre 0,61 GiB y 1,1 GiB según el nivel de cuantización, frente a los aproximadamente 5,7 GB del repositorio completo. Cada nivel de cuantización viene acompañado de métricas de fidelidad respecto al modelo original (Top-1 y KL), lo que permite elegir el equilibrio entre tamaño y calidad.
+El valor de esta ficha está en evaluar la cuantización, no el modelo base en sí. La model card reporta métricas de fidelidad frente al modelo original Qwen3.5-0.8B: coincidencia del siguiente token predicho (Top-1) y divergencia KL (KL), medidas sobre 2.048 tokens de WikiText-2. La variante de 8.0b alcanza un 97,7 % de Top-1 y un KL de 0,002 con 0,91 GiB, mientras que la variante de 4.0b baja al 90,8 % de Top-1 con un KL de 0,042 y 0,61 GiB.
 
-Es relevante porque muestra un enfoque de cuantización post-entrenamiento empaquetada (pack) orientado a un runtime específico (Water), con métricas explícitas de degradación por nivel. La información pública disponible es escasa: no hay licencia declarada, ni idiomas, ni pipeline, ni detalles del entrenamiento del modelo base en la model card.
+La relevancia actual reside en el soporte de cuantización "water", una herramienta de ejecución en GPUs NVIDIA que empaqueta también los embeddings de tokens y la cabeza de salida, y usa retroalimentación de error a partir de las propias activaciones del modelo. Es una técnica declarada por el autor en la model card, aunque el proyecto Water no está ampliamente documentado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base Qwen/Qwen3.5-0.8B) |
-| Parametros totales | 0,8 mil millones (segun el nombre del modelo base) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | paquetes Water: 4.0b, 5.0b, 6.0b y 8.0b (0,61 / 0,67 / 0,73 / 1,1 GiB) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | paquetes Water (libreria `water`); no se indica safetensors ni GGUF |
+| Arquitectura | No disponible en la información proporcionada (modelo base: Qwen/Qwen3.5-0.8B) |
+| Parametros totales | 0,8B según el nombre del modelo base; no disponible en la model card de la cuantización |
+| Parametros activos | No disponible (no se indica si es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Water en cuatro variantes: `4.0b` (0,61 GiB), `5.0b` (0,67 GiB), `6.0b` (0,73 GiB), `8.0b` (0,91 GiB) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible en la información proporcionada |
+| Formato de pesos | Paquetes propietarios de la librería `water` (no safetensors ni GGUF); tamaño total del repo: 8,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen/Qwen3.5-0.8B, un transformer de 0,8 mil millones de parámetros cuyo detalle arquitectónico no se especifica en la información disponible. Sobre ese modelo base, OhRats aplica un proceso de cuantización empaquetada con la librería Water: las matrices, los embeddings de tokens y la cabeza de salida se empaquetan con error feedback derivado de las activaciones del propio modelo.
+La ficha corresponde a una cuantización, no a un modelo entrenado desde cero. El modelo base declarado es `Qwen/Qwen3.5-0.8B`, cuyos detalles de arquitectura (transformer denso o Mixture-of-Experts, número de capas, dimensión oculta, mecanismo de atención o ventana de contexto) no aparecen en la model card proporcionada y se marcan como no disponibles.
 
-La model card reporta métricas de fidelidad frente al modelo original en tokens de WikiText-2: Top-1 (coincidencia en la predicción del siguiente token) y distancia KL. Los niveles 4.0b, 5.0b y 6.0b se midieron sobre 2.046 tokens, y el 8.0b sobre 4.088. No se detalla el dataset de calibración, el número de tokens de entrenamiento del modelo base ni si hubo RLHF o DPO.
+La cuantización Water sí descrita en la model card empaqueta también los embeddings de tokens y la cabeza de salida (output head), lo que se aparta de las cuantizaciones que dejan esas capas en precisión completa. Además, declara usar retroalimentación de error (error feedback) derivada de las propias activaciones del modelo. La model card mide fidelidad frente al original en 2.048 tokens de WikiText-2, reportando Top-1 (coincidencia del siguiente token predicho) y KL; los resultados son 90,8 %/0,042 para 4.0b, 93,1 %/0,018 para 5.0b, 94,7 %/0,008 para 6.0b y 97,7 %/0,002 para 8.0b. No se indica si hubo RLHF/DPO en el modelo base ni composición del dataset de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto y predicción del siguiente token, heredadas del modelo base Qwen3.5-0.8B.
-- Ejecución en NVIDIA GPUs mediante el runtime Water, con cuatro niveles de cuantización seleccionables (4.0b, 5.0b, 6.0b y 8.0b).
-- Fidelidad medible respecto al modelo original: Top-1 de 90,8% a 97,8% y KL de 0,042 a 0,002 según el nivel.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
+- La model card no describe capacidades funcionales del modelo: no enumera generación de texto, razonamiento, código, matemáticas, visión ni audio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible en la model card.
+- Lo único documentado es la métrica de fidelidad frente al modelo base (Top-1 y KL), que mide coincidencia de predicción, no capacidades concretas.
 
 ## Casos de uso
 
-- Prototipado local en GPU de gama media: el paquete 4.0b ocupa 0,61 GiB, lo que permite cargar el modelo en tarjetas con poca VRAM y validar ideas rápidamente.
-- Servicio de generación de texto de bajo coste: el nivel 8.0b (1,1 GiB) mantiene un Top-1 del 97,8% respecto al original, adecuado para tareas donde la fidelidad importa pero el presupuesto de memoria es limitado.
-- Evaluación comparativa de cuantizaciones: las métricas Top-1 y KL permiten medir la degradación de cada nivel y elegir el punto de equilibrio para una aplicación concreta.
-- Inferencia en entornos con restricciones de memoria: al reducir el peso a entre 0,61 y 1,1 GiB, el modelo puede convivir con otros procesos en la misma GPU.
-- Pruebas de integración del runtime Water: el repositorio sirve como caso de referencia para validar el flujo de instalación y arranque (`water start qwen3.5-0.8b:4.0b`).
-- Experimentación educativa sobre cuantización con error feedback: la documentación de tamaños, Top-1 y KL ofrece un ejemplo concreto de cómo se mide la pérdida de calidad al cuantizar.
+- Despliegue en GPU de gama de consumo con presupuesto mínimo de VRAM: las variantes de 0,61 a 0,91 GiB en disco permiten servir un modelo de 0,8B en tarjetas de gama baja o compartiendo GPU con otros servicios, siempre que se use el runtime Water en NVIDIA.
+- Inferencia local de bajo coste para tareas de generación de texto en entornos con restricciones de memoria: la variante `8.0b` mantiene un 97,7 % de Top-1 con 0,91 GiB, siendo la opción más fiel del paquete.
+- Evaluación de la propia cuantización Water para desarrolladores e investigadores: el paquete ofrece las cuatro variantes con sus métricas de fidelidad ya medidas, permitiendo estudiar el compromiso entre tamaño y fidelidad (de 0,61 a 0,91 GiB frente a 90,8 %–97,7 % de Top-1).
+- Prototipado de pipelines que necesitan un modelo de 0,8B rápido y barato: adecuado para pruebas de integración antes de escalar a un modelo mayor, con la advertencia de que el runtime es específico de NVIDIA.
+- Investigación sobre técnicas de cuantización: la aproximación de empaquetar embeddings y cabeza de salida junto con retroalimentación de error puede compararse experimentalmente con cuantizaciones estándar (GGUF, AWQ, GPTQ) sobre el mismo modelo base.
+- Servir el modelo base Qwen3.5-0.8B mediante el runtime Water en flujos de trabajo que ya usen esa herramienta, con el comando `water start qwen3.5-0.8b:4.0b`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad frente al modelo original en tokens de WikiText-2:
+La model card reporta métricas de fidelidad de la cuantización frente al modelo original, medidas sobre 2.048 tokens de WikiText-2:
 
-| Nivel | Tamano | Top-1 | KL | Tokens de evaluacion |
-|---|---:|---:|---:|---:|
-| 4.0b | 0,61 GiB | 90,8% | 0,042 | 2.046 |
-| 5.0b | 0,67 GiB | 93,1% | 0,018 | 2.046 |
-| 6.0b | 0,73 GiB | 94,7% | 0,008 | 2.046 |
-| 8.0b | 1,1 GiB | 97,8% | 0,002 | 4.088 |
+| Variante | Tamaño en disco | Top-1 (coincidencia con el original) | KL (menor es mejor) |
+|---|---:|---:|---:|
+| `4.0b` | 0,61 GiB | 90,8 % | 0,042 |
+| `5.0b` | 0,67 GiB | 93,1 % | 0,018 |
+| `6.0b` | 0,73 GiB | 94,7 % | 0,008 |
+| `8.0b` | 0,91 GiB | 97,7 % | 0,002 |
 
-Top-1 mide la coincidencia del siguiente token predicho con el modelo original; KL es la distancia entre las distribuciones de predicción, donde un valor menor indica mayor fidelidad.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni para esta cuantización ni para el modelo base Qwen3.5-0.8B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,61 GiB (4.0b) y 1,1 GiB (8.0b) solo para los pesos empaquetados; hay que añadir los estados de activación y la caché KV, que no se cuantifican en estos paquetes.
-- El runtime Water funciona en NVIDIA GPUs (así lo indica la model card); no se especifican modelos concretos ni requisitos mínimos de memoria.
-- Por el tamaño de los paquetes, cabe con holgura en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, aunque la model card no lo confirma de forma explícita.
-- Opciones de despliegue: únicamente Water (`water start qwen3.5-0.8b:4.0b`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- El runtime Water declara ejecutar estos paquetes en GPUs NVIDIA; no se indican requisitos de VRAM exactos por variante.
+- Con tamaños en disco de 0,61 a 0,91 GiB, los pesos caben con holgura en cualquier GPU de consumo actual, pero la VRAM real necesaria (activaciones, KV cache, overhed del runtime) no está indicada.
+- GPUs recomendadas: no disponible. El autor solo indica NVIDIA; no menciona modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: previsiblemente sí por el tamaño de los pesos, pero no está confirmado por el autor.
+- Opciones de despliegue documentadas: únicamente la herramienta Water (`water start qwen3.5-0.8b:4.0b`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato no es GGUF ni safetensors estándar.
 - Latencia y throughput: no disponibles.
-- Nota de instalación: si se instaló Water antes del 26 de diciembre de 2026, hay que ejecutar `water update` primero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OhRats/Qwen3.5-0.8B-Water | 0,8B (base) | no disponible | no disponible | Hugging Face + runtime Water |
-| Qwen/Qwen3.5-0.8B | 0,8B | no disponible | no disponible | Hugging Face (modelo base) |
-| Alternativas cuantizadas del mismo tamano | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | OhRats/Qwen3.5-0.8B-Water | Qwen/Qwen3.5-0.8B (original) | Cuantizaciones GGUF/AWQ/GPTQ del mismo tamaño |
+|---|---|---|---|
+| Tamaño en disco | 0,61–0,91 GiB | No disponible en la ficha | No disponible en la información proporcionada |
+| Fidelidad reportada | Top-1 90,8 %–97,7 %, KL 0,002–0,042 | Referencia (100 % Top-1 por definición) | No disponible |
+| Runtime | Water (solo NVIDIA) | Depende del framework estándar | llama.cpp, vLLM, etc. |
+| Licencia | No disponible | No disponible | No disponible |
 
-No se dispone de información suficiente para una comparativa de rendimiento frente a terceros; la única referencia directa es el propio Qwen/Qwen3.5-0.8B, del que este repositorio es una versión cuantizada con métricas de fidelidad reportadas.
+No hay datos suficientes en la información proporcionada para comparar frente a alternativas concretas de cuantización o modelos de 0,8B similares.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en el repositorio; no es posible confirmar si se permite uso comercial. Debe consultarse la licencia del modelo base Qwen/Qwen3.5-0.8B antes de desplegarlo.
-- La cuantización introduce degradación medible: incluso el nivel 8.0b pierde un 2,2% de Top-1 respecto al original, y el 4.0b llega al 90,8%.
-- Las métricas de fidelidad se evaluaron sobre un número reducido de tokens (2.046 y 4.088 de WikiText-2); pueden no representar el comportamiento en dominios distintos a texto estándar.
-- El runtime es específico de NVIDIA GPUs y de la herramienta Water; no hay soporte documentado para CPU ni para otros formatos como GGUF.
-- No hay información sobre sesgos, riesgos de alucinación, idiomas soportados ni longitud de contexto.
-- El repositorio tiene 0 descargas y 0 likes, y se creó el 21 de diciembre de 2026; se trata de un artefacto muy reciente y sin validación externa.
-- El paquete 8.0b se evaluó con un conjunto de tokens distinto (4.088) al de los demás niveles (2.046), por lo que las cifras no son estrictamente comparables entre sí.
+- No hay información sobre sesgos del modelo base ni de la cuantización.
+- Riesgo de alucinación: no se aportan medidas; conviene validar por separado, dado que un modelo de 0,8B tiene capacidad limitada y la cuantización reduce la fidelidad (90,8 % de Top-1 en 4.0b).
+- Las métricas de fidelidad se midieron solo sobre 2.048 tokens de WikiText-2; no se reportan en otros dominios ni idiomas.
+- Licencia: no disponible. No se puede confirmar el uso comercial del modelo base Qwen3.5-0.8B ni de la cuantización desde la información proporcionada.
+- El formato es propietario de la librería Water y requiere herramientas de OhRats; no es directamente compatible con llama.cpp, vLLM ni Ollama.
+- Dependencia de GPU NVIDIA: la model card no menciona soporte para AMD, Apple Silicon ni CPU.
+- El repo ocupa 8,5 GB pese a que las variantes individuales suman alrededor de 3 GiB, por lo que la descarga completa no es proporcional al uso real.
+- El usuario debe ejecutar `water update` si instaló la herramienta antes del 26 de diciembre de 2026, según la model card.
+- Popularidad mínima: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso comunitario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OhRats/Qwen3.5-0.8B-Water
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio Water: https://github.com/OhRats-Technologies/water
-- Instalador: https://water.ohrats.party/install.sh
+- Hugging Face: https://huggingface.co/OhRats/Qwen3.5-0.8B-Water
+- Repositorio de Water (GitHub, citado en la model card): https://github.com/OhRats-Technologies/water
+- Script de instalación: https://water.ohrats.party/install.sh
+- Modelo base: Qwen/Qwen3.5-0.8B (no se proporcionó la URL directa en la información; se asume en Hugging Face).

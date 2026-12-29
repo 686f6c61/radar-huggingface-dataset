@@ -2,49 +2,50 @@
 
 ## Resumen
 
-JakOffline Qwen3.5-0.8B LoRA es un adaptador LoRA (PEFT) entrenado sobre el modelo base Qwen/Qwen3.5-0.8B por el usuario sebekblessing. Su proposito es especializar un modelo pequeno de 0,8B parametros en la extraccion de llamadas a herramientas (tool calling) para consultas de transporte publico de Yakarta y Jabodetabek, concretamente la herramienta `find_route`, en conversaciones casuales en bahasa indonesio e ingles.
+JakOffline Qwen3.5-0.8B LoRA es un adaptador LoRA de PEFT desarrollado por el usuario sebekblessing (Adi Irfan) sobre el modelo base Qwen/Qwen3.5-0.8B. Su proposito es especializar un modelo compacto de 0,8 mil millones de parametros en la extraccion de consultas de rutas de transporte publico de Jakarta y Jabodetabek, concretamente para la herramienta `find_route` de Transjakarta, en un escenario 100 % offline.
 
-El adaptador se distribuye como pesos LoRA compatibles con PEFT (r=16, alpha=32, dropout=0.05) sobre 300 tensores de las capas de atencion y MLP del transformer base, lo que permite cargarlo sobre el modelo Qwen3.5-0.8B original sin duplicar el peso completo. El repositorio incluye tambien el checkpoint original en PyTorch (`lora_best.pt`) y el script de entrenamiento (`train_lora.py`, basado en PyTorch con ROCm).
+El adaptador se entrena con configuracion `r=16`, `alpha=32` y `dropout=0.05`, cubriendo 300 tensores en las proyecciones de atencion y de las capas MLP del transformer del modelo base. La motivacion es disponer de un asistente de movilidad que funcione sin conexion a internet en Bahasa Indonesia coloquial y en ingles, con capacidad de tool calling.
 
-Es relevante porque demuestra un caso de uso muy concreto y de bajo coste: adaptar un LLM de menos de mil millones de parametros para una tarea estructurada de function calling en un dominio geografico y linguistico especifico (transporte de Yakarta), con licencia Apache 2.0 y pensado para funcionar 100% offline. El proyecto se publica junto con un modelo fusionado en GGUF y un dataset propio, aunque no cuenta con descargas ni likes en el momento de la ficha.
+Su relevancia actual reside en que demuestra que un modelo de menos de mil millones de parametros puede abordar una tarea de extraccion estructurada de dominio muy especifico (transporte urbano) con un adaptador ligero de 0,2 GB, desplegable en hardware modesto. No obstante, la licencia CC BY-NC-SA 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-0.8B |
-| Parametros totales | No disponible (adaptador LoRA de r=16, alpha=32, dropout=0.05; 300 tensores) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.5-0.8B) |
-| Tipos de cuantizacion | No disponible en el adaptador; el modelo fusionado asociado ofrece GGUF |
-| Idiomas soportados | indonesio (id), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), .pt (checkpoint PyTorch) |
+| Arquitectura | Transformer (modelo base Qwen3.5-0.8B) con adaptador LoRA PEFT: r=16, alpha=32, dropout=0.05, 300 tensores |
+| Parametros totales | Modelo base de 0,8 B (parametros propios del adaptador no disponibles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en el adaptador; el repo hermano del modelo fusionado publica GGUF |
+| Idiomas soportados | Indonesia (id), ingles (en) |
+| Licencia | CC BY-NC-SA 4.0 (base Qwen3.5-0.8B bajo Apache-2.0; codigo de aplicacion bajo AGPL-3.0) |
+| Formato de pesos | Safetensors (`adapter_model.safetensors`), `adapter_config.json`, checkpoint PyTorch (`lora_best.pt`) |
+| Libreria | PEFT |
+| Tamano del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-0.8B, un transformer de 0,8B parametros. Los tensores LoRA afectan a las proyecciones `down_proj`, `gate_proj`, `in_proj_qkv`, `in_proj_z`, `k_proj`, `o_proj`, `out_proj`, `q_proj`, `up_proj` y `v_proj`, es decir, a las capas de atencion y a las capas MLP del modelo base. El rango LoRA es 16, con alpha 32 y dropout 0.05, valores tipicos para adaptacion ligera de tareas estructuradas.
+El adaptador se aplica sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer de 0,8 mil millones de parametros. El LoRA se inyecta en diez tipos de proyeccion: `down_proj`, `gate_proj`, `in_proj_qkv`, `in_proj_z`, `k_proj`, `o_proj`, `out_proj`, `q_proj`, `up_proj` y `v_proj`, abarcando 300 tensores en total. Esta cobertura incluye tanto las proyecciones de atencion como las de las capas MLP, lo que permite adaptar de forma amplia la representacion interna del modelo hacia la tarea objetivo.
 
-El entrenamiento se realizo con el script `train_lora.py` incluido en el repositorio, basado en PyTorch puro sobre ROCm. La tarea objetivo es la extraccion de llamadas a la herramienta `find_route` para consultas de transporte de Yakarta y Jabodetabek en indonesio casual e ingles. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO. El dataset asociado se publica en `sebekblessing/jakoffline-jakarta-transit-dataset`.
+El entrenamiento se realizo con un script en PyTorch puro (`train_lora.py`) sobre ROCm, y se publica el checkpoint original `lora_best.pt` junto a los pesos PEFT. Los datos provienen del dataset sebekblessing/jakoffline-jakarta-transit-dataset, orientado a la extraccion de consultas `find_route` en Bahasa Indonesia coloquial e ingles. No se han publicado en la informacion disponible detalles sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento basicos heredados del modelo base Qwen3.5-0.8B.
-- Tool calling / function calling especializado en la herramienta `find_route` para rutas de transporte de Yakarta y Jabodetabek.
-- Extraccion de parametros de consulta a partir de lenguaje natural casual en bahasa indonesio e ingles.
-- Soporte multilingue limitado a indonesio e ingles.
-- Capacidad de ejecucion 100% offline (orientado a ese escenario segun el autor).
-- No se documentan capacidades de vision, audio, modo thinking ni agentes multi-paso en la informacion disponible.
+- Extraccion de consultas de ruta para Transjakarta y transporte de Jakarta/Jabodetabek mediante la herramienta `find_route`.
+- Tool calling / function calling orientado a la extraccion de parametros de consulta de ruta.
+- Comprension de Bahasa Indonesia coloquial y de ingles.
+- Uso 100 % offline, sin dependencia de servicios externos.
+- Compatibilidad con el ecosistema PEFT para cargar el adaptador sobre el modelo base.
+- No se ha documentado soporte de vision, audio, razonamiento multi-paso general ni modo de pensamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de rutas de transporte publico en Yakarta: el adaptador convierte una consulta en lenguaje natural ("de Tebet a Blok M en transjakarta") en una llamada estructurada a `find_route` con origen, destino y modo, que la aplicacion usa para consultar un grafo de transporte local.
-- Integracion en aplicaciones moviles sin conectividad: al ser un modelo de 0,8B con adaptador ligero y pensado para uso offline, puede desplegarse en dispositivos o entornos sin acceso a la nube para resolver consultas de rutas de Jabodetabek.
-- Chatbot de atencion al ciudadano en indonesio casual: el adaptador esta entrenado para interpretar expresiones coloquiales en bahasa indonesio, lo que permite atender consultas informales de usuarios en un portal o bot de mensajeria.
-- Soporte bilingue para turistas y residentes: la misma herramienta `find_route` se invoca tanto desde consultas en indonesio como en ingles, cubriendo ambos perfiles de usuario.
-- Base para pipelines de agentes de viaje: al emitir llamadas a herramientas estructuradas, el adaptador puede integrarse en un orquestador que encadene `find_route` con otras herramientas (horarios, tarifas) en un flujo multi-paso.
-- Prototipado rapido de asistentes de dominio especifico: sirve como plantilla para adaptar Qwen3.5-0.8B a otras herramientas o ciudades mediante LoRA, reutilizando `train_lora.py` y el dataset publicado.
-- Evaluacion de tecnicas de function calling en modelos pequenos: util para investigadores que quieran medir la fiabilidad de tool calling en modelos sub-1B con adaptadores LoRA.
+- Planificacion de rutas de transporte urbano sin conexion: la aplicacion invoca el adaptador para transformar una consulta en lenguaje natural en parametros `find_route` que el motor local usa para calcular trayectos.
+- Asistente de movilidad en moviles de gama baja: al ser un modelo de 0,8 B con adaptador de 0,2 GB, puede ejecutarse en dispositivos con recursos limitados en escenarios de movilidad sin cobertura.
+- Extraccion estructurada de origen y destino en Bahasa Indonesia coloquial: el entrenamiento con datos casuales permite interpretar frases informales de usuarios locales.
+- Integracion en aplicaciones de rutas de terceros: el adaptador expone una interfaz de tool calling que un sistema mayor puede invocar para obtener consultas normalizadas.
+- Investigacion en adaptacion de dominios con LoRA: sirve como ejemplo reproducible de fine-tuning ligero sobre un modelo base pequeno para una tarea de dominio acotada.
+- Sistemas de informacion al viajero en el area metropolitana de Jakarta: atencion de consultas de trayecto en indonesio e ingles sin necesidad de red.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al partir de un modelo base de 0,8B parametros, la inferencia en precision completa (fp16/bf16) se situa en el orden de 2 GB de VRAM, y en cuantizacion de 4 bits en torno a 1 GB, aunque estos valores no estan confirmados en la informacion disponible.
-- GPU recomendadas: no disponible; el autor menciona entrenamiento con ROCm, lo que sugiere GPUs AMD, pero no se indican modelos concretos.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano del modelo base (0,8B), pero no se confirma en la informacion disponible.
-- Opciones de despliegue: el adaptador es compatible con PEFT; el modelo fusionado asociado (`sebekblessing/jakoffline-qwen3.5-0.8b`) ofrece GGUF, lo que habilita llama.cpp y Ollama. No se documentan vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al partir de un modelo base de 0,8 B, la inferencia en precision completa requiere aproximadamente 2-3 GB; en cuantizacion de 4 bits puede bajar a menos de 1 GB (estimacion general, no publicada por el autor).
+- GPU recomendadas: cualquier GPU consumer con >=4 GB de VRAM es suficiente; no se han publicado recomendaciones especificas.
+- Cabe en GPU consumer: si, en GPUs como RTX 2060, RTX 3060, RTX 4060 o superiores, y potencialmente en entornos integrados o de borde con cuantizacion.
+- Opciones de despliegue: PEFT con Transformers para cargar el adaptador; el repo hermano del modelo fusionado publica GGUF para llama.cpp/Ollama. No se ha documentado despliegue con vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JakOffline Qwen3.5-0.8B LoRA | Adaptador sobre 0,8B | No disponible | Tool calling de transporte de Yakarta (id/en) | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-0.8B (modelo base) | 0,8B | No disponible | LLM generalista | No disponible en la informacion | Hugging Face |
-| JakOffline Qwen3.5-0.8B (fusionado) | 0,8B | No disponible | Mismo proposito, pesos fusionados + GGUF | Apache 2.0 | Hugging Face |
+| JakOffline Qwen3.5-0.8B LoRA | 0,8 B (base) + adaptador | No disponible | Tool calling de transporte de Jakarta | CC BY-NC-SA 4.0 | Hugging Face (62 descargas) |
+| Qwen/Qwen3.5-0.8B | 0,8 B | No disponible | Modelo general base | Apache-2.0 | Hugging Face |
+| Modelos comparables de tool calling de dominio | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la informacion proporcionada.
+No hay datos de rendimiento publicados que permitan comparar cruzadamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- Especializacion muy estrecha: el adaptador esta entrenado unicamente para la extraccion de `find_route` en transporte de Yakarta/Jabodetabek; fuera de ese dominio su comportamiento puede degradarse respecto al modelo base.
-- Riesgo de alucinacion en parametros de ruta: como cualquier modelo de tool calling, puede inventar nombres de paradas, lineas o destinos si la consulta es ambigua.
-- Cobertura linguistica limitada a indonesio e ingles; no se garantiza buen rendimiento en otros idiomas.
-- El adaptador no es un modelo autonomo: requiere cargar Qwen/Qwen3.5-0.8B como base, y su rendimiento depende de la version exacta del modelo base.
-- No se han publicado metricas de evaluacion (precision de extraccion, exactitud de llamadas, benchmarks), por lo que la calidad real no esta verificada publicamente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, sin senales de validacion por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar tambien la licencia del modelo base Qwen/Qwen3.5-0.8B, no confirmada en la informacion disponible.
-- El entrenamiento se realizo con ROCm; no se detalla la reproducibilidad en otros entornos de hardware.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial, aplicaciones con publicidad, APIs de pago y redistribucion comercial sin permiso expreso del autor.
+- El adaptador solo esta entrenado para la tarea `find_route` de Jakarta/Jabodetabek y puede degradar capacidades generales del modelo base fuera de ese dominio.
+- Idiomas restringidos a indonesio e ingles; no hay soporte documentado para castellano u otros idiomas.
+- Riesgo de alucinacion en rutas o paradas inexistentes cuando la consulta queda fuera de la distribucion del dataset de entrenamiento.
+- Contexto maximo no documentado, lo que impide garantizar conversaciones largas.
+- El modelo base Qwen3.5-0.8B mantiene su licencia Apache-2.0, pero el adaptador y los pesos fusionados quedan bajo CC BY-NC-SA 4.0.
+- Repositorio reciente (creado el 2026-12-23) y con pocas descargas (62), sin likes ni validacion comunitaria amplia.
+- Sin resultados de benchmarks publicados, por lo que no se puede confirmar la calidad de la extraccion `find_route`.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/sebekblessing/jakoffline-qwen3.5-0.8b-lora
-- Modelo fusionado y GGUF: https://huggingface.co/sebekblessing/jakoffline-qwen3.5-0.8b
-- Dataset: https://huggingface.co/datasets/sebekblessing/jakoffline-jakarta-transit-dataset
+- Hugging Face del adaptador: https://huggingface.co/sebekblessing/jakoffline-qwen3.5-0.8b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Modelo fusionado y GGUFs: https://huggingface.co/sebekblessing/jakoffline-qwen3.5-0.8b
+- Dataset: https://huggingface.co/datasets/sebekblessing/jakoffline-jakarta-transit-dataset
+- Codigo de aplicacion (jakoffline-rs): mencionado como repositorio AGPL-3.0 en la model card; URL no disponible.

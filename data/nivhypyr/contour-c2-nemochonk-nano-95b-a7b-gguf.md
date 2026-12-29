@@ -1,100 +1,103 @@
 # nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF
 
 ## Resumen
-Contour C2 Regular es una cuantizacion GGUF de precision mixta de NemoChonk Nano 95B-A7B Preview, un modelo MoE de Mistral AI con 95B parametros totales y aproximadamente 7B activos por token. La publica el desarrollador independiente Nived Rajendran (nivhypyr) bajo el paraguas de su familia de cuantizaciones "Contour", y se distribuye como un unico fichero de 38,80 GB con llama.cpp compatible, orientado a Apple Silicon y a cuantizacion en precisión mixta.
+Contour C2 Regular es una cuantización mixta en formato GGUF del modelo MoE (mezcla de expertos) NemoChonk Nano 95B-A7B Preview, publicada por el usuario nivhypyr el 21 de diciembre de 2026. Se trata de un trabajo de cuantización independiente, con calibración propia a partir de los pesos MXFP4 originales y una asignación de precisión por capas que se apoya en el esquema DMix de Me-Daniel. El objetivo es reducir el modelo base de 95B-A7B a un único archivo GGUF de 38,78 GB sin perder fidelidad respecto a la fuente en texto y código.
 
-El modelo resuelve el problema de ejecutar un MoE grande en hardware con memoria limitada mediante una asignacion no uniforme de bits: los expertos se cuantizan mayoritariamente a 3 bits (IQ3_XXS) y 2 bits (IQ2_XS/Q2_K) mientras la atencion, los expertos compartidos, las capas densas y las proyecciones se conservan a 6 y 8 bits. La precision resultante sigue mas de cerca los pesos MXFP4 originales que la variante lite, con 9,40 GB adicionales de almacenamiento.
+Es relevante ahora porque permite desplegar modelos de gran escala en hardware de consumo y Apple Silicon, en concreto en un Apple M5 Max con 64 GB de memoria unificada, con velocidades de generación cercanas a los 71,59-77,61 tokens por segundo en prompts cortos. Además, el archivo integra la cabeza MTP (multi-token prediction) nativa de 27 tensores, lo que habilita decodificación especulativa en herramienta como llama.cpp y mejora el throughput sin necesidad de un modelo draft externo.
 
-Es relevante porque demuestra la viabilidad de correr un MoE de ~95B parametros en un Mac de 64 GB a ~71 tokens/s e incluye la cabeza MTP nativa (multi-token prediction) para decodificacion especulativa, junto con una evaluacion concreta de agente de codificacion sobre tareas de ingenieria complejas (construccion de hoja de calculo, lenguaje de programacion, correccion de bugs).
+La ficha se centra en esta cuantización, no en el modelo original de Mistral; los datos disponibles provienen de la model card y del material que acompana al repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con cabeza MTP nativa (base: mistralai/NemoChonk-Nano-95B-A7B-Preview) |
-| Parametros totales | 95B (nombre del modelo) |
-| Parametros activos | ~7B (A7B en el nombre) |
-| Longitud de contexto | no disponible (en demonstraciones se menciona una ventana configurada de 749.824 tokens con compactacion, no confirmado como nativo) |
-| Tipos de cuantizacion | Precision mixta: IQ2_XS, Q2_K, IQ3_XXS, Q6_K, Q8_0, F32 |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | GGUF (un solo fichero; 38,80 GB) |
+| Arquitectura | Transformer MoE (denso parcial: 4 capas densas y 28 capas de expertos, segun la model card) |
+| Parametros totales | 95B (según nomenclatura del modelo base; recuento sin verificar) |
+| Parametros activos | 7B (según nomenclatura del modelo base; recuento sin verificar) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mezcla de IQ2_XS, Q2_K, IQ3_XXS, Q6_K, Q8_0 y F32 (precisión mixta) |
+| Idiomas soportados | no disponible (la model card no explicita la lista) |
+| Licencia | mistral-5-ecosystem-open-weight-license (vía LICENSE.md) |
+| Formato de pesos | GGUF (un solo archivo: Contour-C2-95B-A7B-DMix-MTP.gguf) |
+
+Tamaño del repositorio: 39,0 GB. Descargas: 8147; likes: 2. Fecha de creación: 2026-12-21; última actualización: 2026-12-27.
 
 ## Arquitectura y entrenamiento
-Contour C2 es una cuantizacion del modelo base Mistral NemoChonk Nano 95B-A7B Preview, un transformer de mezcla de expertos (MoE) con aproximadamente 95.000 millones de parametros totales y unos 7.000 millones activos. El modelo conserva una cabeza MTP (multi-token prediction) nativa de 27 tensores incluida dentro del propio fichero GGUF, lo que habilita decodificacion especulativa con un token borrador.
+El modelo base es un MoE tipo transformer con 4 capas densas y 28 capas de expertos, además de una cabeza MTP nativa de 27 tensores integrada en el archivo GGUF. La model card indica que el modelo se derivó de pesos originales en formato MXFP4, pero no proporciona datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF, DPO o SFT. Tampoco se detalla la longitud de contexto operativa.
 
-La cuantizacion reparte bits de forma heterogenea segun la sensibilidad de cada tensor: IQ2_XS (4,19 GB) y Q2_K (1,06 GB) cubren 16,1% de los expertos (lado "up" de 9 capas, ademas de los expertos propios de la capa MTP); IQ3_XXS (28,98 GB) cubre 83,9% de los expertos (lado "down" en 28 capas y "up" en 19); Q6_K (3,32 GB) cubre atencion, expertos compartidos, 4 capas densas, salida y casi toda la capa MTP; Q8_0 (1,04 GB) cubre embeddings, proyecciones hacia/desde expertos y K/V de las 8 capas de atencion completa; F32 (0,19 GB) cubre normas, router y tablas pequenas. La suma declarada es 38,78 GB. La calibracion es independiente y la asignacion se inspira en la tecnica DMix de Me-Daniel.
+La contribución técnica principal de esta ficha es el esquema de cuantización mixta: 5,25 GB en 2-bit (IQ2_XS y Q2_K) cubriendo el 16,1% de los expertos, 28,98 GB en 3-bit (IQ3_XXS) cubriendo el 83,9% de los expertos, 3,32 GB en 6-bit (Q6_K) para atención, expertos compartidos, las cuatro capas densas, salida y gran parte de la capa MTP, 1,04 GB en 8-bit (Q8_0) para embeddings, proyecciones de expertos y claves/valores en las ocho capas de atención completa, y 0,19 GB en F32 para normas, router y tablas pequeñas. La asignación busca acercarse más que la variante C2 Lite a la fuente MXFP4 en prosa y código, con una divergencia menor en los 16 bloques emparejados de un conjunto sellado, a cambio de 9,40 GB adicionales.
 
 ## Capacidades
-- Generacion de texto conversacional con ventana de contexto extensa.
-- Razonamiento y resolucion de problemas multi-paso.
-- Generacion de codigo en producción y en tareas de ingenieria reales (el autor reporta 153/164 en HumanEval+).
-- Uso como agente de codificacion iterativo: en OpenCode, con un prompt y sin internet, construyo una hoja de calculo operativa que paso 9/9 tests ocultos y un lenguaje de programacion que paso 16/16 tests ocultos.
-- Reparacion de bugs en librerias: el autor reporta haber corregido cinco bugs plantados en un caso (3/5 tests ocultos superados en total).
-- Capacidad de seguir especificaciones escritas largas y ejecutar sobre un entorno de proyecto (843 capas descritas como "proyectil" de un HTML autocontenido en un demo de 13 minutos).
-- Decodificacion especulativa mediante la cabeza MTP incluida en el GGUF.
-- Compatibilidad con llama.cpp y con runtime Apple Silicon.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision, audio o thinking mode: no disponibles.
+- Generación de texto conversacional en modo base (pipeline text-generation, tag conversational).
+- Razonamiento de varios pasos y uso como agente de programación: la model card muestra la construcción autónoma de una hoja de cálculo y de un lenguaje de programación empaquetado, con pruebas ocultas superadas.
+- Generación de código: 153 de 164 en HumanEval+ según la propia model card.
+- Depuración de código: identificó los cinco bugs plantados en una librería pequeña, aunque falló dos casos adicionales (3 de 5 pruebas ocultas).
+- Decodificación especulativa mediante la cabeza MTP incluida en el archivo (27 tensores nativos).
+- Integración con llama.cpp y ecosistema GGUF.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling, function calling y visión: no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Agente de codificacion autonomo: puede recibir una especificacion y ejecutar tareas largas de generacion, compilacion y prueba en un repositorio local gracias a la ventana de contexto extensa y a la cabeza MTP que acelera la generacion autoregresiva (~77 tokens/s con un borrador en M5 Max).
-- Prototipado rapido de aplicaciones complejas en local sin GPUs dedicadas: con 38,80 GB de pesos cabe en un unico Mac de 64 GB, lo que permite ejecutar un MoE de ~95B parametros sin infraestructura de servidor.
-- Asistencia en refactorizacion y reparacion de codigo: el modelo puede analizar un modulo y corregir bugs reales como los cinco plantados en librerias del demo, util en tareas de mantenimiento asistido.
-- Generacion de paginas web interactivas autocontenidas (HTML + JS sin dependencias): el demo de 1.000.000 de cubos a 60 fps en Chromium indica capacidad de escribir codigo de simulacion 3D con requisitos de rendimiento.
-- Desarrollo de parsers, motores y pequenios lenguajes de programacion internos: el modelo construyo un lenguador pequeno en una sesion y paso 16/16 tests, escenario realista para equipos que necesitan DSLs o parsers ad-hoc.
-- Evaluacion comparativa de cuantizaciones de modelos grandes: el GGUF esta pensado para estudiar cuanto margen de cuantizacion pierde un MoE en tareas de codigo frente al original MXFP4, util para investigadores que analizan tradeoffs bits/fidelidad.
-- Chat multilingue: no confirmable, dado que la ficha de idiomas figura como no disponible.
+- Agente de programación autónomo en local: usar el GGUF con llama.cpp u OpenCode para tareas de construcción de software desde una especificación escrita, aprovechando la ventana amplia del MoE y la cabeza MTP para acelerar pasos iterativos.
+- Generación de código en estaciones de trabajo Apple Silicon: el archivo de 38,78 GB cabe en un M5 Max de 64 GB y sostiene 71,6-77,6 tokens/s en prompts cortos, una combinación útil para asistentes de código interactivos sin GPU dedicada.
+- Depuración y revisión de librerías: los resultados de la model card (identificación de 5 bugs plantados) sugieren un uso razonable en pipelines internos de revisión con verificación humana de los casos residuales.
+- Educación y prototipado de lenguajes o DSL: la demostración de creación de un lenguaje de programación con 16 de 16 pruebas ocultas es representativa de tareas de diseño de gramáticas y generadores.
+- Investigación de cuantización: el repositorio publica paper, DOI y resultados completos, por lo que sirve como referencia reproducible para estudiar asignaciones de precisión mixta en MoE.
+- Despliegue de chat conversacional con contexto largo: si el modelo base soporta ventanas amplias (dato no verificado en esta ficha), podría gestionar sesiones multi-turno, pero conviene validar la longitud de contexto real antes de producción.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado reportado |
+| Prueba | Resultado |
 |---|---|
-| HumanEval+ (full) | 153 / 164 |
-| Agente: hoja de calculo (tests ocultos de motor) | 9 / 9 |
-| Agente: lenguaje de programacion propio (tests ocultos) | 16 / 16 |
-| Agente: correccion de bugs en libreria (tests ocultos) | 3 / 5 |
-| Demo 3D (1M cubos, Chromium, M5 Max) | 60 fps, 13 min 5 s de generacion, 31.094 tokens escritos |
-| Throughput M5 Max 64 GB (prompt corto, sin draft) | 71,59 tokens/s |
-| Throughput M5 Max 64 GB (prompt corto, 1 token draft) | 77,61 tokens/s |
+| HumanEval+ (completo) | 153 / 164 |
+| Librería con 5 bugs plantados | 3 / 5 pruebas ocultas |
+| Construcción de hoja de cálculo (agente) | 9 / 9 pruebas ocultas; 16 minutos; 31 094 tokens generados |
+| Lenguaje de programación pequeño | 16 / 16 pruebas ocultas |
+| Divergencia frente a MXFP4 (conjunto sellado) | menor en los 16 bloques emparejados frente a C2 Lite |
+| Throughput M5 Max 64 GB, prompts cortos, sin draft | 71,59 tokens/s |
+| Throughput M5 Max 64 GB, prompts cortos, 1 token draft | 77,61 tokens/s |
+| Demo de agujero negro (1 000 000 cubos) | 60 fps en Chromium sobre M5 Max a 64 GB |
 
-No se han publicado resultados de benchmarks comparativos (MMLU, GSM8K, etc.) frente a otros modelos en la informacion disponible.
+No se han publicado resultados de MMLU, GSM8K u otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
-- VRAM unificada: 38,80 GB de fichero GGUF; en Mac de 64 GB ocupa algo mas de 60% de memoria unificada y cabe holgadamente.
-- GPU recomendadas: el autor valida en un Apple M5 Max con 64 GB de memoria unificada. Para GPUs NVIDIA, el requisito es al menos 48 GB de VRAM (A6000, L40S, RTX 6000, y superiores como A100/H100 de 80 GB); no hay datos publicados para GPUs consumer de 16-24 GB.
-- Cabe en consumer GPU: no en GPUs de consumo con 16-24 GB; si en Apple Silicon con 64 GB o mas de memoria unificada.
-- Despliegue: llama.cpp y runtime Apple Silicon (según tags del repo). No se mencionan vLLM, TGI ni Ollama.
-- Latencia/throughput: 71,59 tokens/s sin draft y 77,61 tokens/s con un token borrador en M5 Max 64 GB, en prompts cortos; la velocidad varia con la longitud del prompt.
+- Espacio en disco o memoria para el archivo GGUF: 38,78 GB (repositorio de 39,0 GB).
+- Memoria unificada recomendada: 64 GB en Apple Silicon; el autor confirma ejecución en un Apple M5 Max de 64 GB.
+- GPU recomendadas: no disponibles en la información proporcionada para NVIDIA/AMD; el foco de la model card está en Apple Silicon.
+- Cabe en consumer GPU: no disponible; 38,78 GB de pesos no cabe en tarjetas de 24 GB (RTX 4090) sin técnicas de offload por capas en llama.cpp, que no se documentan en la ficha original.
+- Opciones de despliegue: llama.cpp (formato GGUF), endpoints compatibles (tag endpoints_compatible).
+- Latencia y throughput: 71,59 tokens/s (sin draft) y 77,61 tokens/s (con 1 token draft) en prompts cortos sobre M5 Max de 64 GB; la velocidad varía con la longitud del prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Contour C2 Regular | 95B tot / ~7B act | no disponible | mistral-5-ecosystem-open-weight-license | 38,80 GB, 71,6 tok/s M5 Max, MTP incluido |
-| Contour C2 Lite | 95B tot / ~7B act | no disponible | idem | 29,40 GB, mayor divergencia frente al MXFP4 en prose y codigo |
-| Contour C1 | 95B tot / ~7B act | no disponible | idem | Variante previa del mismo autor |
-| NemoChonk Nano 95B-A7B Preview (base) | 95B tot / ~7B act | no disponible | mistral-5-ecosystem-open-weight-license | Pesos originales MXFP4, sin cuantizar |
+| Modelo | Tipo | Parametros | Tamano en disco | Throughput reportado | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Contour C2 Regular 95B-A7B (este) | GGUF cuantizado mixto | 95B totales / 7B activos | 38,78 GB | 71,59 / 77,61 tok/s (M5 Max 64 GB) | mistral-5-ecosystem-open-weight-license | Incluye cabeza MTP nativa |
+| Contour C2 Lite 95B-A7B | GGUF cuantizado mixto | 95B totales / 7B activos | 29,40 GB | no disponible | misma licencia | Menor fidelidad que Regular |
+| Contour C1 95B-A7B | GGUF cuantizado | 95B totales / 7B activos | no disponible | no disponible | misma licencia | Versión anterior del mismo autor |
+| NemoChonk Nano 95B-A7B Preview (base) | Modelo original | 95B totales / 7B activos | no disponible | no disponible | licencia Mistral | Fuente MXFP4 |
 
-No se dispone de datos comparativos de otros MoE de ~95B en la informacion suministrada.
+No se han encontrado en la información proporcionada comparativas frente a otros GGUF de terceros (por ejemplo, conversiones estándar Q4_K_M o Q5_K_M del modelo base), porque no se documentan.
 
 ## Limitaciones y advertencias
-- La cuantizacion introduce divergencia respecto al MXFP4 original; el autor reconoce perdida frente a Heavy aunque no cuantifica la magnitud.
-- El propio autor reporta fallos parciales en tareas de agente: en la correccion de bugs falto dos casos de cinco, lo que indica fiabilidad no uniforme en tareas complejas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; en un modelo base de 95B es esperable, aunque no hay mediciones publicadas.
-- Contexto: la ventana real nativa no se confirma; las demos mencionan 749.824 tokens con compactacion, pero no es una cifra verificada.
-- Idiomas: la tarjeta no lista idiomas soportados; no se garantiza calidad multilingue.
-- Restricciones de licencia: la licencia es mistral-5-ecosystem-open-weight-license con denominacion "other" en Hugging Face; revisar LICENSE.md antes de uso comercial. No se dispone de detalle sobre restricciones especificas.
-- Compatibilidad: GGUF orientado a llama.cpp y Apple Silicon; su uso en servidores NVIDIA con vLLM/TGI no esta documentado en la informacion disponible.
-- No es un modelo multimodal ni con thinking mode segun la ficha disponible.
+- El recuento de parámetros (95B totales, 7B activos) es nomenclatura del modelo base y no está verificado; no se debe inferir el tamaño real de los pesos ni los requisitos de VRAM a partir de él.
+- La model card no detalla número de tokens de entrenamiento, composición del dataset ni refuerzo por preferencias, lo que limita la evaluación de riesgos de sesgo y alucinación.
+- La lista de idiomas soportados no está publicada; conviene probar en idiomas concretos antes de producción, especialmente en castellano.
+- La longitud de contexto no está publicada en la ficha.
+- La cuantización mixta introduce degradación respecto a la fuente; aunque la card reporta menor divergencia que C2 Lite, no se publican curvas de degradación por tarea.
+- El modelo base se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license, con condiciones específicas (vía LICENSE.md) que pueden restringir el uso comercial; es obligatorio revisar el texto antes de integrarlo.
+- La cabeza MTP integrada requiere soporte específico en llama.cpp; sin él, el modelo puede cargar pero pierde la aceleración especulativa.
+- Los resultados de HumanEval+ y de las demos provienen del propio autor y no de una evaluación independiente; hay que tratarlos como autoinformados.
+- Las demos muestran que el modelo puede fallar en casos análogos (2 de 5 pruebas ocultas fallidas en la librería con bugs), por lo que conviene supervisión humana en tareas de código.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Variante C2 Lite: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF
+- Variante C1: https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF
+- Paper técnico: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF/blob/main/papers/Contour-C2-Regular.pdf
+- DOI: https://doi.org/10.5281/zenodo.25513541
 - Descarga directa GGUF: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF/resolve/main/Contour-C2-95B-A7B-DMix-MTP.gguf?download=true
 - Resultados: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF/tree/main/results
-- Videos de demos: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF/blob/main/demos/VIDEOS.md
-- Variante lite: https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF
-- Variante C1: https://huggingface.co/nivhypyr/Contour-C1-NemoChonk-Nano-95B-A7B-GGUF
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Listado de videos de demos: https://huggingface.co/nivhypyr/Contour-C2-NemoChonk-Nano-95B-A7B-GGUF/blob/main/demos/VIDEOS.md
 - Perfil del autor: https://huggingface.co/nivhypyr

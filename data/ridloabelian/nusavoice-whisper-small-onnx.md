@@ -2,107 +2,106 @@
 
 ## Resumen
 
-NusaVoice v1.0 es un modelo de reconocimiento automático del habla (ASR) para indonesio y para habla con cambio de código indonesio-inglés (el registro informal conocido como *Jaksel tech*), publicado por Ridlo Abelian bajo el identificador `ridloabelian/nusavoice-whisper-small-onnx`. Deriva de `openai/whisper-small` mediante ajuste fino y se distribuye como grafos ONNX con cuantización MatMul-QUInt8 de tipo autónomo, pensados para inferencia íntegra en navegador vía WebAssembly y en CPU con NumPy puro, sin depender de PyTorch, torchaudio, librosa ni scipy.
+NusaVoice v1.0 (`ridloabelian/nusavoice-whisper-small-onnx`) es un modelo de reconocimiento automático del habla (ASR) para indonesio y para habla con cambio de código indonesio-inglés (el llamado "Jaksel tech"), desarrollado por Ridlo Abelian y fine-tuneado a partir de `openai/whisper-small`. Además de la transcripción, integra normalización inversa de texto (ITN) orientada a entidades financieras y fiscales, de modo que cifras, importes y términos contables se emiten en su forma escrita formal.
 
-El modelo no se limita a transcribir: incorpora normalización inversa de texto (ITN) para entidades financieras y fiscales, de modo que las cifras, importes e identificadores dictados en voz se emiten ya en formato escrito. Sobre un conjunto de evaluación de 560 clips no vistos (360 de dominio propio y 200 de FLEURS `id_id`), el autor declara un WER normalizado global del 17,41 % frente al 53,98 % del modelo base, y una recuperación de entidades ITN del 91,65 % frente al 7,54 %.
+El modelo se distribuye exclusivamente como grafos ONNX cuantizados en QUInt8 (encoder de 93,5 MB y decoder de 300,23 MB, sin ficheros `.data` externos), pensados para inferencia WASM en navegador y para CPU con NumPy puro, sin dependencias de `torch`, `torchaudio`, `librosa` ni `scipy`. El repositorio ocupa 0,4 GB y se publica bajo licencia MIT.
 
-Su relevancia radica en el empaquetado: el repositorio ocupa 0,4 GB y contiene un encoder cuantizado de 93,5 MB y un decoder cuantizado de 300,23 MB sin ficheros `.data` externos, lo que lo hace desplegable en entornos sin GPU y sin stack de Python científico, un caso poco frecuente en modelos Whisper ajustados.
+Su relevancia actual radica en que cubre un nicho poco atendido (ASR indonesio con code-switching y ITN de dominio financiero) con un despliegue extremadamente ligero, y en que el autor publica un benchmark propio, NusaVoice-Bench, con 560 clips de test sin solapamiento de entidades ni de hablantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper small); grafos ONNX con cuantizacion MatMul-QUInt8 |
-| Parametros totales | No disponible de forma explicita (modelo base: Whisper small, 244 M) |
+| Arquitectura | Transformer encoder-decoder (Whisper small), exportado a ONNX |
+| Parametros totales | No disponible de forma explicita (modelo base `openai/whisper-small`, ~244 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper; no confirmada en la informacion) |
-| Tipos de cuantizacion | QUInt8 (cuantizacion de pesos MatMul en ONNX), con paridad verificada frente a FP32 |
-| Idiomas soportados | Indonesio (`id`) e ingles (`en`), con enfasis en cambio de codigo EN-ID |
+| Longitud de contexto | No disponible (ventana de audio estandar de Whisper, 30 s) |
+| Tipos de cuantizacion | QUInt8 (MatMul-QUInt8) en ONNX; se menciona tambien paridad con FP32 ONNX |
+| Idiomas soportados | Indonesio (id) e ingles (en), con cambio de codigo EN-ID |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`encoder_model_quantized.onnx`, `decoder_model_quantized.onnx`), sin ficheros `.data` externos |
-
-Otros datos del repositorio: libreria `onnxruntime`, pipeline `automatic-speech-recognition`, tamano del repo 0,4 GB, 57 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | ONNX (`encoder_model_quantized.onnx`, `decoder_model_quantized.onnx`), tokenizer JSON y `voice_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con front-end de caracteristicas log-Mel. El autor exporta el encoder y el decoder como grafos ONNX cuantizados (MatMul-QUInt8) y sustituye el extractor de caracteristicas de referencia por una implementacion de STFT log-Mel en NumPy puro, con una discrepancia maxima absoluta de 2,068e-05 frente a `WhisperFeatureExtractor`. La paridad de logits FP32 ONNX frente a PyTorch es de 8,278e-04 en el encoder y 2,670e-05 en el decoder.
+El modelo parte de `openai/whisper-small`, un transformer encoder-decoder con entrada de log-mel spectrograma. La exportacion se realiza como grafos ONNX autocontenidos cuantizados en QUInt8, acompanados de un `voice_config.json` con el banco de filtros mel Slaney de 201x80 y listas de supresion para decodificacion greedy. El autor reporta paridad numerica entre la extraccion de caracteristicas en NumPy puro y `WhisperFeatureExtractor` (diferencia absoluta maxima de 2,068e-05) y entre los logits FP32 de ONNX y PyTorch (8,278e-04 en encoder, 2,670e-05 en decoder).
 
-El ajuste fino se realizo sobre `ridloabelian/nusavoice-bench`, un corpus de 1.810 clips multi-hablante de sala limpia (7,634 horas) sin solapamiento de entidades ni de hablantes entre particiones, complementado con 300 clips reales de `google/fleurs` (`id_id`) en entrenamiento. El autor indica 2 epocas, 200 pasos de optimizador, `lr=3e-5` y 414,4 s de entrenamiento en una Tesla T4, con `val_loss` de 0,3168 en la epoca 1 y 0,2973 en la epoca 2. No se documenta en la informacion disponible si hubo RLHF, DPO ni otra fase de alineacion. La model card menciona listas de supresion para decodificacion greedy incluidas en `voice_config.json`, junto con un banco de filtros Mel Slaney de 201x80.
+El fine-tuning se realizo durante 2 epocas (200 pasos de optimizador, `lr=3e-5`, 414,4 s) sobre una Tesla T4, con `val_loss` de 0,3168 en la epoca 1 y 0,2973 en la epoca 2. Los datos de entrenamiento provienen de `ridloabelian/nusavoice-bench` (1.810 clips multi-hablante, 7,634 horas, sin solapamiento de entidades ni hablantes entre particiones) mas 300 clips reales de `google/fleurs` (`id_id`). No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en indonesio y en ingles, con soporte especifico de habla con cambio de codigo EN-ID de registro tecnico urbano (*Jaksel tech*).
-- Normalizacion inversa de texto (ITN) para entidades financieras y fiscales: importes, cifras e identificadores dictados se devuelven en formato escrito.
-- Robustez declarada en audio telefonico ruidoso de pequenos negocios (suite `test_noisy_telephony_umkm`, con 99,24 % de recuperacion de entidades ITN).
-- Inferencia en navegador mediante ONNX Runtime WebAssembly.
-- Inferencia en CPU con NumPy puro y `onnxruntime`, sin PyTorch, torchaudio, librosa ni scipy.
-- Integridad verificable de pesos, tokenizer y configuracion mediante `checksums.sha256`.
-- No disponible: soporte de tool calling, function calling, agentes, vision, audio multimodal, modo de razonamiento o traduccion.
+- Transcripcion de voz a texto en indonesio y en ingles.
+- Manejo de cambio de codigo indonesio-ingles (registro "Jaksel tech").
+- Normalizacion inversa de texto (ITN) para entidades financieras y fiscales: conversion de cifras habladas a su forma escrita formal.
+- Robustez declarada frente a audio ruidoso de telefonia en contextos de pymes (suite `test_noisy_telephony_umkm`).
+- Inferencia en navegador mediante WASM y en CPU con NumPy puro + ONNX Runtime, sin PyTorch.
+- No se mencionan soporte de tool calling, agentes, vision ni audio mas alla de ASR.
 
 ## Casos de uso
 
-- Atencion al cliente en indonesio por canal telefonico: el modelo procesa audio de baja calidad de centralita y devuelve texto con cifras normalizadas, lo que evita un post-procesado de ITN especifico.
-- Dictado de datos financieros y fiscales: transcripcion de importes, numeros de factura o identificadores con recuperacion de entidades del 91,65 % en las suites de dominio, reduciendo correcciones manuales en formularios.
-- Asistentes de voz en navegador: al ejecutarse en WebAssembly con grafos de 93,5 MB y 300,23 MB, permite transcripcion local en el cliente sin enviar audio a servidores.
-- Herramientas de actas y notas para equipos bilingues indonesio-ingles: cubre el cambio de codigo frecuente en reuniones tecnicas, donde el modelo base obtiene un WER normalizado del 77,28 % frente al 15,76 % de NusaVoice en la suite correspondiente.
-- Servicios de microempresas (UMKM) con grabaciones telefonicas ruidosas: la suite de telefono ruidoso registra 21,00 % de WER normalizado, adecuado para triaje de pedidos y reclamaciones.
-- Pipelines en entornos sin GPU ni stack cientifico: al requerir solo `numpy` y `onnxruntime`, es desplegable en contenedores minimos, dispositivos de borde o funciones serverless con CPU.
-- Evaluacion comparativa de ASR indonesio: el modelo y su banco `nusavoice-bench` sirven como referencia reproducible para medir WER normalizado y recuperacion de entidades ITN.
+- Atencion al cliente en indonesio: transcripcion de llamadas con cambio de codigo frecuente (terminos tecnicos en ingles), con WER normalizado del 15,76 % en la suite `test_codeswitch_jaksel_tech`.
+- Procesamiento de grabaciones telefonicas de pymes: el modelo obtiene un WER normalizado del 21,00 % en `test_noisy_telephony_umkm`, adecuado para entornos con ruido de linea.
+- Documentacion fiscal y financiera dictada: la ITN de entidades alcanza un recall del 91,65 % en las suites de dominio, lo que permite generar importes y cifras ya formateados.
+- Aplicaciones web sin backend pesado: los grafos ONNX QUInt8 (93,5 MB + 300,23 MB) permiten ejecutar ASR en WASM en el navegador, como demuestra el Space `nusavoice-playground`.
+- Pipelines en CPU sin PyTorch: util en entornos con restricciones de dependencias (solo `numpy` y `onnxruntime`), por ejemplo servidores ligeros o contenedores minimos.
+- Transcripcion de audio real de dominio general en indonesio: en `google/fleurs` (`id_id`) obtiene un WER formateado del 24,93 %, lo que lo hace util para dictado general aunque con menor margen que en las suites de dominio.
+- Verificacion de integridad en produccion: el repositorio incluye `checksums.sha256` para validar pesos, tokenizer y configuracion antes del despliegue.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente), evaluacion PyTorch sobre 560 clips no vistos:
+Resultados declarados por el autor (no verificados de forma independiente):
 
-| Suite | Clips | WER norm. base | WER norm. NusaVoice | WER form. base | WER form. NusaVoice | ITN recall base | ITN recall NusaVoice |
+| Suite | Clips | Base norm_wer | NusaVoice norm_wer | Base formatted_wer | NusaVoice formatted_wer | Base Entity ITN Recall | NusaVoice Entity ITN Recall |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `test_clean_financial_gov` | 120 | 65,56 % | 14,29 % | 77,97 % | 16,74 % | 9,38 % | 85,42 % |
 | `test_codeswitch_jaksel_tech` | 120 | 77,28 % | 15,76 % | 88,33 % | 17,10 % | 8,64 % | 91,64 % |
 | `test_noisy_telephony_umkm` | 120 | 70,34 % | 21,00 % | 83,97 % | 23,96 % | 4,31 % | 99,24 % |
-| `test_real_human_fleurs` (`id_id`) | 200 | 17,23 % | 18,68 % | 26,48 % | 24,93 % | no disponible | no disponible |
-| Suites de dominio (agregado) | 360 | 70,91 % | 16,83 % | 83,27 % | 19,07 % | 7,54 % | 91,65 % |
-| Global | 560 | 53,98 % | 17,41 % | 64,71 % | 20,99 % | 7,54 % | 91,65 % |
+| `test_real_human_fleurs` (`id_id`) | 200 | 17,23 % | 18,68 % | 26,48 % | 24,93 % | — | — |
+| Overall (`n = 560`) | 560 | 53,98 % | 17,41 % | 64,71 % | 20,99 % | 7,54 % | 91,65 % |
 
-Metricas globales declaradas en el model-index: WER normalizado 0,1741, WER formateado 0,2099, recuperacion de entidades ITN 0,9165, WER formateado en FLEURS `id_id` 0,2493 y, en sonda CPU de 60 clips, WER normalizado 0,1597 y recuperacion de entidades 0,9338.
+Prueba de paridad en CPU con QUInt8 ONNX (`n = 60` clips):
 
-Paridad de cuantizacion (sonda de 60 clips): PyTorch FP32 obtiene 16,34 % de WER normalizado y 93,38 % de recuperacion de entidades ITN, frente a 15,97 % de WER normalizado, 19,54 % de WER formateado y 93,38 % de recuperacion con QUInt8 ONNX en CPU. El autor tambien reporta `max_abs_diff = 2,068e-05` entre el STFT log-Mel en NumPy puro y `WhisperFeatureExtractor`.
+| Metrica | Valor |
+|---|---|
+| QUInt8 ONNX CPU Probe Normalized WER | 15,97 % |
+| QUInt8 ONNX CPU Probe Entity ITN Recall | 93,38 % |
+| Pure-NumPy Log-Mel STFT vs WhisperFeatureExtractor | max_abs_diff = 2,068e-05 |
+| FP32 ONNX vs PyTorch Logit Parity (encoder) | 8,278e-04 |
+| FP32 ONNX vs PyTorch Logit Parity (decoder) | 2,670e-05 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,4 GB y los dos grafos cuantizados suman aproximadamente 393,7 MB (encoder 93,5 MB, decoder 300,23 MB), por lo que la huella en memoria es inferior a 1 GB en CPU cuantizada.
-- GPU: no se especifican requisitos; el autor entrenó en una Tesla T4 y la evaluacion QUInt8 documentada es en CPU.
-- GPU de consumo: el modelo cabe con holgura en cualquier GPU consumer reciente (RTX 4090, RTX 3080, etc.) incluso en FP32, segun el tamano del modelo base; no hay datos de rendimiento especificos para esas tarjetas.
-- Despliegue: ONNX Runtime (CPU y WebAssembly), NumPy puro; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de ASR.
-- Latencia y throughput: no disponibles; el unico dato temporal publicado es el tiempo de entrenamiento (414,4 s en Tesla T4).
-- Integraciones citadas: codigo de ejemplo `inference_example.py` en el repositorio y una demo en Hugging Face Spaces con WebAssembly (`ridloabelian/nusavoice-playground`).
+- Inferencia en CPU: los grafos QUInt8 (93,5 MB + 300,23 MB) estan disenados para ejecutarse en CPU con `onnxruntime` y NumPy puro, sin GPU.
+- Navegador: ejecutable via WASM, segun el Space `nusavoice-playground`.
+- VRAM estimada: no disponible; el modelo no requiere GPU para inferencia cuantizada.
+- GPU recomendadas: no se especifican; el entrenamiento se realizo en una Tesla T4.
+- Cabe en GPU de consumo: no disponible como dato verificado, aunque por tamano (~0,4 GB en repo) seria compatible con tarjetas de consumo si se usa una via compatible con ONNX.
+- Opciones de despliegue: ONNX Runtime (CPU), WASM en navegador; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | WER declarado | Licencia | Formato y despliegue |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaVoice v1.0 (`ridloabelian/nusavoice-whisper-small-onnx`) | No disponible (base Whisper small, 244 M) | No disponible | 17,41 % WER normalizado global en 560 clips; 24,93 % WER formateado en FLEURS `id_id` | MIT | ONNX QUInt8, CPU y WASM, sin PyTorch |
-| `openai/whisper-small` (modelo base) | 244 M | No disponible (ventana 30 s) | 53,98 % WER normalizado global y 17,23 % en FLEURS `id_id`, segun la evaluacion del autor | MIT | PyTorch, `safetensors` |
-| Alternativas especificas de ASR para indonesio | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparacion disponible se limita al modelo base `openai/whisper-small`, del que se derivan todas las cifras de la model card. No hay datos en la informacion proporcionada sobre otros modelos de ASR indonesio o de cambio de codigo EN-ID para establecer una comparativa mas amplia.
+| NusaVoice v1.0 (`ridloabelian/nusavoice-whisper-small-onnx`) | whisper-small (~244 M, no explicito) | No disponible | 17,41 % norm_wer global (n=560) | MIT | Hugging Face, ONNX |
+| `openai/whisper-small` (base) | ~244 M | No disponible | 53,98 % norm_wer global en el bench del autor | MIT | Hugging Face |
+| Alternativas ASR indonesio | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Las metricas las declara el propio autor y figuran como no verificadas (`verified: false`) en el model-index; no se ha realizado una evaluacion independiente.
-- En habla real humana de FLEURS `id_id`, el WER normalizado empeora ligeramente frente al modelo base (18,68 % frente a 17,23 %): la ganancia se concentra en los dominios de ajuste y en el cambio de codigo, no en indonesio general.
-- El corpus de entrenamiento es pequeno (7,634 horas propias mas 300 clips de FLEURS) y de dominio acotado (financiero, fiscal, telefonico y *Jaksel tech*), lo que limita la generalizacion a otros registros, acentos regionales o idiomas distintos de `id` y `en`.
-- Riesgo de alucinacion propio de Whisper en audio ruidoso o silencioso; la model card menciona listas de supresion para decodificacion greedy, pero no se documenta en la informacion disponible un mecanismo adicional de mitigacion.
-- Sesgos: no se documenta analisis de sesgo por genero, acento, edad o nivel socioeconomico; el corpus es de sala limpia y multi-hablante sin detalles adicionales.
-- Licencia MIT, permisiva para uso comercial; no obstante, alegaciones sobre terceros (datos de `google/fleurs` u otras fuentes) no se detallan en la informacion disponible.
-- La licencia del modelo base y la del propio modelo son MIT, pero el cumplimiento de la licencia de los datasets de entrenamiento debe verificarse antes de un uso en produccion.
-- Los grafos ONNX no incluyen ficheros `.data`; hay que respetar `checksums.sha256` para garantizar la integridad de pesos, tokenizer y configuracion.
-- No se documenta la longitud de contexto de audio efectiva ni el comportamiento con audios superiores a los 30 s estandar de Whisper.
+- Los benchmarks son declarados por el autor y figuran como no verificados; no hay evaluacion independiente.
+- El dataset de entrenamiento tiene 7,634 horas, un volumen reducido; el rendimiento puede degradarse en dominios alejados de los cubiertos (financiero, fiscal, telefonia, Jaksel tech).
+- En `test_real_human_fleurs` (`id_id`) el WER normalizado empeora ligeramente respecto al base (18,68 % frente a 17,23 %), aunque mejora el formateado.
+- Solo se declaran indonesio e ingles; no hay soporte documentado para otras lenguas.
+- No se documentan sesgos especificos ni tasas de alucinacion; en ASR conviene validar salidas en produccion.
+- Requiere las dependencias `numpy` y `onnxruntime`; el autor indica que no usa `torch`, `torchaudio`, `librosa` ni `scipy`.
+- Licencia MIT: permite uso comercial, pero debe revisarse la licencia del modelo base `openai/whisper-small`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusavoice-whisper-small-onnx
-- Dataset de evaluacion: https://huggingface.co/datasets/ridloabelian/nusavoice-bench
-- Demo en navegador (WebAssembly): https://huggingface.co/spaces/ridloabelian/nusavoice-playground
+- Modelo base: https://huggingface.co/openai/whisper-small
+- Dataset: https://huggingface.co/datasets/ridloabelian/nusavoice-bench
+- Space de demostracion: https://huggingface.co/spaces/ridloabelian/nusavoice-playground
 - Codigo fuente: https://github.com/ridloabelian/nusavoice
 - SDK del ecosistema: https://github.com/ridloabelian/nusastack
 - Informe tecnico: https://arxiv.org/abs/2612.31735
-- Modelo base: https://huggingface.co/openai/whisper-small

@@ -5,7 +5,7 @@
   "author": "meetara-lab",
   "url": "https://huggingface.co/meetara-lab/meetara-glm-edge-1.5b-chat-gguf",
   "created_at": "2026-07-05T18:40:37.000Z",
-  "updated_at": "2026-12-29T01:33:28.000Z",
+  "updated_at": "2026-12-29T02:03:10.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 228,
+  "downloads_30d": 240,
   "trending_score": 0,
   "parameters": 1593427968,
   "parameters_human": "1.59B",

@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Zhiyi Feather-E25M (denominado `zhen-feather-1222`) es un modelo especializado en métodos de entrada (IME) para chino y ingles, desarrollado por zhiyi-ime como componente del proyecto Zhiyi IME. Resuelve tres tareas propias de un motor de entrada: seleccion de palabras candidatas (word choice), composicion de frases completas a partir de silabas tecleadas y prediccion de la siguiente palabra o caracter. Su relevancia radica en que cubre tanto chino simplificado (pinyin con y sin tonos) como chino tradicional con multiples esquemas codificados (pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi), ademas de ingles.
+Zhiyi Zhen Feather 35M (conocido internamente como zhen-feather-1225) es un modelo especializado en métodos de entrada (IME) para chino y ingles, desarrollado por zhiyi-ime como parte del proyecto Zhiyi IME. Resuelve tres tareas concretas de un motor de entrada: eleccion de palabra entre candidatos (pinyin con o sin tonos, zhuyin, jyutping, cangjie, Quick, Array 30, Dayi), composicion de frases completas a partir de silabas tecleadas y prediccion de siguientes palabras o caracteres tras confirmar una palabra.
 
-El modelo deriva de `jhu-clsp/mmBERT-small` y se distribuye en un unico archivo de 37,5 MB, con unos 32,97 millones de parametros totales en los pesos. El autor describe unos 25 millones de parametros efectivos en la red que se ejecuta mas una tabla de memoria n-grama de 64 millones de valores (1.000.003 filas x 64, cuantizada en PQ16), lo que da un total aproximado de 89 millones de entradas. La arquitectura combina 8 capas de ModernBERT de anchura 256 con contexto de 128 tokens y un decodificador de 4 capas de anchura 384, con un vocabulario de 32.000 tokens.
+El modelo parte del encoder jhu-clsp/mmBERT-small y anade un decoder de 4 capas, una tabla de memoria de n-gramas con hash compartida (1.000.003 filas x 64 valores en cuantizacion de producto) y un vocabulario de 32.000 tokens. Todo cabe en un unico fichero ONNX de 37,5 MB, lo que lo hace apto para despliegue en cliente (escritorio y movil).
 
-La ultima version, fechada el 22 de diciembre de 2026, anade pinyin simplificado con tonos tecleados y dos codigos de forma tradicional nuevos (Array 30 y Dayi). El modelo se publica bajo licencia Apache 2.0 con pesos en ONNX y safetensors, y es compatible a nivel de interfaz con la version anterior `zhen-feather-1212`.
+Es relevante ahora porque la version 1225 mejora de forma notable la seleccion de candidatos largos en chino tradicional (57,4% a 83,5%) e ingles (65,8% a 73,1%), manteniendo compatibilidad total de interfaz con la version 1222 que reemplaza y una licencia Apache 2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT (8 capas, anchura 256) + decodificador de 4 capas y anchura 384; memoria n-grama con hash compartida |
-| Parametros totales | 32.967.361 (metadatos del Hub); el autor indica ~25 M efectivos + tabla n-grama de 64 M valores, ~89 M en total |
-| Parametros activos | No aplica (no es MoE); ~25 M efectivos en la red que se ejecuta, la tabla n-grama solo se consulta |
+| Arquitectura | Encoder ModernBERT (8 capas, anchura 256) + decoder de 4 capas (anchura 384) de tipo transformer, con tabla de memoria de n-gramas con hash compartida |
+| Parametros totales | 32.967.361 (~33 M); el autor reporta ~89 M contando la tabla de n-gramas (64 M valores) y ~25 M "efectivos" en computo |
+| Parametros activos | no disponible (arquitectura densa, no MoE) |
 | Longitud de contexto | 128 tokens |
-| Tipos de cuantizacion | Cuantizacion de 8 bits (tag `8-bit`); tabla n-grama almacenada como product quantization PQ16 |
-| Idiomas soportados | Chino (`zh`), ingles (`en`), cantonés (`yue`) |
+| Tipos de cuantizacion | 8-bit, cuantizacion de producto PQ16 para la tabla de n-gramas |
+| Idiomas soportados | zh (chino simplificado y tradicional), en, yue (cantonés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX y safetensors (repo de 0,8 GB; archivo principal de 37,5 MB) |
+| Formato de pesos | ONNX (fichero unico de 37,5 MB) y safetensors (el repo ocupa 0,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-small` y emplea un codificador estilo ModernBERT de 8 capas con anchura 256 que lee ventanas de 128 tokens. Sobre esa representacion se monta un decodificador de 4 capas y anchura 384 con vocabulario de 32.000 tokens, encargado de la composicion de frases y de la prediccion de siguientes unidades. Adicionalmente, una tabla de memoria n-grama con hash (1.000.003 filas x 64 valores, almacenada como product quantization de 16 subvectores) se consulta por filas en cada posicion, con un coste computacional minimo. El numero de vocabulario y la tabla permiten codificar pinyin completo con o sin tonos, iniciales, Zhuyin con tonos, Jyutping y codigos de forma tradicional como Cangjie, Quick, Array 30 y Dayi.
+El modelo combina un encoder de 8 capas ModernBERT de anchura 256 con contexto de 128 tokens, heredado de jhu-clsp/mmBERT-small, y un decoder de 4 capas de anchura 384. La innovacion principal es la tabla de memoria de n-gramas compartida: 1.000.003 filas por 64 valores almacenados como cuantizacion de producto (16 MB), consultada por hash con unas pocas filas por posicion, lo que anade memoria sin coste computacional apreciable. El vocabulario es de 32.000 tokens.
 
-El entrenamiento de la version 1222 consistio en una ronda adicional sobre la mezcla de datos propia de 1212 ampliada con las nuevas filas (pinyin simplificado con tonos, Array 30 y Dayi), seguida de un promedio de pesos 0,7 / 0,3 con 1212. La tabla n-grama se volvio a almacenar como PQ16. La model card no detalla el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Las pruebas de evaluacion reportadas se realizaron en PyTorch fp32 con la tabla en PQ16, y las filas de prueba de Array 30 y Dayi proceden de texto web de FineWeb-2 (`cmn_Hani`, split de test).
+El autor denomina al modelo "E25M" siguiendo la nomenclatura de parametros efectivos de Gemma 3n: unos 25 M de parametros en la red que se ejecuta, mas la tabla de memoria de n-gramas. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Seleccion de palabras (word choice): puntua cada candidato para chino simplificado (pinyin completo con o sin tonos), ingles, y chino tradicional con pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi.
-- Composicion de frases: a partir de silabas tecleadas (pinyin completo con o sin tonos, iniciales, pinyin tradicional, Zhuyin con tonos, Jyutping) genera la frase completa y la reordena como modelo de lenguaje. Ejemplos de la model card: `qu gong yuan san bu` produce `去公园散步`.
-- Prediccion de siguientes palabras: propone la siguiente palabra o caracter tras confirmar una unidad, en modo chino (palabras chinas) o ingles (palabras inglesas).
-- Sugerencia de signos de puntuacion como siguiente unidad (`,`, `。`, `?`, `.`, `,`, `!` segun el idioma de la ultima confirmacion).
-- Autocompletado de palabras chinas parcialmente tecleadas y relleno de huecos en mitad del texto leyendo tambien el contenido posterior al cursor (`你的作业|了吗`).
-- Soporte de tonos en pinyin simplificado: tonos 1-4 y 5 para tono neutro, codificados como id de unidad mas 3833 x tono.
-- Multilingue: chino simplificado, chino tradicional, cantonés e ingles.
-- No se mencionan capacidades de tool calling, uso de agentes, vision ni audio en la informacion proporcionada.
+- Eleccion de palabra: puntua cada candidato de un motor de entrada en chino simplificado (pinyin completo con o sin tonos), ingles, y chino tradicional con pinyin, zhuyin, jyutping, cangjie, Quick, Array 30 y Dayi.
+- Composicion de frases: a partir de silabas tecleadas (pinyin completo con o sin tonos, iniciales, zhuyin con tonos, jyutping) genera la frase completa (por ejemplo `qu gong yuan san bu` -> `去公园散步`) y luego reordena sus propuestas como modelo de lenguaje.
+- Prediccion de siguientes palabras: propone palabras en chino o ingles y caracteres sueltos tras confirmar una palabra.
+- Puntuacion como siguiente unidad: puede ofrecer marcas de puntuacion entre las opciones (`？`, `，`, `！`, `。`, `》`, `.`, `,`, `!`) cuando se solicita explicitamente.
+- Autocompletado: completa una palabra china cuyos primeros caracteres ya se han tecleado.
+- Relleno en mitad de texto: con el cursor dentro del texto, el modelo lee tambien el texto posterior al cursor para proponer el hueco (por ejemplo `你的作业｜了吗`).
+- Soporte multilingue para zh, en y yue.
+- Tool calling / function calling: no disponible.
+- Modo de razonamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Teclado de escritorio integrado en sistema operativo: el modelo puede seleccionar palabras candidatas en tiempo real para pinyin sin tonos o con tonos y para esquemas tradicionales, con un archivo de 37,5 MB y 25 M de parametros efectivos que se ejecuta en CPU sin GPU dedicada.
-- Composicion de frases en pinyin: a partir de silabas tecleadas como `w m ming tian jian` genera `我们明天见`; adecuado para usuarios que teclean pinyin completo sin seleccionar caracter a caracter.
-- Entrada de chino tradicional con codigos de forma: soporta Cangjie, Quick, Array 30 y Dayi en seleccion de palabras, con precision reportada del 94,3 % (Cangjie 5) y 88 % (Array 30 y Dayi) en el primer candidato.
-- Entrada en cantonés con Jyutping: la composicion y seleccion de palabras soportan Jyutping y el modelo incluye `yue` entre sus idiomas.
-- Prediccion de siguiente palabra en moviles: el decodificador propone la siguiente palabra o incluso signos de puntuacion tras cada confirmacion, util para teclados moviles que ofrecen sugerencias en la barra superior.
-- Relleno de texto en mitad de linea: permite completar texto con el cursor dentro de una frase leyendo el contexto posterior al cursor, util en editores o correccion de texto.
-- Evaluacion comparativa de motores de IME: dada la cantidad de conjuntos de prueba publicados en la model card y la compatibilidad de interfaz con 1212, sirve como linea base reproducible para investigacion en entrada de texto chino.
+- Teclado de escritorio (Windows, macOS, Linux): integrar el ONNX de 37,5 MB en el motor Zhiyi IME para puntuar candidatos de pinyin, zhuyin o cangjie sin salida a red y con una huella de memoria minima (apto incluso para equipos sin GPU).
+- Teclado movil en chino simplificado y tradicional: la eleccion de palabra y la prediccion de siguientes palabras en 128 tokens de contexto encajan con el flujo de tecleo en smartphone, y el bajo tamano del modelo reduce el consumo de bateria y almacenamiento.
+- Entrada de texto en cantonés (jyutping): el modelo cubre jyutping y yue, por lo que sirve para teclados destinados a usuarios de Hong Kong y Macao que teclean romanizacion cantonésa.
+- Autocompletado en editores de texto: la capacidad de rellenar huecos en mitad de texto (leyendo contenido posterior al cursor) permite ofrecer sugerencias en procesadores de texto o editores markdown para usuarios de chino.
+- Completado de palabras largas en ingles: la mejora de la version 1225 en candidatos largos (73,1% frente a 65,8%) lo hace adecuado para autocompletado de palabras de 10 o mas letras en contextos de escritura en ingles.
+- Inferencia local en navegador o cliente Electron via ONNX Runtime: al distribuirse como un unico fichero ONNX, se puede embeber en aplicaciones de escritorio multiplataforma o en el navegador con WebAssembly, sin servidor.
+- Prediccion de puntuacion en herramientas de escritura asistida: el modelo puede insertar marcas de puntuacion automaticamente cuando se le solicita, util en asistentes de composicion de texto en chino e ingles.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (PyTorch fp32, tabla n-grama en PQ16), comparando `zhen-feather-1222` con su predecesor `zhen-feather-1212`:
+Los resultados publicados son de desarrollo propio del autor, no un benchmark independiente, y se obtuvieron en PyTorch fp32 con la tabla en PQ16. La tabla siguiente compara zhen-feather-1222 con zhen-feather-1225:
 
-| Prueba | zhen-feather-1212 | zhen-feather-1222 |
+| Metrica | zhen-feather-1222 | zhen-feather-1225 |
 |---|---|---|
-| Seleccion de palabras, palabras y pares (4.719), sin tonos | 90,8 % | 90,7 % |
-| Seleccion de palabras, palabras y pares (4.719), todas las silabas con tono | 91,2 % | 92,6 % |
-| Seleccion de palabras, entrada larga (1.345), sin tonos | 85,2 % | 85,8 % |
-| Seleccion de palabras, entrada larga (1.345), con tonos | 86,9 % | 88,2 % |
-| Composicion, pinyin largo (3.000), frase completa, sin tonos | 59,3 % | 60,0 % |
-| Composicion, pinyin largo (3.000), frase completa, todas con tono | 64,9 % | 65,9 % |
-| Array 30 (3.000 filas), primer candidato | 84,4 % | 88,4 % |
-| Dayi (3.000 filas), primer candidato | 87,0 % | 88,6 % |
-| Cangjie 5 (3.000 filas), primer candidato | 94,3 % | 94,2 % |
-| Quick 3 (3.000 filas), primer candidato | 76,3 % | 77,4 % |
-| Seleccion de palabras neutral v4 / v5 | 92,56 / 72,49 % | 92,58 / 72,80 % |
-| Composicion reordenada, web / chat | 56,7 / 46,3 % | 57,4 / 46,2 % |
-| Siguiente palabra, chino (modo palabra), primero / en el top 5 | 13,9 / 25,9 % | 14,2 / 25,7 % |
-| Siguiente unidad, incluye caracteres individuales (3.548) | 20,3 / 35,5 % | 20,4 / 35,3 % |
-| Completado de chino | 53,5 / 75,2 % | 53,4 / 75,2 % |
-| Siguiente palabra, ingles | 22,0 / 41,4 % | 21,9 / 41,2 % |
-| Puntuacion: siguiente unidad es marca (2.191), primero / top 5 | 51,8 / 83,5 % | 52,5 / 83,6 % |
+| Eleccion de palabra, neutral v2 | 94,30% | 94,13% |
+| Eleccion de palabra, neutral v3 | 94,38% | 94,21% |
+| Eleccion de palabra, neutral v4 | 92,58% | 92,42% |
+| Eleccion de palabra, neutral v5 | 72,80% | 74,54% |
+| Candidatos largos, todo el span (Simplificado) | 79,0% | 78,6% |
+| Candidatos largos, todo el span (Tradicional) | 57,4% | 83,5% |
+| Candidatos largos, todo el span (Ingles) | 65,8% | 73,1% |
+| Composicion reordenada, web neutral | 57,4% | 56,5% |
+| Composicion reordenada, chat | 46,2% | 45,9% |
+| Composicion reordenada, pinyin tradicional | 50,6% | 50,0% |
+| Composicion reordenada, zhuyin | 75,1% | 75,8% |
+| Composicion reordenada, jyutping | 46,2% | 45,9% |
+| Siguiente palabra, chino (primera / en el top 5) | 14,2% / 25,7% | 13,9% / 25,5% |
+| Siguiente unidad incluyendo caracteres sueltos | 20,4% / 35,3% | 20,4% / 35,9% |
+| Completado en chino | 53,4% / 75,2% | 52,7% / 74,5% |
+| Siguiente palabra, ingles | 21,9% / 41,2% | 21,6% / 40,3% |
+| Puntuacion, texto web (primera / en el top 5) | 52,5% / 83,6% | 51,7% / 82,6% |
 
-El autor indica que, en los conjuntos completos de seleccion de palabras, 13 de 17 metricas mejoran y 4 empeoran, ninguna en mas de 0,3 puntos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de proposito general, que no son aplicables a esta tarea.
+El autor advierte que en el conjunto de candidatos largos (Simplificado) alrededor del 40% de las filas aparece literalmente en el texto de entrenamiento, y un 20% en Tradicional y un 19% en Ingles, por lo que los numeros deben leerse como comparativa interna entre versiones, no como precision sobre texto no visto.
+
+No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo principal ocupa 37,5 MB y el repo completo 0,8 GB, por lo que la inferencia cabe holgadamente en memoria de cualquier GPU consumer; con el modelo en ONNX de 8 bits, el peso residente es inferior a 50 MB.
-- Ejecucion en CPU: el autor no detalla requisitos, pero los 25 M de parametros efectivos y la consulta puntual a la tabla n-grama permiten inferencia en CPU sin GPU dedicada.
-- GPU recomendadas: no se indican en la informacion disponible; por tamano, no requiere GPUs de datacenter como A100 o H100.
-- Opciones de despliegue: el repo se publica como libreria ONNX y con safetensors; la model card no menciona vLLM, llama.cpp, Ollama ni TGI. Se recomienda ONNX Runtime para la ruta principal.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el fichero ONNX ocupa 37,5 MB en cuantizacion de 8 bits; en fp32 el modelo completo (32,97 M parametros) rondaria los 130 MB, mas los 16 MB de la tabla de n-gramas.
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU sin problemas. Cualquier GPU consumer (RTX 3060, RTX 4090, incluso iGPU) es sobrada para el modelo.
+- Cabe en cualquier GPU consumer y en practicamente cualquier dispositivo con CPU moderna, incluidos moviles y navegadores.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repo), y al ser un transformer estandar con pesos safetensors podria convertirse a formatos como GGUF para llama.cpp u Ollama, aunque el autor no publica conversiones. No se documenta soporte para vLLM ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada, aunque el diseno (25 M parametros efectivos, contexto de 128 tokens) apunta a inferencia en unos pocos milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables directos en la informacion proporcionada. La comparativa mas cercana disponible es frente a la version anterior del propio modelo:
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zhiyi-zhen-feather-35M | ~33 M (25 M efectivos + tabla n-gramas) | 128 tokens | IME chino/ingles (eleccion, composicion, siguiente palabra) | Apache 2.0 | Hugging Face (ONNX + safetensors) |
+| zhiyi-zhen-feather-1222 | ~33 M | 128 tokens | IME (version anterior, misma interfaz) | Apache 2.0 | Historial del repo |
+| jhu-clsp/mmBERT-small | ~45 M (modelo base) | no disponible | Clasificacion de texto multilingue | no disponible | Hugging Face |
 
-| Caracteristica | zhen-feather-1212 | zhen-feather-1222 |
-|---|---|---|
-| Pinyin simplificado con tonos | No entrenado (solo via vectores de Zhuyin) | Soportado |
-| Array 30 / Dayi | No soportado (sin marca) | Soportado (`array:`, `dayi:`) |
-| Seleccion de palabras simplificado con tonos | 91,2 % | 92,6 % |
-| Array 30 primer candidato | 84,4 % | 88,4 % |
-| Dayi primer candidato | 87,0 % | 88,6 % |
-| Interfaz de entrada/salida | Base | Identica a 1212 |
-| Licencia | Apache 2.0 | Apache 2.0 |
+No se dispone de comparativas publicadas frente a otros modelos de IME (como los de RIME o motores propietarios de teclados moviles) en la informacion proporcionada. La comparativa mas relevante es contra su predecesor, zhen-feather-1222, donde la version 1225 muestra mejoras en candidatos largos (Tradicional +26,1 puntos, Ingles +7,3 puntos) y en eleccion neutral v5 (+1,74 puntos), con ligeras perdidas en composicion y siguiente palabra.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos especificos en la model card; el modelo entrena sobre texto web (FineWeb-2 en las pruebas de Array 30 y Dayi), por lo que puede heredar los sesgos de ese corpus.
-- Alucinacion: al tratarse de un modelo de IME con reordenacion de frases, genera composiciones que deben validarse con la reordenacion como modelo de lenguaje; la precision de composicion de frases completas es del 60-66 % segun las pruebas, por lo que no es fiable como generador de texto libre.
-- Limitaciones de contexto: ventana fija de 128 tokens; tareas de relleno en mitad de texto solo leen el contexto inmediato posterior al cursor.
-- Idioma: cubre chino simplificado, chino tradicional, cantonés e ingles; no esta orientado a otros idiomas.
-- Licencia: Apache 2.0, sin restricciones conocidas para uso comercial.
-- Produccion: la versiom 1222 mantiene la interfaz de 1212, pero el archivo de pesos cambia; las metricas de la model card son de pruebas en PyTorch con PQ16, no de la ruta ONNX de 8 bits, por lo que el rendimiento desplegado puede diferir.
-- El modelo base es `jhu-clsp/mmBERT-small`, por lo que sus restricciones y sesgos pueden propagarse al modelo afinado.
+- Sesgos conocidos: no disponible; el autor no documenta analisis de sesgos. Al estar entrenado principalmente con corpus web en chino e ingles, es probable que herede sesgos de esos corpus.
+- Riesgo de alucinacion: limitado por el contexto de 128 tokens y la tarea acotada de eleccion y prediccion, pero las metricas de prediccion de siguiente palabra (13,9% en primera posicion, 25,5% en el top 5) indican una precision moderada: el modelo acierta aproximadamente una de cada cuatro veces en el top 5.
+- Limitaciones de contexto e idioma: solo 128 tokens de contexto; cubre zh, en y yue, pero no otros idiomas. La composicion y prediccion en chino simplificado y en ingles muestran retrocesos menores en la version 1225 respecto a 1222.
+- Restricciones de licencia: Apache 2.0, permite uso comercial y modificacion siempre que se conserve la licencia y los avisos de copyright.
+- Caveat de produccion: los benchmarks publicados son de desarrollo propio y algunos incluyen filtraje del conjunto de entrenamiento (hasta un 40% en candidatos largos de chino simplificado), por lo que no deben tomarse como rendimiento garantizado en texto no visto. La interfaz de entrada y salida se mantiene compatible con 1222, pero los usuarios deben validar la caida en composicion y prediccion de puntuacion antes de reemplazar la version anterior en produccion.
 
 ## Enlaces
 

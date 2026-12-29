@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "switlydev/spark-asr",
+  "slug": "switlydev-spark-asr",
+  "author": "switlydev",
+  "url": "https://huggingface.co/switlydev/spark-asr",
+  "created_at": "2026-12-29T20:21:12.000Z",
+  "updated_at": "2026-12-29T20:21:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "automatic-speech-recognition",
+    "asr",
+    "pytorch",
+    "audio",
+    "ctc",
+    "tr",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6550369,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

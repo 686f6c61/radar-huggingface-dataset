@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
   "created_at": "2026-12-22T16:14:25.000Z",
-  "updated_at": "2026-12-22T17:52:49.000Z",
+  "updated_at": "2026-12-28T19:37:49.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,9 +29,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 575,
-  "downloads_30d": 148800,
-  "trending_score": 359,
+  "likes": 592,
+  "downloads_30d": 173946,
+  "trending_score": 356,
   "parameters": 4116202816,
   "parameters_human": "4.12B",
   "storage_bytes": 16489428380,
@@ -54,22 +54,22 @@
     {
       "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
       "url": "https://www.nvidia.com/fr-fr/drivers/",
-      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …Read more"
+      "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
     },
     {
       "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
       "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …Read more"
-    },
-    {
-      "title": "Téléchargements de pilotes NVIDIA",
-      "url": "https://www.nvidia.fr/Download/indexsg.aspx?lang=fr",
-      "snippet": "Download drivers for NVIDIA products including GeForce graphics cards, nForce motherboards, Quadro workstations, and more. …Read more"
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
     },
     {
       "title": "NVIDIA",
       "url": "https://www.nvidia.fr/default.htm",
       "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
+    },
+    {
+      "title": "Téléchargements de pilotes NVIDIA",
+      "url": "https://www.nvidia.fr/Download/indexsg.aspx?lang=fr",
+      "snippet": "Download drivers for NVIDIA products including GeForce graphics cards, nForce motherboards, Quadro workstations, and more. …"
     }
   ]
 }

@@ -2,95 +2,90 @@
 
 ## Resumen
 
-XProtect Assistant Qwen3-1.7B es un ajuste fino con LoRA fusionado sobre Qwen/Qwen3-1.7B, desarrollado por el usuario nerdy-rob. Su proposito es convertir instrucciones en ingles natural sobre tareas de administracion de Milestone XProtect en scripts de PowerShell compatibles con MilestonePSTools. Forma parte de la aplicacion local XProtect Assistant, que ejecuta automaticamente los scripts de solo lectura y exige aprobacion humana antes de ejecutar cualquier cambio en el sistema.
+XProtect Assistant Qwen3-1.7B es un ajuste fino mediante LoRA del modelo Qwen/Qwen3-1.7B de Alibaba, desarrollado por el usuario nerdy-rob. Su proposito es traducir tareas administrativas de Milestone XProtect, escritas en lenguaje natural en ingles, a scripts de PowerShell usando la libreria MilestonePSTools. El modelo se integra como motor local de la aplicacion XProtect Assistant, que ejecuta automaticamente los scripts de solo lectura y solicita aprobacion explicita antes de ejecutar cualquier accion que modifique el sistema.
 
-El modelo hereda la arquitectura transformer densa de Qwen3-1.7B (1.700 millones de parametros) y se ha entrenado con un ejemplo escrito por cada uno de los 291 comandos de MilestonePSTools, mas los ejemplos oficiales de la libreria. Cada ejemplo sigue el prompt exacto que envia la aplicacion y produce una respuesta JSON con los campos explanation, powershell_code y requires_approval.
+El ajuste se realizo sobre un conjunto de datos construido especificamente: un ejemplo escrito para cada uno de los 291 comandos de MilestonePSTools (pregunta, explicacion, script y flag de aprobacion), verificado contra la sintaxis de los comandos y parseado como PowerShell, junto con los ejemplos oficiales del repositorio MilestonePSTools. La salida del modelo es un objeto JSON con tres campos: `explanation`, `powershell_code` y `requires_approval`.
 
-Es relevante porque demuestra un caso de uso vertical muy concreto: adaptar un modelo pequeno de 1.7B a un dominio tecnico estrecho (administracion de VMS) con datos sinteticos y verificacion sintactica, obteniendo mejoras sustanciales en validez del JSON y uso del comando correcto frente al modelo base, a costa de una caida notable en la tasa de comandos reales validos.
+Su relevancia radica en que demuestra que un modelo de 1.7B parametros con un LoRA especializado puede superar a su modelo base en una tarea de dominio estrecha: en 29 preguntas retenidas, la validez del JSON pasa de 9/29 a 28/29 y el uso del comando solicitado de 4/29 a 19/29. Al publicarse bajo licencia Apache 2.0 y con los datos y codigo de entrenamiento abiertos, sirve como referencia reproducible para ajustes de dominio en tareas de administracion de infraestructura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3) con adaptador LoRA fusionado |
-| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B; recuento sin verificar) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer auto-regresivo (Qwen3) con adaptador LoRA fusionado en los pesos |
+| Parametros totales | 1.7B (heredado del modelo base Qwen/Qwen3-1.7B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; sin GGUF publicado) |
+| Idiomas soportados | Ingles (etiqueta `language: [en]`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer denso de 1.7B parametros, y se le fusiona un adaptador LoRA entrenado especificamente para el dominio MilestonePSTools. El conjunto de entrenamiento consta de un ejemplo escrito por cada uno de los 291 comandos de MilestonePSTools (pregunta, explicacion, script y si cambia algo en el sistema), verificado contra la sintaxis del comando y parseado como PowerShell, junto con los ejemplos oficiales de la libreria MilestonePSTools (Apache 2.0).
+Parte de Qwen/Qwen3-1.7B, un transformer denso de 1.7B parametros. Sobre el se entreno un adaptador LoRA que posteriormente se fusiono en los pesos finales, de modo que el repositorio distribuye un modelo unico listo para inferencia sin necesidad de cargar el adaptador por separado.
 
-Cada ejemplo utiliza el prompt exacto que envia la aplicacion XProtect Assistant, y la salida esperada es un JSON con los campos explanation, powershell_code y requires_approval. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El codigo y los datos de entrenamiento estan publicados en el repositorio de GitHub del proyecto, en la carpeta training.
+Los datos de entrenamiento consisten en un ejemplo escrito para cada uno de los 291 comandos de MilestonePSTools, con la pregunta, la explicacion, el script y la indicacion de si requiere aprobacion, verificado contra la sintaxis de los comandos y parseado como PowerShell, mas los ejemplos oficiales del proyecto MilestonePSTools (Apache 2.0). Cada ejemplo emplea el prompt exacto que envia la aplicacion y la respuesta esperada es un JSON con `explanation`, `powershell_code` y `requires_approval`. El codigo de entrenamiento y los datos estan publicados en el directorio `training/` del repositorio de GitHub. No se mencionan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion completa del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de scripts de PowerShell para administracion de Milestone XProtect mediante MilestonePSTools.
-- Generacion de texto conversacional en ingles con salida estructurada en JSON (campos explanation, powershell_code, requires_approval).
-- Traduccion de instrucciones en lenguaje natural a comandos concretos de la libreria MilestonePSTools.
-- Clasificacion de si una operacion requiere aprobacion humana (flag requires_approval).
-- Razonamiento sobre tareas administrativas de un VMS (camaras, servidores, configuracion).
-- Soporte de tool calling / function calling: no documentado explicitamente; el modelo emite codigo PowerShell, no llamadas a funciones nativas.
-- Capacidades de agente y razonamiento multi-paso: no documentadas; la aplicacion anfitriona gestiona el flujo de aprobacion.
-- Capacidades multilingues: solo ingles.
-- Capacidades especiales: no se documentan modo thinking, vision ni audio en la informacion disponible.
+- Generacion de texto y generacion de codigo en PowerShell especifico para MilestonePSTools.
+- Salida estructurada en JSON con explicacion, codigo y flag de aprobacion.
+- Traduccion de peticiones administrativas en ingles a scripts de PowerShell.
+- Distincion entre operaciones de solo lectura y operaciones que modifican el sistema mediante el campo `requires_approval`.
+- Capacidades heredadas del modelo base Qwen3-1.7B dentro de lo limitado por el ajuste.
+- No soporta tool calling ni function calling de forma documentada en la informacion proporcionada.
+- No soporta vision, audio ni capacidades multimodales.
+- Multilingue: limitado a ingles segun la model card.
 
 ## Casos de uso
 
-- Automatizacion de tareas administrativas de solo lectura en XProtect: el modelo traduce peticiones como "lista las camaras del servidor" en scripts de PowerShell que la aplicacion ejecuta sin aprobacion, gracias a que la salida incluye el flag requires_approval y el sistema anfitrion puede distinguir operaciones seguras de las que modifican el sistema.
-- Generacion de scripts de cambio con revision humana: para tareas que alteran la configuracion (por ejemplo, crear grupos de camaras o modificar permisos), el modelo produce el script y marca requires_approval, de modo que el operador revisa antes de ejecutarlo.
-- Asistente integrado en una aplicacion de escritorio local: el modelo se ejecuta dentro de XProtect Assistant para ofrecer un chat que responde con explicacion y codigo, sin depender de servicios en la nube.
-- Formacion de administradores de XProtect: el modelo explica que hace cada comando de MilestonePSTools y genera ejemplos de uso, util para documentacion interna o aprendizaje de la libreria.
-- Prototipado de flujos de automatizacion de VMS: los scripts generados sirven como punto de partida para pipelines de gestion de camaras, servidores y configuracion en entornos de laboratorio.
-- Evaluacion de ajuste fino vertical con datos sinteticos: el modelo y su conjunto de entrenamiento sirven como referencia para replicar el enfoque (un ejemplo por comando, verificacion sintactica, salida JSON) en otros dominios tecnicos.
-- Integracion en pipelines de soporte tecnico: el modelo puede generar borradores de scripts que un tecnico revisa y ejecuta, reduciendo el tiempo de consulta de la documentacion de MilestonePSTools.
+- Administracion de Milestone XProtect en lenguaje natural: un operador escribe en ingles una peticion como "listar las camaras sin conexion" y el modelo genera el script de PowerShell correspondiente. Es el caso principal para el que fue entrenado.
+- Automatizacion de tareas de solo lectura: el modelo marca `requires_approval` como falso para scripts que no modifican el sistema, lo que permite que la aplicacion los ejecute sin intervencion manual.
+- Revision humana de operaciones sensibles: para tareas como crear o eliminar usuarios o cambiar configuracion, el flag de aprobacion activa una parada obligatoria en la aplicacion, reduciendo el riesgo de cambios no intencionados.
+- Documentacion y onboarding: el campo `explanation` genera una explicacion en ingles del script, util para formar a nuevos administradores de XProtect.
+- Base para ajustes de dominio en otros productos: el pipeline de datos (un ejemplo por comando, verificado contra sintaxis y parseado como PowerShell) es reutilizable para crear asistentes equivalentes en otras APIs de PowerShell.
+- Ejecucion local sin conexion: al ser un modelo de 1.7B con pesos safetensors, puede desplegarse en entornos sin acceso a internet, adecuado para instalaciones de videovigilancia con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 29 preguntas reservadas (sin VMS; solo comprobaciones de la respuesta):
+Resultados sobre 29 preguntas retenidas, sin VMS real y con comprobaciones unicamente sobre la respuesta (JSON valido, uso de comandos y parametros reales, uso del comando solicitado y flag de aprobacion correcto):
 
 | Metrica | Qwen3-1.7B (base) | Este modelo |
 |---|---|---|
 | JSON valido | 9/29 | 28/29 |
-| Comandos y parametros reales | 7/29 | 0/29 |
+| Comandos y parametros reales | 7/29 | 16/29 |
 | Usa el comando solicitado | 4/29 | 19/29 |
 | Flag de aprobacion correcto | 6/29 | 26/29 |
 
-Las comprobaciones miden: JSON valido, que solo se usen comandos y parametros reales, que se use el comando preguntado y que el flag de aprobacion sea correcto. El ajuste mejora de forma clara la validez del JSON, el uso del comando solicitado y el flag de aprobacion, pero reduce a cero la tasa de comandos y parametros reales validos, lo que indica que el modelo inventa o distorsiona nombres de comandos y parametros.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 3.5 GB, pero no se detalla el desglose de pesos ni la cuantizacion.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 3.5 GB en safetensors.
 - GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: no disponible en la informacion proporcionada; la aplicacion anfitriona XProtect Assistant ejecuta el modelo localmente, pero no se especifica el runtime.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada; el tamano del modelo base (1.7B parametros) sugiere que cabe en GPU de consumo con cuantizacion, pero no hay datos publicados del autor.
+- Opciones de despliegue: no se documentan en la informacion proporcionada (ni vLLM, ni llama.cpp, ni Ollama, ni TGI, ni GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XProtect Assistant Qwen3-1.7B | 1.7B (dense) | No disponible | JSON 28/29, comandos reales 0/29, usa comando 19/29, aprobacion 26/29 | Apache 2.0 | Hugging Face |
-| Qwen3-1.7B (base) | 1.7B (dense) | No disponible | JSON 9/29, comandos reales 7/29, usa comando 4/29, aprobacion 6/29 | Apache 2.0 | Hugging Face |
-| Otros modelos ajustados para MilestonePSTools | No disponible | No disponible | No disponible | No disponible | No disponible |
+| nerdy-rob/xprotect-assistant-qwen3-1.7b | 1.7B | No disponible | JSON 28/29, comandos 16/29, uso 19/29, aprobacion 26/29 | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1.7B | No disponible | JSON 9/29, comandos 7/29, uso 4/29, aprobacion 6/29 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la misma tarea en la informacion proporcionada.
+No se dispone de informacion sobre otros modelos comparables especializados en MilestonePSTools o en generacion de PowerShell para XProtect.
 
 ## Limitaciones y advertencias
 
-- El modelo aprende como funcionan los comandos, no un sistema concreto: los nombres de camaras y servidores provienen de consultas en vivo en la aplicacion anfitriona.
-- Es un modelo pequeno (1.7B) y comete errores en los scripts; la aplicacion mantiene el paso de aprobacion y las comprobaciones de seguridad.
-- En la evaluacion sobre 29 preguntas reservadas, la tasa de comandos y parametros reales validos es 0/29, frente a 7/29 del modelo base; los scripts generados pueden contener comandos o parametros inexistentes.
-- Los nombres de propiedades en algunos ejemplos de entrenamiento no se han comprobado contra un VMS en vivo.
-- Solo soporta ingles.
-- Restricciones de licencia: Apache 2.0, igual que el modelo base; permite uso comercial con las obligaciones habituales de la licencia.
-- Riesgo de alucinacion en nombres de comandos, parametros y propiedades de MilestonePSTools.
-- La longitud de contexto no esta documentada, por lo que no puede garantizarse el comportamiento con conversaciones largas.
-- El modelo esta disenado para el prompt exacto de la aplicacion XProtect Assistant; su comportamiento fuera de ese formato no esta evaluado.
+- El modelo aprende como funcionan los comandos, no el estado de un sistema concreto: los nombres de camaras y servidores provienen de consultas en vivo en la aplicacion, no del modelo.
+- Es un modelo de 1.7B parametros y comete errores en los scripts generados; la aplicacion mantiene el paso de aprobacion y las comprobaciones de seguridad.
+- Algunos nombres de propiedades en los ejemplos de entrenamiento no se han verificado contra un VMS real, segun la propia model card.
+- Riesgo de alucinacion en comandos o parametros no presentes en el conjunto de entrenamiento.
+- Solo soporta ingles; no hay soporte documentado de otros idiomas.
+- El rendimiento se ha medido con comprobaciones sintacticas sobre 29 preguntas retenidas, no sobre ejecucion real contra un VMS.
+- Licencia Apache 2.0 permite uso comercial, pero el usuario debe revisar las restricciones del proyecto MilestonePSTools del que provienen parte de los ejemplos de entrenamiento.
 
 ## Enlaces
 
@@ -98,4 +93,4 @@ No se dispone de datos de otros modelos comparables en la misma tarea en la info
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
 - Repositorio XProtect Assistant: https://github.com/nerdy-rob/xprotect-assistant
 - Codigo y datos de entrenamiento: https://github.com/nerdy-rob/xprotect-assistant/tree/main/training
-- Libreria MilestonePSTools: https://github.com/milestonesys/MilestonePSTools
+- Repositorio MilestonePSTools: https://github.com/milestonesys/MilestonePSTools

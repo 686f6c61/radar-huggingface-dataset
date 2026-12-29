@@ -2,112 +2,111 @@
 
 ## Resumen
 
-MGP-STR-Base-Union14M-STR es un modelo de reconocimiento de texto en escena (scene text recognition, STR) publicado por el usuario tysirai en Hugging Face. Convierte imagenes que contienen texto en la cadena de caracteres correspondiente, resolviendo el problema de lectura automatica de rotulos, senalizacion, matricula, documentos escaneados y texto presente en fotografias del mundo real. Se distribuye como un modelo de 147.952.305 parametros en formato safetensors, con un repositorio de 0,6 GB, bajo licencia Apache-2.0.
+MGP-STR-Base-Union14M-STR es un modelo de reconocimiento de texto en escenas (Scene Text Recognition, STR) publicado por tysirai, orientado a la tarea image-to-text: recibe una imagen con texto y devuelve la transcripcion. El modelo sigue el linaje MGP-STR (Multi-Granularity Prediction for Scene Text Recognition, arXiv:2209.03592) y se ha entrenado con una mezcla de datos sinteticos (MJSynth, SynthText), datos reales y el conjunto Union14M-L.
 
-El modelo se presenta como un artefacto "hosted" dentro del ecosistema tysirai, con la etiqueta de tarea str/recognition y pipeline image-to-text. Su interes actual radica en que combina un backbone de reconocimiento de texto con un entrenamiento sobre el conjunto Union14M-L, un corpus de gran escala disenado especificamente para cubrir casos dificiles (texto curvo, multi-orientado, artistico), lo que se traduce en una precision alta en benchmarks clasicos y en los subconjuntos de Union14M-L.
+Con 147.952.305 parametros y un repositorio de 0,6 GB en formato safetensors, es un modelo de tamano medio-alto dentro de la categoria STR, pensado para transcripcion de texto en imagenes de exterior y entornos no controlados. Su relevancia actual radica en que declara resultados muy altos en benchmarks clasicos (IIIT5K, SVT, IC03, IC13) y, a la vez, cobertura de escenarios dificiles de Union14M-L (curvo, multi-orientado, artistico), lo que lo hace util como componente de OCR en pipelines de extraccion de informacion.
 
-No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni detalles de arquitectura mas alla de lo inferible del nombre (MGP-STR, Multi-Granularity Prediction for Scene Text Recognition) y del paper referenciado en las etiquetas (arXiv:2209.03592). La ficha se completa con los datos disponibles y marca explicitamente como "no disponible" todo aquello que la model card no declara.
+La licencia Apache-2.0 facilita su uso comercial e integracion en productos, aunque el autor marca los datos de entrenamiento como "unknown" en los metadatos de licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MGP-STR (Multi-Granularity Prediction for Scene Text Recognition); transformer con prediccion multi-granularidad, segun el nombre y el paper arXiv:2209.03592 |
+| Arquitectura | No disponible (modelo tipo transformer de la familia MGP-STR, segun el identificador y la referencia arXiv:2209.03592; no se detalla en la informacion proporcionada) |
 | Parametros totales | 147.952.305 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de vision-lenguaje para STR; no aplica ventana de contexto de texto) |
-| Tipos de cuantizacion | no disponible (solo se declara safetensors; no se listan GGUF, AWQ, GPTQ ni otras) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: desconocido |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (los metadatos indican "no disponibles"; los datasets de entrenamiento son de texto latino) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: unknown |
 | Formato de pesos | safetensors |
+| Tarea | image-to-text / str/recognition |
+| Libreria | tysirai |
 | Tamano del repositorio | 0,6 GB |
-| Tarea / pipeline | image-to-text, str/recognition |
-| Datasets de entrenamiento | MJSynth, SynthText, Real, Union14M-L |
+| Descargas / likes | 486 descargas / 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El nombre del modelo apunta a la familia MGP-STR (Multi-Granularity Prediction for Scene Text Recognition), descrita en el paper arXiv:2209.03592. Esta arquitectura combina un codificador visual con un decodificador transformer que predice simultaneamente representaciones a multiples granularidades (caracter, subpalabra y palabra), lo que permite manejar vocabularios abiertos y texto fuera de diccionario sin depender de un lexico cerrado. El modelo tiene 147.952.305 parametros, un tamano coherente con una variante "Base" de esta familia.
+La informacion proporcionada no detalla la arquitectura interna mas alla de la referencia a MGP-STR (arXiv:2209.03592), que corresponde a un enfoque de prediccion multi-granularidad para reconocimiento de texto en escenas. Tampoco se indica el numero de capas, dimensiones ocultas, mecanismo de atencion ni el esquema de tokenizacion.
 
-El entrenamiento declarado emplea cuatro fuentes: MJSynth y SynthText (corpus sinteticos clasicos de STR), un conjunto "Real" no especificado y Union14M-L, un corpus de gran escala con anotaciones a nivel de linea pensado para cubrir texto curvo, multi-orientado y artistico. La model card no detalla el numero de tokens ni de imagenes, la composicion exacta del dataset, ni si hubo etapas de ajuste fino supervisado adicionales, RLHF o DPO. Tampoco se documentan innovaciones de decodificacion (por ejemplo, decodificacion especulativa) ni tecnicas de atencion lineal. Toda esta informacion debe considerarse no disponible.
+En cuanto a los datos, la model card lista MJSynth, SynthText, Real y Union14M-L como datasets de entrenamiento, lo que combina datos sinteticos de texto renderizado con datos reales y con el conjunto Union14M-L, orientado a escenarios dificiles de reconocimiento. No se especifica el numero de tokens, la composicion exacta del dataset, ni si se emplearon etapas de RLHF o DPO (poco habituales en modelos de reconocimiento).
+
+La innovacion tecnica que cabe atribuir al modelo, a partir de su identificador, es la aplicacion del esquema MGP-STR sobre un backbone "Base" a datos de gran escala (Union14M). No se han proporcionado detalles adicionales sobre la decodificacion ni sobre mejoras especificas de inferencia.
 
 ## Capacidades
 
-- Reconocimiento de texto en escena (STR): convierte una imagen recortada de texto en la cadena de caracteres correspondiente, tarea principal del modelo.
-- Lectura de texto en condiciones dificiles: los resultados en los subconjuntos de Union14M-L (curvo, multi-orientado, artistico) indican robustez ante deformaciones geometricas y estilos tipograficos no estandar.
-- Texto fuera de diccionario: la prediccion multi-granularidad de MGP-STR esta disenada para vocabulario abierto, sin lexico cerrado.
-- Manejo de texto irregular: los benchmarks SVTP, CUTE80 y TextZoom sugieren capacidad sobre texto perspective-distorted y de baja resolucion.
-- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking; no aplica a un modelo de reconocimiento de texto.
-- Capacidades multilingues: no disponibles; la model card no especifica alfabetos ni idiomas cubiertos.
-- No se declaran capacidades de vision general (deteccion, segmentacion, VQA) mas alla del reconocimiento de texto.
+- Reconocimiento de texto en imagenes (image-to-text): transcripcion de palabras y lineas de texto en escenas naturales.
+- Cobertura de texto en condiciones dificiles: segun los resultados declarados, maneja texto curvo, multi-orientado y artistico (subconjuntos de Union14M-L).
+- Rendimiento declarado alto en benchmarks de texto en escenas: IIIT5K, SVT, IC03, IC13, SVTP, CUTE80.
+- Reconocimiento de texto en dominios mas dificiles: IC15, SVHN, COCO-Text-V2 y TextZoom, con metricas reportadas (ver seccion de benchmarks).
+- Metricas de evaluacion soportadas en los resultados declarados: word accuracy y 1 - NED (distancia de edicion normalizada).
+- No se ha documentado soporte de tool calling, agentes, modo "thinking" ni capacidades de vision generalista (descripcion de imagenes, VQA).
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede leer lineas de texto recortadas de facturas, formularios y contratos para alimentar pipelines de OCR, gracias a su precision superior al 98 % en word accuracy en benchmarks limpios como IIIT5K y SVT.
-- Lectura de rotulos y senalizacion en movilidad: integrado en sistemas de asistencia a la conduccion o navegacion, reconoce texto en carteles y paneles con orientaciones y curvaturas variables, como reflejan los resultados en SVTP y en el subconjunto multi-oriented de Union14M-L.
-- Procesamiento de matriculas y texto en vehiculos: la robustez ante perspectiva y baja resolucion (TextZoom, SVTP) lo hace adecuado para leer identificadores en imagenes capturadas por camaras en movimiento.
-- Moderacion y extraccion de texto en imagenes de redes sociales: el subconjunto artistic de Union14M-L (87,67 % word accuracy) respalda su uso para leer memes, carteles promocionales y texto estilizado.
-- Automatizacion de archivo y catalogacion: lectura de texto en fotografias de archivo historico o bibliotecas digitalizadas, donde el texto aparece curvo o degradado.
-- Preprocesado para pipelines de RAG multimodal: el modelo actua como extractor de texto de imagenes antes de indexar el contenido en un sistema de busqueda o de preguntas y respuestas.
-- Control de calidad en lineas de produccion: lectura de etiquetas, codigos y numeros de serie impresos en piezas, donde la variabilidad de orientacion y la distorsion optica son habituales.
+- Digitalizacion de documentos y formularios: el modelo se puede usar como etapa OCR sobre recortes de texto en imagenes de documentos; su precision declarada en IC03/IC13 (entorno al 98 % de word accuracy) es adecuada para pipelines de extraccion de campos.
+- Lectura automatica de matricula o rotulos y carteles en calles: los benchmarks SVT y SVTP (98,3 % y 95,5 % de word accuracy declarados) lo hacen apto para escenas de exterior con variaciones de perspectiva.
+- Procesamiento de imagenes de comercio electronico (precios, etiquetas, embalajes): con 87,18 % de word accuracy declarado en SVHN y 86,9 % en COCO-Text-V2, se puede integrar en extraccion de texto de producto, aunque conviene validar con datos propios.
+- Reconocimiento de texto artistico o estilizado (carteles, logotipos, tipografias decorativas): el subconjunto artistico de Union14M-L reporta 87,67 % de word accuracy, util en moderacion de contenido o indexacion de imagenes.
+- OCR de texto curvo y multi-orientado en fotografias: los subconjuntos curve (95,3 %) y multi-oriented (92,91 %) lo hacen util para fotografias de libros, etiquetas cilindricas o senales rotadas.
+- Indexacion y busqueda de imagenes por texto: se puede ejecutar el modelo sobre corpus de imagenes para extraer texto y construir un indice de busqueda full-text, combinando la salida con un motor de busqueda.
+- Componente de preprocesado en pipelines de IA generativa: usar el modelo para extraer texto de imagenes antes de pasarlo a un LLM, por ejemplo en analisis de capturas de pantalla o interfaces.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`), sobre el banco TysirAI str board 2026.6, run c08322643a56f299:
+Resultados declarados por el autor en el model-index (no verificados). La fuente comun es el dataset tysirai/STR-Leaderboard-results (version 2026.6, run c08322643a56f299).
 
-| Dataset | Word accuracy | 1 - NED |
-|---|---|---|
-| IIIT5K | 98,07 | 99,52 |
-| SVT | 98,30 | 99,62 |
-| IC03 | 98,11 | 98,85 |
-| IC13 | 98,26 | 99,21 |
-| IC15 | 89,99 | 96,25 |
-| SVTP | 95,50 | 98,56 |
-| CUTE80 | 97,92 | 99,00 |
-| SVHN | 87,18 | 87,62 |
-| COCO-Text-V2 (valid) | 86,90 | 93,39 |
-| TextZoom | 95,15 | 97,32 |
-| Union14M-L curve | 95,30 | 98,65 |
-| Union14M-L multi-oriented | 92,91 | 97,14 |
-| Union14M-L artistic | 87,67 | no disponible en el extracto |
+| Dataset | Split | Word accuracy (%) | 1 - NED (%) |
+|---|---|---|---|
+| IIIT5K | test | 98,07 | 99,52 |
+| SVT | test | 98,30 | 99,62 |
+| IC03 | test | 98,11 | 98,85 |
+| IC13 | test | 98,26 | 99,21 |
+| IC15 | test | 89,99 | 96,25 |
+| SVTP | test | 95,50 | 98,56 |
+| CUTE80 | test | 97,92 | 99,00 |
+| SVHN | test | 87,18 | 87,62 |
+| COCO-Text-V2 | valid | 86,90 | 93,39 |
+| TextZoom | test | 95,15 | 97,32 |
+| Union14M-L curve | benchmark_curve | 95,30 | 98,65 |
+| Union14M-L multi-oriented | benchmark_multi_oriented | 92,91 | 97,14 |
+| Union14M-L artistic | benchmark_artistic | 87,67 | no disponible en la informacion proporcionada |
 
-Los mejores resultados se concentran en benchmarks de texto regular (IIIT5K, SVT, IC03, IC13, todos por encima del 98 %), mientras que los conjuntos mas dificiles (IC15, SVHN, COCO-Text-V2, artistic) muestran caidas coherentes con la dificultad del texto en escena real. No se han publicado comparaciones directas con otros modelos en la informacion disponible.
+No se han proporcionado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 147,9 M de parametros, el modelo en precision FP32 ocupa aproximadamente 0,6 GB de pesos; en FP16 alrededor de 0,3 GB. La VRAM total depende del tamano de imagen de entrada y del batch, pero en la practica cabe en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. Para lotes grandes o servicio de alta concurrencia, una A100 o L4 resulta mas eficiente.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas modernas e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: el repositorio solo publica safetensors, por lo que el despliegue requiere cargar los pesos con la libreria `tysirai` declarada o con PyTorch/Hugging Face Transformers si la arquitectura es compatible. No se declaran pesos GGUF, por lo que llama.cpp u Ollama no estan soportados de forma nativa; vLLM y TGI no aplican a un modelo de reconocimiento de texto de este tamano.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no se han publicado cifras oficiales. Con 147.952.305 parametros en FP16 (aproximadamente 296 MB de pesos), el modelo ocuparia del orden de 0,3 a 0,5 GB de VRAM en funcion del lote y del tamano de las imagenes de entrada; estas cifras son estimaciones a partir del tamano de parametros, no datos del autor.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; tarjetas consumer como RTX 3060, RTX 4060 o RTX 4090 son mas que suficientes para inferencia en lote.
+- Cabe en consumer GPU: si, con margen amplio, dado el tamano del modelo (0,6 GB de repositorio).
+- Opciones de despliegue: no disponible (no se especifican integraciones con vLLM, llama.cpp, Ollama, TGI ni otros servidores; la libreria indicada es "tysirai", por lo que la integracion dependera de dicha libreria).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa fiable. A continuacion se comparan caracteristicas estructurales con alternativas conocidas de la misma categoria (reconocimiento de texto en escena), marcando como "no disponible" los datos que no se han podido contrastar:
+No se dispone de datos en la informacion proporcionada para comparar este modelo con alternativas concretas de la misma categoria; los benchmarks declarados no incluyen comparativas con otros modelos.
 
-| Modelo | Parametros | Contexto / entrada | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Word accuracy (IIIT5K) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MGP-STR-Base-Union14M-STR (este modelo) | 147,9 M | imagen de texto recortada | 98,07 (declarado) | Apache-2.0 | Hugging Face, safetensors |
-| PARSeq | no disponible | imagen de texto recortada | no disponible | no disponible | repositorios publicos |
-| TrOCR | no disponible | imagen de texto recortada | no disponible | no disponible | Hugging Face |
-| ABINet | no disponible | imagen de texto recortada | no disponible | no disponible | repositorios publicos |
-
-La comparacion cuantitativa de rendimiento, contexto y disponibilidad con estas alternativas queda como no disponible en la informacion proporcionada.
+| tysirai/MGP-STR-Base-Union14M-STR | 147.952.305 | no disponible | 98,07 % (declarado) | Apache-2.0 | Hugging Face (tysirai) |
+| Alternativas de la familia MGP-STR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativas STR de referencia (ICDAR) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al entrenarse sobre MJSynth, SynthText, Real y Union14M-L, puede heredar los sesgos de esos corpus (predominio de ciertos alfabetos, estilos tipograficos y condiciones de captura).
-- Riesgo de alucinacion: en STR, el modelo puede producir caracteres plausibles pero incorrectos cuando la imagen es ambigua, de baja resolucion o muy ruidosa; los resultados en SVHN (87,18 %) y COCO-Text-V2 (86,90 %) indican que en escenas reales la tasa de error es apreciable.
-- Limitaciones de contexto e idioma: no se declaran idiomas ni alfabetos soportados, por lo que no debe asumirse cobertura multilingue sin validacion previa.
-- Restricciones de licencia: pesos y codigo se publican bajo Apache-2.0, lo que permite uso comercial; sin embargo, la licencia de los datos de entrenamiento figura como "unknown", lo que puede suponer un riesgo legal en despliegues comerciales que requieran trazabilidad del dataset.
-- Caveat de verificacion: los benchmarks de la model card estan marcados como no verificados (`verified: false`) y proceden de un banco propio del autor (TysirAI str board 2026.6), no de una evaluacion independiente.
-- Caveat de despliegue: la libreria `tysirai` declarada no es una libreria estandar de Hugging Face; la integracion en produccion puede requerir trabajo adicional de adaptacion.
-- El modelo esta pensado para imagenes de texto recortadas (nivel de linea o palabra); no realiza deteccion de texto en escenas completas por si mismo.
+- Resultados no verificados: todos los benchmarks del model-index figuran con "verified": false y proceden del propio autor, por lo que conviene reproducirlos con datos propios antes de tomar decisiones.
+- Sesgos conocidos: no se documentan; sin embargo, el entrenamiento con MJSynth, SynthText y Union14M-L se orienta a texto en alfabeto latino, por lo que el rendimiento fuera de ese conjunto de caracteres no esta garantizado.
+- Riesgo de alucinacion: en tareas de reconocimiento de texto, el modelo puede devolver transcripciones plausibles pero incorrectas en imagenes borrosas o con oclusiones; en los conjuntos mas dificiles (SVHN, COCO-Text-V2) la word accuracy declarada baja al entorno del 87 %.
+- Limitaciones de contexto o idioma: no se proporciona informacion sobre idiomas soportados ni sobre longitud maxima de texto reconocido.
+- Restricciones de licencia: la licencia es Apache-2.0 para codigo y pesos, pero la model card marca la licencia de los datos de entrenamiento como "unknown", lo que puede requerir revision legal si se redistribuye el modelo en entornos comerciales regulados.
+- Alucinacion de texto fuera de vocabulario: no se detalla el vocabulario ni el mecanismo de decodificacion, por lo que no se puede predecir el comportamiento con caracteres exoticos o simbolos.
+- Dependencia de la libreria "tysirai": no hay documentacion de integracion con frameworks estandar (Transformers, ONNX, TensorRT) en la informacion disponible.
+- El repositorio tiene 0,6 GB, lo que sugiere pesos adicionales o ficheros auxiliares; no se detalla su contenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tysirai/MGP-STR-Base-Union14M-STR
 - Paper de referencia (MGP-STR): https://arxiv.org/abs/2209.03592
-- Resultados del banco de pruebas del autor: https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
-- Dataset Union14M-L (referencia): no disponible como enlace directo en la informacion proporcionada
-- Repositorio de codigo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Resultados de leaderboard (fuente de los benchmarks): https://huggingface.co/datasets/tysirai/STR-Leaderboard-results/tree/2026.6
+- Datasets de evaluacion referenciados: tysirai/IIIT5K-STR, tysirai/SVT-STR, tysirai/IC03-STR, tysirai/IC13-STR, tysirai/IC15-STR, tysirai/SVTP-STR, tysirai/CUTE80-STR, tysirai/SVHN-STR, tysirai/COCO-Text-V2-STR, tysirai/TextZoom-STR, tysirai/Union14M-L-STR (todos bajo https://huggingface.co/datasets/tysirai/)
+- Datasets de entrenamiento mencionados: MJSynth, SynthText, Real, Union14M-L (sin URL proporcionada)

@@ -2,56 +2,60 @@
 
 ## Resumen
 
-El kazakh-ai-text-detector es un clasificador de texto en kazajo desarrollado por hardkazakh que distingue entre tres clases: texto escrito por humanos, texto generado por IA y texto ofuscado por IA (reescrito o parafraseado por un modelo). Está construido mediante ajuste fino del preset de KerasHub `deberta_v3_base_multi`, derivado de microsoft/mdeberta-v3-base, y se distribuye como modelo de Keras, no como modelo de Transformers.
+kazakh-ai-text-detector es un modelo de clasificacion de texto en kazajo (codigo de idioma `kk`) desarrollado por el usuario hardkazakh. Se trata de un fine-tuning de `microsoft/mdeberta-v3-base` (a traves del preset de KerasHub `deberta_v3_base_multi`) para una tarea de tres clases: distinguir texto escrito por humanos, texto generado por IA y texto ofuscado por IA (parafraseado por un modelo). El problema que resuelve es la deteccion de contenido sintetico en una lengua de bajos recursos, donde los detectores genericos entrenados en ingles tienen un rendimiento muy limitado.
 
-El modelo aborda un problema poco cubierto en lenguas de bajos recursos: la detección de texto sintético en kazajo. Se entrenó sobre el conjunto hardkazakh/kazakh-ai-text-detection, con 4.198 textos de entrenamiento y una longitud máxima de 256 tokens. En un conjunto de prueba de 900 textos alcanza una precisión del 0,896 y un F1 macro de 0,901, con F1 por clase de 0,886 (humano), 0,894 (generado por IA) y 0,924 (ofuscado por IA).
+El modelo forma parte de un trabajo academico publicado en IEEE Access (2026) que construye un benchmark para kazajo con el dataset `hardkazakh/kazakh-ai-text-detection` (4.198 textos de entrenamiento y 900 de test). El modelo base mDeBERTa-v3 es un transformer encoder multilingue; el clasificador anade una cabeza de clasificacion sobre la representacion del token de clasificacion. Con 0,896 de accuracy y 0,901 de Macro F1 en el conjunto de test declarado por el autor, es relevante ahora como primera referencia abierta y reproducible para moderacion de contenido y verificacion academica en kazajo.
 
-Su relevancia radica en que es uno de los pocos detectores publicados específicos para kazajo y en que documenta explícitamente sus límites de generalización: fue entrenado con texto de una sola familia de modelos (Qwen2.5) y, según el estudio asociado, detecta menos de la mitad (47,5 %) de los textos generados por un modelo distinto como Mistral-7B. Aun así, funciona como filtro preliminar en procesos de revisión, moderación o auditoría de contenidos en kazajo.
+Es importante senalar que el modelo es una implementacion en Keras (library `keras-hub`) y no se carga con el `pipeline` de Transformers. El repositorio ocupa 1,1 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3 multi, vía preset `deberta_v3_base_multi` de KerasHub) |
-| Parametros totales | No disponible (base: microsoft/mdeberta-v3-base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (los textos más largos se truncan) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Kazajo (kk) |
+| Arquitectura | Transformer encoder (mDeBERTa-v3-base) con cabeza de clasificacion de 3 clases |
+| Parametros totales | no disponible (el modelo base mdeberta-v3-base tiene aproximadamente 278 M, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 256 tokens durante el entrenamiento; los textos mas largos se truncan |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | kazajo (`kk`) |
 | Licencia | MIT |
-| Formato de pesos | Formato Keras/KerasHub (repo de 1,1 GB); no compatible con el `pipeline` de Transformers |
+| Formato de pesos | pesos de Keras / KerasHub (el repositorio ocupa 1,1 GB; no se indica formato safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de un encoder DeBERTa-v3 multilingüe sobre la librería KerasHub (`deberta_v3_base_multi`), configurado como clasificador de texto con tres etiquetas: 0 = Human, 1 = AI-Generated y 2 = AI-Obfuscated. La cabeza de clasificación produce logits que deben convertirse a probabilidades mediante softmax.
+El modelo parte de `microsoft/mdeberta-v3-base` cargado a traves del preset `deberta_v3_base_multi` de KerasHub. mDeBERTa-v3 es un encoder tipo DeBERTa-v3 multilingue que utiliza disentangled attention y una funcion de activacion ReLU2, preentrenado con la tarea de reemplazo de tokens (RTD). Sobre ese backbone se anade una cabeza de clasificacion de tres clases: 0 = Human, 1 = AI-Generated, 2 = AI-Obfuscated.
 
-El entrenamiento se realizó sobre 4.198 textos del dataset hardkazakh/kazakh-ai-text-detection, con tasa de aprendizaje 2e-05, optimizador AdamW con decaimiento de pesos 0,01, tamaño de lote 16 y hasta 5 épocas con parada temprana. La longitud máxima de secuencia es de 256 tokens, por lo que cualquier texto más largo se recorta durante la inferencia. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
+El entrenamiento se realizo con el dataset `hardkazakh/kazakh-ai-text-detection` (4.198 textos de entrenamiento). Hiperparametros: tasa de aprendizaje 2e-05, optimizador AdamW con weight decay 0,01, hasta 5 epochs con early stopping, batch size 16 y longitud maxima de 256 tokens (truncando textos mas largos). No se han documentado en la informacion disponible fases de RLHF ni DPO, lo cual es coherente con una tarea de clasificacion supervisada. El estudio indica que los textos de IA del dataset se generaron principalmente con la familia Qwen2.5, mientras que las pruebas de generalizacion se hicieron contra Mistral-7B.
 
 ## Capacidades
 
-- Clasificación de texto en kazajo en tres categorías: escrito por humano, generado por IA y ofuscado por IA (parafraseado o reescrito por un modelo).
-- Devuelve puntuaciones por clase (logits y, tras softmax, probabilidades) explotables para umbrales de decisión personalizados.
-- Uso directo con Keras y KerasHub mediante `TextClassifier.from_preset("hf://hardkazakh/kazakh-ai-text-detector")`.
-- Inferencia por lotes de textos cortos (hasta 256 tokens por muestra).
-- No dispone de generación de texto, razonamiento multi-paso, vision, audio ni tool calling; es exclusivamente un clasificador.
+- Clasificacion de texto en kazajo en tres etiquetas: humano, generado por IA y ofuscado por IA.
+- Deteccion de texto parafraseado por un modelo de lenguaje (clase AI-Obfuscated), aunque con menor fiabilidad fuera de la familia de modelos de entrenamiento.
+- Inferencia sobre fragmentos de hasta 256 tokens; los textos mas largos se truncan.
+- Solo procesa texto; no soporta vision, audio, tool calling ni function calling.
+- No es un modelo generativo: no produce texto, solo probabilidades por clase.
+- Carga en Keras/KerasHub mediante `TextClassifier.from_preset("hf://hardkazakh/kazakh-ai-text-detector")`.
 
 ## Casos de uso
 
-- Moderación de contenidos en plataformas kazajo-parlantes: el modelo puede puntuar textos entrantes y marcar automáticamente aquellos con alta probabilidad de ser generados o reescritos por IA, con un umbral ajustable sobre la probabilidad de cada clase.
-- Auditoría de trabajos académicos como señal auxiliar: sirve como primer filtro en procesos de revisión, combinado con revisión humana, teniendo presente que el propio autor desaconseja usarlo como única evidencia.
-- Limpieza de corpus para entrenamiento de modelos en kazajo: filtrar textos sintéticos o parafraseados de un dataset antes de usarlo para ajuste fino o evaluación.
-- Monitorización de medios y agregadores de noticias: detectar contenido redactado o reescrito automáticamente en kazajo para etiquetar flujos informativos.
-- Detección de spam y contenido reescrito en foros y comentarios: el modelo clasifica textos cortos, aunque con menor fiabilidad en longitudes pequeñas, como advierte la model card.
-- Investigación en procesamiento de lenguas de bajos recursos: línea base reproducible (licencia MIT, código en GitHub) para comparar detectores multilingües en kazajo.
+- Moderacion de contenido en plataformas en kazajo: analizar publicaciones y comentarios para marcar posibles textos generados por IA antes de su publicacion, usando las probabilidades de las tres clases como senal de riesgo.
+- Verificacion academica: como indicador adicional (nunca como prueba unica) en revisiones de trabajos y tesis en kazajo, clasificando fragmentos del texto y elevando a revision humana los casos marcados como AI-Generated o AI-Obfuscated.
+- Monitorizacion de sitios de noticias y contenido SEO: detectar articulos generados masivamente en kazajo para control de calidad editorial.
+- Analisis de datos en redes sociales: filtrar corpus de mensajes en kazajo para separar contenido organico de contenido automatizado en estudios sociologicos o de marketing.
+- Preprocesamiento de datasets para entrenamiento: etiquetar que parte de un corpus en kazajo es sintetica y que parte es humana, mejorando la curation de datos.
+- Investigacion en deteccion multilingue: servir como linea base reproducible (Keras, licencia MIT, pesos publicos) para comparar con otros detectores sobre el benchmark kazajo.
+- API de moderacion integrada en pipelines Keras: desplegar el clasificador en un servicio HTTP que recibe texto y devuelve la clase y las probabilidades, patrocinando revisiones automaticas en entornos con procesamiento de contenido en kazajo.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba de 900 textos, semilla 42, modelo individual:
+Resultados declarados por el autor sobre el split de test (900 textos) del dataset `hardkazakh/kazakh-ai-text-detection` (metricas no verificadas de forma independiente):
 
 | Metrica | Valor |
 |---|---|
 | Accuracy | 0,896 |
 | Macro F1 | 0,901 |
+
+Desglose por clase (modelo individual, seed 42):
 
 | Clase | Precision | Recall | F1 |
 |---|---|---|---|
@@ -59,41 +63,40 @@ Conjunto de prueba de 900 textos, semilla 42, modelo individual:
 | AI-Generated | 0,924 | 0,867 | 0,894 |
 | AI-Obfuscated | 0,964 | 0,887 | 0,924 |
 
-La model card indica que estos resultados corresponden a un único modelo (semilla 42) y que el paper asociado reporta cifras distintas al combinar varios modelos. No se han publicado en la información disponible otros benchmarks comparativos (por ejemplo, MMLU, HumanEval o GSM8K), lógicamente no aplicables a un clasificador de texto.
+El autor advierte que estas cifras corresponden a un unico modelo y que el articulo de IEEE Access reporta resultados de una combinacion de varios modelos, por lo que sus numeros no son comparables directamente con esta ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 1,1 GB y el modelo base es mDeBERTa-v3-base, manejable en GPU de consumo, pero no se documenta el peso final tras el ajuste.
-- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del modelo base, cabría en GPU de consumo tipo RTX 3060/4060 o superiores, sin confirmación del autor.
-- Opciones de despliegue: únicamente Keras/KerasHub, según la model card; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI, y se advierte explícitamente de que no carga con el `pipeline` de Transformers.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp32: no disponible oficialmente; por tamano del repo (1,1 GB) y del modelo base, es esperable que se ejecute en una GPU consumer con 4-8 GB de VRAM, aunque el dato exacto no esta publicado.
+- GPU recomendadas: no disponibles en la informacion proporcionada; al ser un modelo encoder de tamano base, no necesita GPUs de datacenter como A100 o H100 y deberia funcionar en RTX 3060, RTX 4090 o similares, segun estimacion, no confirmada por el autor.
+- Cabe en GPU consumer: si, previsiblemente; no hay mediciones publicadas.
+- Opciones de despliegue: Keras / KerasHub en Python. No se ha documentado compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el autor indica explicitamente que el modelo no carga con el `pipeline` de Transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hardkazakh/kazakh-ai-text-detector | Base mDeBERTa-v3 (no disponible) | 256 tokens | Accuracy 0,896; Macro F1 0,901 en 900 textos | MIT | Hugging Face, KerasHub |
-| Detectores multilingües de texto IA (genéricos) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Detectores específicos para kazajo | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han encontrado en la informacion proporcionada modelos comparables en kazajo con la misma tarea (deteccion de texto generado y ofuscado por IA). La comparativa con otros detectores de texto sintetico multilingue (por ejemplo, clasificadores basados en RoBERTa o DetectGPT) no esta disponible en los datos.
 
-La información disponible no incluye resultados comparativos frente a otras alternativas; el propio autor señala que el paper asocia las cifras a una combinación de varios modelos, no a este modelo individual.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kazakh-ai-text-detector | no disponible (base mDeBERTa-v3-base) | 256 tokens | MIT | Hugging Face (KerasHub) |
+| Alternativas en kazajo | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor prohíbe explícitamente usar el modelo como única evidencia de que alguien ha empleado IA, por ejemplo en casos de mala conducta académica.
-- Sesgo de familia de modelos: entrenado con texto de Qwen2.5; según el estudio, este tipo de detector solo detectó el 47,5 % de los textos escritos por Mistral-7B.
-- En el estudio, la mayoría de las nuevas paráfrasis generadas por IA se etiquetaron como AI-Generated en lugar de AI-Obfuscated, lo que indica confusión entre ambas clases ante material no visto.
-- Resultados menos fiables en textos cortos.
-- Longitud máxima de 256 tokens: los textos más largos se truncan, con pérdida de contexto.
-- Soportado solo en kazajo (kk).
-- Licencia MIT, por lo que permite uso comercial y modificación, siempre que se conserve la atribución; no obstante, no se documentan condiciones adicionales del dataset subyacente.
-- Incompatibilidad con el `pipeline` de Transformers: obliga a usar Keras/KerasHub, lo que condiciona la integración en producción.
-- Sin datos públicos de cuantización, latencia ni despliegue en servidores de inferencia estándar.
+- No debe usarse como evidencia unica de que alguien ha utilizado IA, en particular en casos de fraude academico, tal y como advierte el propio autor.
+- El modelo se entreno con texto de una unica familia de IA (Qwen2.5). En el estudio, un detector de este tipo solo detecto el 47,5 % de los textos de un modelo distinto, Mistral-7B, por lo que la generalizacion a otras familias de modelos es pobre.
+- En el estudio, la mayoria de las nuevas parafrasis de IA se clasificaron como AI-Generated en lugar de AI-Obfuscated, lo que limita la precision de la clase de ofuscacion en distribuciones distintas a las de entrenamiento.
+- Los resultados en textos cortos son menos fiables.
+- Los textos de mas de 256 tokens se truncan, por lo que partes extensas del documento no se evaluan.
+- No se han documentado analisis de sesgos; el modelo solo admite kazajo y no tiene utilidad fuera de ese idioma.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre la fiabilidad en produccion; conviene combinar el clasificador con revision humana.
+- El modelo es de Keras y no se integra con el `pipeline` habitual de Transformers, lo que condiciona su despliegue en infraestructuras estandar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hardkazakh/kazakh-ai-text-detector
-- Dataset de entrenamiento: https://huggingface.co/datasets/hardkazakh/kazakh-ai-text-detection
-- Código y resultados completos: https://github.com/hardkazakh/kazakh-ai-text-detection
-- Modelo base: microsoft/mdeberta-v3-base
-- Paper asociado: "Detecting AI-Generated and AI-Obfuscated Text in Kazakh: A Low-Resource Language Benchmark of Multilingual Transformers"
+- Hugging Face: https://huggingface.co/hardkazakh/kazakh-ai-text-detector
+- Dataset: https://huggingface.co/datasets/hardkazakh/kazakh-ai-text-detection
+- Codigo: https://github.com/hardkazakh/kazakh-ai-text-detection
+- Paper (IEEE Access): https://doi.org/10.1109/ACCESS.2026.3764112
+- Modelo base: https://huggingface.co/microsoft/mdeberta-v3-base

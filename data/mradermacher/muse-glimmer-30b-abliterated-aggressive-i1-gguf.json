@@ -21,8 +21,6 @@
     "lora",
     "de-refusal",
     "en",
-    "base_model:jorkle/Muse-Glimmer-30B-Abliterated-Aggressive",
-    "base_model:adapter:jorkle/Muse-Glimmer-30B-Abliterated-Aggressive",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -30,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 3018,
+  "downloads_30d": 3007,
   "trending_score": 0,
   "parameters": 27854794240,
   "parameters_human": "27.85B",

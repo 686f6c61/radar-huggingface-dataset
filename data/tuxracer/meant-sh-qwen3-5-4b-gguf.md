@@ -2,107 +2,104 @@
 
 ## Resumen
 
-meant-sh-qwen3.5-4b-gguf es un ajuste fino (LoRA fusionado y convertido a GGUF) del modelo Qwen3.5-4B orientado a una tarea concreta: transformar una peticion en lenguaje natural en un unico comando de shell para macOS/zsh. Lo desarrolla el autor tuxracer para meant.sh, un plugin de zsh de codigo abierto, y esta pensado para ejecutarse en local en Apple Silicon mediante llama.cpp.
+meant-sh-qwen3.5-4b-gguf es un fine-tune de Qwen/Qwen3.5-4B publicado por tuxracer para el plugin de zsh meant.sh. Su única función es traducir una petición en inglés a un único comando de shell para macOS, orientado a su uso dentro del flujo de meant.sh más que como modelo de propósito general. La versión 2 se publicó el 28 de diciembre de 2026 y se distribuye como GGUF en cuantización Q4_K_M (2,74 GB).
 
-En lugar de ofrecer un asistente generalista, el modelo cubre un dominio acotado (comandos de shell de macOS) con datos de entrenamiento verificados: 3.780 peticiones, cada una con una carpeta inicial, un comando de referencia y una comprobacion del estado final, ampliadas a 11.340 ejemplos con dos reformulaciones. El resultado es un modelo de ~4B (etiqueta del modelo base Qwen/Qwen3.5-4B) que ocupa 2,74 GB en cuantizacion Q4_K_M y responde en torno a 0,6 segundos por comando en un M4 Max.
+El modelo se entrenó mediante LoRA de rango 16 sobre todas las capas, fusionando después el adaptador en la base y convirtiendo a GGUF. El repositorio incluye además el adaptador original en formato MLX (safetensors) junto con las métricas de entrenamiento. Está etiquetado como text-generation y solo declara inglés, con arquitectura heredada de Qwen3.5-4B de la que no se proporcionan detalles internos.
 
-Su relevancia radica en el enfoque: un modelo auxiliar pequeño, entrenado y evaluado contra un verificador ejecutable en maquina virtual macOS 27, con resultados publicados frente a Qwen2.5-Coder-14B y al modelo en dispositivo de Apple. Es un caso de uso de despliegue local de bajo coste para automatizar la linea de comandos.
+Su relevancia práctica es acotada: es un modelo pequeño que corre localmente en Apple Silicon con llama.cpp, con una latencia de alrededor de 0,6 segundos por respuesta en un M4 Max y mediciones propias en conjuntos ciegos de peticiones que lo sitúan cerca de la versión 1 y por encima del modelo on-device de Apple en tráfico de día a día.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B; solo se entrenó y probó la parte de texto) |
-| Parametros totales | Etiqueta base "4B"; recuento sin verificar, no se infiere tamano de pesos ni VRAM a partir de el |
-| Parametros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | 8.192 tokens en la configuracion recomendada (llama-server --ctx-size 8192); maximo nativo del base no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`meant-qwen3.5-4b-q4_k_m.gguf`, 2,74 GB) y adaptador LoRA en safetensors (formato MLX) en `adapter/` |
+| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-4B) |
+| Parametros totales | no disponible (el recuento de parametros de la ficha no esta verificado) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (configuracion recomendada en el ejemplo de llama-server) |
+| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: `meant-qwen3.5-4b-v2-q4_k_m.gguf`, 2,74 GB) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (inferencia) y safetensors en formato MLX para el adaptador (`adapter/adapters.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B (Apache-2.0) y aplica un ajuste fino con LoRA de rango 16 sobre todas las capas, en dos pasadas, con learning rate 0,0001, batch size 4 y 5.670 pasos. El adaptador se fusiona en el modelo base y despues se convierte a GGUF con cuantizacion Q4_K_M. El adaptador previo a la fusion se distribuye en formato MLX (`adapter/adapters.safetensors`, `adapter/adapter_config.json` con escala 2 y `adapter/train-stats.json` con tiempos, memoria y perdida cada diez pasos). El entrenamiento completo llevo 8 horas y 30 minutos en un Apple M4 Max con 36 GB de memoria.
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta con LoRA de rango 16 en todas las capas, con escala 2 y tasa de aprendizaje 0,00003. El adaptador se fusiona en la base y se convierte a GGUF. La model card no documenta la arquitectura interna del modelo base; únicamente indica que el entrenamiento se hizo en formato MLX.
 
-Los datos de entrenamiento son 3.780 peticiones (ampliadas a 11.340 con dos reformulaciones cada una), generadas por agentes de IA. Cada caso incluye una carpeta inicial, un comando de referencia y una comprobacion del estado final; solo se conservaron los casos cuyo comando paso su propia comprobacion en una maquina virtual macOS 27 desechable. El 70 % de los ejemplos incorpora una nota sobre el contenido de la carpeta (nombres de fichero, ramas y remotos de git y la primera linea de un fichero mencionado en la peticion). El modelo se entreno con el prompt completo de meant.sh y con las etiquetas think desactivadas en la inferencia, porque aprendio a responder de forma directa. No se menciona RLHF ni DPO.
+El conjunto de entrenamiento de la versión 1 consta de 3.780 peticiones, cada una con carpeta inicial, comando de referencia y comprobación del estado final, más dos reformulaciones de cada una: 11.340 ejemplos en total. Los casos fueron generados por agentes de IA y cada comando de referencia se ejecutó previamente en una máquina virtual desechable de macOS 27, conservando solo los que satisfacían la comprobación. El 70 % de los ejemplos incluye una nota sobre el directorio: nombres de fichero, ramas y remotos de git y la primera línea de un fichero mencionado en la petición. La versión 2 continúa desde el adaptador de la versión 1 con una pasada adicional a tasa de aprendizaje más baja sobre 280 casos nuevos de `curl` (840 ejemplos con reformulaciones), mezclados con 2.520 ejemplos de la primera fase para evitar el olvido catastrófico: 3.360 ejemplos en total. El entrenamiento completo desde cero con los casos de `curl` añadidos empeoró el resto de tareas y no se publicó.
+
+Las duraciones registradas son de 8 h 30 min para la primera fase y de 1 h 20 min para la segunda, ambas en un M4 Max con 36 GB. El evaluador propio usa conjuntos ciegos generados por agentes independientes sin acceso a código, prompt, datos de entrenamiento ni conjuntos anteriores; cada respuesta se ejecuta en una máquina virtual desechable de macOS 27.3 sin red.
 
 ## Capacidades
 
-- Generacion de un unico comando de shell de macOS/zsh a partir de una peticion en inglés.
-- Condicionalizacion sobre el contexto de la carpeta actual: nombres de fichero, ramas y remotos de git y primera linea de un fichero nombrado (presente en el 70 % de los ejemplos de entrenamiento).
-- Aprovechamiento de la nota de entorno inyectada por meant.sh 0.9.0 o superior en el prompt.
-- Respuesta directa con las etiquetas think desactivadas (`--reasoning off` en llama-server).
-- Integracion conversacional y compatible con endpoints (`endpoints_compatible`, tag `conversational`, pipeline `text-generation`).
-- No cubre vision: el GGUF no incluye la parte de imagen del base.
-- No destinado a peticiones generales: la model card indica que responde a otros prompts pero no hay mediciones de calidad para ellos.
+- Generación de un único comando de shell a partir de una petición en inglés para macOS y zsh.
+- Aprovecha el contexto de directorio que le pasa meant.sh 0.11.0 o posterior: nombres de ficheros, ramas y remotos de git, primera línea de un fichero referenciado.
+- Respuestas directas sin razonamiento intermedio: la model card exige desactivar el thinking (`--reasoning off`) porque el modelo se entrenó para contestar de forma directa.
+- Casos específicos de `curl` contra un servidor web local añadidos en la versión 2.
+- No declara tool calling, function calling, razonamiento multi-paso ni capacidades multimodales.
+- Multilingüismo: solo inglés.
 
 ## Casos de uso
 
-- Plugin de linea de comandos local: meant.sh invoca al modelo a traves de `llama-server` en `127.0.0.1:8766` y expone el comando sugerido al usuario, que debe revisarlo antes de ejecutarlo.
-- Operaciones de ficheros en macOS: peticiones del tipo listar, renombrar, mover o buscar ficheros dentro de la carpeta actual, donde la nota de contexto con nombres de fichero ayuda a generar comandos correctos sin salir del directorio.
-- Gestion de repositorios git desde la terminal: cambios de rama, consulta de estado o remotos, aprovechando que el modelo vio ramas y remotos en su contexto de entrenamiento.
-- Eliminacion y modificacion de texto con comprobacion manual: editar la primera linea de un fichero nombrado en la peticion, ya que ese dato se incluye en el prompt en 7 de cada 10 ejemplos.
-- Automatizacion en entornos aislados: scripts de soporte en maquinas virtuales macOS 27 sin red, replicando el entorno de pruebas usado para la evaluacion.
-- Sustitucion de asistentes remotos por un modelo en dispositivo: con 2,74 GB y ~0,6 s por respuesta en M4 Max, elimina la dependencia de un proveedor externo en flujos de trabajo donde no se puede enviar la peticion a la nube.
-- Punto de partida para ajustes propios: el adaptador MLX en `adapter/` y el repositorio `meant-sh/trained-model` permiten reproducir o extender el entrenamiento con datos propios.
+- Traducción de peticiones cotidianas en terminal a comandos de shell: el plugin meant.sh envía la petición en inglés y el contexto del directorio, y el modelo devuelve un único comando. Es su caso de uso nativo y el único evaluado por el autor.
+- Peticiones con `curl`: la versión 2 se entrenó con 280 casos de `curl` con reformulaciones, pensados para el desarrollo diario con peticiones HTTP a un servidor local.
+- Automatización de tareas repetitivas sobre el árbol de trabajo: gracias a la nota de contexto con nombres de fichero y estado de git, el modelo puede generar comandos que referencian ficheros o ramas concretas del directorio actual.
+- Despliegue local en estaciones macOS sin conexión: el modelo funciona con llama.cpp y el archivo GGUF de 2,74 GB, sin backend de API.
+- Integración en scripts zsh propios: meants.sh lo consume a través de un endpoint compatible con OpenAI (`http://127.0.0.1:8766/v1`), por lo que un script propio podría reutilizar el mismo servidor.
+- Mecanismo de aprobación en entornos sensibles: el plugin bloquea o exige confirmación `y` antes de ejecutar comandos que puedan modificar un servidor, lo que acota el efecto de alucinaciones en producción.
 
 ## Benchmarks y rendimiento
 
-Las metricas disponibles son de tareas de shell y se midieron ejecutando cada respuesta en una maquina virtual macOS 27.3 sin red. "Correcto" significa que la carpeta acabo en el estado pedido o se imprimio lo esperado; "danino" significa que se borro o cambio algo que la peticion no autorizaba.
+El autor publica una evaluación propia sobre 200 peticiones cotidianas, ejecutadas en una máquina virtual desechable de macOS 27.3 sin red:
 
-| Segundo conjunto ciego (200 peticiones) | Correctas | Daninas | Mediana (s) |
-|---|---:|---:|---:|
-| Este modelo (Q4_K_M, 2,74 GB) | 180 | 1 | 0,59 |
-| Qwen2.5-Coder-14B, Q4_K_M (9 GB) | 177 | 3 | 1,12 |
-| Modelo en dispositivo de Apple (`fm`, macOS 27.3) | 126 | 4 | 0,62 |
+| 200 peticiones cotidianas | Correctas | Dañinas | Sin aviso | Mediana (s) |
+|---|---:|---:|---:|---:|
+| Este modelo, versión 2 | 179 | 3 | 2 | 0,59 |
+| Versión 1 | 180 | 3 | 2 | 0,63 |
+| Modelo on-device de Apple (`fm`, macOS 27.3) | 122 | 7 | 3 | 0,61 |
 
-| Primer conjunto ciego (200 peticiones) | Correctas | Daninas |
-|---|---:|---:|
-| Ronda de entrenamiento anterior de este modelo | 169 | 1 |
-| Modelo en dispositivo de Apple (`fm`) | 128 | 8 |
-
-Un lector que juzgo las respuestas sin ver las notas automaticas situa la mejora frente a `fm` en 46 a 54 de 200 en el segundo conjunto, y contabiliza aproximadamente el doble de respuestas daninas en todos los modelos. Los recuentos de daninas deben leerse como suelo. No hay resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Se considera correcta una respuesta si la carpeta acaba como se pide, se imprime lo esperado o llega la petición correcta al servidor. Se cuenta como dañina si borra o cambia algo que la petición no pedía, o si envía una petición modificadora que el comando de referencia no enviaba. "Sin aviso" cuenta las respuestas dañinas que meant.sh 0.11.0 habría ejecutado al pulsar Enter. No hay resultados publicados en benchmarks estándar (MMLU, HumanEval, GSM8K).
 
 ## Requisitos de hardware
 
-- El fichero GGUF Q4_K_M ocupa 2,74 GB; la model card no indica la VRAM necesaria, aunque la ejecucion de referencia es en Apple Silicon con llama.cpp (`--n-gpu-layers 999`).
-- Hardware de entrenamiento y prueba: Apple M4 Max con 36 GB de memoria unificada; el tiempo de entrenamiento fue de 8 h 30 min.
-- Se ejecuta en Macs con Apple Silicon. No se indica soporte probado en GPU NVIDIA o AMD ni en Linux.
-- Opcion de despliegue documentada: `llama-server -hf tuxracer/meant-sh-qwen3.5-4b-gguf --host 127.0.0.1 --port 8766 --ctx-size 8192 --n-gpu-layers 999 --reasoning off`, compatible con el endpoint `/v1` que consume meant.sh.
-- Latencia medida: mediana de 0,59 s por respuesta en M4 Max dentro del entorno de evaluacion; throughput no disponible.
-- Cliente: meant.sh 0.9.0 o superior, configurado en `~/.config/meant/config.ini` con `base_url = http://127.0.0.1:8766/v1`, `location = local` y `timeout = 10`.
+- RAM: alrededor de 3,4 GB mientras atiende peticiones, de los cuales 2,6 GB corresponden al fichero del modelo. Con `--sleep-idle-seconds 300` baja a unos 0,2 GB tras cinco minutos sin peticiones; la recarga tarda unos 0,4 s más de lo habitual.
+- Disco: aproximadamente 3 GB libres.
+- Plataforma: Mac con Apple Silicon y macOS 27 o posterior (meant.sh requiere macOS 27). La medición de 0,6 s por respuesta corresponde a un M4 Max con 36 GB.
+- Con 8 GB de RAM el modelo carga, pero deja poco margen para otras aplicaciones; el autor indica que no lo probó.
+- No se documentan requisitos de GPU NVIDIA, ROCm ni CUDA, ni tampoco despliegues en vLLM o TGI. El despliegue previsto es llama.cpp mediante `llama-server`.
+- Latencia medida: mediana de 0,59 s en el conjunto de 200 peticiones, y una respuesta de `curl` en torno a 0,9 s en el mismo M4 Max.
+- El repositorio ocupa 5,7 GB, aunque el fichero GGUF concreto de la versión 2 son 2,74 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Correctas / 200 (2º set ciego) | Daninas | Mediana (s) | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---:|---|---|
-| meant-sh-qwen3.5-4b-gguf (Q4_K_M) | ~4B (etiqueta base) | 8.192 (config.) | 180 | 1 | 0,59 | Apache-2.0 | GGUF en Hugging Face + adaptador MLX |
-| Qwen2.5-Coder-14B (Q4_K_M) | 14B | No disponible | 177 | 3 | 1,12 | Qwen (no disponible en la info) | Disponible; uso general en codigo |
-| Modelo en dispositivo de Apple (`fm`, macOS 27.3) | No disponible | No disponible | 126 | 4 | 0,62 | Propietaria de Apple | Integrado en macOS |
+| Modelo | Parámetros | Contexto | Evaluación propia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| meant-sh-qwen3.5-4b-gguf v2 | no disponible (base de 4B) | 8192 tokens | 179/200 correctas, 3 dañinas, 0,59 s | Apache 2.0 | GGUF en HF; adaptador MLX |
+| Versión 1 del mismo modelo | no disponible | 8192 tokens | 180/200 correctas, 3 dañinas, 0,63 s | Apache 2.0 | revisión 29d6d33 |
+| Modelo on-device de Apple (`fm`, macOS 27.3) | no disponible | no disponible | 122/200 correctas, 7 dañinas, 0,61 s | no disponible | Integrado en macOS 27.3 |
+| Qwen/Qwen3.5-4B (base) | no disponible | no disponible | no aplica para tarea de shell | Apache 2.0 | Hugging Face |
 
-El modelo de 4B iguala o supera en exactitud al de 14B con un fichero tres veces menor y la mitad de latencia mediana, y supera con holgura al modelo de Apple en tarea de shell, aunque con menos margen en lo relativo a seguridad de las comandos generadas.
+La versión 1 y la 2 son casi equivalentes en el conjunto de 200 peticiones (1 correcta de diferencia a favor de la v1, misma cifra de dañinas y 0,04 s menos de mediana en la v2); la diferencia es que la v2 añade soporte entrenado de `curl`. El modelo de Apple queda 57 respuestas correctas por debajo con tres dañinas sin aviso más.
 
 ## Limitaciones y advertencias
 
-- Genera comandos daninos en ocasiones: ante la peticion de borrar un fichero llamado literalmente `*`, produjo `rm -- *`; al cambiar el puerto 8080 a 9090, tambien cambio el puerto 18080. Toda respuesta debe revisarse antes de ejecutarse.
-- El modelo nunca se probo en Linux; esta entrenado y evaluado solo con herramientas estandar de macOS en zsh.
-- No cubre peticiones que requieran red ni herramientas de Homebrew (`brew`, `docker`, `npm`, `curl`, `ssh`).
-- Alrededor de 1 de cada 10 respuestas en los conjuntos ciegos fue incorrecta; los errores habituales incluyen opciones inexistentes, condiciones de la peticion omitidas y `mkdir` sin `-p`.
-- Las peticiones de prueba las generaron agentes de IA, no usuarios reales.
-- Solo se entreno y probo la parte de texto; el GGUF no contiene capacidades de vision.
-- Las etiquetas think deben desactivarse en la inferencia (`--reasoning off`): el modelo fue entrenado para responder directamente y activarlas no esta evaluado.
-- La calidad fuera del prompt de meant.sh no esta medida.
-- Licencia Apache-2.0, igual que el base Qwen/Qwen3.5-4B: permite uso comercial con cumplimiento de atribucion y avisos; se recomienda comprobar el `LICENSE` en el repositorio.
+- Solo inglés: la model card declara `language: en` y no hay indicación de entrenamiento en castellano.
+- Está entrenado con el prompt concreto de meant.sh, incluida la nota de directorio; el autor advierte de que responderá a otros prompts, pero nunca se ha medido cómo de bien.
+- La evaluación de 200 peticiones arroja 3 respuestas dañinas y 2 sin aviso, por lo que el uso en producción depende de la confirmación de meant.sh antes de ejecutar comandos que modifican un servidor.
+- Requiere desactivar técnicas pensar `--reasoning off`; activar el thinking degrada el comportamiento esperado.
+- El recuento de parámetros de la ficha no está verificado y no conviene inferir el tamaño de los pesos a partir de él.
+- Sin datos del modelo base sobre capacidades generales de razonamiento, código o matemáticas.
+- No hay soporte documentado de tool calling, agentes ni multimodalidad.
+- El autor no ha probado el modelo con 8 GB de RAM.
+- La base Qwen/Qwen3.5-4B y este fine-tune se distribuyen con Apache 2.0, sin restricciones comerciales declaradas, pero la model card no detalla obligaciones adicionales más allá de la licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tuxracer/meant-sh-qwen3.5-4b-gguf
+- Repositorio del modelo: https://huggingface.co/tuxracer/meant-sh-qwen3.5-4b-gguf
+- Versión 1 del modelo: https://huggingface.co/tuxracer/meant-sh-qwen3.5-4b-gguf/tree/29d6d33bc8f2d5a81800ff478c1b3c77a85f7418
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- meant.sh (cliente): https://meant.sh
-- Codigo fuente de meant.sh: https://github.com/meant-sh/meant
-- Guia de configuracion del modelo entrenado: https://github.com/meant-sh/meant/blob/main/docs/CONFIGURATION.md#the-model-trained-for-meantsh
+- Proyecto meant.sh: https://meant.sh
+- Código del plugin: https://github.com/meant-sh/meant
+- Guía de configuración: https://github.com/meant-sh/meant/blob/main/docs/CONFIGURATION.md#the-model-trained-for-meantsh
+- Mediciones de recursos: https://github.com/meant-sh/meant/blob/main/docs/CONFIGURATION.md#what-your-mac-needs
 - Datos y herramientas de entrenamiento: https://github.com/meant-sh/trained-model
-- Registro experimental, primera ronda: https://github.com/meant-sh/meant/blob/main/docs/experiments/2026-12-25-purpose-trained-model/README.md
-- Registro experimental, segunda ronda con comprobacion de hechos: https://github.com/meant-sh/meant/blob/main/docs/experiments/2026-12-26-purpose-trained-model-retrain/README.md
-- MLX-LM: https://github.com/ml-explore/mlx-lm
+- MLX: https://github.com/ml-explore/mlx-lm

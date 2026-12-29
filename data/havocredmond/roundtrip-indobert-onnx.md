@@ -1,98 +1,80 @@
 # havocredmond/roundtrip-indobert-onnx
 
 ## Resumen
+Roundtrip IndoBERT v3 (experimental) es un clasificador de texto en indonesio exportado a ONNX, derivado de indolem/indobert-base-uncased a traves de PlatinaSB/indobert-ai-text-classification. Lo publica el usuario havocredmond como un modelo de la libreria transformers con pipeline de text-classification, pensado para experimentar con la deteccion de texto generado por IA en indonesio. El repo ocupa 0,3 GB y se distribuye bajo licencia MIT.
 
-`roundtrip-indobert-onnx` es un modelo de clasificación de texto en indonesio derivado de `indolem/indobert-base-uncased`, un BERT base preentrenado específicamente para ese idioma. Lo publica el usuario havocredmond, que lo ha ajustado y exportado en formato ONNX, un formato estándar para optimizar la inferencia en entornos de despliegue. Se trata de un modelo pequeño (repo de 0,1 GB) orientado a clasificación binaria o multietiqueta de texto.
+El modelo incorpora un mecanismo de agregacion por secciones a nivel de documento: la puntuacion final no se obtiene solo del clasificador lineal sobre el texto, sino que requiere aplicar ese clasificador a las probabilidades a nivel de documento y a estadisticos (media, minimo, maximo y desviacion tipica poblacional) de las probabilidades de los bloques de frases, en orden de etiqueta, y aplicar un unico softmax a los tres logits resultantes. Ademas, debe aplicarse una temperatura configurada antes del softmax.
 
-El modelo está etiquetado como `indobert-ai-text-classification`, lo que sugiere que se ha ajustado para clasificar textos relacionados con inteligencia artificial (probablemente una tarea de detección de contenido generado por IA). Es relevante porque combina el preentrenamiento nativo en indonesio de Indobert con la eficiencia de ONNX, lo que facilita su despliegue en producción.
-
-No hay información pública detallada sobre el dataset de entrenamiento, la metodología de anotación ni los criterios de etiquetado. Los datos disponibles provienen exclusivamente de la model card autogenerada y de los metadatos del repositorio.
+Es relevante ahora porque los clasificadores de deteccion de texto IA en lenguas no inglesas siguen siendo escasos y experimentales; este modelo es un ejemplo temprano en indonesio, con advertencias explicitas del autor de que las puntuaciones no pueden establecer autoria. Su uso practico esta limitado a investigacion y pruebas de concepto, no a produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder-only) |
-| Parametros totales | no disponible (modelo base: `indolem/indobert-base-uncased`, tipicamente ~110M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (los BERT base suelen usar 512 tokens; no confirmado en la model card) |
-| Tipos de cuantizacion | no disponible (el repo indica ONNX y `base_model:quantized` en tags, pero no se especifica el esquema de cuantización) |
-| Idiomas soportados | indonesio (`id`) |
+| Arquitectura | Transformer tipo BERT (IndoBERT base, no disponible el detalle exacto de capas) |
+| Parametros totales | no disponible (derivado de IndoBERT base no uncased; peso del repo: 0,3 GB en ONNX) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (formato ONNX; no se indica cuantizacion) |
+| Idiomas soportados | indonesio (id) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (exportado con transformers, tags de ONNX y text-embeddings-inference) |
+| Formato de pesos | ONNX (exportado a partir de transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en un encoder BERT (IndoBERT base no uncased) y se exporta a formato ONNX para inferencia. El clasificador combina dos niveles: un clasificador lineal a nivel de documento y una agregacion de probabilidades por bloques de frases (media, minimo, maximo y desviacion tipica poblacional), cuyos tres logits se combinan y pasan por un unico softmax. El autor indica que debe aplicarse roundtrip_temperature antes del softmax y que roundtrip_sections es necesario en config.json para calcular la puntuacion final del documento.
 
-El modelo se basa en `indolem/indobert-base-uncased`, un BERT base entrenado por la comunidad InDoLEM desde cero sobre corpus en indonesio. Sobre esta base, el autor aplicó un ajuste supervisado (fine-tuning) con `generated_from_trainer` de la librería Transformers, y posteriormente exportó el resultado a ONNX y aplicó cuantización (según el tag `base_model:quantized`).
-
-Los hiperparámetros de entrenamiento declarados en la model card son: learning rate 2e-5, `train_batch_size` 8, `eval_batch_size` 8, semilla 42, optimizador AdamW con betas (0.9, 0.999) y epsilon 1e-8 (variante `ADAMW_TORCH_FUSED`), scheduler lineal y 3 épocas. El dataset de entrenamiento figura como "None" en la model card, por lo que no se dispone de información sobre la composición, tamaño ni procedencia de los datos de entrenamiento. No consta uso de RLHF ni DPO. El repositorio se creó el 26 de diciembre de 2026 con versiones de Transformers 5.5.4, PyTorch 2.11.0+cu130, Datasets 4.8.4 y Tokenizers 0.22.2.
+Los datos de entrenamiento se derivan de PlatinaSB/indobert-ai-text-classification, con la porcion indonesia de d0rj/SemEval2024-task8 (Wang et al., 2024) y shouwiku/detectai-indonesian (Kusuma, 2026). Los ejemplos mixtos son combinaciones sinteticas de frases humanas y generadas. No se especifica el numero de tokens totales, la composicion exacta del dataset, ni si hubo RLHF, DPO o fine-tuning adicional; tampoco se documenta el procedimiento de calibracion del roundtrip.
 
 ## Capacidades
-
-- Clasificación de texto en indonesio (pipeline `text-classification`).
-- Ajustado específicamente para una tarea denominada `indobert-ai-text-classification`, que sugiere detección de texto relacionado con IA.
-- Salida con probabilidad de clasificación (permite umbralización en producción).
-- Ejecución vía ONNX Runtime y compatible con Text Embeddings Inference y endpoints de Hugging Face.
-- No se han documentado capacidades multilingües: el alcance es únicamente indonesio.
-- No se documentan capacidades de generación, razonamiento multi-paso, tool calling ni agentes, dado que es un encoder de clasificación.
+- Clasificacion de texto en indonesio en modo binario o multiclass segun las etiquetas del entrenamiento (no se listan las clases explicitas).
+- Deteccion de texto generado por IA frente a texto humano en indonesio, con las salvedades de calibracion indicadas.
+- Agregacion de puntuaciones por bloques de frases para producir una puntuacion de documento.
+- Inferencia mediante ONNX Runtime y la libreria transformers.
+- No se indican capacidades de generacion, razonamiento, codigo, matematicas, vision, tool calling, agentes ni modo de pensamiento.
 
 ## Casos de uso
-
-- Detección de contenido generado por IA en indonesio: clasificar reseñas, comentarios o artículos sospechosos de haber sido producidos por un modelo de lenguaje, usando el pipeline de clasificación con el umbral ajustado al caso de uso.
-- Moderación de comentarios en plataformas indonesias: aplicar el modelo a flujos de entrada de texto para etiquetar contenido automáticamente, aprovechando el bajo coste de un BERT base en ONNX.
-- Evaluación de calidad en plataformas educativas: detectar trabajos o respuestas generadas por IA en indonesio antes de la corrección manual.
-- Automatización de clasificación de tickets de soporte en indonesio: adaptando la capa de clasificación al dominio si el dataset lo permite, o usando la etiqueta binaria como filtro inicial.
-- Filtrado previo en pipelines de análisis de noticias: preprocesar grandes volúmenes de texto en indonesio con inferencia CPU cuantizada en ONNX para reducir costes.
-- Integración en servicios de inferencia mediante Text Embeddings Inference: servir el modelo como microservicio reproducible dado que el repo está marcado como compatible con endpoints.
+- Deteccion de textos generados por IA en indonesio en entornos de investigacion: el modelo puede clasificar fragmentos y agregar las probabilidades por bloques para ofrecer una probabilidad a nivel de documento, siempre bajo la advertencia de que la puntuacion no establece autoria.
+- Monitorizacion de contenido en foros y redes sociales indonesias: se puede ejecutar en ONNX Runtime en el servidor para clasificar publicaciones como candidatas a revision humana.
+- Filtrado de corpus para proyectos de NLP: el clasificador puede marcar documentos sospechosos de haber sido generados automaticamente antes de construir datasets de entrenamiento o para analisis de procedencia.
+- Investigacion en deteccion multilingue: como ejemplo de mecanismo de agregacion roundtrip con estadisticos de probabilidades por bloques, util para comparar metodos de calibracion.
+- Evaluacion del sesgo y la calibracion de clasificadores en indonesio: el modelo permite medir tasas de falsos positivos y falsos negativos frente a textos humanos reales.
+- Prototipado en aplicaciones educativas o editoriales: clasificar ensayos o articulos en indonesio como preseñal para revision, no como veredicto.
+- Integracion en pipelines de moderacion: el formato ONNX permite desplegar el clasificador junto con otras herramientas en un flujo de moderacion con umbrales configurados por temperatura.
 
 ## Benchmarks y rendimiento
-
-La model card declara los siguientes resultados sobre el conjunto de evaluación (no se especifica el dataset):
-
-| Metrica | Epoch 1.0 | Epoch 2.0 | Epoch 3.0 |
-|---|---|---|---|
-| Training Loss | 0.1721 | 0.1483 | 0.0749 |
-| Validation Loss | 0.3069 | 0.4678 | 0.4725 |
-| Accuracy | 0.9326 | 0.9188 | 0.9251 |
-| Precision | 0.9018 | 0.8686 | 0.8796 |
-| Recall | 0.9709 | 0.9870 | 0.9851 |
-| F1 | 0.9351 | 0.9240 | 0.9293 |
-| ROC AUC | 0.9326 | 0.9188 | 0.9251 |
-
-Estos números provienen del autor del modelo y no figuran resultados adicionales en el `model-index` (la entrada `indobert-ai-text-classification` aparece con `results: []`). No hay comparaciones con modelos similares en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: muy baja. Un BERT base en fp32 ronda los 400–450 MB de pesos; en ONNX cuantizado a int8 puede bajar a 100–200 MB. No hay datos concretos del tamaño exacto del repositorio más allá de 0,1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, 4060, 4090) es más que suficiente; también funciona bien en CPU.
-- Cabe en GPU consumer de gama baja y en dispositivos sin GPU: sí, incluso en portátiles con CPU.
-- Opciones de despliegue: ONNX Runtime, Transformers, Text Embeddings Inference (según tag `text-embeddings-inference`), y endpoints compatibles de Hugging Face. No se menciona compatibilidad con vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: no disponible. En CPU con ONNX cuantizado, BERT base suele ofrecer millones de tokens por segundo en batch, pero no hay cifras oficiales.
+- VRAM estimada: el repo pesa 0,3 GB, por lo que la inferencia en FP32/ONNX puede ejecutarse en CPU con memoria RAM inferior a 1 GB; en GPU la huella sera minima.
+- GPU recomendadas: no disponible (cualquier GPU consumer puede ejecutarlo en ONNX Runtime; no se especifica).
+- Cabe en GPU consumer: si, practicamente cualquier GPU moderna.
+- Opciones de despliegue: ONNX Runtime y transformers; no se documentan vLLM, llama.cpp, Ollama ni TGI (al ser un clasificador BERT ONNX, no son aplicables directamente).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de evaluación comparativa publicada en la información proporcionada. Como referencias cualitativas del mismo tipo:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| havocredmond/roundtrip-indobert-onnx | no disponible (~110M base) | no disponible | MIT | ONNX | Clasificación indonesio, ajuste de Indobert |
-| indolem/indobert-base-uncased | ~110M | 512 (típico) | MIT | safetensors/PyTorch | Base original, sin ajuste de clasificación |
-| Otros ajustes de Indobert en HF | variable | variable | variable | PyTorch/ONNX | no disponible |
+| Roundtrip IndoBERT v3 (este modelo) | no disponible (repo 0,3 GB ONNX) | no disponible | no disponible | MIT | Hugging Face |
+| PlatinaSB/indobert-ai-text-classification | no disponible | no disponible | no disponible | no disponible | Hugging Face (base citado) |
+| shouwiku/detectai-indonesian | no disponible | no disponible | no disponible | no disponible | Hugging Face (base citado) |
+| indolem/indobert-base-uncased | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
 
-No se han encontrado comparativas de rendimiento con modelos de la misma categoría en la información disponible.
+Comparativa limitada: no se dispone de datos de parametros, contexto ni benchmark de los modelos citados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card indica explícitamente "More information needed" en descripción, usos previstos y datos de entrenamiento: no se puede verificar el dataset ni el dominio de aplicación.
-- Solo idioma indonesio; textos en otros idiomas o mezclas fallarán o darán resultados poco fiables.
-- Riesgo de sesgo heredado del corpus de preentrenamiento de Indobert (sesgos sociales y de dominio no auditados).
-- Riesgo de alucinación limitado por ser un modelo de clasificación, pero puede clasificar erróneamente textos atípicos o fuera de dominio.
-- Licencia MIT permite uso comercial, pero la ausencia de documentación del dataset de ajuste impide verificar si hubo datos con restricciones.
-- El modelo combina tags de `ontologico` (cuantizado) y ONNX: es recomendable validar la precisión tras la cuantización antes de desplegar.
-- El repositorio lleva 0 descargas y 0 likes en la información disponible: es un modelo reciente y sin validación comunitaria.
-- El `model-index` aparece sin resultados, lo que indica que no se ha registrado una evaluación reproducible.
+- El autor advierte explicitamente de que "las puntuaciones no pueden establecer autoria"; el modelo no debe usarse como prueba de autoria ni en contextos academicos o disciplinarios.
+- La puntuacion del documento requiere aplicar correctamente el clasificador lineal a las probabilidades y estadisticos en el orden de etiqueta, aplicar softmax una sola vez y usar roundtrip_temperature; una implementacion incorrecta invalida el resultado.
+- Es un modelo "experimental" (v3) segun la model card; no hay validacion publicada ni benchmarks reportados.
+- Solo cubre indonesio; no se declara cobertura de otros idiomas.
+- Los ejemplos mixtos son sinteticos, lo que puede introducir artefactos no representativos de texto real.
+- Riesgo de sesgo y de alucinacion de etiquetas: no se documenta analisis de sesgo ni de calibracion fuera del procedimiento indicado.
+- Licencia MIT: permite uso comercial, pero las condiciones y procedencia de los datos de entrenamiento (SemEval2024-task8 y detectai-indonesian) conviene revisarlas en SOURCE.md, LICENSE.txt y DETECTAI.md antes de produccion.
+- No se documentan los parametros, la longitud maxima de secuencia ni las clases de salida, lo que dificulta la integracion sin inspeccionar config.json.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/havocredmond/roundtrip-indobert-onnx
 - Modelo base: https://huggingface.co/indolem/indobert-base-uncased
+- Modelo intermedio citado: PlatinaSB/indobert-ai-text-classification (no disponible URL exacta en la informacion)
+- Dataset citado: d0rj/SemEval2024-task8 y shouwiku/detectai-indonesian (no disponible URL exacta en la informacion)
+- Referencias en la model card: Wang et al., 2024; Kusuma, 2026 (sin enlaces directos)

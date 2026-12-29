@@ -1,103 +1,106 @@
 # Xylolabs/clairic-flash-NVFP4
 
 ## Resumen
+clairic-flash-NVFP4 es una versión cuantizada en NVFP4 de Cloudflare/clairic-flash, un modelo multimodal de tipo image-text-to-text desarrollado originalmente por Cloudflare y cuantizado por Xylolabs. El modelo está pensado para tareas que combinan entrada de imagen y texto, con foco en conversación, razonamiento y respuesta visual, manteniendo un tamaño de pesos de 9,4 GB que permite su despliegue en GPUs de consumo alto y en plataformas como NVIDIA DGX Spark.
 
-clairic-flash-NVFP4 es una version cuantizada en NVFP4 (W4A16) del modelo multimodal Cloudflare/clairic-flash, publicada por Xylolabs el 8 de diciembre de 2026. El modelo trabaja en la tarea image-text-to-text, es decir, recibe imagenes y texto y genera texto, y se distribuye en formato transformers compatible con vLLM mediante la cuantizacion `modelopt_fp4`. Se apoya en una arquitectura de la familia qwen3_5 segun las etiquetas del repositorio, aunque el numero de parametros no esta publicado.
+La cuantización se ha realizado con ModelOpt en formato NVFP4, usando OBS/GPTQ en grupos de 16 pesos, mientras que los pesos de visión y el proyector mantienen precisión BF16. Según la model card, el modelo cuantizado conserva un 93,05 % de acuerdo top-1 con BF16 y una divergencia KL media de 0,02664 sobre ventanas de 512 tokens, con una perplejidad en WikiText-2 de 17,7 frente a 17,1 en BF16.
 
-La relevancia de esta publicacion radica en que reduce el peso del modelo a 9,36 GB en safetensors, con pesos de cuantizacion en grupos de 16 pesos y sin escalas de activacion, manteniendo vision y proyector en BF16. Con ello es posible servir el modelo en una unica NVIDIA DGX Spark o en GPUs consumer de gama alta con 24 GB de VRAM, con una degradacion de calidad medida (KL medio de 0,02664 frente a BF16 y un 93,05 % de acuerdo top-1). La licencia es Apache 2.0, heredada de la revision fijada del modelo base.
+Es relevante ahora porque permite servir el modelo base con vLLM en un entorno de 16 GB de VRAM y con una ventana de contexto de hasta 32 768 tokens, manteniendo precisión razonable y compatibilidad directa con el ecosistema vLLM mediante `--quantization modelopt_fp4`. El modelo base sigue la arquitectura `qwen3_5` y está licenciado bajo Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Familia qwen3_5 (transformers); no se detalla si es densa o MoE |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32768 tokens (valor usado en el arranque de vLLM documentado) |
-| Tipos de cuantizacion | NVFP4 (W4A16) con OBS/GPTQ en grupos de 16 pesos; vision y proyector en BF16 |
+| Arquitectura | qwen3_5 (transformer multimodal; detalles internos no disponibles) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 32 768 tokens (usado en el ejemplo de vLLM; contexto máximo del modelo base no disponible) |
+| Tipos de cuantización | NVFP4 W4A16 con ModelOpt, cuantización en grupos de 16 pesos; visión y proyector en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers, modelo cuantizado ModelOpt) |
+| Licencia | Apache 2.0 (heredada de la revisión fijada aguas arriba) |
+| Formato de pesos | safetensors cuantizados (NVFP4, modelopt) |
+| Tamaño de pesos | 9,4 GB (shards safetensors); repositorio de 9,4 GB |
+| Pipeline | image-text-to-text |
+| Modelo base | Cloudflare/clairic-flash (revisión 36ad68b99956) |
+| Librería | transformers |
+| Relación con el modelo base | cuantizado |
+| Etiquetas | nvfp4, quantized, conversational, endpoints_compatible, 8-bit, modelopt, region:us |
 
 ## Arquitectura y entrenamiento
+El modelo base Cloudflare/clairic-flash emplea la arquitectura `qwen3_5` y es un modelo multimodal de entrada imagen-texto y salida texto. La versión NVFP4 mantiene los pesos de visión y el proyector en BF16 y cuantiza únicamente los pesos del modelo de lenguaje en formato NVFP4 (W4A16, 4 bits en pesos y 16 bits en activaciones), usando OBS/GPTQ en grupos de 16 pesos mediante ModelOpt. Los shards de pesos proporcionados contienen solo los pesos del modelo de lenguaje, sin `clair_head.safetensors` ni `clairic_runtime`, tal como se indica en la model card.
 
-El modelo es una cuantizacion post-entrenamiento del checkpoint Cloudflare/clairic-flash en la revision 36ad68b99956. La cuantizacion se ha realizado con ModelOpt usando cuantizacion de segundo orden (OBS/GPTQ) en grupos de 16 pesos, en esquema W4A16: pesos de 4 bits y activaciones de 16 bits. Las capas de vision y el proyector conservan precision BF16, por lo que la rama visual no se ve afectada por la perdida de precision.
-
-El repositorio contiene unicamente los pesos del modelo de lenguaje: no incluye `clair_head.safetensors` ni el `clairic_runtime`, lo que implica que el pipeline de inferencia debe aportar esas piezas por separado si son necesarias. En la actualizacion del 23 de diciembre de 2026 se reemplazaron los pesos para que las capas que vLLM fusiona compartan una unica escala y para eliminar las escalas de activacion de los ficheros. No se han publicado datos sobre la composicion del dataset de entrenamiento del modelo base, ni sobre el uso de RLHF, DPO o decodificacion especulativa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF o DPO, ni sobre innovaciones técnicas del entrenamiento original. La cuantización se validó comparando la versión NVFP4 con BF16 mediante divergencia KL y acuerdo top-1 en 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas reservadas de 512 tokens, aplicando las escalas de peso que usa vLLM. Los datos completos de otros cuantizados y los números sin redondear están en `BENCHMARKS.md` y `accuracy-by-size.csv` del repositorio.
 
 ## Capacidades
-
-- Generacion de texto a partir de imagenes y texto (pipeline image-text-to-text).
-- Razonamiento por pasos: la model card menciona que el modelo produce razonamiento interno mediante etiquetas think antes de responder.
-- Respuestas conversacionales de varios turnos, segun la etiqueta conversational del repositorio.
-- Comprension de imagenes: responde a preguntas visuales, con vision y proyector en BF16.
-- Integracion con vLLM y despliegue compatible con endpoints, segun las etiquetas endpoints_compatible y library transformers.
-- Soporte completo de tool calling y function calling: no disponible en la informacion.
-- Capacidades de audio u otras modalidades distintas de texto e imagen: no disponible.
+- Generación de texto multimodal a partir de entradas de imagen y texto (pipeline image-text-to-text).
+- Razonamiento conversacional multi-turno, etiquetado como `conversational`.
+- Modo de razonamiento: la model card menciona que en 25 de 243 preguntas sobre imágenes el modelo cuantizado no dio respuesta final porque se detuvo justo después de su razonamiento, lo que indica que el modelo emite etiquetas think durante el proceso.
+- Respuesta a preguntas visuales en contexto largo (hasta 32 768 tokens en el ejemplo de vLLM).
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración en infraestructura de inferencia estándar.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Soporte explícito de tool calling o function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada, aunque la model card incluye un flujo de arranque pensado para agentes de código.
 
 ## Casos de uso
-
-- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de producto junto con la consulta del usuario y generar respuestas conversacionales multi-turno, con una ventana de 32768 tokens que permite arrastrar historial extenso.
-- Extraccion de informacion de documentos escaneados: procesamiento de facturas, recibos o formularios en imagen para generar campos estructurados en texto, aprovechando que la rama visual mantiene precision BF16.
-- Despliegue en estaciones de trabajo de un solo nodo o DGX Spark: al ocupar 9,36 GB en NVFP4 y estar probado en una DGX Spark con vLLM, es adecuado para entornos locales con memoria compartida CPU/GPU y un limite de `--gpu-memory-utilization 0.8`.
-- Asistente de analisis de imagenes tecnicas: interpretacion de diagramas, esquemas o fotografias de equipos para generar explicaciones en texto en un flujo de soporte interno.
-- Servicio conversacional en produccion con vLLM: el checkpoint documenta una configuracion de arranque (`--max-model-len 32768 --max-num-batched-tokens 8192`), lo que permite servir peticiones batcheadas con API compatible con OpenAI.
-- Evaluacion rapida de calidad antes de adoptar el modelo base: la cuantizacion incluye metricas comparativas frente a BF16 (KL y acuerdo top-1) que sirven para decidir si la perdida es aceptable en una tarea concreta antes de desplegar la version completa.
-- Prototipado de agentes con codigo: la model card sugiere un flujo de agente de codificacion para arrancar el modelo en vLLM, util para entornos de desarrollo que automatizan el despliegue.
+- Atención al cliente con soporte visual: el modelo acepta imagen y texto y permite conversaciones multi-turno, por lo que puede gestionar consultas en las que el usuario adjunta capturas, recibos o fotos de producto con un contexto de hasta 32 768 tokens.
+- Análisis documental con imágenes: extracción de información de capturas, gráficos o documentos escaneados en un pipeline `image-text-to-text` servido en vLLM, aprovechando la ventana de 32K para procesar múltiples páginas por sesión.
+- Preguntas y respuestas sobre imágenes en producción: integración como endpoint compatible con la API de vLLM, con respuesta en formato conversacional y control de longitud máxima mediante `--max-num-batched-tokens` y `--max-model-len`.
+- Despliegue en entornos con VRAM limitada: sustitución del modelo BF16 por esta versión de 9,4 GB cuando se dispone de 16 GB de GPU, con una caída de perplejidad controlada (17,7 frente a 17,1 en WikiText-2).
+- Evaluación rápida de modelos multimodales para investigadores: la model card publica métricas KL y top-1 frente a BF16 por tamaño, lo que permite reproducir la comparativa de cuantizados con `accuracy-by-size.csv` y `BENCHMARKS.md`.
+- Automatización asistida por agente de código: el repositorio incluye un prompt para agentes que lanzan el modelo en vLLM siguiendo la sección "Slowstart for humans", apropiado para flujos de desarrollo que levantan el servidor de forma reproducible.
+- Prototipado en NVIDIA DGX Spark: la configuración de vLLM indicada está probada en una DGX Spark con memoria compartida entre CPU y GPU, útiles para espacios de trabajo con memoria unificada.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor frente a BF16 sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas reservadas de 512 tokens, usando las escalas de peso que aplica vLLM.
-
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Media KL | Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 9,36 GB | 0,02256 | 0,02516 | 0,03219 | 0,02664 | 93,05 % | 6/7 (BF16: 6/7) |
+| Cuantización | Tamaño | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 9,36 GB | 0,02256 | 0,02516 | 0,03219 | 0,02664 | 93,05 % |
 
 | Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
 | Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 17,7 | 16,1 |
 | BF16, NVIDIA DGX Spark | - | 17,1 | 15,9 |
+| NVFP4 con activaciones también en 4 bits, DGX Spark | - | 18,3 | 16,7 |
 
-Notas adicionales de la model card: con activaciones tambien en 4 bits, la perplejidad en DGX Spark sube a 18,3 y 16,7 en lugar de 17,7 y 16,1. En 25 de 243 preguntas sobre imagenes el modelo no dio respuesta final, mayoritariamente porque se detuvo justo despues del razonamiento; BF16 lo hizo en 11 de 243. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks comparativos con otros modelos.
+Métricas de la model card: la comparación KL y top-1 se realizó frente a BF16 sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas reservadas de 512 tokens, usando las escalas de peso que aplica vLLM. En 25 de 243 preguntas sobre imágenes el modelo NVFP4 no ofreció respuesta final, frente a 11 de 243 en BF16. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: los pesos ocupan 9,36 GB en NVFP4; el arranque sugerido reserva el 80 % de la memoria de GPU (`--gpu-memory-utilization 0.8`) con `--max-model-len 32768` y `--max-num-batched-tokens 8192`.
-- GPU recomendadas: NVIDIA DGX Spark es el entorno validado por el autor con vLLM 0.35.0rc1.dev499; en GPUs con memoria dedicada se puede omitir el limite de utilizacion de memoria.
-- Cabe en GPU consumer: con 9,36 GB de pesos, encaja en modelos con 24 GB o mas (por ejemplo, la gama RTX 4090 de 24 GB), aunque el autor no documenta pruebas en esas tarjetas. Para activaciones en 4 bits adicionales el consumo puede variar y la model card advierte de la perdida de perplejidad.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` es la via documentada; no se mencionan llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput estimados: no disponible.
+- Los pesos ocupan 9,4 GB y la caché KV para un contexto de 32K consume 1,1 GB; sumando los buffers de vLLM, la model card recomienda planificar para una GPU de 16 GB.
+- Consumer GPU: cabe en GPUs de 16 GB o más; no se especifican modelos concretos en la información disponible.
+- GPU recomendadas: NVIDIA DGX Spark (verificado por el autor con el comando de vLLM indicado); para otras GPU no hay detalle en la información disponible.
+- Despliegue: vLLM con `--quantization modelopt_fp4`, `--max-model-len 32768`, `--max-num-batched-tokens 8192` y `--gpu-memory-utilization 0.8` en DGX Spark. En GPUs con memoria dedicada se puede omitir la última opción. Compatible con `transformers` (librería declarada) y etiquetado como `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato y tamano | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---|---|
-| Xylolabs/clairic-flash-NVFP4 | NVFP4 W4A16, 9,36 GB | 32768 tokens (configuracion vLLM) | Apache 2.0 | Hugging Face, 852 descargas | KL medio 0,02664; top-1 93,05 % frente a BF16 |
-| Cloudflare/clairic-flash (BF16) | BF16, tamano no disponible | no disponible | Apache 2.0 | Hugging Face | Perplejidad 17,1 (WikiText-2) y 15,9 (held-out) en DGX Spark |
-| Otras cuantizaciones de clairic-flash | No documentadas en detalle; se referencian en BENCHMARKS.md y accuracy-by-size.csv | no disponible | Apache 2.0 | Hugging Face | Curvas de KL medio y top-1 por tamano de fichero |
-| Modelos comparables de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Formato | Tamaño | Contexto | Licencia | Estado |
+|---|---|---:|---|---|---|
+| Xylolabs/clairic-flash-NVFP4 | NVFP4 (W4A16, safetensors) | 9,4 GB | 32 768 en ejemplo de vLLM | Apache 2.0 | disponible |
+| Cloudflare/clairic-flash (BF16) | BF16 safetensors | no disponible | no disponible | Apache 2.0 | disponible |
+| Otras versiones cuantizadas de clairic-flash | no disponible | no disponible | no disponible | Apache 2.0 (heredada) | no disponible |
+
+No hay en la información proporcionada comparativas con modelos de otros autores de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinacion: el modelo puede detenerse justo despues del bloque de razonamiento sin emitir respuesta final; ocurre en 25 de 243 preguntas visuales frente a 11 de 243 en BF16.
-- Perdida de calidad por cuantizacion: KL medio de 0,02664 y acuerdo top-1 del 93,05 % frente a BF16; con activaciones en 4 bits adicionales la perplejidad empeora (18,3 y 16,7).
-- La cuantizacion de 4 bits de pesos no se compensa en la rama de lenguaje; solo vision y proyector conservan BF16.
-- El repositorio no incluye `clair_head.safetensors` ni `clairic_runtime`: una integracion debe obtenerlos de otra fuente para completar el pipeline.
-- Los pesos se actualizaron el 23 de diciembre de 2026 para compartir escalas en capas fusionadas por vLLM y eliminar escalas de activacion; versiones anteriores pueden comportarse distinto.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingue sin evaluacion previa.
-- La etiqueta de parametros del repositorio no esta verificada y no debe usarse para inferir el tamano real ni la VRAM.
-- Restricciones de licencia: Apache 2.0 heredada de la revision fijada del modelo base; las notas de atribucion incluyen creditos al autor original y a Xylolabs, por lo que conviene conservar los avisos en redistribuciones.
+- La cuantización NVFP4 introduce pérdida de precisión: top-1 del 93,05 % y KL media de 0,02664 sobre BF16, con perplejidad de 17,7 frente a 17,1 en WikiText-2.
+- Riesgo de no terminar la respuesta: en 25 de 243 preguntas sobre imágenes el modelo no dio respuesta final, mayoritariamente por detenerse tras el razonamiento; conviene controlar los tokens de salida o aplicar ajustes de generación.
+- Los archivos contienen solo los pesos del modelo de lenguaje, sin `clair_head.safetensors` ni `clairic_runtime`; los usuarios que necesiten esos componentes deben obtenerlos del modelo base.
+- Los pesos de visión y el proyector permanecen en BF16, por lo que el beneficio de reducción de tamaño es parcial frente a una cuantización completa.
+- Licencia: Apache 2.0 heredada de la revisión fijada del modelo base; la model card indica que la licencia viene de la revisión fijada aguas arriba.
+- Sesgos conocidos: no disponibles. Riesgo de alucinación: no disponible en la información proporcionada más allá de las métricas publicadas.
+- Idiomas soportados: no disponibles.
+- El 2026-12-23 se reemplazaron los shards 1 y 2 de 3 porque las capas que vLLM fusiona comparten una escala y los archivos no incluyen escalas de activación; si tu descarga es anterior, debes volver a descargar los archivos.
+- El ejemplo de vLLM se validó en vLLM 0.35.0rc1.dev499 sobre NVIDIA DGX Spark; otras versiones o GPUs no están verificadas como disponibles.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/clairic-flash-NVFP4
 - Modelo base: https://huggingface.co/Cloudflare/clairic-flash
-- Revision fijada del modelo base: https://huggingface.co/Cloudflare/clairic-flash/tree/36ad68b999560f56b57ef16a22180f8cb83c6d77
+- Revisión fijada del modelo base: https://huggingface.co/Cloudflare/clairic-flash/tree/36ad68b999560f56b57ef16a22180f8cb83c6d77
 - Model card del modelo base: https://huggingface.co/Cloudflare/clairic-flash/blob/36ad68b999560f56b57ef16a22180f8cb83c6d77/README.md
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/clairic-flash-nvfp4/
-- Repositorio vLLM: https://github.com/vllm-project/vllm
-- Repositorio de utilidades de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq/tree/main/assets
-- Benchmarks del autor: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/blob/main/accuracy-by-size.csv
-- Grafico de KL medio: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/resolve/main/accuracy-mean-kl-dark.png
-- Grafico de top-1: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/resolve/main/accuracy-top1-dark.png
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/clairic-flash-nvfp4/
+- vLLM: https://github.com/vllm-project/vllm
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/blob/main/accuracy-by-size.csv
+- Gráfica de KL media: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/resolve/main/accuracy-mean-kl-dark.png
+- Gráfica de top-1: https://huggingface.co/Xylolabs/clairic-flash-NVFP4/resolve/main/accuracy-top1-dark.png
+- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

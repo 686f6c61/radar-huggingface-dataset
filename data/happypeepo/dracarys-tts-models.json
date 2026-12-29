@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "happypeepo/dracarys-tts-models",
+  "slug": "happypeepo-dracarys-tts-models",
+  "author": "happypeepo",
+  "url": "https://huggingface.co/happypeepo/dracarys-tts-models",
+  "created_at": "2026-12-29T13:16:22.000Z",
+  "updated_at": "2026-12-29T13:17:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "hu",
+    "ar",
+    "it"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "matcha-tts",
+    "high-valyrian",
+    "low-resource",
+    "hu",
+    "ar",
+    "it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 219716882,
+  "storage_human": "220 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

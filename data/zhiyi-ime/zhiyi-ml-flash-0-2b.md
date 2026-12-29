@@ -2,106 +2,111 @@
 
 ## Resumen
 
-Zhiyi Flash-E73M (ml-flash-1222) es un modelo multimodal de entrada de texto (IME, *input method editor*) desarrollado por zhiyi-ime para su proyecto Zhiyi IME. No es un modelo de chat generico: es una red compacta de inferencia disenada para tres tareas concretas de teclado inteligente —seleccion de candidatos (*word choice*), composicion de frases a partir de pinyin o codigos de trazo, y prediccion de la siguiente palabra o unidad de puntuacion— en chino simplificado, chino tradicional, ingles, japones, coreano, vietnamita y cantonés.
+Zhiyi Flash-E73M (ml-flash-1225) es un modelo multimodal de entrada de texto para métodos de entrada (IME) multilingüe, desarrollado por el proyecto Zhiyi IME. Resuelve tres tareas concretas dentro de un motor de teclado predictivo: elección de palabra (word choice) entre candidatos, composición de texto largo a partir de sílabas tecleadas y predicción de la siguiente palabra o signo de puntuación. Está pensado para ejecutarse localmente en el dispositivo, con un coste computacional reducido.
 
-El modelo parte de `jhu-clsp/mmBERT-small` (encoder de 8 capas de ModernBERT con anchura 384 y tokenizador de 100.000 tokens) y le anade un decodificador de 6 capas (4 con autoatencion y 2 ligeras con atencion cruzada) y una tabla de memoria de n-gramas con hash compartida de 2.000.003 filas x 64 valores almacenada en cuantizacion de producto (32 MB). Los metadatos del Hub reportan 105.132.145 parametros; el autor describe unos 73 M de parametros efectivos mas 128 M de valores de tabla de n-gramas consultados sin computo (unos 201 M en total, de ahi "E73M", siguiendo la convencion de parametros efectivos de Gemma 3n).
+El modelo se construye sobre un encoder ModernBERT de 8 capas y anchura 384 derivado de `jhu-clsp/mmBERT-small`, al que se añade una tabla de memoria de n-gramas con hashing compartido (2.000.003 filas × 64 valores, almacenada como cuantización de productos, 32 MB) y un decoder de 6 capas para la tarea de composición. El cómputo efectivo es de unos 73 M de parámetros y el total ronda los 201 M contando la tabla. Soporta chino simplificado y tradicional (pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30, Dayi), inglés, japonés, coreano y vietnamita.
 
-Su relevancia actual radica en que sustituye a `ml-flash-1213` en el mismo repositorio manteniendo exactamente la misma firma de entradas y salidas (las tonos y los dos nuevos codigos son solo valores nuevos de los inputs existentes), de modo que cualquier integracion escrita para 1213 funciona sin cambios. La version 1222 anade pinyin simplificado con tonos tecleados y dos codigos de forma para chino tradicional (Array 30 y Dayi). Se distribuye en un unico archivo ONNX con licencia Apache 2.0, lo que permite uso comercial.
+Su relevancia actual radica en que ha mejorado notablemente la selección de candidatos largos en chino tradicional (del 55,7 % al 88,3 %) e inglés (del 69,5 % al 74,7 %) respecto a la versión anterior ml-flash-1222, manteniendo el mismo grafo y coste de cómputo, y se distribuye en un único archivo ONNX con licencia Apache 2.0, lo que facilita su integración en aplicaciones de escritorio y móviles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder ModernBERT (8 capas, anchura 384) + decodificador de 6 capas (4 con autoatencion, 2 ligeras con atencion cruzada) + tabla compartida de memoria de n-gramas con hash (product quantization PQ16) |
-| Parametros totales | 105.132.145 (metadatos Hub); ~201 M segun el autor (~73 M efectivos + 128 M valores de tabla) |
-| Parametros activos | No aplica (no es MoE). Parametros efectivos: ~73 M (E73M) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX (grafo de inferencia); tabla de n-gramas en product quantization PQ16 (32 MB). Otros formatos no disponibles |
-| Idiomas soportados | zh (simplificado y tradicional), en, ja, ko, vi, yue (cantonés) |
+| Arquitectura | Transformer encoder ModernBERT (8 capas, ancho 384) + tabla de memoria de n-gramas con hashing + decoder de 6 capas (4 con self-attention, 2 con cross-attention y bloque feed-forward) |
+| Parametros totales | 105.132.145 segun metadatos del Hub; el autor indica ~201 M contando la tabla de n-gramas (~73 M efectivos + 128 M en valores de tabla) |
+| Parametros activos | ~73 M efectivos (el resto de la tabla de n-gramas solo se consulta, sin apenas cómputo) |
+| Longitud de contexto | No disponible (la configuración incluye ajustes de secuencia y longitud de texto tecleado, pero no se especifica el valor) |
+| Tipos de cuantizacion | Matrices en F16; tabla de n-gramas en PQ16 (32 MB); distribución ONNX |
+| Idiomas soportados | Chino (simplificado y tradicional: pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30, Dayi), inglés, japonés, coreano, vietnamita y yue (cantonés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX y safetensors |
+| Formato de pesos | safetensors (182 MB, matrices F16 + tabla PQ16) y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La red combina tres piezas: un encoder de 8 capas ModernBERT de anchura 384 que conserva 100.000 tokens del tokenizador `jhu-clsp/mmBERT-small`; una tabla compartida de memoria de n-gramas con hash de 2.000.003 filas x 64 valores almacenada como product quantization (32 MB), que solo se consulta mediante lookup (unas pocas filas por posicion, sin practicamente computo); y un decodificador de 6 capas formado por 4 capas con autoatencion seguidas de 2 capas ligeras unicamente con atencion cruzada y bloque feed-forward. Todo el conjunto se empaqueta en un unico archivo ONNX.
+El modelo parte de `jhu-clsp/mmBERT-small`, del que conserva el tokenizador (100.000 tokens) y 8 capas ModernBERT de anchura 384. Sobre ese encoder se añade una tabla de memoria de n-gramas compartida y con hashing: 2.000.003 filas de 64 valores almacenadas como cuantización de productos (32 MB), de la que se consultan unas pocas filas por posición con coste de cómputo casi nulo. Para la tarea de composición se incorpora un decoder de 6 capas: 4 con self-attention y 2 ligeras con cross-attention y bloque feed-forward, todo empaquetado en un único archivo ONNX.
 
-El entrenamiento consiste, segun la model card, en una ronda corta adicional de ml-flash-1213 sobre su propia mezcla de datos mas las filas nuevas (tonos en pinyin simplificado, Array 30 y Dayi), seguida de un promedio de pesos 0.7 / 0.3 entre el modelo recien entrenado y 1213, y el re-almacenamiento de la tabla de n-gramas como PQ16. No se indica el numero de tokens totales ni la composicion del dataset, ni si se empleo RLHF o DPO. Los tonos se codifican como id de unidad de la silaba + 3833 x tono (tonos 1-4 y 5 para neutro, parametro `ml.tones` en `config.json`), y los codigos de forma Array 30 y Dayi se anteponen a su marca (`array:` o `dayi:`, parametro `ml.shape_marks`).
+En composición, el decoder genera hasta 8 frases por haz (beam 8) carácter a carácter (kana en japonés) y luego el mismo decoder, leído como modelo de lenguaje, reordena las hipótesis para seleccionar la más probable. La versión 1225 mantiene la misma estructura y coste de cómputo que 1222, con mejoras en la selección de candidatos largos en chino tradicional e inglés. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset, aunque el autor menciona FineWeb-2, C4, SODA y Tatoeba como fuentes de sus conjuntos de desarrollo.
 
 ## Capacidades
 
-- **Seleccion de candidatos (*word choice*):** puntua una lista de candidatos en chino simplificado (pinyin completo con y sin tonos tecleados), ingles, chino tradicional (pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi), japones, coreano y vietnamita.
-- **Composicion:** el decodificador escribe la frase token a token a partir de una entrada larga, un caracter por silaba tecleada (en japones, por kana), en chino simplificado, chino tradicional y japones; genera 8 frases con beam 8 y el mismo decodificador, leido como modelo de lenguaje, las reordena.
-- **Prediccion de siguientes palabras:** tras confirmar una palabra, para completar otra, en medio del texto (lee tambien el texto posterior al cursor), caracteres sueltos cuando se solicitan y signos de puntuacion (`，` `。` `！` `.` `,` y el resto de marcas de cada idioma) como unidad completa propia.
-- **Multilingue:** chino simplificado, chino tradicional, ingles, japonés, coreano, vietnamita y cantonés.
-- **No dispone de:** generacion libre de texto conversacional, vision, audio, tool calling, function calling, razonamiento multimano ni modo de pensamiento. Las etiquetas think no aparecen en la model card.
+- Elección de palabra: puntúa cada candidato para chino simplificado (pinyin con o sin tonos), inglés, chino tradicional (pinyin, Zhuyin, Jyutping, Cangjie, Quick, Array 30 y Dayi), japonés, coreano y vietnamita.
+- Composición de texto largo: el decoder escribe una frase token a token, un carácter por sílaba tecleada (en japonés, un kana), en chino simplificado, tradicional y japonés.
+- Reordenación de hipótesis: genera 8 candidatos con beam 8 y los reordena usando el propio decoder como modelo de lenguaje.
+- Predicción de la siguiente palabra: en los seis idiomas, tanto al completar una palabra como en mitad del texto (lee el texto posterior al cursor) y también caracteres sueltos cuando se solicitan.
+- Predicción de signos de puntuación: marcas como `，`, `。`, `！`, `.`, `,` y el resto de marcas de cada idioma pueden predecirse como unidad siguiente.
+- Clasificación de texto (`pipeline_tag: text-classification`) y compatibilidad con ONNX.
+- Inferencia local en el dispositivo con un único archivo ONNX.
 
 ## Casos de uso
 
-- **Integracion en un IME de escritorio o movil:** el modelo resuelve las tres llamadas de un metodo de entrada moderno (puntuacion de candidatos, composicion de frases y siguiente palabra) en un unico grafo ONNX, lo que reduce el numero de archivos y latencias de cambio de contexto a desplegar en el cliente.
-- **Escritura rapida en chino simplificado con pinyin completo:** al admitir tonos tecleados (`shi4 jian4` -> `事件` frente a `shi2 jian1` -> `时间`), desambigua homofonos en entradas de varios caracteres donde el pinyin sin tonos es ambiguo.
-- **Entrada en chino tradicional por codigos de forma:** los usuarios de Cangjie, Quick, Array 30 y Dayi obtienen candidatos ordenados por contexto; Array 30 sube del 54.9% (orden bruto de la tabla) al 88.1% y Dayi del 57.6% al 88.1% en el conjunto de prueba de 3.000 filas por codigo.
-- **Composicion de frases largas en chino y japones:** para entradas de pinyin o kana que superan la longitud de una palabra, el decodificador escribe frases completas con beam 8 y las reordena, util en teclados de movil donde el usuario teclea una idea entera antes de confirmar.
-- **Prediccion de siguiente unidad y puntuacion:** al predecir tambien signos de puntuacion como unidad completa, se puede ofrecer la coma o el punto como primer candidato en el idioma activo (en vietnamita, la marca queda primera en el 53.8% de los casos y entre las 5 primeras en el 82.9%).
-- **Prediccion de siguiente palabra en contexto bilingue:** lee tanto el texto anterior como el posterior al cursor, por lo que sirve para completar palabras en textos mixtos chino-ingles (22.6% primera opcion en ingles) o en chino tradicional (13.9%).
-- **Deteccion de idioma/codigo de entrada en un IME multi-teclado:** el modelo cubre los siete idiomas y variantes en una sola red, lo que permite mantener un unico binario ONNX para todos los esquemas de teclado.
+- Teclados predictivos en aplicaciones de escritorio y móviles: el modelo puntúa candidatos y compone frases sin salir del dispositivo, lo que permite teclear pinyin, Zhuyin, Jyutping o Cangjie con sugerencias contextuales reales.
+- Entrada de chino tradicional en editores de código y herramientas ofimáticas: la mejora en candidatos largos (del 55,7 % al 88,3 %) reduce la corrección manual al escribir términos compuestos de 6 a 19 caracteres.
+- Asistentes de escritura en inglés y japonés: el decoder completa palabras de 10 o más letras a partir de las primeras letras tecleadas, útil en editores con barra de predicción.
+- Aplicaciones de mensajería con autocompletado de puntuación: la predicción de signos (`，`, `。`, `！`, `.`) como unidad siguiente permite insertar puntuación de forma automática tras cada cláusula.
+- Sistemas de entrada multilingües para entornos de bajo recurso: al ser un modelo de ~73 M efectivos en ONNX, se puede integrar en dispositivos sin GPU dedicada, por ejemplo en teclados de Android o en aplicaciones web con ONNX Runtime.
+- Generación asistida para redacción en chino y japonés: la composición con beam 8 y reordenación sirve de apoyo a usuarios con dislexia o discapacidades motoras que escriben sílaba a sílaba.
+- Investigación sobre modelos ligeros con memoria de n-gramas: la arquitectura (ModernBERT + tabla hasheada PQ16 + decoder) es un caso de estudio reproducible en modelos de 200 M parámetros con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan ml-flash-1222 con su predecesor ml-flash-1213 en PyTorch fp32 con la tabla almacenada como PQ16. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar de LLM: las metricas son internas de tareas de IME.
+Datos publicados por el autor en su propio conjunto de desarrollo (no es un benchmark independiente; el autor indica que aproximadamente el 20 % de las filas de chino tradicional y el 40 % de chino simplificado aparecen textualmente en sus datos de entrenamiento). Comparativa entre ml-flash-1222 y ml-flash-1225 en PyTorch fp32 con la tabla como PQ16:
 
-| Tarea (PyTorch, tabla PQ16) | ml-flash-1213 | ml-flash-1222 |
+| Metrica | ml-flash-1222 | ml-flash-1225 |
 |---|---|---|
-| Word choice, pinyin simplificado completo, palabras y pares (4.719): sin tonos / toda silaba con tono | 90.9 / 91.6% | 91.0 / 91.9% |
-| Word choice, entrada larga (1.345): sin tonos / toda silaba con tono | 87.2 / 88.5% | 86.8 / 88.7% |
-| Composicion, pinyin largo (3.000), frase completa: sin tonos / toda silaba / la mitad | 60.3 / 62.6 / 55.1% | 59.7 / 64.1 / 58.3% |
-| Word choice Array 30 (3.000 filas, primer candidato correcto) | 86.4% | 88.1% |
-| Word choice Dayi (3.000 filas) | 88.2% | 88.1% |
-| Word choice Cangjie 5 (3.000 filas, referencia) | 94.5% | 94.4% |
-| Word choice Quick 3 (3.000 filas, referencia) | 77.8% | 78.2% |
-| Word choice neutral v2 / v3 / v4 / v5 | 94.09 / 94.02 / 91.79 / 74.67% | 93.99 / 94.03 / 91.78 / 75.04% |
-| Composicion reordenada, web / chat | 55.5 / 44.6% | 56.0 / 44.8% |
-| Composicion reordenada, pinyin tradicional / Zhuyin / Jyutping | 53.1 / 78.2 / 49.5% | 53.5 / 78.4 / 49.2% |
-| Siguiente palabra, chino, primera / entre las 5 | 14.2 / 26.6% | 14.0 / 26.4% |
-| Siguiente unidad, incluidos caracteres sueltos, primera / entre las 5 | 19.7 / 35.4% | 19.5 / 35.3% |
-| Completado en chino, primera / entre las 5 | 55.0 / 77.4% | 54.6 / 77.5% |
-| Siguiente palabra, ingles, primera / entre las 5 | 22.4 / 41.8% | 22.6 / 42.0% |
-| Siguiente palabra, chino tradicional, primera / entre las 5 | 13.5 / 24.5% | 13.9 / 24.6% |
-| Siguiente palabra, japones, primera / entre las 5 | 14.8 / 27.0% | 14.4 / 26.7% |
-| Puntuacion, vietnamita, primera / entre las 5 | 56.0 / 84.2% | 53.8 / 82.9% |
+| Word choice, neutral v2 | 93,99 % | 93,92 % |
+| Word choice, neutral v3 | 94,03 % | 93,74 % |
+| Word choice, neutral v4 | 91,78 % | 91,45 % |
+| Word choice, neutral v5 | 75,04 % | 75,29 % |
+| Candidatos largos, chino simplificado | 78,8 % | 78,4 % |
+| Candidatos largos, chino tradicional | 55,7 % | 88,3 % |
+| Candidatos largos, inglés | 69,5 % | 74,7 % |
+| Composición reordenada, web neutral | 56,0 % | 55,6 % |
+| Composición reordenada, chat | 44,8 % | 43,6 % |
+| Composición reordenada, pinyin tradicional | 53,5 % | 53,0 % |
+| Composición reordenada, Zhuyin | 78,4 % | 78,0 % |
+| Composición reordenada, Jyutping | 49,2 % | 49,1 % |
+| Composición reordenada, kana japonés | 76,7 % | 75,7 % |
+| Siguiente palabra, chino (primera / top 5) | 14,0 % / 26,4 % | 14,0 % / 25,7 % |
+| Siguiente unidad, caracteres sueltos incluidos | 19,5 % / 35,3 % | 19,4 % / 35,1 % |
+| Siguiente palabra, inglés | 22,6 % / 42,0 % | 22,1 % / 41,4 % |
+| Siguiente palabra, japonés | 14,4 % / 26,7 % | 14,5 % / 26,7 % |
+| Puntuación, chino simplificado (primera / top 5) | 49,8 % / 83,3 % | 49,8 % / 81,5 % |
 
-En los conjuntos completos de word choice (23 tareas), 10 mejoran y 8 empeoran, ninguna por mas de 0.5 puntos. El coste computacional por fila y la velocidad son los de 1213, ya que el grafo es identico.
+En los conjuntos completos de word choice, el autor señala que 3 de 23 métricas suben y 18 bajan, la mayoría menos de 1 punto; la mayor caída es de 2,6 puntos en texto web en chino simplificado con entrada larga.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada:** no disponible en la informacion proporcionada. Por tamano (105 M parametros en los metadatos del Hub, ~73 M efectivos) y ejecucion como ONNX, la huella de pesos es del orden de cientos de MB, muy por debajo de cualquier GPU moderna.
-- **GPU recomendadas:** no disponibles. Cualquier GPU con soporte ONNX Runtime deberia ser suficiente; el repositorio no lista GPU especificas (A100, H100, RTX 4090 u otras).
-- **GPU de consumo:** el modelo esta disenado para ejecutarse en cliente (teclado), por lo que el despliegue tipico es en CPU o en hardware movil, no en GPU dedicada.
-- **Opciones de despliegue:** ONNX Runtime (es la libreria declarada, `library_name: onnx`); el repositorio incluye tambien pesos en safetensors. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput:** no disponibles. La model card indica que el coste por fila y la velocidad son identicos a ml-flash-1213 (el grafo no cambia), pero no publica cifras absolutas.
+- VRAM estimada: el archivo ONNX cabe en unos pocos cientos de MB en memoria; los pesos en safetensors ocupan 182 MB (matrices F16 + tabla PQ16 de 32 MB). Con contexto largo, el consumo de activaciones es reducido dado el tamaño efectivo de 73 M.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Para mayor rendimiento, cualquier GPU con soporte ONNX Runtime (por ejemplo RTX 3060 o superior) es más que suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer, e incluso en dispositivos móviles o navegadores mediante ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (principal, dado el formato del archivo ONNX) y librerías que carguen safetensors. La información disponible no confirma soporte nativo en vLLM, llama.cpp o Ollama.
+- Latencia y throughput: no disponibles. El autor indica que el cómputo por fila y la velocidad son los mismos que en ml-flash-1222 (mismo grafo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zhiyi-ml-flash-0.2B (ml-flash-1222) | 105,1 M (metadata Hub); ~73 M efectivos + 128 M tabla | No disponible | Word choice, composicion y siguiente palabra para IME (7 idiomas) | Apache 2.0 | Hugging Face, ONNX + safetensors |
-| zhiyi-ml-flash-1213 | No disponible | No disponible | Igual, sin tonos en pinyin simplificado ni Array 30/Dayi | Apache 2.0 | Historial del mismo repo |
-| jhu-clsp/mmBERT-small (modelo base) | No disponible en la informacion | No disponible | Encoder multilingue de proposito general | No disponible en la informacion | Hugging Face |
+| Zhiyi Flash-E73M (ml-flash-1225) | ~201 M totales (~73 M efectivos) | No disponible | Word choice 93,9 % (neutral v2); candidatos largos 88,3 % (zh tradicional) | Apache 2.0 | Hugging Face (ONNX + safetensors) |
+| Zhiyi ml-flash-1222 | Misma arquitectura | No disponible | Word choice 94,0 % (neutral v2); candidatos largos 55,7 % (zh tradicional) | Apache 2.0 | Historial del mismo repositorio |
+| jhu-clsp/mmBERT-small | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
 
-No se dispone de datos sobre modelos de IME comparables de otros autores en la informacion proporcionada; no se han localizado benchmarks publisados frente a alternativas.
+No se han encontrado otros modelos de método de entrada multilingüe comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Alcance funcional acotado:** no es un modelo de generacion libre; solo resuelve las tres tareas declaradas (word choice, composicion, siguiente unidad). No soporta tool calling, agentes ni razonamiento multi-paso.
-- **Riesgo de alucinacion en composicion:** los resultados de composicion de frases largas son moderados (60% sin tonos, 64.1% con todas las silabas tonadas, 44.8% reordenado en chat), por lo que el decodificador puede proponer frases gramaticales pero semanticamente incorrectas.
-- **Prediccion de siguiente palabra de baja precision:** la primera opcion acierta solo en el 13.9% (chino tradicional) al 22.6% (ingles); conviene presentar varias candidaturas y no mostrar solo la primera.
-- **Degradacion por variante de entrada:** Jyutping (49.2% reordenado) y Quick 3 (78.2% en word choice) son los esquemas con peores resultados; Dayi no mejora respecto a 1213 (88.1% frente a 88.2%).
-- **Idiomas no cubiertos:** no se declara soporte para el resto de idiomas con escritura distinta; solo los siete listados.
-- **Contexto no documentado:** la model card no publica la longitud de contexto, lo que impide dimensionar entradas muy largas en produccion.
-- **Licencia:** Apache 2.0 permite uso comercial y modificacion, siempre que se conserve el aviso de licencia y atribucion; el modelo base (`jhu-clsp/mmBERT-small`) impone sus propias condiciones, que no se detallan en la informacion disponible.
+- Los benchmarks publicados son del propio autor sobre un conjunto de desarrollo propio; el modelo puede mostrar sobreajuste, ya que parte de las filas aparecen en los datos de entrenamiento (20 % en chino tradicional, 40 % en simplificado).
+- Regresión moderada respecto a 1222 en composición (hasta 1,2 puntos), siguiente palabra (hasta 0,7 puntos) y neutral v2-v4 (0,1-0,3 puntos). Si solo se escriben palabras y frases cortas, 1222 puede ser igual o ligeramente mejor.
+- Requiere integración con el motor Zhiyi IME: los candidatos que recibe el modelo provienen de dicho motor, y no se garantiza su funcionamiento en otros entornos sin adaptación.
+- No se especifica la longitud de contexto máxima; conviene validar en producción con entradas largas.
+- Riesgo de alucinación en la generación de frases (composición): el decoder puede producir texto plausible pero incorrecto semánticamente.
+- Solo cubre las tareas de IME descritas; no es un modelo de propósito general, ni de generación libre, ni de visión o audio.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia del modelo base (`jhu-clsp/mmBERT-small`) para confirmar compatibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi-ml-flash-0.2B
-- Repositorio del proyecto Zhiyi IME: https://github.com/dd1000001000/zhiyi_ime
-- Organizacion zhiyi-ime en Hugging Face: https://huggingface.co/zhiyi-ime
+- Repositorio del proyecto: https://github.com/dd1000001000/zhiyi_ime
+- Organización Zhiyi en Hugging Face: https://huggingface.co/zhiyi-ime
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

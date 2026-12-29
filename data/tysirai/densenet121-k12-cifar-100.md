@@ -2,89 +2,86 @@
 
 ## Resumen
 
-DenseNet121-k12-CIFAR-100 es un modelo de clasificacion de imagenes publicado por el usuario tysirai en Hugging Face bajo el formato de su propia libreria (tysirai). No es un entrenamiento original de tysirai: se trata de un wrapper "hosted" que carga los pesos externos de `edadaltocg/densenet121_cifar100` (commit `745a9ffe`), entrenados por Eduardo Dadalto, y los expone a traves de un grafo de inferencia con validacion de SHA-256.
+DenseNet121-k12-CIFAR-100 es un clasificador de imagenes de 100 clases, empaquetado como modelo alojado en la plataforma TysirAI por el usuario tysirai. Los pesos proceden del checkpoint original de Eduardo Dadalto (edadaltocg), que entrena una variante reducida de DenseNet-121 adaptada a imagenes de 32 x 32 pixeles, la resolucion tipica del conjunto de datos CIFAR-100.
 
-La arquitectura es una DenseNet-121 reducida para imagenes de 32 x 32: growth rate de 12 en lugar de 32, primera convolucion de 3 x 3 y sin max pooling, lo que la hace bastante mas pequena que la DenseNet-121 del paper original (Huang et al., CVPR 2017, arXiv:1608.06993). El modelo clasifica en las 100 clases de CIFAR-100 y reporta una accuracy de 0,7619 sobre el conjunto de test (10.000 imagenes).
-
-Su relevancia es limitada pero concreta: sirve como ejemplo de publicacion reproducible de un modelo pequeno de vision con pesos enlazados externamente, verificacion de fidelidad numerica (atol 0,001 en logits y probs) y trazabilidad de licencias. Es un modelo de investigacion o de bajo coste computacional, no un modelo de produccion general.
+No es un modelo de lenguajes, sino una red convolucional densa de la familia DenseNet (Huang et al., CVPR 2017) recortada para resolucion baja: reduce la tasa de crecimiento de 32 a 12 y sustituye el primer max pooling por una convolucion 3 x 3. El modelo es relevante como ejemplo de despliegue de vision por computador en un formato estandarizado de node graph con entradas y salidas tipadas (`cls:logits`, `cls:probs`, `cls:label`), y por su licencia MIT en pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN DenseNet-121 reducida (growth rate 12, conv 3x3 inicial, sin max pooling) |
-| Parametros totales | no disponible |
+| Arquitectura | DenseNet reducida (growth rate 12, conv inicial 3 x 3, sin max pooling) |
+| Parametros totales | No disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 32 x 32 RGB) |
+| Longitud de contexto | no disponible (clasificacion de imagen, 32 x 32 pixeles) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (clasificacion de imagenes; etiquetas en ingles estandar de CIFAR-100) |
-| Licencia | MIT (pesos); codigo Apache-2.0; datos de entrenamiento "none stated" |
-| Formato de pesos | pesos externos en `pytorch_model.bin` (no copiados al repo); repo con `safetensors` segun tags |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (pesos); Apache-2.0 (codigo) |
+| Formato de pesos | safetensors en el repo de TysirAI; pesos externos en pytorch_model.bin desde huggingface.co/edadaltocg/densenet121_cifar100 (commit 745a9ffe) |
 
 ## Arquitectura y entrenamiento
 
-DenseNet es una red convolucional donde cada capa concatena sus salidas con las de todas las capas anteriores del mismo bloque, lo que favorece la reutilizacion de caracteristicas y reduce el numero de parametros frente a resnets de profundidad comparable. En esta variante concreta, pensada para CIFAR-100, el growth rate se reduce de 32 a 12 y se elimina el max pooling tras la primera convolucion (que pasa a ser de 3 x 3), adaptando la red a la resolucion nativa de 32 x 32.
+DenseNet con bloques densos donde cada capa concatena las caracteristicas de todas las capas anteriores. Para este uso se reduce la tasa de crecimiento a 12 y se elimina el max pooling inicial tras la primera convolucion 3 x 3, lo que permite clasificar imagenes de 32 x 32 pixeles sin una submuestra que destruya informacion.
 
-El preprocesado, segun el `config.json` del repositorio original, redimensiona la imagen a 36 con interpolacion bilineal, aplica un center crop a 32 y normaliza. El entrenamiento se realise con el script `scripts/train.py` del repositorio `edadaltocg/detectors` sobre los splits de `tysirai/CIFAR-100@v1` (train y validation). Un detalle relevante: el script original valida sobre el split de test de CIFAR-100 y selecciona los pesos con mejor accuracy en ese split, por lo que la cifra reportada (0,7619) es optimista. No se documenta el uso de RLHF, DPO ni tecnicas de destilacion.
+El entrenamiento se realizo sobre CIFAR-100 (train y validacion de la version v1). El preprocesamiento indicado en el config.json original redimensiona la imagen a 36 (bilinear), recorta al centro a 32 y normaliza. El script de entrenamiento del autor valida sobre el split de test de CIFAR-100 y selecciona los pesos con mejor accuracy en el, por lo que la metrica publicada es optimista. La fidelidad del node graph se verifico contra una red construida segun el codigo original en 8 imagenes sinteticas de 32 x 32, con diferencia de logits de 0.0e+00.
 
 ## Capacidades
 
-- Clasificacion de imagenes de 32 x 32 RGB en 100 clases de CIFAR-100.
-- Devuelve logits (`cls:logits`, tensor B x C), probabilidades opcionales (`cls:probs`) y etiqueta predicha opcional (`cls:label`, int64).
-- Inferencia por lotes (dimensión B en los tensores de salida).
-- Integracion con la libreria `tysirai` mediante `tysirai.load("hf://tysirai/DenseNet121-k12-CIFAR-100@v1")`.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes, capacidades multilingues ni vision de alta resolucion.
+- Clasificacion de imagenes en las 100 clases de CIFAR-100.
+- Salida de logits crudos, probabilidades (softmax) y etiqueta predicha.
+- Inferencia en CPU (ejemplo con tysirai 0.1.8, procesado en CPU).
+- No soporta texto, generacion, tool calling, agentes ni capacidades multi-turno.
+- No soporta vision de alta resolucion ni deteccion; solo clasificacion de imagen pequena.
 
 ## Casos de uso
 
-- Prototipado rapido de clasificadores de baja resolucion: permite validar pipelines de image classification en entornos de recursos limitados sin entrenar desde cero, a partir del checkpoint de Dadalto.
-- Docencia y experimentacion con DenseNet: sirve para explicar el mecanismo de concatenacion de caracteristicas y el efecto del growth rate sobre el numero de parametros comparando k=12 frente a k=32.
-- Verificacion de fidelidad numerica: el grafo declara tolerancias (atol 0,001, rtol 0) sobre logits y probs frente a la red original, lo que permite usar el modelo como referencia en pruebas de reimplementaciones.
-- Clasificacion de miniaturas o crops pequenos en sistemas embebidos: el coste de una DenseNet con growth rate 12 es bajo y cabe en CPU; adecuado para demos de clasificacion de objetos o categorias CIFAR en dispositivos sin GPU.
-- Benchmark interno de librerias de inferencia: al cargar pesos externos con comprobacion SHA-256, es util como caso de prueba de motores de despliegue en cuanto a gestion de pesos remotos y cache.
-- Base para fine-tuning academico: partiendo del checkpoint con accuracy 0,7619 en CIFAR-100, se puede reentrenar la cabeza de clasificacion para subconjuntos de clases o datasets de 32 x 32 similares.
-- Trazabilidad de licencias: util en auditorias de modelos donde se requiere separar licencias de codigo (Apache-2.0), pesos (MIT) y datos (no especificada).
+- Clasificacion rapida de thumbnails en un pipeline de vision: el modelo procesa imagenes 32 x 32 en CPU y devuelve etiquetas entre las 100 clases conocidas.
+- Validacion de modelos de vision en experimentos docentes: CIFAR-100 es un benchmark estandar para ensenar entrenamiento, evaluacion y despliegue de CNN.
+- Componente de un clasificador jerarquico: la etiqueta de DenseNet alimenta una segunda etapa de refinamiento o de scoring.
+- Despliegue en edge para tareas de categorizacion de imagenes muy pequenas (iconos, recortes, miniaturas).
+- Comparativa de eficiencia frente a DenseNet-121 completo en entornos sin GPU.
+- Generacion de caracteristicas para pipelines de embedding: los logits de 100 dimensiones sirven como vector de representacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado | Nota |
-|---|---|---|---|
-| CIFAR-100 test (10.000 imagenes, protocolo cls/cifar-100@v1) | Accuracy | 0,7619 | Valor de la model card original; ponderado de forma optimista por seleccion de checkpoint sobre test |
-| Fidelidad numerica (8 imagenes sinteticas 32 x 32) | Diferencia maxima en logits | 0,0e+00 | Coincidencia exacta con la red del codigo original |
+No se han publicado resultados de benchmarks comparativos con modelos similares en la informacion disponible. Unico dato numerico publicado:
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, en imagenes de mayor resolucion o en tareas de transferencia) en la informacion disponible.
+| Metrica | Valor | Nota |
+|---|---|---|
+| Accuracy CIFAR-100 test (10.000 imagenes) | 0.7619 | Valor de la model card original; optimista porque el checkpoint se selecciono sobre test |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; una DenseNet con growth rate 12 opera en el rango de decenas de MB de pesos, compatible con GPU consumer de 4-8 GB y con ejecucion en CPU.
-- GPU recomendadas: cualquier GPU moderna (RTX 3060 o superior) es sobrada; tambien A100/H100 para lotes grandes, aunque el modelo no las aprovecha.
-- Cabe en GPU consumer: si, practicamente todas las GPU consumer recientes.
-- Opciones de despliegue: la libreria `tysirai` (con el nodo `cls.HubTimmClassifier@1` para versiones posteriores a v0.1.6, rama main hasta la siguiente release); exportacion a otros runtimes (ONNX, TorchScript, etc.) no esta documentada.
+- VRAM estimada: no disponible. El modelo funciona en CPU segun el ejemplo publicado, y no se indica el numero de parametros.
+- GPU recomendadas: no disponibles de forma especifica; al ser una DenseNet reducida, cualquier GPU moderna puede ejecutarla.
+- Cabe en GPU consumer: si, con amplio margen, dado que el ejemplo se ejecuta en CPU.
+- Opciones de despliegue: libreria `tysirai` (carga via `tysirai.load("hf://tysirai/DenseNet121-k12-CIFAR-100@v1")`); el checkpoint original en pytorch_model.bin puede cargarse con PyTorch/torchvision.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Accuracy CIFAR-100 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/DenseNet121-k12-CIFAR-100 | no disponible (DenseNet-121 reducida, k=12) | 32 x 32 | 0,7619 (test, optimista) | MIT (pesos) | Hugging Face, via tysirai |
-| edadaltocg/densenet121_cifar100 | fuente original de los pesos | 32 x 32 | 0,7619 | MIT | Hugging Face |
-| DenseNet-121 original (ImageNet, Huang et al.) | ~8 M | 224 x 224 | no aplica (ImageNet) | BSD-3 en codigo original | Varias implementaciones |
-| ResNet-18 reducida para CIFAR-100 | no disponible en la informacion | 32 x 32 | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Parametros | Contexto / Entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tysirai/DenseNet121-k12-CIFAR-100 | DenseNet reducida k=12 | no disponible | Imagen 32 x 32, 100 clases | Accuracy 0.7619 (optimista) | MIT | Hugging Face (node graph con pesos externos) |
+| edadaltocg/densenet121_cifar100 | DenseNet reducida k=12 | no disponible | Imagen 32 x 32, 100 clases | Accuracy 0.7619 | MIT | Hugging Face (pytorch_model.bin) |
+| DenseNet-121 completo (Huang et al.) | DenseNet k=32 | ~8 M (tipico) | Imagen 224 x 224, ImageNet | no disponible para CIFAR-100 | BSD / MIT original | no disponible en la busqueda |
 
 ## Limitaciones y advertencias
 
-- La accuracy reportada (0,7619) es optimista: el checkpoint se selecciono sobre el propio split de test de CIFAR-100, lo que introduce sesgo de seleccion.
-- Los pesos no estan alojados en este repositorio: la inferencia depende de que `edadaltocg/densenet121_cifar100` en el commit `745a9ffe` siga disponible y de que el SHA-256 coincida.
-- La licencia de los datos de entrenamiento no esta declarada ("none stated"), aunque CIFAR-100 tiene su propia licencia y condiciones de uso que deben respetarse.
-- El nodo `cls.HubTimmClassifier@1` solo esta en `tysirai` a partir de la rama main posterior a v0.1.6; en versiones anteriores el modelo no cargara sin instalar main.
-- No es un modelo multilingue ni de proposito general: solo clasifica imagenes de 32 x 32 en las 100 clases de CIFAR-100; entradas de otra resolucion o dominio requieren reescalado y probablemente degradaran.
-- Sin cuantizaciones ni formatos alternativos documentados; el despliegue fuera de la libreria tysirai requiere exportacion manual.
-- Sin datos publicados de sesgos, robustez adversarial o rendimiento por clase; la evaluacion debe hacerse localmente antes de cualquier uso real.
+- La accuracy de 0.7619 en CIFAR-100 test es optimista porque la seleccion de checkpoint se hizo sobre el conjunto de test.
+- Entrada limitada a imagenes de 32 x 32 obtenidas por redimensionado a 36 y recorte central; no soporta resoluciones nativas mayores.
+- No es un modelo de proposito general: solo clasifica en las 100 clases de CIFAR-100 y no admite texto ni interaccion.
+- Riesgo de sobreajuste al dominio de CIFAR-100; el rendimiento en imagenes reales fuera de distribucion puede degradarse.
+- Los pesos se cargan desde un repositorio externo (edadaltocg/densenet121_cifar100) con verificacion SHA-256; si el repo externo cambia o deja de estar disponible, el modelo no carga.
+- Requiere `tysirai` en version posterior a 0.1.6 para el node `cls.HubTimmClassifier@1`.
+- Para uso comercial, revisar la licencia MIT de pesos y Apache-2.0 del codigo; no se declara licencia del conjunto de datos de entrenamiento.
+- Sesgos: no disponibles; el conjunto CIFAR-100 puede contener clases desbalanceadas o representaciones limitadas por su tamano.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tysirai/DenseNet121-k12-CIFAR-100
-- Repositorio de pesos originales: https://huggingface.co/edadaltocg/densenet121_cifar100
-- Commit de los pesos: https://huggingface.co/edadaltocg/densenet121_cifar100/tree/745a9ffec95bce9c2a51b55319d93fe31bbd7342
-- Paper DenseNet (arXiv): https://arxiv.org/abs/1608.06993
-- Codigo original (detectors): https://github.com/edadaltocg/detectors
+- Repositorio del modelo: https://huggingface.co/tysirai/DenseNet121-k12-CIFAR-100
+- Pesos originales: https://huggingface.co/edadaltocg/densenet121_cifar100
+- Paper DenseNet: Huang et al., arXiv:1608.06993 (https://arxiv.org/abs/1608.06993)
+- Codigo de entrenamiento original: https://github.com/edadaltocg/detectors
+- Ejemplo de imagen de entrada: https://github.com/tysirai/examples/blob/samples-v2/samples/cifar/leopard.jpg
+- Dataset CIFAR-100: https://www.cs.toronto.edu/~kriz/cifar.html

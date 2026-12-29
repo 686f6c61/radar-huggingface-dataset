@@ -1,96 +1,107 @@
 # karwin7664/VX-NemoChonk-Flash-422B-VTQ-mixed-160g
 
 ## Resumen
+VX-NemoChonk-Flash-422B-VTQ-mixed-160g es una conversion cuantizada en formato GGUF v3 del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario karwin7664 dentro del ecosistema CUDAXceed/VTQ. Se trata de un modelo MoE de 355.925.965.355 parametros en el trunk activo (denominacion comercial 422B-A24B, es decir, ~422B totales con ~24B activos por token) al que se ha aplicado una poda sin perdida de neuronas muertas enrutadas (16,311% de las neuronas, 66.316B parametros eliminados) y una cuantizacion mixta VTQ 1.0 de 3,2812 bpw efectivos.
 
-VX-NemoChonk-Flash-422B-VTQ-mixed-160g es una conversion cuantizada en GGUF v3 del modelo MoE mistralai/NemoChonk-Flash-422B-A24B-Preview, realizada por el usuario karwin7664 mediante la herramienta VTQ 1.0 en su variante "mixed-160g". El modelo combina una cuantizacion por capas con un esquema mixto de niveles de precision (VTQ_T2P5, VTQ_T3, VTQ_T3P5 y VTQ_T4) y una poda sin perdida de neuronas enrutadas con contribucion nula, lo que reduce el payload del tronco a 145,982 GB con una tasa efectiva de 3,2812 bpw sobre 355.925.965.355 parametros activos.
+El objetivo principal es hacer viable la ejecucion de un MoE de gran tamano en GPUs Volta (sm_70) y Turing (sm_75), historicamente excluidas del soporte nativo de motores MoE modernos, mediante kernels CUDA propios (CUDAXceed, VoltaXceed, TuringXceed) y un cuantizador vectorial/reticular sin calibracion (VTQ 1.0). El repositorio pesa 151,1 GB repartidos en 8 shards GGUF del trunk mas un sidecar MTP drafter de 4,70 GiB para decodificacion especulativa.
 
-La relevancia de esta publicacion radica en que habilita la ejecucion de un MoE de gran escala en GPUs Volta (sm_70) y Turing (sm_75), arquitecturas sin soporte nativo para muchos formatos modernos de cuantizacion, gracias al ecosistema CUDAXceed y sus forks VoltaXceed y TuringXceed. El repositorio incluye ademas un drafter MTP nativo (sidecar) de 4,70 GiB para decodificacion especulativa, y toda la integridad de shards y sidecar esta verificada mediante SHA-256 y manifest.json.
-
-El modelo esta orientado a generacion de texto conversacional multilingue (ingles, coreano, chino y japones), con licencia mistral-5-ecosystem-open-weight-license y un total de 151,1 GB de payload en el repositorio.
+Es relevante ahora porque demuestra un pipeline completo (poda exacta verificada con `max_fp64_diff = 3.55e-15`, cuantizacion mixta por capas y decodificacion especulativa nativa) aplicado a un modelo frontera de la familia Mistral 5, con soporte multilingue en en/ko/zh/ja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE ragged con poda de neuronas muertas, formato GGUF v3; modelo base transformador MoE de Mistral |
-| Parametros totales | 355.925.965.355 (metadatos Hub); tras poda se eliminan 66.316B parametros |
-| Parametros activos | 24B segun nomenclatura del modelo base (A24B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | VTQ 1.0 mixto: VTQ_T2P5, VTQ_T3, VTQ_T3P5, VTQ_T4 por capa; bitrate efectivo 3,2812 bpw |
-| Idiomas soportados | en, ko, zh, ja |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | GGUF v3 (8 shards core + 1 sidecar MTP drafter) |
+| Arquitectura | Transformer MoE con enrutamiento ragged (`ragged-moe`), poda `pad128` por experto, MTP (multi-token prediction) drafter nativo |
+| Parametros totales | 355.925.965.355 (metadatos Hub, tras poda); denominacion nominal 422B |
+| Parametros activos | ~24B (nomenclatura A24B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | VTQ 1.0 mixto (`mixed-160g`): plan por capas `VTQ_T2P5` / `VTQ_T3` / `VTQ_T3P5` / `VTQ_T4`, 3,2812 bpw efectivos |
+| Idiomas soportados | Ingles (en), coreano (ko), chino simplificado (zh), japones (ja) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other` en config) |
+| Formato de pesos | GGUF v3 (9 ficheros: 8 shards core + 1 sidecar MTP drafter) |
 
 ## Arquitectura y entrenamiento
+El modelo base es `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un MoE de la familia Mistral 5 con aproximadamente 422B parametros totales y ~24B activos. Esta version aplica tres transformaciones sobre el checkpoint original: (1) poda sin perdida de neuronas muertas enrutadas por experto, con estructura ragged y alineacion a bloques de 128 (`pad128`), eliminando 22.148.692 de 135.790.592 neuronas enrutadas con contribucion cero (16,311%), lo que suprime 66,316B parametros y ahorra 27,978 GiB de almacenamiento; (2) cuantizacion VTQ 1.0 sin calibracion (cuantizacion vectorial/reticular) con plan mixto por capa entre T2P5, T3, T3P5 y T4, alcanzando 3,2812 bpw efectivos sobre 145,982 GB de trunk; (3) inclusion de un sidecar MTP drafter cuantizado (4,70 GiB) para decodificacion especulativa nativa.
 
-El modelo es una conversion, no un entrenamiento nuevo: parte de mistralai/NemoChonk-Flash-422B-A24B-Preview, un MoE de Mistral con 422B parametros totales y 24B activos. Sobre ese modelo base, el autor aplica dos tecnicas principales. La primera es una poda "ragged_dead_prune" por experto con alineamiento pad128, que elimina 22.148.692 de 135.790.592 neuronas enrutadas con contribucion nula (16,311%), equivalentes a 66.316B parametros, con invarianza matematica verificada (max_dead_contrib = 0.0, max_fp64_diff = 3.55e-15) y un ahorro de 27.978 GiB frente a la version sin podar.
-
-La segunda es la cuantizacion VTQ 1.0 sin calibracion, con un plan mixto por capas que asigna distintos niveles (T2P5, T3, T3P5 y T4) segun la sensibilidad de cada capa, logrando 3,2812 bpw efectivos sobre el tronco. El repositorio incluye un drafter MTP (Multi-Token Prediction) nativo como sidecar GGUF de 4,70 GiB, que permite decodificacion especulativa. No se dispone de informacion sobre datos de entrenamiento, composicion del dataset ni procesos de RLHF o DPO del modelo base en la informacion proporcionada.
+La verificacion de la poda se documenta con tres invariantes: `max_dead_contrib = 0.0`, `max_fp64_diff = 3.55e-15` y coincidencia de hash SHA-256 de cada shard con `manifest.json`, `.shard_sha256.json` y LFS de Hugging Face. No se especifican en la informacion disponible los datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Mistral, no detalladas en la model card.
-- Capacidades multilingues: ingles, coreano, chino y japones declarados explicitamente.
-- Decodificacion especulativa mediante drafter MTP nativo incluido en el repositorio.
-- Ejecucion en GPUs Volta (sm_70) y Turing (sm_75) mediante VoltaXceed y TuringXceed, y en arquitecturas Ampere, Ada y Blackwell mediante los forks correspondientes.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se mencionan capacidades de vision, audio, tool calling ni modo thinking en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en modo `text-generation` / `conversational`.
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base Mistral 5 422B-A24B; no se detallan evaluaciones).
+- Multilinguismo limitado a cuatro idiomas: ingles, coreano, chino simplificado y japones.
+- Arquitectura MoE con enrutamiento por token: solo ~24B parametros activos por paso, lo que reduce coste de inferencia frente a un denso de 422B.
+- Decodificacion especulativa mediante MTP drafter nativo incluido en el repositorio.
+- Soporte de ejecucion nativa en GPUs Volta (sm_70) y Turing (sm_75) mediante CUDAXceed/VoltaXceed/TuringXceed, y portable/nativo en Ampere, Ada, Hopper y Blackwell.
+- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
-
-- Despliegue en infraestructura Volta o Turing: el modelo esta disenado para ejecutarse en V100, Titan V, Quadro RTX 6000/8000, 2080 Ti o T4 mediante VoltaXceed y TuringXceed, permitiendo aprovechar hardware legacy con un MoE de 24B activos.
-- Generacion de texto conversacional multilingue (en, ko, zh, ja): adecuado para asistentes y chatbots que atienden a usuarios en esos cuatro idiomas.
-- Investigacion sobre cuantizacion extrema de MoE: el repositorio documenta metricas de poda (16,311% de neuronas eliminadas, invarianza fp64 a 3.55e-15) y bitrate efectivo de 3,2812 bpw, sirviendo como referencia reproducible con hashes SHA-256 completos.
-- Evaluacion de decodificacion especulativa: el sidecar MTP de 4,70 GiB permite medir aceleracion de inferencia frente a decodificacion autoregresiva estandar.
-- Integracion en pipelines de generacion de texto via endpoints compatibles: el tag endpoints_compatible facilita su exposicion como servicio HTTP.
-- Servicio multi-GPU de alta capacidad: con 145,982 GB de tronco, puede desplegarse en nodos con multiples aceleradores para atender cargas batch de generacion de texto.
-- Auditoria de integridad de artefactos cuantizados: cada shard y sidecar dispone de SHA-256 verificado contra manifest.json y LFS, util para pipelines de verificacion en produccion.
+- Inferencia de un MoE de ~422B en GPUs Volta (V100, Titan V): es el unico escenario documentado donde este checkpoint tiene ventaja diferencial, ya que los kernels CUDAXceed/VoltaXceed habilitan MoE nativo en sm_70 sin depender de vLLM o TGI.
+- Despliegue en Turing (T4, RTX 2080 Ti, Quadro RTX 6000/8000): util para fleets de inferencia legacy en cloud con T4, aprovechando el cuantizado VTQ de 3,28 bpw para reducir huella de memoria.
+- Generacion de texto multilingue en japones, coreano o chino simplificado: el modelo cubre los tres idiomas junto con ingles, adecuado para asistentes regionales.
+- Prototipado de decodificacion especulativa: el sidecar MTP drafter incluido permite medir el impact de MTP frente a generacion autoregresiva clasica en hardware modesto.
+- Servir como referencia para pipelines de cuantizacion VTQ 1.0: el repositorio publica hashes exactos por shard y `manifest.json` con bpw y plan de capas, util para validar reproduccion bit-a-bit.
+- Investigacion sobre poda sin perdida en MoE: las metricas `max_dead_contrib=0.0` y `max_fp64_diff=3.55e-15` sirven como caso de estudio de poda que no degrada la funcion del modelo.
+- Evaluacion comparativa de motores CUDAXceed frente a otras arquitecturas (AmpereXceed, AdaXceed, HopperXceed): el mismo checkpoint puede ejecutarse en varios backends y comparar throughput.
+- Chat conversacional de contexto limitado: pipeline `conversational`, aunque la ventana de contexto no esta publicada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente aporta metricas propias de cuantizacion y poda:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Bitrate efectivo | 3,2812 bpw |
+| Payload trunk core | 145,982 GB (135,957 GiB) |
+| Payload sidecar MTP | 4,70 GiB |
+| Payload total repo | 151,07 GB (140,69 GiB) |
+| Neuronas enrutadas podadas | 22.148.692 / 135.790.592 (16,311%) |
+| Parametros eliminados por poda | 66,316B |
+| Ahorro por poda | 27,978 GiB |
+| `max_dead_contrib` | 0.0 |
+| `max_fp64_diff` | 3.55e-15 |
+| Descargas (28-12-2026) | 1.388 |
+| Likes | 0 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 145,982 GB (135,957 GiB) para el tronco core en formato VTQ mixed-160g; 4,70 GiB adicionales para el drafter MTP sidecar. Carga total aproximada de 151,1 GB.
-- No cabe en ninguna GPU consumer individual: requiere agregacion de memoria en multiples GPUs o sistemas con memoria unificada de gran capacidad.
-- GPUs objetivo declaradas: Volta (V100, Titan V, sm_70), Turing (Quadro RTX 6000/8000, 2080 Ti, T4, sm_75), Ampere (A100, CMP 170HX, RTX 30, sm_80/86), Ada (RTX 40, L40S, RTX 6000 Ada, sm_89) y Blackwell (B200, RTX PRO 6000, RTX 50, DGX Spark, sm_100a/120a/121a).
-- Opciones de despliegue: CUDAXceed (hub unificado) y sus forks VoltaXceed, TuringXceed, AmpereXceed, AdaXceed y BlackwellXceed. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput: no disponible.
+- VRAM estimada minima: ~140 GiB para cargar el trunk cuantizado completo en VRAM; en carga parcial por capas puede reducirse, aunque la cifra exacta de residente no se documenta.
+- GPU objetivo principal: Volta (V100 16/32 GB, Titan V) via `VoltaXceed` (primary build en sm_70); Turing (T4, 2080 Ti, Quadro RTX 6000/8000) via `TuringXceed`.
+- GPUs compatibles adicionales: Ampere (A100, CMP 170HX, RTX 30), Ada (RTX 40, L40S, RTX 6000 Ada), Hopper (H100 SXM5/PCIe/NVL, H200, GH200) y Blackwell (B200, B300 Ultra, RTX PRO 6000, RTX 50, DGX Spark).
+- No cabe en una unica GPU consumer por el tamano del trunk (~140 GiB cuantizado); se requeriria un pool multi-GPU o un nodo con varias RTX 4090/3090 con distintos shards. Especificamente en RTX 4090 (24 GB) serian necesarias al menos 6 tarjetas para repartir 140 GiB.
+- Motores de despliegue documentados: CUDAXceed (unificado) y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed). El repositorio no menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El uso de ~24B parametros activos y el MTP drafter deberian mejorar la eficiencia respecto a un denso de 422B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VX-NemoChonk-Flash-422B-VTQ-mixed-160g | 355,9B totales / 24B activos (tras poda) | no disponible | GGUF v3 (VTQ mixed) | mistral-5-ecosystem-open-weight-license | Hugging Face, 304 descargas |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Modelo | Parametros totales | Activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| VX-NemoChonk-Flash-422B-VTQ-mixed-160g | 355,93B (tras poda; nominal 422B) | ~24B | no disponible | VTQ 1.0 GGUF 3,28 bpw | mistral-5-ecosystem-open-weight-license | Hugging Face, 1.388 descargas |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | ~422B | ~24B | no disponible | BF16/FP16 en base (no confirmado) | mismas condiciones upstream | Hugging Face oficial |
+| Otros MoE de ~400B activos ~20-30B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos publicados para una comparativa cuantitativa frente a alternativas; la unica referencia directa es el checkpoint base sin cuantizar, del que este modelo se obtiene por cuantizacion VTQ + poda.
 
 ## Limitaciones y advertencias
-
-- La licencia mistral-5-ecosystem-open-weight-license impone restricciones de uso comercial que deben revisarse en LICENSE.md antes de desplegar en produccion.
-- La cuantizacion a 3,2812 bpw y la poda del 16,311% de neuronas enrutadas pueden degradar la calidad respecto al modelo base en tareas sensibles, aunque la invarianza de la poda esta verificada matematicamente.
-- Solo se declaran cuatro idiomas (en, ko, zh, ja); el rendimiento en castellano no esta documentado.
-- No hay benchmarks publicados que permitan estimar la calidad real tras la cuantizacion mixta.
-- El modelo requiere el ecosistema CUDAXceed o sus forks; no se documenta compatibilidad con motores de inferencia estandar como llama.cpp, vLLM u Ollama.
-- El repositorio tiene 151,1 GB, lo que exige infraestructura multi-GPU o de memoria unificada de gran capacidad.
-- Riesgo de alucinacion y sesgos del modelo base no evaluados en la informacion disponible.
-- La longitud de contexto no esta especificada, lo que impide planificar cargas que dependan de ventanas largas.
+- Ventana de contexto no publicada, lo que impide planificar cargas multi-turno largas sin verificacion empirica.
+- Cobertura linguistica limitada a en/ko/zh/ja: no clasifica espanol ni otras lenguas europeas.
+- Licencia `mistral-5-ecosystem-open-weight-license` con terminos `other`: es obligatorio revisar `LICENSE.md` antes de uso comercial; las condiciones no se detallan en la ficha.
+- No hay benchmarks publicados (MMLU, HumanEval, GSM8K, etc.), por lo que no es posible confirmar que la cuantizacion a 3,28 bpw y la poda del 16,311% no degraden calidad en tareas de razonamiento.
+- El cuantizador VTQ 1.0 y los kernels CUDAXceed son propios del autor del repo; el soporte fuera de ese stack (vLLM, llama.cpp, Ollama, TGI) no esta documentado.
+- La arquitectura MoE ragged con `pad128` puede complicar la exportacion a motores generalistas que no contemplen esa estructura.
+- Cero likes y 1.388 descargas indican un repo recien creado (25-12-2026) y poco auditado por la comunidad; descarga solo bajo verificacion de los SHA-256 publicados en `manifest.json`.
+- La verificacion de integridad cubre los hashes; no cubre alineaciones ni sesgos del modelo base, que no se documentan en esta model card.
+- No se indica si el MTP drafter es opcional o imprescindible para el rendimiento esperado, ni si los motores compatibles lo aprovechan.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/karwin7664/VX-NemoChonk-Flash-422B-VTQ-mixed-160g
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 - CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- Simulador y configuracion de GPU: https://wjsghk7664.github.io/CUDAXceed/
-- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
 - VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
 - TuringXceed: https://github.com/wjsghk7664/TuringXceed
 - AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
 - AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
 - BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- VTQ (herramienta de cuantizacion): https://github.com/wjsghk7664/VTQ
+- VTQ (cuantizador): https://github.com/wjsghk7664/VTQ
+- Simulador de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
 - X (Twitter): https://x.com/CudaXceed
-- Sponsors: https://github.com/sponsors/wjsghk7664
+- Patrocinio: https://github.com/sponsors/wjsghk7664

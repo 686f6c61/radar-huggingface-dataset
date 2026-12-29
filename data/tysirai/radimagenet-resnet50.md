@@ -1,84 +1,90 @@
 # tysirai/RadImageNet-ResNet50
 
 ## Resumen
-RadImageNet-ResNet50 es un encoder de imagenes medicas publicado por TysirAI en el Hub de Hugging Face, derivado del modelo ResNet-50 preentrenado sobre el dataset RadImageNet (Mei et al., 2022) y reempaquetado como grafo de inferencia con la libreria `tysirai`. Recibe una imagen y devuelve un vector de caracteristicas de 2048 dimensiones obtenido tras el global average pooling del backbone ResNet-50, pensado como base para tareas de embedding medico (la etiqueta declarada es `medical/brain/embedding`).
 
-El valor practico del modelo reside en su preentrenamiento: RadImageNet agrega 1,35 millones de imagenes anotadas de CT, MRI y ecografia (3 modalidades, 11 anatomias y 165 etiquetas patologicas, incluidas patologias neurologicas), lo que lo convierte en un backbone de transferencia para radiologia mucho mas especifico que un ResNet-50 preentrenado en ImageNet. El modelo no incluye cabecera de clasificacion: la tarea de clasificacion se resuelve con una sonda lineal adicional (receta `probe/1`).
+tysirai/RadImageNet-ResNet50 es un encoder de imágenes médicas publicado por TysirAI que expone el backbone ResNet-50 preentrenado sobre RadImageNet como modelo alojado (hosted) para extracción de características (`image-feature-extraction`) en el dominio de neuroimagen (`medical/brain/embedding`). El modelo recibe una imagen y devuelve un vector de 2048 dimensiones correspondiente a la salida del pooling global promedio de la red, listo para usarse como entrada de una sonda lineal u otro clasificador.
 
-Con 23.561.152 parametros y un repositorio de solo 0,1 GB en formato safetensors, es ligero y facil de desplegar, pero su alcance es de investigacion: la propia model card indica "research use only; not for diagnosis". El modelo esta recien publicado (25 de diciembre de 2026) con 0 descargas y 0 likes, y la ficha tecnica no aporta resultados de benchmarks propios.
+Los pesos proceden de la publicación oficial del proyecto RadImageNet (Mei et al., 2022), preentrenado con aproximadamente 1,35 millones de imágenes anotadas de TC, resonancia magnética y ecografía que cubren 3 modalidades, 11 anatomías y 165 etiquetas patológicas. TysirAI reempaqueta esos pesos (`ResNet50.pt`, con las claves `backbone.0` a `backbone.7` renombradas a las de un `torchvision.resnet50`), los publica en formato safetensors y los sirve a través de la librería `tysirai`.
+
+Su relevancia es práctica: ofrece un extractor de características radiológicas generalista con licencia MIT para código y pesos, sin necesidad de descargar y preprocesar manualmente el checkpoint original ni replicar el pipeline de inferencia del repositorio de los autores. Con 23.561.152 parámetros y un repositorio de 0,1 GB, es ligero y desplegable en GPU de consumo, aunque su uso declarado está restringido a investigación, no a diagnóstico clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (CNN residual, backbone de torchvision con pesos RadImageNet); grafo de extraccion de caracteristicas sin cabecera de clasificacion |
+| Arquitectura | ResNet-50 (red neuronal convolucional) con pooling global promedio |
 | Parametros totales | 23.561.152 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 224 x 224 RGB) |
-| Tipos de cuantizacion | no disponible (repositorio en safetensors; no se documentan variantes GGUF, int8 ni fp16) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | MIT (codigo y pesos); los terminos del dataset RadImageNet no se indican en el repositorio y el acceso es bajo peticion |
-| Formato de pesos | safetensors |
-
-Datos adicionales del repositorio: identificador `tysirai/RadImageNet-ResNet50`, version v1, tipo `hosted`, tarea `medical/brain/embedding`, tamano del repositorio 0,1 GB. Preprocesado documentado: redimensionado bilineal a 224 x 224 y escalado `(x - 127.5) / 127.5` (el de `pytorch_example.ipynb` de los autores); la implementacion del repositorio recibe RGB y redimensiona con Pillow, mientras que el codigo original usa OpenCV (BGR). Hash SHA-256 del peso original `ResNet50.pt` declarado: `08629f7e7bd3e29b8ee9522ca3f65ce4d010a7ddf74f0ea3c7e3f3d0bbab0734`.
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 224 x 224 píxeles RGB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documenta perfiles de cuantización) |
+| Idiomas soportados | no aplica (modelo de visión sin componentes de texto) |
+| Licencia | MIT (código y pesos); datos de entrenamiento: RadImageNet (disponible bajo solicitud, términos no indicados) |
+| Formato de pesos | safetensors (empaquetado como modelo hosted de TysirAI; el original es `ResNet50.pt`) |
 
 ## Arquitectura y entrenamiento
-La arquitectura es una ResNet-50 estandar de torchvision, con las claves `backbone.0` a `backbone.7` renombradas a las de un `resnet50` de torchvision. La salida `features` es el resultado del global average pooling, un tensor de forma `(B, 2048)`: 2048 valores por imagen. No hay capa densa de clasificacion en el grafo publicado; para clasificar se anade una sonda lineal entrenada aparte (receta `probe/1`).
 
-El preentrenamiento se realizo sobre RadImageNet, con 1,35 millones de imagenes radiologicas anotadas (CT, MRI y ecografia; 11 anatomias; 165 etiquetas patologicas, con patologia neurologica entre ellas). La model card no detalla el numero de tokens ni un procedimiento de ajuste fino con RLHF/DPO (no aplica a un encoder visual) ni hiperparametros de entrenamiento. Como control de fidelidad, el autor declara que sobre 8 imagenes sinteticas las caracteristicas coinciden con las del `Backbone` de `pytorch_example.ipynb` (los 9 primeros hijos de un resnet50 de torchvision) con los mismos pesos, con tolerancias `atol = 0.0001` y `rtol = 0` en el conjunto `fidelity`.
+La arquitectura es una ResNet-50 estándar de `torchvision` (23,5 millones de parámetros), usada como encoder: la salida de `features` es el resultado del pooling global promedio, un tensor de 2048 valores por imagen (`Tensor(B, F)`). Previo al backbone, el modelo aplica un redimensionado bilineal a 224 x 224 y un escalado `(x - 127.5) / 127.5`, siguiendo el cuaderno `pytorch_example.ipynb` de los autores originales en lugar de las medias y desviaciones de ImageNet. La entrada se toma en RGB y se redimensiona con Pillow; para cortes en escala de grises (el mismo valor en los tres canales) el orden de canales es indiferente.
+
+El preentrenamiento se realizó sobre RadImageNet, un conjunto de aproximadamente 1,35 millones de imágenes anotadas que abarca TC, resonancia magnética y ecografía, 11 anatomías y 165 etiquetas patológicas, incluida patología neurológica. No se documenta en la información disponible si el ajuste incluyó fases posteriores de clasificación, RLHF u otras técnicas, ni la composición exacta por modalidad o el número de tokens o épocas. TysirAI verifica la fidelidad del grafo publicado frente al `Backbone` del cuaderno original (los primeros 9 hijos de una `resnet50` de torchvision con los mismos pesos) sobre un conjunto de 8 imágenes sintéticas, con tolerancia absoluta de 0,0001 y relativa de 0 en la salida `features`. El SHA-256 del checkpoint original es `08629f7e7bd3e29b8ee9522ca3f65ce4d010a7ddf74f0ea3c7e3f3d0bbab0734`.
 
 ## Capacidades
-- Extraccion de embeddings de imagenes medicas: devuelve un vector de 2048 dimensiones por imagen, utilizable como representacion para clasificacion, recuperacion o clustering.
-- Transferencia en radiologia: el backbone esta preentrenado en CT, MRI y ecografia, por lo que las representaciones estan sesgadas hacia ese dominio y no hacia imagenes naturales.
-- Clasificacion por sonda lineal: el propio repositorio indica que una sonda lineal (receta `probe/1`) anade el clasificador sobre las caracteristicas extraidas.
-- Procesamiento por lotes: la interfaz `images`/`features` con salida `Tensor(B, F)` admite lotes de imagenes.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues: es exclusivamente un encoder visual.
-- No dispone de modo de vision con salida textual ni de cabecera de deteccion o segmentacion incluida.
+
+- Extracción de características de imágenes médicas: devuelve un vector de 2048 dimensiones por imagen a partir de la salida del pooling global promedio.
+- Preentrenamiento multimodal en imagen radiológica: TC, resonancia magnética y ecografía, con 11 anatomías y 165 etiquetas patológicas en el conjunto de entrenamiento.
+- Encoder para aprendizaje por transferencia: la model card indica que se puede añadir un clasificador mediante una sonda lineal (receta `probe/1`), por lo que sirve como backbone congelado o como base para ajuste fino.
+- Entrada de imagen RGB redimensionada a 224 x 224 con escalado `(x - 127.5) / 127.5`; compatible con cortes en escala de grises.
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni procesamiento de audio o vídeo.
+- No es un modelo multilingüe ni tiene componente lingüístico: la salida es únicamente numérica.
 
 ## Casos de uso
-- Extraccion de caracteristicas para clasificacion de patologia en investigacion: se ejecuta el modelo sobre un lote de imagenes (CT, MRI o ecografia) y se entrenan clasificadores lineales o regresion logistica sobre los vectores de 2048 dimensiones, aprovechando que el backbone ya fue preentrenado en el dominio radiologico.
-- Recuperacion de casos similares (image retrieval): indexar los embeddings de un archivo de estudios y buscar vecinos mas cercanos para localizar estudios con apariencia parecida, con el matiz de que la validacion clinica queda fuera del alcance del modelo.
-- Agrupamiento no supervisado de estudios: aplicar k-means o UMAP sobre los embeddings para explorar subpoblaciones de un conjunto de imagenes antes de etiquetarlas manualmente.
-- Baseline para comparativas de transferencia: servir como punto de partida reproducible frente a backbones preentrenados en ImageNet, usando el conjunto de fidelidad y las tolerancias declaradas (`atol = 0.0001`, `rtol = 0`) como comprobacion de que la reproducion coincide con el codigo de los autores.
-- Control de calidad y deteccion de duplicados: comparar embeddings entre imagenes para detectar estudios casi identicos en un pipeline de investigacion o de curacion de datos.
-- Prototipado de pipelines de imagen medica: integrar el modelo mediante `tysirai.load("hf://tysirai/RadImageNet-ResNet50@v1")` y alimentar un modulo de clasificacion o de extraccion de caracteristicas en un entorno de experimentacion, dada la ligereza del repositorio (0,1 GB) y los 23,5 millones de parametros.
+
+- Clasificación de patología cerebral por sonda lineal: extraer las características de 2048 dimensiones de cortes de resonancia magnética o TC y entrenar un clasificador lineal sobre ellas; el preentrenamiento en RadImageNet (que incluye patología neurológica) reduce la necesidad de datos etiquetados frente a un backbone entrenado en ImageNet.
+- Triaje y mejora de flujos de lectura radiológica: usar los embeddings como señal de similitud para agrupar o priorizar estudios de TC, resonancia magnética y ecografía según su parecido con casos previamente revisados.
+- Recuperación de imágenes médicas (image retrieval): indexar los vectores de 2048 dimensiones de un archivo de estudios y buscar casos análogos por distancia coseno o euclídea para casos de referencia o control de calidad.
+- Detección liviana de anomalías y estudios de deriva: dado su tamaño (23,5 millones de parámetros), se despliega en GPU de consumo y puede ejecutarse en laboratorio para estudiar cambios de distribución en series de neuroimagen.
+- Investigación en aprendizaje por transferencia: comparar el efecto de un backbone preentrenado en datos radiológicos frente a uno de ImageNet en tareas downstream, usando la receta de sonda lineal documentada.
+- Extracción de características en pipelines de preprocesado: generar embeddings por lotes de un conjunto de estudios para servir como entrada a modelos posteriores de segmentación, agrupamiento o búsqueda.
+- Prototipado académico: el repositorio ocupa 0,1 GB y la interfaz es una única llamada `model(images=images)`, por lo que es adecuado para demostraciones y cuadernos de investigación sin infraestructura pesada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La unica medida de rendimiento declarada es la fidelidad numerica frente al backbone de `pytorch_example.ipynb` sobre 8 imagenes sinteticas (`atol = 0.0001`, `rtol = 0` en la salida `features`). No hay datos de AUC, exactitud, recall ni mAP sobre conjuntos radiologicos publicos.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica de rendimiento documentada es la prueba de fidelidad del repackaging: con tolerancia absoluta de 0,0001 y relativa de 0 en `features`, la salida coincide con la del `Backbone` del `pytorch_example.ipynb` original sobre 8 imágenes sintéticas. No consta ninguna evaluación sobre AUC, exactitud, sensibilidad o especificidad en tareas clínicas, ni comparativas numéricas con otros backbones.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repositorio ocupa 0,1 GB en safetensors, por lo que los pesos en precision de 32 bits rondan los 94 MB (23,5 M de parametros); la memoria total depende del tamano del lote y de las activaciones intermedias de una ResNet-50 a 224 x 224, con cifras de orden de centenares de MB en GPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente por margen amplio para inferencia por lotes moderados; modelos como A100, H100, RTX 4090 o RTX 3090 estan sobradamente dimensionados y permiten lotes grandes y procesado masivo de estudios.
-- Cabe en GPU de consumo: si, funciona en cualquier GPU consumer moderna (por ejemplo RTX 3060, RTX 4060 o superiores) y tambien en CPU para lotes pequenos.
-- Opciones de despliegue: la via documentada es la libreria `tysirai` (`tysirai.load("hf://tysirai/RadImageNet-ResNet50@v1")`). Al tratarse de un ResNet-50 en safetensors, tambien es exportable en principio a formatos de inferencia estandar, aunque no se documentan integraciones concretas con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder visual) ni pipelines de TysirAI de otros formatos.
-- Latencia y throughput estimados: no disponibles. No se publican mediciones de latencia ni de imagenes por segundo en GPU o CPU.
-- Preprocesado obligatorio: redimensionado bilineal a 224 x 224, conversion a RGB y normalizacion `(x - 127.5) / 127.5`; usar la media y desviacion de ImageNet, como hace la model card de Lab-Rasool/RadImageNet, se desvia del codigo de los autores.
+
+- VRAM estimada para inferencia: en precisión completa (fp32) los 23,561 millones de parámetros ocupan en torno a 94 MB, con algo más para activaciones y el búfer de lotes; en fp16 aproximadamente la mitad (≈47 MB de pesos). Cifras estimadas a partir del recuento de parámetros, no publicadas por el autor.
+- GPU recomendadas: cualquier GPU moderna con soporte CUDA, por ejemplo A100, H100 o L4 para servicio de alta concurrencia; con un tamaño de modelo tan reducido no se requiere memoria de centro de datos.
+- Cabe sin problemas en GPU de consumo (RTX 3090, RTX 4090, RTX 3060) y en muchas GPUs integradas, dado que el modelo ronda los cientos de MB en memoria con cuantización en fp16 o int8.
+- Opciones de despliegue: la ruta principal es la librería `tysirai` con la referencia `hf://tysirai/RadImageNet-ResNet50@v1`; al tratarse de pesos safetensors equivalentes a un `torchvision.resnet50`, también puede servirse con TorchServe, Triton o un servidor FastAPI y desplegarse con ONNX Runtime o TensorRT tras exportación.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones. Por el tamaño del backbone es esperable una latencia por debajo de los 10 ms por imagen en GPU de gama alta en lotes, pero esta afirmación no está respaldada por datos del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dominio de preentrenamiento | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | Preentrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/RadImageNet-ResNet50 | 23,56 M | RadImageNet (1,35 M de imagenes de CT, MRI y ecografia) | Embedding de 2048 dimensiones | MIT (pesos y codigo); datos RadImageNet bajo peticion, terminos no indicados | Hub de Hugging Face, libreria `tysirai` |
-| ResNet-50 de torchvision (ImageNet) | 25,56 M (con cabecera de 1000 clases) | ImageNet-1k | Logits de 1000 clases; caracteristicas de 2048 dimensiones si se usa como backbone | BSD-3-Clause | torchvision |
-| RadImageNet original (BMEII-AI, ResNet50.pt) | 23,56 M de backbone | RadImageNet | Backbone de caracteristicas | MIT segun el repositorio BMEII-AI/RadImageNet | GitHub, descarga directa del `.pt` |
-| Lab-Rasool/RadImageNet | no disponible en la informacion disponible | RadImageNet | no disponible | no disponible en la informacion disponible | Hub de Hugging Face |
+| tysirai/RadImageNet-ResNet50 | 23.561.152 | Imagen 224 x 224 RGB, salida 2048 | RadImageNet (≈1,35 M de imágenes TC/RM/eco) | MIT (código y pesos) | Hugging Face (hosted TysirAI), 39 descargas |
+| RadImageNet ResNet-50 original (BMEII-AI) | 23,5 M aprox. (misma red) | Imagen 224 x 224, backbone sin capa de clasificación | RadImageNet | MIT (repositorio de código; la model card no cita otra licencia para los pesos) | GitHub / PyTorch, descarga manual del checkpoint |
+| Lab-Rasool/RadImageNet | no disponible en la información proporcionada | no disponible | RadImageNet | no disponible en la información proporcionada | Hugging Face |
+| ResNet-50 de torchvision (ImageNet-1k) | 25,5 M (clasificador incluido) | Imagen 224 x 224, salida 1000 clases | ImageNet-1k | BSD-3-Clause para el código; pesos bajo licencia de distribución de ImageNet | Amplia, integrado en torchvision |
 
-No hay datos de rendimiento comparativo (benchmarks) para estos modelos en la informacion disponible, por lo que la comparativa se limita a parametros, dominio de entrenamiento, formato de salida y licencia.
+La comparación con el RadImageNet original es casi de identidad: el repackaging de TysirAI reutiliza los mismos pesos y la misma normalización, con la diferencia de la interfaz hosted y la conversión a safetensors. Frente a un ResNet-50 de ImageNet, la ventaja esperada es una representación más específica de radiología (3 modalidades y 165 etiquetas patológicas), aunque no hay datos de benchmarks publicados que lo cuantifiquen. El modelo de Lab-Rasool usa una normalización distinta (media y desviación de ImageNet, según la model card de TysirAI) y no se dispone de ficha detallada para comparar parámetros ni rendimiento.
 
 ## Limitaciones y advertencias
-- Uso de investigacion unicamente: la model card declara explicitamente "Research use only; not for diagnosis"; no debe emplearse en decisiones clinicas.
-- Sesgo de dominio: es un backbone radiodiagnostico (CT, MRI y ecografia, 11 anatomias); su comportamiento en imagenes naturales, fotografias o modalidades no representadas en RadImageNet no esta caracterizado.
-- Riesgo de alucinacion y falsos positivos: el modelo no emite diagnosticos, pero una sonda lineal entrenada sobre sus caracteristicas puede heredar errores no cuantificados; no hay metricas publicadas de sensibilidad ni especificidad.
-- Trazabilidad del conjunto de prueba: el autor indica que no se conoce si alguna imagen del conjunto de prueba de TysirAI estaba incluida en el preentrenamiento de RadImageNet, lo que impide descartar fuga de datos.
-- Licencia de los datos: el codigo y los pesos son MIT, pero el acceso al dataset RadImageNet es bajo peticion y sus terminos no aparecen en el repositorio; el uso comercial de los derivados del preentrenamiento no queda aclarado por el autor.
-- Preprocesado sensible: los resultados dependen de usar el escalado `(x - 127.5) / 127.5` del codigo de los autores; la model card de Lab-Rasool/RadImageNet propone la media y desviacion de ImageNet, que no es la referencia usada aqui. Ademas, la implementacion recibe RGB y redimensiona con Pillow, mientras que el ejemplo original usa OpenCV (BGR) y `cv2.resize`; para cortes en escala de grises el orden de canales es indiferente, pero no para imagenes en color.
-- Sin cabecera de clasificacion: no devuelve etiquetas ni probabilidades; cualquier salida interpretable requiere entrenar una sonda lineal o un clasificador sobre los embeddings.
-- Madurez y soporte: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el pipeline no esta definido y la libreria `tysirai` no tiene documentacion disponible; la fidelidad solo se comprobo sobre 8 imagenes sinteticas.
-- Restricciones de idioma: no aplica a un encoder visual; no existe ninguna capacidad de procesamiento de texto.
+
+- Uso exclusivo en investigación: la model card indica explícitamente "research use only; not for diagnosis". No debe emplearse para decisiones clínicas ni como dispositivo médico.
+- Riesgo de sesgo desconocido: no se documenta la composición demográfica, por edad, sexo, fabricante de equipo o institución del conjunto RadImageNet, ni cómo afecta a las representaciones.
+- Riesgo de alucinación en sentido amplio: el modelo no genera texto, pero sus embeddings pueden inducir clasificadores con falsos positivos o negativos si se entrenan con datos escasos o no representativos; no hay métricas publicadas de sensibilidad o especificidad.
+- Preprocesado estricto: el grafo aplica su propio redimensionado bilineal a 224 x 224 y un escalado `(x - 127.5) / 127.5`. Si se reutilizan los pesos fuera de la librería `tysirai`, hay que replicar exactamente ese pipeline, porque el checkpoint original se entrenó con lectura BGR (OpenCV) y el grafo servido trabaja en RGB.
+- Licencia de los datos: aunque código y pesos son MIT, los términos de uso del conjunto RadImageNet no están indicados en el repositorio y su acceso es bajo solicitud, lo que puede condicionar la redistribución o el uso comercial derivado.
+- Madurez del proyecto: el modelo se creó el 25 de diciembre de 2026, la última actualización es del 29 de diciembre de 2026, acumula 39 descargas y 0 "likes", y la librería `tysirai` no forma parte del ecosistema estándar de Hugging Face; debe validarse la estabilidad de la API antes de integrarla en producción.
+- Sin clasificador incluido: es un encoder, no un clasificador. Cualquier predicción clínica requiere entrenar una sonda lineal o una cabeza downstream adicional.
+- Ausencia de benchmarks clínicos: no hay evaluación en tareas como glioma, meningioma o clasificación de modalidad, por lo que no es posible afirmar su superioridad frente a un ResNet-50 de ImageNet.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/tysirai/RadImageNet-ResNet50
+
+- Hugging Face: https://huggingface.co/tysirai/RadImageNet-ResNet50
 - Paper: Mei et al., "RadImageNet: An Open Radiologic Deep Learning Research Dataset for Effective Transfer Learning", Radiology: Artificial Intelligence 4(5): e210315, 2022: https://doi.org/10.1148/ryai.210315
-- Codigo original: https://github.com/BMEII-AI/RadImageNet
-- Pesos originales (PyTorch, `RadImageNet_pytorch/ResNet50.pt`): https://github.com/BMEII-AI/RadImageNet
-- Model card relacionada: Lab-Rasool/RadImageNet (en el Hub de Hugging Face)
+- Código y pesos originales: https://github.com/BMEII-AI/RadImageNet
+- Ejemplo e imagen de muestra (meningioma): https://github.com/tysirai/examples/blob/samples-v1/samples/brain/meningioma.jpg
+- Licencias de las muestras: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Modelo relacionado en Hugging Face: https://huggingface.co/Lab-Rasool/RadImageNet

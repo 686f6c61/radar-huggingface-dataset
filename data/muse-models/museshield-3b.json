@@ -32,8 +32,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 42,
+  "likes": 1,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 3120737280,
   "parameters_human": "3.12B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "muse-models/Museshield-3B-Preview",
+  "renamed_at": "2026-12-29T14:51:05.521Z",
   "benchmarks": [],
   "sources": []
 }

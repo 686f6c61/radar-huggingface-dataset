@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Chat-bit-1.7B-Quant es un modelo conversacional derivado de Qwen2.5-1.5B-Instruct, afinado y convertido a formato GGUF por el usuario netizen4-bit mediante Unsloth. Se distribuye como un único archivo cuantizado en Q4_K_M, pensado para ejecutarse con llama.cpp y Ollama en hardware modesto. Aunque el nombre comercial indica "1.7B", los pesos en safetensors declaran 1.543.714.304 parámetros, es decir, aproximadamente 1,54 mil millones, coherentes con la base Qwen2.5-1.5B.
+Chat-bit-1.7B-Quant es una version cuantizada en formato GGUF del modelo Qwen/Qwen2.5-1.5B-Instruct, publicada por el usuario netizen4-bit. Se trata de un modelo conversacional de 1,54 mil millones de parametros orientado a inferencia local en CPU, con una huella en disco que va de 0,92 GB (cuantizacion Q4_K_M) a 1,53 GB (Q8_0). La conversion y el empaquetado se han realizado con Unsloth, y el repositorio incluye un Modelfile listo para Ollama.
 
-El modelo hereda la arquitectura transformer decoder-only de Qwen2.5, con atención de tipo causal y soporte de plantillas de chat mediante Jinja (de ahí el flag `--jinja` en los ejemplos de uso). Su interés práctico radica en ofrecer un punto de partida ligero y desplegable localmente para tareas conversacionales, con un único artefacto GGUF y un Modelfile de Ollama incluido, lo que reduce la fricción de puesta en marcha frente a alternativas que requieren conversión manual.
+El modelo resuelve el problema de desplegar un asistente conversacional en equipos sin GPU dedicada o con recursos muy limitados: portatiles antiguos, maquinas virtuales, entornos WSL y despliegues edge. Su relevancia actual radica en que permite arranques en frio casi instantaneos y un consumo de RAM de entre 2 y 3 GB, lo que lo hace adecuado como preset por defecto en herramientas de terminal agenticas como ALP Terminal.
 
-La información pública es muy escasa: no se documentan datos de entrenamiento, hiperparámetros, licencia, idiomas ni resultados de evaluación. La model card se limita a describir el proceso de conversión con Unsloth y a mostrar comandos de ejecución. Por tanto, esta ficha distingue explícitamente entre lo declarado por el autor y lo que no está disponible.
+La arquitectura subyacente es Qwen2 (transformer decoder-only) heredada del modelo base de Qwen, con soporte para generacion de texto, conversacion multi-turno y llamadas a herramientas simples. No se dispone de datos publicados sobre la longitud de contexto efectiva en esta cuantizacion concreta ni sobre el proceso de entrenamiento especifico del modelo cuantizado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5, según tags y nombre de archivo) |
-| Parámetros totales | 1.543.714.304 (~1,54 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (no declarada en la model card) |
-| Tipos de cuantización | Q4_K_M (único archivo publicado) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (`Qwen2.5-1.5B-Instruct.Q4_K_M.gguf`); repo de 6,9 GB |
-| Tag de pipeline | No disponible |
-| Compatibilidad | llama.cpp, Ollama, endpoints compatibles |
+| Arquitectura | Qwen2 (transformer decoder-only), heredada de Qwen/Qwen2.5-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 (segun metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (0,92 GB) y Q8_0 (1,53 GB) |
+| Idiomas soportados | Ingles (en) y turco (tr), segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only denso con atención causal estándar y RoPE para codificación posicional. Sobre esa base, el autor aplicó un fine-tuning y posterior conversión a GGUF usando Unsloth, una librería optimizada para entrenamiento y exportación de modelos con menor consumo de memoria. La model card no detalla el conjunto de datos de ajuste, el número de tokens, la composición del corpus ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo es una conversion a GGUF del checkpoint Qwen/Qwen2.5-1.5B-Instruct, que emplea una arquitectura transformer decoder-only de la familia Qwen2. La cuantizacion y exportacion se realizaron con Unsloth. El repositorio incluye dos variantes de cuantizacion: Q4_K_M, con un tamano de 0,92 GB y un requisito minimo aproximado de 2 GB de RAM/VRAM, y Q8_0, con 1,53 GB y unos 3 GB de requisito minimo.
 
-No se documentan innovaciones técnicas propias más allá del pipeline de Unsloth y de la inclusión de un Modelfile de Ollama. El soporte de plantillas Jinja en llama.cpp (`--jinja`) sugiere que el modelo conserva el formato de chat de Qwen2.5, pero no se especifica si se modificó la plantilla durante el fine-tuning. Tampoco hay información sobre decodificación especulativa, atención lineal ni otras optimizaciones.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO especificas en esta version cuantizada. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia cuantizacion y el empaquetado para llama.cpp y Ollama.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de la base Qwen2.5-1.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones, condicionado al tamaño reducido del modelo.
-- Generación de código y matemáticas a nivel elemental, sin datos de evaluación que lo confirmen.
-- Soporte de plantillas de chat mediante Jinja en llama.cpp (`--jinja`).
-- Despliegue en Ollama mediante Modelfile incluido.
-- Capacidades multilingües: no documentadas; se desconoce qué idiomas cubre el fine-tuning.
-- Tool calling / function calling: no documentado.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto conversacional multi-turno en ingles y turco.
+- Respuestas rapidas de preguntas y respuestas (Q&A) de baja latencia.
+- Redaccion y borradores de texto breve.
+- Traduccion y resumen rapido de textos cortos.
+- Llamadas a herramientas simples (single-tool calls) con fiabilidad limitada.
+- Ejecucion local en CPU sin GPU dedicada.
+- Integracion con Ollama mediante Modelfile incluido y con llama.cpp mediante el flag `--jinja`.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido (thinking mode) en esta version.
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos de sobremesa: el tamaño de ~1,54 B en Q4_K_M permite ejecutarlo en CPU o GPU de gama baja con llama.cpp, adecuado para prototipos de chatbot sin conexión.
-- Pruebas de integración con Ollama: el Modelfile incluido permite levantar el modelo con un solo comando y validar flujos de chat en entornos de desarrollo.
-- Generación de respuestas cortas en aplicaciones embebidas: su huella reducida lo hace viable en dispositivos con poca memoria, siempre que se acepte la pérdida de calidad frente a modelos mayores.
-- Filtrado y clasificación de texto sencilla: tareas de etiquetado o resumen breve donde no se requiere razonamiento profundo.
-- Base para fine-tuning posterior: al ser un modelo pequeño en GGUF, sirve como referencia para experimentar con Unsloth y comparar pipelines de cuantización.
-- Educación y demostraciones: útil para explicar el flujo completo de ajuste, conversión a GGUF y despliegue con llama.cpp u Ollama en talleres y cursos.
+- Asistente conversacional en portatiles antiguos: el modelo cabe en 2 GB de RAM con Q4_K_M y permite mantener conversaciones multi-turno sin GPU, ideal para equipos con 4-8 GB de memoria.
+- Preguntas y respuestas locales con baja latencia: al ser un modelo de 1,5B con cuantizacion agresiva, el tiempo de primera token es muy bajo, adecuado para consultas rapidas en entornos de escritorio.
+- Borradores y resumenes en entornos WSL o VM: el tamano de descarga inferior a 1,6 GB y el arranque rapido lo hacen util en contenedores y maquinas virtuales con recursos restringidos.
+- Traduccion y reescritura de textos cortos en ingles y turco: el modelo soporta ambos idiomas segun la model card, lo que permite usarlo como utilidad de traduccion offline.
+- Preset de arranque en frio en ALP Terminal: el modelo esta pensado como opcion por defecto para probar conexiones locales con Ollama o tuneles GPU de Google Colab dentro de ALP Terminal.
+- Llamadas a herramientas simples en flujos automatizados: puede invocar una unica herramienta en tareas acotadas como consultas a APIs o ejecucion de comandos basicos, aunque el autor recomienda modelos mayores para cadenas multi-paso.
+- Despliegue edge en dispositivos con poca memoria: con Q4_K_M (0,92 GB) puede ejecutarse en dispositivos edge o entornos embebidos donde el tamano de descarga y el consumo de RAM son criticos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 1 GB, por lo que la inferencia requiere del orden de 1-2 GB de memoria, dependiendo del contexto y del backend.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tarjetas como RTX 3060, RTX 4060 o superiores son suficientes. También funciona en CPU.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer actuales e incluso en sistemas integrados con memoria compartida.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (Modelfile incluido) y endpoints compatibles con la API de llama.cpp.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM/RAM estimada: ~2 GB con Q4_K_M y ~3 GB con Q8_0, segun la model card.
+- GPU recomendadas: no se especifican modelos concretos; la model card menciona Google Colab T4 como entorno recomendado para Q8_0.
+- Cabe en GPU consumer: si, en tarjetas con al menos 3 GB de VRAM para Q8_0; en CPU funciona sin GPU dedicada.
+- Opciones de despliegue: Ollama (via `ollama run hf.co/netizen4-bit/Chat-bit-1.7B-Quant:Q8_0` o `:Q4_K_M`), llama.cpp (`llama-cli -hf ... --jinja`), y ALP Terminal como cliente.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chat-bit-1.7B-Quant | ~1,54 B | No disponible | No disponible | GGUF (Q4_K_M) | Hugging Face (284 descargas) |
-| Qwen2.5-1.5B-Instruct | ~1,5 B | No disponible en esta ficha | No disponible en esta ficha | Safetensors, GGUF | Hugging Face (modelo base) |
-| SmolLM2-1.7B-Instruct | ~1,7 B | No disponible en esta ficha | No disponible en esta ficha | Safetensors, GGUF | Hugging Face |
+| Chat-bit-1.7B-Quant | 1,54B | No disponible | Q4_K_M, Q8_0 (GGUF) | Apache 2.0 | Hugging Face, Ollama, llama.cpp |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | No disponible | Multiples (safetensors, GGUF) | Apache 2.0 | Hugging Face |
+| netizen4-bit/ChatBit-7B-Quant | ~7B | No disponible | GGUF | No disponible | Hugging Face |
 
-La comparación se limita a datos estructurales; no hay benchmarks publicados para Chat-bit-1.7B-Quant que permitan contrastar calidad frente a sus alternativas.
+El modelo base Qwen2.5-1.5B-Instruct ofrece el mismo numero de parametros y licencia, pero esta orientado a pesos en safetensors y a un uso mas general; Chat-bit-1.7B-Quant aporta cuantizaciones GGUF optimizadas para CPU y un Modelfile para Ollama. El modelo companion ChatBit-7B-Quant esta orientado a razonamiento y tool calling multi-paso, con un tamano notablemente mayor.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de desplegarlo en producción.
-- Idiomas no documentados: se desconoce si el fine-tuning conserva el multilingüismo de la base o lo ha reducido.
-- Sin benchmarks: no hay evidencia publicada de calidad, por lo que las afirmaciones sobre capacidades son inferencias a partir de la base Qwen2.5.
-- Riesgo de alucinación: esperable en un modelo de ~1,5 B, especialmente en tareas de razonamiento o datos factuales.
-- Contexto no declarado: no se puede planificar el uso en conversaciones largas sin conocer la ventana real.
-- Modelo con muy poca tracción (0 likes, 284 descargas): menor probabilidad de mantenimiento y soporte comunitario.
-- Un único archivo cuantizado (Q4_K_M): no hay opciones de mayor o menor precisión para ajustar calidad frente a memoria.
-- No se documentan sesgos específicos; al desconocerse el dataset de ajuste, no es posible evaluarlos.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al derivar de Qwen2.5-1.5B-Instruct hereda los sesgos del modelo base.
+- Riesgo de alucinacion: elevado en un modelo de 1,5B, especialmente en tareas de razonamiento complejo o generacion de hechos verificables.
+- Limitaciones de contexto o idioma: solo se declaran ingles y turco; el rendimiento en castellano no esta garantizado. La longitud de contexto efectiva en esta cuantizacion no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen2.5-1.5B-Instruct.
+- Fiabilidad de tool calling: el autor advierte explicitamente que el modelo es adecuado para llamadas simples a una herramienta, pero no para cadenas multi-paso autonomos; para ello recomienda ChatBit-7B-Quant o modelos mayores.
+- Caveat de produccion: al ser una cuantizacion Q4_K_M o Q8_0, puede haber degradacion de calidad respecto al modelo base en tareas sensibles; no se han publicado evaluaciones comparativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/netizen4-bit/Chat-bit-1.7B-Quant
-- Unsloth (herramienta de fine-tuning y conversión): https://github.com/unslothai/unsloth
-- llama.cpp (runtime de inferencia GGUF): https://github.com/ggml-org/llama.cpp
-- Ollama (despliegue con Modelfile): https://ollama.com
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Companion 7B: https://huggingface.co/netizen4-bit/ChatBit-7B-Quant
+- Repositorio ALP Terminal: https://github.com/netizen4-bit2/alpai
+- Web de ALP Terminal: https://netizen4-bit2.github.io/alpai/
+- Unsloth: https://github.com/unslothai/unsloth

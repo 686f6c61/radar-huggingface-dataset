@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Quat3rnion/NemoChonk-Nano-95B-A7B-Preview-64GB-Halogen-Loom",
+  "slug": "quat3rnion-nemochonk-nano-95b-a7b-preview-64gb-halogen-loom",
+  "author": "Quat3rnion",
+  "url": "https://huggingface.co/Quat3rnion/NemoChonk-Nano-95B-A7B-Preview-64GB-Halogen-Loom",
+  "created_at": "2026-12-29T19:42:33.000Z",
+  "updated_at": "2026-12-29T19:42:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Best Flowers to Grow for Bees: The Foolproof 5 - Garden Betty",
+      "url": "https://gardenbetty.com/foolproof-five-the-best-plants-to-grow-for-bees/",
+      "snippet": "Planting a long-blooming, low-maintenance flower garden is easier than you think. Here are my top picks for the best plants to grow …"
+    },
+    {
+      "title": "Best Bee-Friendly Plants for UK Gardens",
+      "url": "https://urbanbloomgardening.co.uk/guides/bee-friendly-plants-uk/",
+      "snippet": "Why a Bee-Friendly Garden Matters More Than You Think The country has been losing pollinators for decades. Habitat shrinks, …"
+    }
+  ]
+}

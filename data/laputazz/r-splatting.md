@@ -2,82 +2,82 @@
 
 ## Resumen
 
-R-Splatting es un método de reconstrucción de escenas 3D a partir de imágenes submarinas que combina restauración de imagen con 3D Gaussian Splatting (3DGS). Lo desarrolla el autor identificado como laputazz (usuario de Hugging Face asociado al repositorio GitHub `edhuang1/R-Splatting`), y se publica junto al artículo arXiv 2509.17789, titulado *From Restoration to Reconstruction: Rethinking 3D Gaussian Splatting for Underwater Scenes*.
+R-Splatting es un modelo de reconstruccion 3D especificamente disenado para escenas subacuaticas, desarrollado por el autor laputazz y asociado al paper "R-Splatting: From Restoration to Reconstruction: Rethinking 3D Gaussian Splatting for Underwater Scenes" (arXiv:2509.17789). El modelo combina restauracion de imagen subacuatica con reconstruccion 3D mediante 3D Gaussian Splatting (3DGS), resolviendo el problema de degradacion severa que sufren las imagenes submarinas por dispersion y absorcion de la luz en el medio acuatico.
 
-El repositorio no contiene pesos de un modelo de lenguaje, sino checkpoints de escenas 3D ya optimizadas (formato *Compact Prefix Storage*, CPS RGB8 con ordenación 3D Morton) junto con tablas de apariencia multi-medio cacheadas de un campo neuronal compartido entre vistas (VSNF). El objetivo es resolver el problema de la síntesis de vistas noveles (novel view synthesis) en entornos submarinos, donde la absorción y dispersión del agua degradan gravemente las imágenes y rompen los supuestos de los métodos 3DGS estándar.
+El repositorio publicado contiene checkpoints en formato Compact Prefix Storage (CPS RGB8 con ordenacion Morton 3D) y tablas de apariencia multimodo basadas en View-Shared Neural Field (VSNF). Los pesos estan orientados a la inferencia en navegador mediante un visor WebGL2 interactivo, lo que permite visualizar y explorar las escenas reconstruidas sin infraestructura de servidor GPU.
 
-Su relevancia actual radica en que permite visualización interactiva de escenas submarinas reconstruidas directamente en navegador mediante WebGL2, sin necesidad de servidor de renderizado, y con almacenamiento compacto (el repositorio completo ocupa 0,4 GB e incluye varias escenas). Esto lo hace útil para investigación en reconstrucción 3D submarina, arqueología subacuática, biología marina y demostraciones web de gaussian splatting.
+Es relevante ahora porque propone un enfoque unificado de restauracion y reconstruccion que evita el pipeline clasico de restaurar primero y reconstruir despues, y porque los checkpoints estan optimizados para almacenamiento compacto y renderizado en cliente. El repositorio ocupa 0,4 GB e incluye escenas de los conjuntos SeaThru-NeRF (curacao, panama, iui3_redsea, japanese_gardens) y BlueCoral3D 360 grados (bluecoral_s1 a bluecoral_s4).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 3D Gaussian Splatting con campo neuronal de apariencia compartido entre vistas (VSNF) y etapa de restauración de imagen submarina |
-| Parametros totales | No disponible (no es un modelo de lenguaje; son checkpoints de escena y tablas de apariencia) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | CPS RGB8 (Compact Prefix Storage, 8 bits por canal RGB) con ordenación 3D Morton; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (no aplica) |
-| Licencia | inria-3dgs-research (licencia de investigación derivada de la de INRIA para 3DGS) |
-| Formato de pesos | Checkpoints CPS RGB8 + tablas de apariencia VSNF; repo de 0,4 GB |
+| Arquitectura | 3D Gaussian Splatting con View-Shared Neural Field (VSNF) para apariencia multimodo |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints en CPS RGB8) |
+| Idiomas soportados | no disponible |
+| Licencia | inria-3dgs-research (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | Compact Prefix Storage (CPS RGB8, ordenacion Morton 3D) |
 
 ## Arquitectura y entrenamiento
 
-R-Splatting se plantea como una revisión del pipeline 3DGS para escenas submarinas: en lugar de reconstruir directamente sobre imágenes degradadas, incorpora una etapa de restauración de imagen submarina y un campo neuronal de apariencia compartido entre vistas (View-Shared Neural Field, VSNF) con tablas multi-medio cacheadas. La representación final son gaussianas 3D almacenadas en formato Compact Prefix Storage con cuantización RGB8 y ordenación 3D Morton, lo que reduce el tamaño en disco y facilita la carga en el visor WebGL2.
+R-Splatting se construye sobre 3D Gaussian Splatting, representando la escena mediante primitivas gaussianas 3D optimizadas para sintesis de vistas novedosas. La innovacion principal es la incorporacion de un View-Shared Neural Field (VSNF) que modela la apariencia compartida entre vistas y compensa el efecto del medio acuatico, de modo que la restauracion de color y la reconstruccion geometrica se abordan de forma conjunta en lugar de en dos etapas separadas. Los checkpoints almacenan prefijos compactos en formato CPS RGB8 con ordenacion Morton 3D, lo que reduce el tamano del repositorio (0,4 GB) y facilita la carga en el visor WebGL2.
 
-El repositorio incluye checkpoints ya entrenados para ocho escenas: cuatro de SeaThru-NeRF (`curacao`, `panama`, `iui3_redsea`, `japanese_gardens`) y cuatro de BlueCoral3D en 360° (`bluecoral_s1` a `bluecoral_s4`). No se detallan en la información disponible el número de iteraciones de entrenamiento, la composición exacta del dataset ni si se emplean técnicas de regularización adicionales más allá de lo indicado en el artículo. Los datasets asociados se publican por separado en `laputazz/R-Splatting-Datasets`.
+Los datos de entrenamiento corresponden a las escenas de SeaThru-NeRF y BlueCoral3D 360 grados incluidas en el repositorio de datasets `laputazz/R-Splatting-Datasets`. No se dispone en la informacion proporcionada de detalles sobre el numero de iteraciones, composicion exacta del dataset, funciones de perdida ni si se emplearon metodos de alineacion o regularizacion adicionales. Tampoco consta informacion sobre procesos de RLHF o DPO, que no aplican a este tipo de modelos.
 
 ## Capacidades
 
-- Síntesis de vistas noveles (novel view synthesis) de escenas submarinas a partir de conjuntos de imágenes.
-- Restauración de imagen submarina integrada en el pipeline de reconstrucción (corrección de absorción y dispersión del medio acuático).
-- Representación multi-medio mediante tablas de apariencia VSNF cacheadas.
-- Renderizado interactivo en navegador con WebGL2, sin backend de servidor.
-- Almacenamiento compacto de checkpoints (CPS RGB8 + Morton) para distribución y carga rápida.
-- No es un modelo de lenguaje: no ofrece generación de texto, código, tool calling ni capacidades multilingües.
+- Reconstruccion 3D de escenas subacuaticas a partir de imagenes, con sintesis de vistas novedosas.
+- Restauracion de imagen subacuatica integrada en el proceso de reconstruccion (correccion de atenuacion y dispersion del medio acuatico).
+- Renderizado en tiempo real en navegador mediante WebGL2 gracias a los checkpoints compactos CPS.
+- Soporte de escenas 360 grados (conjunto BlueCoral3D) y de escenas de referencia (SeaThru-NeRF).
+- Visualizacion interactiva en el WebGL2 3D Studio del proyecto.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo ni tool calling.
 
 ## Casos de uso
 
-- Investigación en reconstrucción 3D submarina: punto de partida reproducible con checkpoints preentrenados de SeaThru-NeRF y BlueCoral3D para comparar métodos de 3DGS en medios con turbidez.
-- Arqueología subacuática: reconstrucción de pecios o estructuras sumergidas a partir de vídeo o fotografías, con visualización interactiva en navegador para revisión por parte de investigadores no técnicos.
-- Biología marina y seguimiento de arrecifes: generación de modelos 3D de colonias de coral (escenas `bluecoral_s1` a `s4`) para monitorización de cambios estructurales entre campañas.
-- Demostraciones web de gaussian splatting: integración de las escenas en un visor WebGL2 sin servidor, útil para publicaciones, portales de museo o materiales divulgativos.
-- Benchmarking de restauración de imagen: las tablas VSNF y los checkpoints permiten evaluar el impacto de la etapa de restauración frente a 3DGS estándar en condiciones de agua real.
-- Formación y docencia: ejemplo práctico de pipeline completo (restauración, optimización de gaussianas, compresión CPS y render en cliente) para cursos de visión por computador y gráficos.
-- Prototipado de visores 360°: las escenas BlueCoral3D en 360° sirven como base para desarrollar experiencias inmersivas en WebGL2.
+- Reconstruccion de arrecifes de coral para monitorizacion ambiental: a partir de capturas submarinas, el modelo genera una representacion 3D navegable que permite medir cobertura y estructura del arrecife a lo largo del tiempo, compensando la perdida de color y contraste tipica del agua.
+- Arqueologia subacuatica: documentacion de pecios y restos sumergidos mediante reconstruccion 3D restaurada, util para catalogar piezas y planificar intervenciones sin depender de la calidad degradada de las fotos originales.
+- Inspeccion de infraestructura submarina: evaluacion de tuberias, pilares y cascos mediante modelos 3D que corrigen el velo acuatico y permiten detectar corrosion o danos con mayor fidelidad visual.
+- Visualizacion educativa en navegador: los checkpoints CPS y el visor WebGL2 permiten publicar escenas submarinas interactivas en una web sin servidor GPU, adecuado para museos, universidades y divulgacion cientifica.
+- Generacion de activos 3D para simulacion y videojuegos: reconstruccion de entornos marinos reales para su uso en motores de renderizado o simuladores de buceo.
+- Investigacion en sintesis de vistas novedosas: banco de pruebas reproducible con escenas de SeaThru-NeRF y BlueCoral3D para comparar metodos de 3DGS en medios participating media.
+- Monitorizacion de ecosistemas costeros: comparacion de reconstrucciones sucesivas para detectar cambios en el fondo marino y en la salud de praderas de posidonia o corales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio completo ocupa 0,4 GB en disco, pero el consumo en GPU durante el render depende del número de gaussianas por escena, dato no especificado.
-- GPU recomendadas: no disponibles. El render se realiza en el cliente mediante WebGL2, por lo que la carga recae en la GPU del navegador; no se indican modelos concretos.
-- Compatibilidad con GPU de consumo: el visor WebGL2 está pensado para ejecutarse en navegador, lo que sugiere compatibilidad con GPU de consumo, pero no se documentan requisitos mínimos.
-- Opciones de despliegue: visor WebGL2 incluido en el proyecto (`edhuang1.github.io/R-Splatting/viewer/`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 0,4 GB, lo que sugiere requisitos moderados para la carga de checkpoints CPS.
+- GPU recomendadas: no disponible. El renderizado principal documentado se realiza en WebGL2 sobre el navegador del cliente, por lo que la carga grafica recae en la GPU del usuario final.
+- Compatibilidad con GPU de consumo: el visor WebGL2 esta disenado para ejecutarse en navegadores estandar, lo que apunta a compatibilidad con GPU de consumo integradas o dedicadas; no se especifican modelos concretos.
+- Opciones de despliegue: visor WebGL2 3D Studio (cliente); para entrenamiento o inferencia fuera del visor no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto / escala | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| R-Splatting (este) | 3DGS + restauración submarina + VSNF | 8 escenas preentrenadas; repo de 0,4 GB | inria-3dgs-research | Hugging Face + visor WebGL2 |
-| 3D Gaussian Splatting original (INRIA) | 3DGS estándar | No orientado a medios con turbidez | inria-3dgs-research | GitHub INRIA |
-| SeaThru-NeRF | NeRF con modelo de medio acuático | Escenas de referencia submarinas | no disponible | Proyecto de investigación |
-| BlueCoral3D | Dataset 360° submarino | 4 escenas (`s1`-`s4`) | no disponible | Hugging Face Datasets |
+| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| R-Splatting | 3DGS + VSNF para escenas subacuaticas | no disponible | no disponible | inria-3dgs-research | Hugging Face (laputazz/R-Splatting) |
+| 3D Gaussian Splatting original (INRIA) | 3DGS generalista | no disponible | no disponible | inria-3dgs-research | GitHub INRIA |
+| SeaThru-NeRF | NeRF con correccion de medio acuatico | no disponible | no disponible | no disponible | Proyecto academico |
+| Mip-NeRF 360 | NeRF generalista | no disponible | no disponible | no disponible | GitHub Google Research |
 
-La comparación cuantitativa de rendimiento (PSNR, SSIM, LPIPS) no está disponible en la información proporcionada.
+No se dispone de datos cuantitativos de rendimiento para establecer comparaciones numericas entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `inria-3dgs-research`: restringe el uso comercial; es necesario revisar los términos en el enlace de licencia antes de cualquier despliegue productivo.
-- El modelo no es un modelo de lenguaje: no debe evaluarse con benchmarks tipo MMLU, HumanEval o GSM8K.
-- No se documentan sesgos, tasas de alucinación ni limitaciones idiomáticas porque no aplican a este tipo de artefacto.
-- El rendimiento del render WebGL2 depende del navegador y de la GPU del cliente; no se especifican requisitos mínimos ni degradaciones esperadas.
-- Los checkpoints están limitados a las ocho escenas incluidas; no se garantiza generalización a otras condiciones de agua o escenas sin reentrenamiento.
-- El número de descargas y likes es cero en el momento de la consulta, lo que indica que el repositorio es reciente y sin validación comunitaria extensa.
-- La fecha de creación del repositorio es el 25 de diciembre de 2026, por lo que la documentación y los artefactos pueden cambiar.
+- La licencia `inria-3dgs-research` es de caracter investigativo; es necesario revisar los terminos exactos en el repositorio de GitHub antes de cualquier uso comercial.
+- El modelo esta especializado en escenas subacuaticas; su aplicacion a dominios terrestres o aereos no esta validada en la informacion disponible.
+- No se han publicado benchmarks ni evaluaciones cuantitativas en la informacion proporcionada, por lo que el rendimiento real frente a alternativas no puede verificarse.
+- La calidad de la reconstruccion dependera de la cobertura de vistas y de las condiciones de captura (turbidez, iluminacion, profundidad), factores no cuantificados en la model card.
+- Los checkpoints estan orientados al visor WebGL2; no se documenta un pipeline de entrenamiento o inferencia fuera de ese entorno.
+- Riesgo de artefactos en zonas con poca cobertura de vistas o con fuerte dispersion, comportamiento habitual en 3DGS y no evaluado especificamente aqui.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
 
 ## Enlaces
 
@@ -85,7 +85,6 @@ La comparación cuantitativa de rendimiento (PSNR, SSIM, LPIPS) no está disponi
 - Paper (arXiv): https://arxiv.org/abs/2509.17789
 - Paper en Hugging Face: https://huggingface.co/papers/2509.17789
 - Visor WebGL2 3D Studio: https://edhuang1.github.io/R-Splatting/viewer/
-- Página del proyecto: https://edhuang1.github.io/R-Splatting/
+- Pagina del proyecto: https://edhuang1.github.io/R-Splatting/
 - Repositorio GitHub: https://github.com/edhuang1/R-Splatting
 - Datasets (BlueCoral3D y SeaThru-NeRF): https://huggingface.co/datasets/laputazz/R-Splatting-Datasets
-- Licencia: https://github.com/edhuang1/R-Splatting

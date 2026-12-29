@@ -1,88 +1,91 @@
 # mlboydaisuke/Hermes-2-Pro-Mistral-7B-LiteRT-LM
 
 ## Resumen
-Hermes-2-Pro-Mistral-7B-LiteRT-LM es una conversion al formato LiteRT-LM del modelo Hermes-2-Pro-Mistral-7B, desarrollado originalmente por NousResearch sobre la base de Mistral-7B. El autor de esta conversion es el usuario de Hugging Face mlboydaisuke, y su objetivo es permitir la ejecucion del modelo en dispositivos moviles Android mediante el runtime LiteRT-LM de Google, derivado de TensorFlow Lite. El repositorio contiene un unico fichero `.litertlm` de 4,1 GB con pesos cuantizados en int4.
 
-El modelo resuelve el problema de desplegar un LLM de 7.000 millones de parametros en hardware movil sin necesidad de servidores externos ni de GPUs dedicadas. Frente a otras rutas de despliegue en dispositivo (llama.cpp, MLC), LiteRT-LM es la apuesta de Google para inferencia en Android con aceleracion por CPU y GPU. La relevancia de esta publicacion es, por tanto, demostrativa: valida que un modelo afinado para function calling y uso agentico puede ejecutarse en un telefono de gama alta.
+Hermes-2-Pro-Mistral-7B-LiteRT-LM es una conversión cuantizada en formato `.litertlm` del modelo NousResearch/Hermes-2-Pro-Mistral-7B, publicada por mlboydaisuke dentro de la librería LiteRT-LM. El objetivo es ejecutar un modelo de 7.000 millones de parámetros directamente en dispositivos Android (móviles), utilizando el backend de CPU o GPU de LiteRT-LM en lugar de un stack de inferencia tradicional.
 
-La informacion disponible es limitada: se trata de una conversion, no de un modelo nuevo, y el autor solo documenta pruebas en un Galaxy S26 con LiteRT-LM v0.19.0. No se publican datos de benchmarks estandar, ni composicion del dataset de entrenamiento original, ni lista de idiomas soportados.
+El archivo resultante ocupa 4.147.897.014 bytes (unos 4,1 GB) y corresponde a una receta de cuantización `int4` generada con la herramienta `hf-to-litertlm` a partir de la revisión `24dbda51d986` del modelo base. El único dispositivo móvil probado por el autor es un Galaxy S26 con backend CPU y LiteRT-LM v0.19.0; en ese entorno se midieron 16,67 tokens/s en prefill y 5,57 tokens/s en decode.
+
+Su relevancia actual es práctica: demuestra que un modelo de chat de 7B puede empaquetarse en un único fichero portable y ejecutarse en un teléfono mediante adb, sin servidor. No obstante, la conversión es un artefacto de perfil bajo (100 descargas, 0 likes) y el propio autor advierte de que el rendimiento está aún en ajuste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral-7B), pesos cuantizados int4 para LiteRT-LM |
-| Parametros totales | 7.000 millones (modelo base); el fichero `.litertlm` ocupa 4.147.445.728 bytes |
+| Arquitectura | Transformer decoder-only (heredada de NousResearch/Hermes-2-Pro-Mistral-7B) |
+| Parametros totales | 7B (según el modelo base, Mistral-7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Mistral-7B soporta 32k tokens, pero no se confirma en esta conversion) |
+| Longitud de contexto | no disponible en esta ficha (heredada del modelo base, no confirmada) |
 | Tipos de cuantizacion | int4 (receta `int4` de hf-to-litertlm) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); sha256 `83126b04c75077aeb759846c445d3fc378c40e7e37bf6ce93a2a6eff8eeb423d` |
+| Idiomas soportados | no disponible (tags de idioma no declarados) |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM, fichero único de 4,15 GB) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de Mistral-7B: un transformer decoder-only con atencion por ventanas deslizantes (sliding window attention), activacion SwiGLU y normalizacion RMSNorm. Sobre esa base, NousResearch aplico un afinado de instrucciones y alineamiento para producir Hermes-2-Pro, orientado a function calling, salida estructurada en JSON y razonamiento multi-paso. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion del dataset ni los detalles del proceso de RLHF/DPO empleado por NousResearch.
 
-Esta publicacion concreta no entrena nada: es una conversion de pesos. Segun la model card, se genero con la herramienta `hf-to-litertlm` a partir de la revision `24dbda51d986` del modelo original, aplicando la receta de cuantizacion `int4`. El resultado es un unico fichero empaquetado que el runtime LiteRT-LM carga directamente en Android, con soporte de backend CPU y GPU. La innovacion tecnica relevante no esta en el modelo, sino en el pipeline de empaquetado y en la validacion de que la cuantizacion int4 preserva la calidad suficiente para tareas de respuesta corta.
+Esta publicación no contiene un modelo entrenado desde cero, sino una conversión de formato y cuantización del modelo NousResearch/Hermes-2-Pro-Mistral-7B, que es un transformer decoder-only de 7B parámetros. La conversión se realizó con `hf-to-litertlm` en la receta `int4` a partir de la revisión `24dbda51d986` del repositorio base, y los pesos se empaquetan junto al grafo de ejecución en un único `.litertlm`.
+
+No se detallan en esta model card los datos de entrenamiento del modelo original (tokens, composición, RLHF/DPO), ni innovaciones técnicas propias más allá de la propia conversión. Sí se documenta un cambio funcional: el 29 de diciembre de 2026 se sustituyó el fichero por uno corregido en el que solo se ha modificado el tokenizador, añadiendo un paso al decoder que convierte el token `<0x0A>` en un salto de línea antes de unir el resto de tokens de byte. Los pesos y el grafo son idénticos al fichero anterior (SHA-256 `83126b04…`). El fichero actual tiene SHA-256 `42130606c72384c83b55fdec2b45fe1d1d05ba3fa0e94548d2d26c472046d29d`.
 
 ## Capacidades
-- Generacion de texto e instrucciones generales, heredadas del modelo base Hermes-2-Pro.
-- Razonamiento aritmetico basico y respuesta a preguntas cortas con respuesta conocida (validado en las pruebas del autor).
-- Soporte de function calling y salida en JSON estructurado (capacidad declarada del modelo base Hermes-2-Pro).
-- Razonamiento multi-paso y uso agentico (capacidad del modelo base, no validada especificamente en esta conversion).
-- Generacion de codigo (capacidad del modelo base, no medida en esta conversion).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documenta modo thinking, vision ni audio.
+
+- Generación de texto conversacional y respuesta a preguntas cortas, validada con 8/8 preguntas de respuesta conocida en Linux CPU y en Galaxy S26 CPU.
+- Razonamiento aritmético básico, como confirma la prueba «17 + 25» respondida correctamente.
+- Inferencia en dispositivo con backend CPU y, de forma incipiente, GPU: con `--backend=gpu` el fichero cargó y respondió correctamente una de las 8 preguntas de comprobación.
+- Capacidades heredadas del modelo base Hermes-2-Pro-Mistral-7B, como tool calling y conversación multi-turno, según la documentación de NousResearch; no verificadas en esta conversión.
+- Capacidades multilingües: no disponibles en la información proporcionada (los tags de idioma del repositorio están vacíos).
 
 ## Casos de uso
-- Asistente conversacional offline en Android: el fichero `.litertlm` se carga con LiteRT-LM en el propio telefono, sin conexion a red, adecuado para escenarios de privacidad o entornos sin conectividad.
-- Pruebas de concepto de inferencia en dispositivo: util para equipos que evaluan LiteRT-LM como runtime frente a llama.cpp u otras alternativas, con una referencia concreta de rendimiento (5,57 tok/s de decodificacion en Galaxy S26).
-- Automatizacion de tareas simples en el dispositivo: responder preguntas cortas, extraer datos o generar respuestas estructuradas en aplicaciones moviles donde no se quiere enviar datos a la nube.
-- Integracion en apps Android con function calling: el modelo base soporta llamadas a herramientas, lo que permite construir agentes locales que invoquen APIs del sistema o servicios del telefono.
-- Evaluacion de cuantizacion int4 en produccion: sirve como caso de estudio de como afecta la cuantizacion int4 a la calidad en tareas de respuesta corta (8/8 aciertos en el conjunto de prueba del autor).
-- Demostraciones y docencia: ejemplo reproducible de conversion de un modelo de 7B a formato movil con un solo comando, util para talleres sobre despliegue en dispositivo.
+
+- Asistentes conversacionales 100 % locales en Android: el `.litertlm` se copia con `adb push` y se ejecuta con `litert_lm_main`, sin conexión a servidor, útil para escenarios de privacidad en el móvil.
+- Pruebas de aritmética y preguntas cortas de respuesta cerrada en dispositivos: el autor valida 8 preguntas con respuesta conocida; el modelo responde correctamente a «17 + 25».
+- Prototipado de apps de IA en teléfono: permite a desarrolladores integrar un 7B int4 en un proyecto Android usando LiteRT-LM v0.19.0 como runtime, sin desplegar un endpoint en la nube.
+- Evaluación de viabilidad de IA en el dispositivo: serviría como banco de pruebas para medir prefill y decode en hardware real; en Galaxy S26 CPU se obtuvieron 16,67 tok/s de prefill (175 tokens) y 5,57 tok/s de decode (727 tokens).
+- Generación de listas y párrafos cortos con formato controlado, que es el área en la que se corrigió el tokenizador para gestionar emojis tras una línea en blanco (0 de 5 respuestas con error frente a 3 de 5 en el fichero anterior).
+- Demostración de portabilidad de modelos cuantizados: el fichero tiene 4.147.897.014 bytes y SHA-256 verificable, lo que permite reproducir el artefacto con `hf-to-litertlm` desde la revisión `24dbda51d986` del modelo base y comprobar integridad en auditorías.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo documenta las siguientes metricas de validacion:
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los únicos datos de rendimiento publicados son las comprobaciones funcionales y de velocidad del autor:
 
 | Prueba | Resultado |
 |---|---|
-| 8 preguntas cortas con respuesta conocida, CPU Linux, tras la conversion | 8/8 correctas (minimo exigido: 6) |
-| Las mismas 8 preguntas en Galaxy S26 (CPU) | 8/8 correctas (minimo exigido: 6) |
-| Velocidad en Galaxy S26 (CPU) | prefill 16,67 tok/s (175 tokens); decode 5,57 tok/s (727 tokens) |
-| Backend GPU en Galaxy S26 | el fichero carga y responde correctamente a 1 de las 8 preguntas; velocidad en ajuste |
+| 8 preguntas cortas de respuesta conocida, Linux CPU, inmediatamente tras la conversión | 8/8 correctas (6 necesarias) |
+| Las mismas 8 preguntas, Galaxy S26 CPU | 8/8 correctas (6 necesarias) |
+| Velocidad de Galaxy S26 CPU | prefill 16,67 tok/s (175 tokens), decode 5,57 tok/s (727 tokens) |
+| 5 peticiones con emoji tras línea en blanco, Linux CPU, LiteRT-LM 0.21.0, primeros 400 caracteres | fichero anterior: 3 de 5 con error; fichero nuevo: ninguna |
+
+Conviene notar que estas cifras corresponden al fichero anterior (mismos pesos y grafo) y que el fichero nuevo no se ha probado en teléfono: solo se ejecutó una pregunta en Linux CPU con LiteRT-LM 0.19.0.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: el fichero pesa 4,1 GB; se necesita al menos esa cantidad de memoria libre para cargarlo, mas el overhead del runtime.
-- GPU recomendadas: no aplica en el sentido habitual; el runtime objetivo es movil. El autor solo prueba en Galaxy S26 (CPU y GPU).
-- Cabe en GPU de consumo: no se documenta; el formato `.litertlm` esta pensado para LiteRT-LM en Android, no para CUDA.
-- Opciones de despliegue: LiteRT-LM (v0.19.0) en Android arm64, con backend CPU o GPU; el autor distribuye instrucciones con `adb push` y `litert_lm_main`.
-- Latencia y throughput: prefill 16,67 tok/s y decode 5,57 tok/s en Galaxy S26 (CPU); sin datos para GPU ni para otros dispositivos.
+
+- VRAM/RAM estimada para inferencia: el fichero int4 pesa 4,15 GB, por lo que se necesita espacio libre en el dispositivo de al menos ese tamaño más el overhead del runtime.
+- GPU recomendadas: no disponibles para este formato; el backend `--backend=gpu` solo ha respondido correctamente 1 de las 8 preguntas de comprobación según el autor.
+- Dispositivo de referencia: Galaxy S26 (CPU), único teléfono probado, con LiteRT-LM v0.19.0.
+- Compatibilidad con consumer GPU: no disponible; el runtime documentado es LiteRT-LM para arm64 Android y Linux CPU.
+- Opciones de despliegue: LiteRT-LM (`litert_lm_main` con `--backend=cpu` o `--backend=gpu`, y `litert-lm run --from-huggingface-repo`). No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI para el formato `.litertlm`.
+- Latencia y throughput: prefill 16,67 tok/s (175 tokens) y decode 5,57 tok/s (727 tokens) en Galaxy S26 CPU; «speed still being tuned» según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hermes-2-Pro-Mistral-7B-LiteRT-LM (esta ficha) | 7B | no disponible | `.litertlm` int4 | Apache-2.0 | Hugging Face, 0 descargas |
-| NousResearch/Hermes-2-Pro-Mistral-7B (original) | 7B | 32k (segun modelo base Mistral-7B) | safetensors | Apache-2.0 | Hugging Face, ampliamente usado |
-| Mistral-7B-Instruct (referencia de la familia) | 7B | 32k | safetensors, GGUF | Apache-2.0 | Hugging Face, ecosistema amplio |
-| Otras conversiones moviles de 7B (llama.cpp GGUF, MLC) | 7B | variable | GGUF, MLC | segun modelo base | amplia comunidad |
-
-No se dispone de datos de rendimiento comparables entre estas alternativas en la informacion proporcionada; la comparativa se limita a parametros, formato y licencia.
+No disponible: la información proporcionada no incluye resultados de benchmarks ni comparaciones frente a otros modelos cuantizados para LiteRT-LM u otros runtimes (por ejemplo, GGUF o AWQ). Como alternativas de la misma familia en otras distribuciones, cabe mencionar el propio NousResearch/Hermes-2-Pro-Mistral-7B (pesos originales safetensors, licencia apache-2.0) y las conversiones a GGUF, pero no se han aportado datos de rendimiento para compararlas.
 
 ## Limitaciones y advertencias
-- Modelo derivado: cualquier sesgo, alucinacion o limitacion del Hermes-2-Pro-Mistral-7B original se hereda sin cambios.
-- Validacion muy limitada: solo se prueba en un dispositivo (Galaxy S26) y con 8 preguntas; no hay evidencia de comportamiento en otros telefonos ni en tareas largas.
-- Rendimiento modesto en dispositivo: 5,57 tok/s de decodificacion en CPU implica respuestas de varios cientos de tokens en decenas de segundos; poco adecuado para interaccion en tiempo real exigente.
-- Cuantizacion int4: puede degradar la calidad en tareas de razonamiento complejo, generacion de codigo o contextos largos, aunque las 8 pruebas cortas pasen.
-- Contexto no confirmado: no se especifica la ventana de contexto efectiva de esta conversion; no asumir los 32k del modelo base sin verificacion.
-- Idiomas no documentados: no hay lista de idiomas soportados en esta publicacion.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar los terminos del modelo base y del runtime LiteRT-LM por separado.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay garantia de mantenimiento ni actualizaciones.
+
+- Sesgos conocidos en esta ficha: no disponibles; no se documentan sesgos del modelo base en la información proporcionada.
+- Riesgo de alucinación: no evaluado en la model card; solo se reportan 8 preguntas cortas de respuesta conocida.
+- Estado del fichero: el 29 de diciembre de 2026 el fichero inicial (SHA-256 `83126b04…`) se reemplazó bajo el mismo nombre; el anterior podía terminar una respuesta con el error `Stable text shrunk compared to released.` cuando aparecía un emoji tras una línea en blanco. Si se descargó el antiguo, hay que volver a descargarlo y copiarlo al teléfono.
+- Problemas de descargas: si una descarga se cortó con versiones de LiteRT-LM anteriores a 0.21.0, hay que borrar la parte descargada y también la copia en `~/.litert-lm/cache/huggingface/`, porque `litert-lm run --from-huggingface-repo` reutiliza la copia existente aunque esté incompleta o sea obsoleta.
+- El fichero nuevo no se ha probado en móvil; las cifras de velocidad corresponden al fichero anterior.
+- Solo se ha probado un dispositivo (Galaxy S26, CPU) y una versión del runtime (LiteRT-LM v0.19.0 para las pruebas en teléfono; 0.21.0 para las de emoji en Linux).
+- Licencia: Apache-2.0, igual que declara el modelo base; el uso comercial está permitido, aunque conviene revisar la licencia del modelo base por si hubiera términos adicionales.
+- Para producción en móvil hay que considerar el tamaño (4,15 GB), la ausencia de datos de contexto e idiomas y el soporte GPU aún parcial.
 
 ## Enlaces
-- Hugging Face (esta conversion): https://huggingface.co/mlboydaisuke/Hermes-2-Pro-Mistral-7B-LiteRT-LM
+
+- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/Hermes-2-Pro-Mistral-7B-LiteRT-LM
+- Versión anterior del fichero: https://huggingface.co/mlboydaisuke/Hermes-2-Pro-Mistral-7B-LiteRT-LM/tree/751cb66ae43f80adb44b293359e4912047192116
 - Modelo base: https://huggingface.co/NousResearch/Hermes-2-Pro-Mistral-7B
-- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- LiteRT-LM (runtime de Google): no disponible en la informacion proporcionada
-- Paper o blog del modelo original: no disponible en la informacion proporcionada
+- Herramienta de conversión: https://github.com/john-rocky/hf-to-litertlm

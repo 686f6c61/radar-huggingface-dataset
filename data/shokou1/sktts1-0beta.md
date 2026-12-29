@@ -2,104 +2,97 @@
 
 ## Resumen
 
-SkTTS 1.0 Beta es un modelo de síntesis de voz (text-to-speech) especializado en la pronunciación reconstruida del chino histórico, tanto en su etapa antigua (old chinese, código `lzh`) como en la medieval (middle chinese, código `zh`). Lo desarrolla Shokou1 (ShokouP) y se publica en Hugging Face como un ajuste fino sobre el modelo acústico Kokoro-82M, que permanece congelado mientras el proyecto entrena capas de control de ataque, coda, timbre y ritmo.
+ShokouTTS 1.0 β (SkTTS) es un paquete de sintesis de voz para fonetica historica del chino, desarrollado por Shokou1 (ShokouP). No es un modelo entrenado desde cero: se trata de un reempaquetado de la version 1.0.0-beta que conserva congelado el backbone Kokoro-82M (82 millones de parametros) y anade control de pesos, modulos acusticos y una biblioteca de audio para sintetizar reconstrucciones foneticas del chino antiguo (old chinese) y el chino medio (middle chinese).
 
-Su propósito es permitir la audición de lecturas históricas propuestas: ofrece un panel cerrado de 300 lecturas con base lingüística (239 caracteres, 9 esquemas de reconstrucción) y tres cuartetos de cinco caracteres (poemas de Wang Zhihuan, Meng Haoran y Liu Zongyuan) con voces masculina y femenina. La salida es audio WAV monofónico a 24 kHz y 16 bits, generado localmente sin servicios en la nube ni claves de API.
+El problema que resuelve es la ausencia de herramientas de sintesis para reconstrucciones historicas del chino: en lugar de inferencia texto-a-voz libre, el sistema parte de planes de lectura con transcripciones IPA y contornos tonales cerrados, y genera audio para cada plan registrado. La version incluye 31.203 pares de audio masculino/femenino y 30 pistas de poesia en PCM sin perdida, un panel fijo de 300 pruebas, scripts de verificacion y paginas HTML de escucha comparativa.
 
-La relevancia actual reside en su nicho de lingüística histórica: es un candidato a investigación, no un TTS generalista. No incluye selección automática de lectura para caracteres arbitrarios, segmentación de chino clásico ni lectura de textos largos, y sus propios responsables advierten de que las lecturas son hipótesis docentes y de que no existe un estudio MOS humano completo.
+Es relevante para linguistas historicos e investigadores en fonetica por su enfoque verificable: audio reproducible frente a un panel fijo, planes de pronunciacion explicitos y una licencia con restricciones de uso, aunque no hay ninguna evaluacion humana cerrada (MOS) ni benchmarks publicados. La precision historica de las reconstrucciones en si depende de las fuentes de las fonologias y no esta avalada por las metricas automaticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico base Kokoro-82M congelado más capas de control entrenadas (ataque, coda, timbre y ritmo); arquitectura interna del backbone no detallada en la información disponible |
-| Parametros totales | 82M en el backbone acústico (Kokoro-82M); parámetros del ajuste fino no disponibles |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el modelo opera a nivel de lectura de carácter y de verso de cinco caracteres) |
+| Arquitectura | Backbone Kokoro-82M congelado mas modulos acusticos y control de pesos propios (pipeline text-to-speech) |
+| Parametros totales | No disponible para el conjunto; backbone de 82M parametros |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de sintesis de voz) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Chino antiguo (`lzh`) y chino medio (`zh`) |
-| Licencia | MITNC-1.0 (`LicenseRef-MITNC-1.0`), con restricciones de uso; no cumple la definición de código abierto de la OSI. El backbone Kokoro-82M y otros materiales de terceros conservan sus licencias originales |
-| Formato de pesos | safetensors (checkpoints de control); el backbone acústico se obtiene aparte mediante `prepare.py` |
-| Tamaño del repositorio | 0.0 GB |
-| Pipeline | text-to-speech |
-| Formato de audio de salida | WAV monofónico, 24 kHz, 16 bits |
+| Idiomas soportados | lzh (chino antiguo), zh (chino) |
+| Licencia | MITNC-1.0 (LicenseRef-MITNC-1.0, no OSI); backbone bajo Apache-2.0 |
+| Formato de pesos | safetensors, PyTorch; biblioteca de audio en WAV/PCM sin perdida |
+| Tamano del repositorio | 2,0 GB |
+| Vozes | 6 tensores de voz |
+| Panel fijo | 300 pruebas (239 caracteres, 9 esquemas) |
+| Plan de lectura extendido | 31.203 grupos IPA y valores tonales |
 
 ## Arquitectura y entrenamiento
 
-El sistema parte de un backbone acústico congelado, Kokoro-82M, al que se le añaden capas de control entrenadas específicamente para esta aplicación: control de ataque (onset), coda (韵尾), calidad de voz (音质) y ritmo. Según la model card, existe un modelo de lectura por carácter por defecto (R110) y un modelo R116 empleado para el tratamiento de vocales centrales en los poemas. Voces masculina y femenina emplean combinaciones fijas de salida sintética que comparten el mismo backbone.
+El sistema se construye sobre el backbone Kokoro-82M congelado, sin reentreinar en esta version; la model card indica explicitamente que "重新打包没有更新模型参数" (el reempaquetado no actualiza parametros del modelo). Sobre ese backbone se encajan seis tensores de voz, modulos acusticos y 12 pesos de control, junto con el codigo de publicacion de SkTTS v1.0.0-beta. No se describe en la informacion disponible ningun proceso de RLHF, DPO ni datos de entrenamiento propios.
 
-No se detalla en la información disponible el número de tokens, la composición del dataset ni si hubo entrenamiento con RLHF o DPO. La model card sí indica que se parte de un conjunto de 300 lecturas con base de reconstrucción lingüística (239 caracteres, 9 esquemas), que los tonos léxicos son objetivos didácticos cuando se especifican, y que el habla moderna informa los controles de temporización y acústica. Existen curvas de pérdida de entrenamiento publicadas en CSV, pero no se ofrecen cifras agregadas en el material disponible. La preparación de pesos verifica versiones fijas y sumas SHA-256 de los módulos descargados.
+La inferencia no admite conversion libre de caracteres a voz. El motor consume planes de lectura registrados (IPA y contorno tonal) y genera audio; el renderizador emparejado acepta planes registrados y el sintetizador de poesia usa R116 en modo continuo para quintillas de cinco caracteres con fonologia de Pan Wuyun. El paquete incluye scripts de verificacion (verify_full.py), pruebas de regresion (R110 como esquema por defecto de mono-silaba, R124 como contraste CPU de consonantes aspiradas afrofoneticas) y curvas de perdida.
 
 ## Capacidades
 
-- Síntesis de voz para 300 lecturas históricas propuestas, con control individual por carácter y escucha de tonos.
-- Síntesis de verso completo de cinco caracteres en tres poemas proporcionados, con dos estilos de ritmo (clásico y alineado) y voces masculina y femenina.
-- Entrada de verso de cinco caracteres propio, siempre que siga el formato y haya sido corregido/preparado previamente.
-- Panel interactivo HTML con 300 lecturas y página de poemas con audio embebido, reproducible sin conexión en el navegador.
-- Comparación por carácter de lecturas de esquemas distintos (R110 frente a versiones anteriores) y visualización de fanqie, reconstrucción y valores de tono docente.
-- Dosificación independiente de marcas para chino antiguo y chino medio (cada etapa conserva sus propias reglas de marcado).
-- No incluye: selección automática de lectura para caracteres arbitrarios, segmentación de chino clásico, lectura de textos largos, tool calling, razonamiento multi-paso, visión ni audio de entrada.
-- No existe punto de entrada en el pipeline de Transformers ni endpoint de voz alojado; la inferencia se ejecuta con los scripts incluidos.
+- Sintesis de voz de reconstrucciones foneticas del chino antiguo y del chino medio a partir de planes IPA y contornos tonales.
+- Generacion de pares de voz masculina y femenina por plan registrado (31.203 pares en la biblioteca de voces).
+- Lectura de poesia en quintillas de cinco caracteres con modo de tempo "clasico" y "alineado".
+- Panel de referencia fijo de 300 pruebas divididas en 239 caracteres y 9 esquemas, con dos voces por prueba.
+- Verificacion determinista en CPU mediante sumarios SHA-256 y comprobacion de limites de plan.
+- Escucha comparativa en el navegador mediante paginas HTML con audio embebido (300 pruebas y poemas).
+- Flujo de inferencia local con PyTorch y dependencias instalables, sin requerir API alojada ni pipeline de Transformers.
+- No existe capacidad de conversion libre de texto a voz para caracteres arbitrarios ni de lectura de textos largos.
 
 ## Casos de uso
 
-- Investigación sobre reconstrucción fonológica: escuchar distintas esquemas de lectura (por ejemplo, el contraste entre la etapa antigua y la medieval) para un mismo carácter y comparar resultados audibles con las transcripciones propuestas.
-- Estudio de fonética histórica en el aula: el panel de 300 lecturas permite revisar fanqie, reconstrucción y valores de tono docente de cada carácter con audio sintetizado, útil para explicar la evolución de consonantes como las transiciones de fricativa a aspirada.
-- Análisis de métrica de versos de cinco caracteres: comparar el ritmo clásico y el alineado en los poemas de referencia, incluyendo el comportamiento de las codas y de los tonos de entrada en rimas como las de «绝、灭、雪».
-- Audición comparativa de variantes de voz: alternar entre voz masculina y femenina manteniendo la misma oración, útil para descartar diferencias atribuibles al timbre y centrarse en los detalles segmentales.
-- Verificación de hipótesis docentes de reconciliación de coda: escuchar cómo se cierra el `/p/` en secuencias como «入海» frente al flujo del siguiente ataque.
-- Elaboración de material docente offline: empaquetar las páginas HTML con su audio embebido en un ordenador sin autorización para servicios en la nube, para su uso en seminarios de filología china.
-- Evaluación de la línea de trabajo por terceros lingüistas: ejecutar `python render.py` con los identificadores indicados y examinar los JSON de fronteras por frase y por carácter, permitiendo reproducir y auditar las salidas.
-- Integración en flujos de investigación experimental: usar los checkpoints de control y los scripts Python para generar conjuntos de audio comparables entre sí en pruebas de percepción o de alineación de tonos.
+- Editorial linguistica y diccionarios historicos: generar pares de audio masculino y femenino para cada entrada IPA de un diccionario de chino medio, reutilizando los 31.203 planes registrados como base de consulta sonora.
+- Investigacion en fonologia historica: comparar distintas reconstrucciones (por ejemplo, lectura plana del "dong" del chino medio frente a una lectura sin valor tonal preasignado del chino antiguo) sobre un mismo caracter y evaluar diferencias de sonoridad y ritmo.
+- Docencia universitaria de linguistica china: usar las paginas HTML de escucha y el panel de 300 pruebas para que el alumnado compare los esquemas teoricos que defienden autores distintos.
+- Validacion y control de calidad de un pipeline de sintesis: ejecutar `python sktts/render.py --panel --device cpu --verify` para comprobar la reproducibilidad frente a sumarios deterministas antes de publicar resultados.
+- Recitacion de poesia en quintillas de cinco caracteres: generar lecturas de poemas con tempo clasico y alineado (por ejemplo, el poema "snow" en voz femenina) para analisis de ritmo prosodico.
+- Archivo audiovisual de referencia: montar una biblioteca sin perdida de 62.406 clips de mono-silaba con scripts de seleccion (`atlas/pick.py`) que extraen un par por ID sin requerir PyTorch.
+- Pruebas de regresion en CI de software acustico: fijar el panel y los parametros de control para detectar cambios en comportamiento entre versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks comparativos en la información disponible (ni MMLU, ni HumanEval, ni conjunto equivalente de TTS como MOS). La documentación afirma que 170 muestras con tono especificado pasaron una verificación automática de contorno de tono, pero se aclara que esta prueba solo comprueba la trayectoria predefinida y que no se ha completado ningún estudio MOS humano. Las curvas de pérdida de entrenamiento están disponibles como CSV en el repositorio de código, pero no se ofrecen valores resumidos en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que existe una "evaluacion" (`sktts/EVALUATION.md`) y curvas de perdida (`sktts/evaluation/loss.csv`), pero no presenta cifras comparativas de MMLU, MOS ni WER. Ademas, señala que el panel original se ha usado repetidamente en desarrollo y no puede considerarse una prueba ciega independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; por el tamaño del backbone (82M de parámetros) y la salida de audio a 24 kHz, cabe con holgura en GPU de consumo, aunque el autor no publica cifras de memoria.
-- GPU recomendadas: no disponibles; el material menciona que existe un lote «R110 original GPU» de referencia, sin detallar el modelo de GPU empleado.
-- GPU de consumo: compatible presumiblemente con RTX 3060, RTX 4090 u equivalentes; no se especifican requisitos mínimos ni cuadro de compatibilidad.
-- Soportes de despliegue: no se documentan integraciones con vLLM, TGI, Ollama ni llama.cpp. El soporte es el paquete de Python del proyecto (`requirements.txt`, `prepare.py`, `render.py`, `poetry.py`) sobre Python 3.10, y la descarga mediante `hf download` o el cliente de Hugging Face.
-- Requisitos adicionales: conexión a internet en la primera preparación para descargar el backbone acústico bajo licencia separada y las voces; validación por SHA-256 de los ficheros descargados.
-- Latencia y throughput: no disponibles.
-- Consumo de disco: el repositorio de Hugging Face mide 0.0 GB en pesos propios; el backbone y los módulos adicionales se descargan aparte y su tamaño no se indica.
+- Backbone de 82 millones de parametros: el repositorio incluye como entorno de referencia Windows x64, Python 3.10.20, PyTorch 2.12.1 y ejecucion en CPU; la model card no muestra requisitos de VRAM especificos.
+- Para inferencia de un modelo de 82M, una cuantizacion en FP32 ocupa en torno a 328 MB de pesos; no hay guia oficial de peso/VRAM publicada, asi que las cifras concretas de consumo no estan disponibles.
+- La ejecucion en CPU es viable y esta documentada (los ejemplos de la model card emplean `--device cpu`); los resultados pueden variar segun hardware, bibliotecas de paralelismo y entorno Python.
+- No hay GPU recomendada indicada en la informacion; el texto menciona "original GPU" para las 300 muestras de referencia, sin especificar el modelo.
+- Despliegue: scripts locales de Python (sktts/render.py, sktts/poetry.py, atlas/render_pair.py) y seleccion sin PyTorch con `atlas/pick.py`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SkTTS 1.0 Beta | 82M (backbone) | No disponible | TTS de chino antiguo y medio, panel restringido | MITNC-1.0 con restricciones, no OSI | Hugging Face y releases de GitHub, con backbone aparte |
-| Kokoro-82M | 82M | No disponible | TTS multilingüe generalista (modelo base de este proyecto) | Licencia del backbone sin detallar en la información disponible | Hugging Face (hexgrad/Kokoro-82M) |
-| Alternativas de TTS multilingüe (por ejemplo, paquetes generalistas tipo Piper, VITS o ChatTTS) | No disponible en la información proporcionada | No disponible | TTS general de chino moderno u otros idiomas | Variables según proyecto | Variable |
-| Modelos de lectura histórica comparables en cobertura de chino antiguo y medio | No disponible | No disponible | No disponible | No disponible | No se han identificado comparables en la información disponible |
+| ShokouTTS 1.0 β | 82M (backbone) | No aplica | Sin datos de benchmarks; verificacion determinista del panel | MITNC-1.0 (backbone Apache-2.0) | Hugging Face, GitHub |
+| hexgrad/Kokoro-82M | 82M | No aplica | No disponible | Apache-2.0 | Hugging Face |
+| Otros modelos TTS de chino historico | No disponible | No aplica | No disponible | No disponible | No disponible |
+
+No hay en la informacion proporcionada datos de rendimiento comparables para otros modelos de sintesis de chino historico; la unica referencia es el backbone Kokoro-82M, del que este paquete hereda el modelo base.
 
 ## Limitaciones y advertencias
 
-- Candidato a investigación: la propia documentación avisa de que es una versión beta y de que las lecturas son propuestas hipotéticas, no pronunciaciones históricas demostradas.
-- Cobertura restringida: solo existen 300 lecturas (239 caracteres y 9 esquemas) y tres poemas de referencia; no hay selección automática de lectura para caracteres arbitrarios, ni segmentación de chino clásico, ni lectura de textos largos.
-- Pares de voz incompletos: las 300 lecturas se reparten en 150 por voz (masculina y femenina), y no todas las escuchas tienen la pareja de voces correspondiente.
-- Degradación conocida: `-t`, `-ŋ`, consonantes africadas y algunas vocales centrales pueden presentar distorsión; los tonos son valores docentes y no la entonación real de la época.
-- Riesgo de sobreinterpretación: la pérdida de validación y las pruebas automáticas de tono no demuestran la pronunciación real de una época; no hay estudio MOS humano completado.
-- Voces sintéticas: las grabaciones no son humanas; no deben emplearse como prueba de autenticidad.
-- Licencia restrictiva: el uso comercial de los elementos propios está sujeto a MITNC-1.0, que no cumple la definición de código abierto de la OSI; es necesario conservar el aviso completo y la atribución de los componentes upstream.
-- Licencias de terceros: el backbone Kokoro-82M, los datos y otros materiales mantienen sus licencias originales; consúltese `NOTICE.md` y la tabla de fuentes antes de redistribuir.
-- Sin soporte de infraestructura estándar: no hay punto de entrada en Transformers ni servicio alojado; la integración exige ejecutar los scripts empaquetados y en un entorno Python 3.10 dedicado.
-- Dependencia de verificación criptográfica: la preparación aborta si las sumas SHA-256 no coinciden, lo que puede complicar despliegues en entornos con espejos o proxies que alteren los ficheros.
-- Sesgos y errores filológicos: la propia documentación reconoce incertidumbres sobre las elecciones semánticas y fonéticas de determinados caracteres y sobre las prosodias de lectura.
+- La licencia MITNC-1.0 incluye restricciones de uso a personas y no es una licencia OSI de codigo abierto; los materiales originales del upstream siguen sus propias condiciones (Apache-2.0 para Kokoro).
+- No hay evaluacion de calidad humana (MOS) cerrada; las metricas automaticas de tono solo verifican que la sintesis respeta el plan y no establecen precision historica.
+- Los esquemas de reconstruccion pueden diferir entre autores; aspiracias, finales de silaba, vocales centrales, timbre de voz y ritmo requieren revision auditiva.
+- El sistema no admite inferencia libre de texto a voz: no realiza desambiguacion automatica de caracteres ni lectura de textos largos, solo sintetiza planes y datos registrados.
+- La limitacion al idioma historico (lzh, zh) restringe el uso a esos dominios fonologicos.
+- Riesgo de alucinacion relacionado con la confianza del usuario en una "pronunciacion historica": el audio es una reconstruccion ilustrativa, no una grabacion documentada.
+- Los resultados pueden cambiar entre dispositivo CPU/GPU y entorno Python; los WAV de referencia de GPU y CPU se almacenan por separado porque las salidas suelen diferir entre dispositivos.
+- Los modelos tienen 0 descargas y 0 likes en el momento de la consulta: el ecosistema es muy nuevo y no hay validacion externa conocida.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Shokou1/sktts1.0beta
-- Repositorio de código (GitHub): https://github.com/ShokouP/ShokouTTSv0.5
-- Notas de la versión v1.0.0-beta: https://github.com/ShokouP/ShokouTTSv0.5/releases/tag/v1.0.0-beta
-- Página de poemas (HTML): https://github.com/ShokouP/ShokouTTSv0.5/releases/download/v1.0.0-beta/SkTTS-1.0.0-beta-poems.html
-- Página de 300 lecturas (HTML): https://github.com/ShokouP/ShokouTTSv0.5/releases/download/v1.0.0-beta/SkTTS-1.0.0-beta-300.html
-- Código y checkpoints de control (ZIP): https://github.com/ShokouP/ShokouTTSv0.5/releases/download/v1.0.0-beta/SkTTS-1.0.0-beta.zip
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Licencia MITNC-1.0: https://huggingface.co/Shokou1/sktts1.0beta/blob/main/LICENSE
-- Informe de evaluación: `sktts/EVALUATION.md` dentro del repositorio
-- Fuentes y atribución: `sktts/SOURCES.md` dentro del repositorio
-- Aviso de terceros: `NOTICE.md` en la raíz del repositorio
-- Curvas de pérdida de entrenamiento: `sktts/evaluation/loss.csv` en el repositorio
+- Licencia: https://huggingface.co/Shokou1/sktts1.0beta/blob/main/LICENSE
+- Aviso de licencia y atribucion: https://huggingface.co/Shokou1/sktts1.0beta/blob/main/NOTICE.md
+- Fuentes de corpus: https://huggingface.co/Shokou1/sktts1.0beta/blob/main/sktts/SOURCES.md
+- Backbone y modulos congelados: https://huggingface.co/Shokou1/sktts1.0beta/blob/main/sktts/vendor/UPSTREAM.md
+- Repositorio GitHub (version 1.0.0-beta): https://github.com/ShokouP/ShokouTTSv0.5/releases/tag/v1.0.0-beta
+- Codigo de la version anterior: https://github.com/ShokouP/ShokouTTSv0.5/tree/db7803a495ec3532cec9c60ab9dd4b5472b79c9a
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M

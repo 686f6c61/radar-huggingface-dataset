@@ -5,7 +5,7 @@
   "author": "susana-witting",
   "url": "https://huggingface.co/susana-witting/quiet-bert-base-cased",
   "created_at": "2026-12-28T14:17:47.000Z",
-  "updated_at": "2026-12-28T14:17:48.000Z",
+  "updated_at": "2026-12-28T16:54:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 108932934,
   "parameters_human": "108.9M",

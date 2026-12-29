@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "StafLoker/media-titles-transliterated-russian-converter",
+  "slug": "stafloker-media-titles-transliterated-russian-converter",
+  "author": "StafLoker",
+  "url": "https://huggingface.co/StafLoker/media-titles-transliterated-russian-converter",
+  "created_at": "2026-12-29T15:58:46.000Z",
+  "updated_at": "2026-12-29T16:02:54.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "custom",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "custom",
+    "transliteration",
+    "cyrillic",
+    "n-gram",
+    "translation",
+    "ru",
+    "dataset:StafLoker/media-titles-ru-en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 297857,
+  "storage_human": "297857 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Latin to Cyrillic transliteration",
+      "dataset": "Media titles RU/EN, Russian test titles, passport spelling",
+      "metric": "Exact titles",
+      "value": 0.9494
+    }
+  ],
+  "sources": []
+}

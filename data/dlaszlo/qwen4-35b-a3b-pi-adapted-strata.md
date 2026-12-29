@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-pi-adapted-Strata es un empaquetado comunitario publicado por el usuario dlaszlo que prepara los pesos Q4_K_XL adaptados con Pi de un modelo Qwen4 de 35B totales y 3B activos (MoE) para el runtime Strata. No es un fine-tuning nuevo: segun la model card, no se realizo ningun entrenamiento adicional, sino una conversion que agrupa el trunk GGUF, una tabla de embeddings por capa (PLE), el pack de runtime Strata, pesos de prediccion multi-token (MTP), dos opciones de decodificacion especulativa y un proyector de imagen en BF16.
+Qwen4-35B-A3B-pi-adapted-Strata es un empaquetado comunitario publicado por dlaszlo que adapta los pesos Q4_K_XL del modelo Pi-adapted de Qwen4 35B A3B al runtime Strata (fork con motor experimental para Qwen4, build `q4_lite`). No incorpora ningún entrenamiento adicional: se trata de una conversión de formato y de unión de artefactos para que el modelo funcione con decodificación especulativa y lectura de imágenes dentro de Strata.
 
-Por la nomenclatura del modelo base (Qwen4-35B-A3B), se trata de una arquitectura Mixture of Experts con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos, con una configuracion de contexto maxima indicada en la model card de 262.144 tokens mediante el flag `--max-context`. Los metadatos del Hub informan de 20.480.458.752 parametros en los pesos completos y un tamano de repositorio de 40,9 GB.
+El paquete separa el modelo de lenguaje en varios componentes: un tronco de 40 capas principales (`trunk40.gguf`, 1.021 tensores), una tabla de embeddings por capa independiente (`ple-Q5_0.gguf`), un pack de datos densos e índices de offsets (`pack/`), un tokenizador y dos opciones de decodificación especulativa (pesos MTP y un drafter externo DFlash2 en formato `dflash2-mix.pack`). Además incluye un proyector de imagen en BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`) para la lectura de imágenes separada de Strata.
 
-Su relevancia es de nicho: esta destinado a usuarios del fork Strata (con motor experimental Qwen4 y build `q4_lite`) que quieran decodificacion especulativa y capacidad de vision separada. Para llama.cpp, la propia model card remite al GGUF original de netprojects.
+Es relevante porque muestra un patrón nuevo de distribución de modelos grandes en cuantizaciones de baja precisión: en lugar de un único GGUF monolítico, se reparte en tronco, tabla PLE, pack de conversión e índices de expertos, con verificación de integridad por SHA-256 y dependencia estricta entre ficheros (el índice de expertos usa offsets exactos del tronco). El repositorio ocupa 40,9 GB y acumula 1.220 descargas desde su publicación el 26 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE); 40 capas principales, 1.021 tensores en el trunk (pipeline: no disponible) |
-| Parametros totales | 35B nominales (nombre del modelo); metadatos del Hub: 20.480.458.752 |
-| Parametros activos | 3B nominales (segmento A3B del nombre); cifra exacta no disponible |
-| Longitud de contexto | Hasta 262.144 tokens (`--max-context`) |
-| Tipos de cuantizacion | Q4_K_XL (pesos principales), Q5_0 (tabla PLE), BF16 (proyector de imagen); incluido un pack DF2P (dflash2-mix) |
+| Arquitectura | Transformer con capas principales (40 según el tronco) y tabla de embeddings por capa (PLE); no disponible el detalle del MoE |
+| Parametros totales | 20.480.458.752 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | No disponible en la información proporcionada (el nombre indica A3B, es decir, aproximadamente 3B activos) |
+| Longitud de contexto | 262.144 tokens (`--max-context` recomendado en la guía de Strata) |
+| Tipos de cuantizacion | Q4_K_XL (pesos base), Q5_0 (tabla PLE), BF16 (proyector de imagen) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`trunk40.gguf`, `ple-Q5_0.gguf`, `mtp-rt/`), pack propietario Strata (`pack/`), `dflash2-mix.pack`, `mmproj-Qwen4-35B-A3B-BF16.gguf` |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (`trunk40.gguf`, `ple-Q5_0.gguf`, `mmproj-Qwen4-35B-A3B-BF16.gguf`), pack propio de Strata (`pack/`), `dflash2-mix.pack`, pesos MTP en `mtp-rt/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B en su variante Pi-adapted, un MoE de 40 capas principales. Esta conversion no entrena pesos: empaqueta la cuantizacion Q4_K_XL Q4_K_XL en un trunk GGUF (`trunk40.gguf`), anade una tabla de embeddings por capa separada en `ple-Q5_0.gguf` (per-layer embeddings) y distribuye datos densos, registros de conversion y desplazamientos de bytes dentro de un directorio `pack/` que debe mantenerse siempre junto al trunk, porque el indice de expertos usa offset sobre ese archivo concreto.
+La arquitectura es un transformer con 40 capas principales empaquetadas en `trunk40.gguf` (1.021 tensores) y una tabla de embeddings por capa (PLE) en un fichero separado `ple-Q5_0.gguf`, cuantizada en Q5_0. El modelo base es `netprojects/Qwen4-35B-A3B-pi-adapted-GGUF` y el nombre del release indica una configuración MoE con aproximadamente 3.000 millones de parámetros activos sobre un total nominal de 35.000 millones; el Hub reporta 20.480.458.752 parámetros en los pesos, discrepancia que no se explica en la información disponible. No hubo fine-tuning adicional: la model card indica explícitamente que la conversión solo reorganiza los pesos Q4_K_XL y añade artefactos de runtime.
 
-Sobre ese trunk se superponen dos mecanismos de aceleracion de inferencia. Por un lado, `mtp-rt/` contiene pesos de prediccion multi-token (MTP) de tipo draft integrado; por otro, `dflash2-mix.pack` es un drafter externo de decodificacion especulativa empaquetado a partir de la publicacion Mix de BlackwellBoy, con familia `qwen4` y tap `block-input`. La model card advierte de que solo debe seleccionarse un modo de drafting a la vez. La vision se resuelve fuera del trunk, con un lector de imagenes separado que consume `trunk40.gguf` y `mmproj-Qwen4-35B-A3B-BF16.gguf`. No hay datos publicados sobre volumen de tokens de entrenamiento, composicion del dataset ni etapas de RLHF o DPO en la informacion disponible.
+Las innovaciones destacables son de despliegue, no de entrenamiento. Se incluyen dos mecanismos de decodificación especulativa: pesos de predicción multi-token (MTP) en `mtp-rt/` y un drafter externo opcional DFlash2 (`dflash2-mix.pack`, procedente del release Mix de BlackwellBoy, con familia `qwen4` y tap `block-input`). El pack `pack/` incluye datos densos, registros de conversión y offsets binarios dentro de ese tronco concreto, por lo que tronco y pack deben mantenerse juntos. La lectura de imágenes se realiza con un lector separado de Strata que combina `trunk40.gguf` con `mmproj-Qwen4-35B-A3B-BF16.gguf`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en contexto largo: la configuracion de Strata admite hasta 262.144 tokens de ventana.
-- Codigo y matematicas: no hay evaluaciones publicadas especificas para esta conversion, pero al derivar de Qwen4-35B-A3B hereda las capacidades del modelo base (no verificadas en esta ficha).
-- Prediccion multi-token (MTP) integrada mediante `mtp-rt/`, orientada a reducir latencia de decodificacion.
-- Decodificacion especulativa externa opcional con el pack DFlash2 Mix (`dflash2-mix.pack`), seleccionable como alternativa al MTP.
-- Vision por imagen: soportada a traves del proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` y el lector de imagenes de Strata.
-- Ejecucion cuantizada ligera: build `q4_lite` de Strata con pesos Q4_K_XL y PLE en Q5_0.
-- Tool calling, agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Cobertura multilingue: no disponible (idiomas no declarados en el Hub).
+- Generación de texto en un contexto de hasta 262.144 tokens.
+- Capacidades de razonamiento y ámbitos de conocimiento derivados del modelo Qwen4 base, sin detalle publicado en la información disponible.
+- Procesamiento de imágenes mediante el proyector BF16 y el lector de imagen separado de Strata.
+- Decodificación especulativa con dos opciones alternativas: MTP nativo o drafter externo DFlash2 (seleccionando una única modalidad a la vez).
+- Integración con el harness/adaptador "pi" del modelo base (tags `pi` y `harness-adapter`), sin documentación adicional disponible.
+- Vocabulario, merges y plantilla de chat incluidos en `pack/tokenizer/`.
+- Soporte de tool calling y de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento explícito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Generacion de texto de contexto muy largo en local: con `--max-context 262144`, el modelo permite procesar documentos completos, codigo de repositorios monolito o transcripciones extensas en una sola pasada, algo que justifica el uso de un MoE de solo 3B activos frente a un denso de 35B.
-- Inferencia acelerada por especulacion: en Strata con `dflash2-mix.pack` o con MTP se puede reducir la latencia por token en generacion interactiva, siempre que se elija un unico modo de drafting para evitar conflictos.
-- Analisis de imagenes y documentos mixtos: el lector de imagenes separado con proyector BF16 permite alimentar capturas, diagramas o paginas escaneadas junto con texto, en aplicaciones de extraccion o resumen.
-- Despliegue en estaciones de trabajo con una unica GPU de gama alta: con Q4_K_XL y PLE en Q5_0, el consumo de VRAM es notablemente inferior al de un modelo denso de 35B en 8 bits, adecuado para entornos de investigacion sin cluster.
-- Prototipado de pipelines de decodificacion especulativa: el repositorio documenta hashes SHA-256 y trazabilidad de pesos (fuente GGUF y Mix drafter), lo que lo convierte en un banco de pruebas reproducible para validar estrategias de drafting.
-- Evaluacion comparativa de cuantizaciones: la separacion entre trunk, PLE, pack y proyectores permite medir de forma aislada el impacto de cada componente en calidad y velocidad dentro del motor Qwen4 experimental.
-- Reproducibilidad de entornos: la inclusión de `SHA256SUMS` y la advertencia de no separar `pack/` del trunk facilita configuraciones congeladas para experimentos academicos.
+- Generación de texto sobre documentos de gran extensión: con 262.144 tokens de contexto, el tronco permite ingerir libros técnicos, expedientes completos o repositorios enteros y hacer preguntas sobre ellos sin troceado previo.
+- Asistentes con lectura de imágenes: combinando `trunk40.gguf` con `mmproj-Qwen4-35B-A3B-BF16.gguf`, Strata puede describir capturas de pantalla, diagramas de arquitectura o gráficos en un flujo conversacional.
+- Servidor de inferencia local con decodificación especulativa: activando MTP (`mtp-rt/`) o el drafter DFlash2 (`dflash2-mix.pack`) en un perfil de servidor Strata se reduce la latencia de generación token a token en hardware con memoria limitada.
+- Investigación sobre empaquetados eficientes: el diseño tronco + pack + tabla PLE + índice de offsets sirve de referencia para estudiar conversiones que permiten cargar un MoE de gran tamaño en cuantización Q4_Q_XL con verificación SHA-256.
+- Evaluación comparativa de cuantizaciones: al existir un GGUF monolítico equivalente para llama.cpp (`netprojects/Qwen4-35B-A3B-pi-adapted-GGUF`), se puede comparar rendimiento y calidad entre el formato monolítico y el empaquetado para Strata.
+- Entornos con restricciones de memoria: el reparto en ficheros separados (PLE en Q5_0, proyector BF16 opcional) permite cargar solo lo necesario según si se usa visión o no.
+- Despliegue on-premise de un MoE de bajo coste activo: un modelo con 3B activos y licencia Apache-2.0 encaja en estaciones de trabajo sin GPU de centro de datos, siempre que se use el runtime Strata con motor experimental Qwen4.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no publicada; el repositorio completo ocupa 40,9 GB en disco. Con pesos Q4_K_XL y PLE en Q5_0, la huella de inferencia debe ser muy inferior a 40,9 GB (el pack incluye datos auxiliares y conversiones), pero la cifra concreta depende de los ajustes de runtime y no esta documentada.
-- GPU recomendadas: no especificadas en la model card. Para un MoE de 35B totales y 3B activos en Q4 duro, es razonable esperar GPU de gama alta (RTX 4090, A100, H100) o configuraciones equivalentes, aunque esto no es un dato confirmado del autor.
-- Cabeza en GPU de consumo: no confirmado; la combinacion de licencia y estado del proyecto sugiere que se prueba en equipos de usuario, pero falta tabla oficial.
-- Opciones de despliegue: exclusivamente el fork Strata (https://github.com/dlaszlo/strata) con motor Qwen4 experimental y build `q4_lite`. Para llama.cpp hay que usar el GGUF original de netprojects, no este repositorio.
-- Latencia y throughput: no disponibles. La decodificacion especulativa (MTP o DFlash2 Mix) esta pensada para reducir latencia, sin cifras publicadas.
+- Tamaño de descarga completo: 40,9 GB, repartidos entre tronco, PLE, pack, pesos MTP, drafter DFlash2 y proyector de imagen.
+- VRAM estimada para inferencia: no disponible de forma explícita; la model card indica que los requisitos dependen de los ajustes de runtime seleccionados y no ofrece cifras.
+- GPU recomendadas: no disponibles en la información proporcionada; sí se menciona que los pesos del drafter Mix provienen de un release destinado a hardware Blackwell.
+- Viabilidad en GPU de consumo: no confirmada en la información disponible; por cuantización Q4_K_XL del tronco y peso total del paquete de 40,9 GB, cabe esperar necesidad de GPU con al menos 24-32 GB si se carga el conjunto completo, pero es una estimación no verificada.
+- Opciones de despliegue: runtime Strata (fork `dlaszlo/strata` con motor experimental Qwen4 y build `q4_lite`); para un único fichero compatible con llama.cpp debe usarse el release GGUF original.
+- Latencia y throughput: no disponibles más allá de la reducción esperada por decodificación especulativa (MTP o DFlash2), sin cifras publicadas.
+- Verificación obligatoria de integridad: `sha256sum -c SHA256SUMS` antes de arrancar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-pi-adapted-Strata (este) | 35B nominales (20,48B en metadatos), ~3B activos | 262.144 tokens (config Strata) | Sin benchmarks publicados | Apache 2.0 | Hugging Face, solo runtime Strata |
-| netprojects/Qwen4-35B-A3B-pi-adapted-GGUF | Mismo backbone, empaquetado GGUF unico | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF compatible con llama.cpp |
-| BlackwellBoy/Qwen4-35B-A3B-Mix-DFlash2 | Backbone Qwen4-35B-A3B + drafter DF2 | No disponible | Sin benchmarks publicados | No disponible | Drafter externo reutilizado por este pack |
-| Qwen3-30B-A3B (referencia de la misma familia, version previa) | 30B totales, ~3B activos | 262.144 tokens en la version Qwen3 | Ampliamente publicado en su lanzamiento | Apache 2.0 | Formatos GGUF y safetensors estandar, vLLM, llama.cpp |
+| Aspecto | Qwen4-35B-A3B-pi-adapted-Strata | Qwen4-35B-A3B-pi-adapted-GGUF (netprojects) | Mix DF2 (BlackwellBoy) |
+|---|---|---|---|
+| Rol | Paquete para runtime Strata | GGUF monolítico para llama.cpp | Drafter externo DFlash2 |
+| Parámetros | 20.480.458.752 según Hub; 35B-A3B nominal | No disponible | No disponible |
+| Contexto | 262.144 | No disponible | No aplica |
+| Cuantización | Q4_K_XL, Q5_0, BF16 | GGUF | No disponible |
+| Licencia | Apache-2.0 | No disponible | No disponible |
+| Disponibilidad | Hugging Face, 1.220 descargas | Hugging Face | Hugging Face |
+
+No se dispone de datos comparativos de rendimiento entre alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acoplamiento al runtime: los pesos no funcionan en llama.cpp ni en vLLM; solo en el fork Strata con motor Qwen4 experimental. El autor remite explicitamente al GGUF original para llama.cpp.
-- Integridad del pack: `pack/` contiene desplazamientos de bytes que indexan `trunk40.gguf`; separarlos rompe el modelo.
-- Modos de drafting excluyentes: MTP y DFlash2 Mix no pueden activarse simultaneamente, segun la model card.
-- Cero traccion comunitaria: 0 descargas y 0 likes a fecha de creacion (26 de diciembre de 2026), sin pipeline informado ni idiomas declarados; no hay validacion independiente.
-- Trazabilidad con discrepancias: el nombre del modelo indica 35B, los metadatos del Hub indican 20.480.458.752 parametros y el trunk describe 40 capas y 1.021 tensores. Es necesario verificar la arquitectura real contra la fuente original.
-- Sin datos de entrenamiento ni evaluacion: no se informa de dataset, tokens, RLHF/DPO ni benchmarks; cualquier afirmacion de calidad debe verificarse con pruebas propias.
-- Riesgo de alucinacion y sesgos: inherentes a cualquier LLM, pero sin estudios publicados para esta variante cuantizada; la conversion a Q4_K_XL y PLE en Q5_0 puede degradar la fidelidad de capas, especialmente en tareas de razonamiento numerico.
-- Licencia: Apache 2.0 en el Hub, pero conviene revisar el archivo NOTICE del autor, adjunto solo como referencia en la model card.
-- Uso en produccion: no recomendado sin evaluacion propia; el proyecto depende de un fork experimental mantenido por un unico autor.
+- Dependencia estricta del fork de Strata `dlaszlo/strata` con motor experimental Qwen4 y build `q4_lite`: no es utilizable directamente en llama.cpp ni en otros servidores GGUF genéricos.
+- El pack y el tronco deben mantenerse juntos; los offsets del índice de expertos están calculados sobre `trunk40.gguf` concreto y no son portables.
+- Se deben elegir una única modalidad de decodificación especulativa a la vez (MTP o DFlash2); activar ambas no está soportado según la configuración documentada.
+- La model card advierte de que la guía de perfil de servidor Qwen4 referenciada usa un release distinto del modelo, lo que puede inducir a error en la configuración.
+- El packer escribe una etiqueta fuente genérica RadixArk en la cabecera DF2P aunque los pesos provienen del release Mix de BlackwellBoy, riesgo de confusión al auditar la procedencia.
+- No hay información sobre idiomas soportados, sesgos, riesgo de alucinación ni evidencia de benchmarks para esta conversión concreta.
+- La conversión no añade entrenamiento: cualquier degradación por cuantización Q4_K_XL y Q5_0 es la del modelo base.
+- La discrepancia entre el nombre comercial (35B) y los parámetros reportados en el Hub (20,48B) no está explicada.
+- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales según la metadata, pero no hay NOTICE de terceros verificado en la información disponible.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/dlaszlo/Qwen4-35B-A3B-pi-adapted-Strata
+- Repositorio Hugging Face: https://huggingface.co/dlaszlo/Qwen4-35B-A3B-pi-adapted-Strata
 - Modelo base GGUF: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF
-- Revision concreta del GGUF fuente: https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF/tree/598585f1ad941e533b17232e47d228a14cb92a7b
-- Drafter Mix DFlash2: https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-Mix-DFlash2/tree/0ca5ccef413f7f54aa7fd8826435f47b4990c2d1
-- Fork Strata: https://github.com/dlaszlo/strata
-- Guia de perfil de servidor Qwen4 en Strata: https://dlaszlo.github.io/localllm/setup/server/qwen4/
-- NOTICE de atribucion y cambios: archivo `NOTICE` dentro del repositorio de Hugging Face
+- Fuente GGUF (revisión concreta): https://huggingface.co/netprojects/Qwen4-35B-A3B-pi-adapted-GGUF/tree/598585f1ad941e533b17232e47d228a14cb92a7b
+- Drafter Mix DFlash2 (BlackwellBoy): https://huggingface.co/BlackwellBoy/Qwen4-35B-A3B-Mix-DFlash2/tree/0ca5ccef413f7f54aa7fd8826435f47b4990c2d1
+- Fork de Strata: https://github.com/dlaszlo/strata
+- Perfil de servidor Qwen4 en Strata: https://dlaszlo.github.io/localllm/setup/server/qwen4/

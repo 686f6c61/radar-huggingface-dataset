@@ -2,109 +2,107 @@
 
 ## Resumen
 
-pyaegean-grc-gemma4-12b-gguf es un modelo de traduccion filologica de griego antiguo a ingles desarrollado por ryanpavlicek como parte del proyecto pyaegean. Se construye mediante fine-tuning del modelo base google/gemma-4-12B-it y se distribuye en formato GGUF para inferencia local. Con 11.938.807.856 parametros (aproximadamente 12B), el modelo cubre nueve dominios del griego antiguo: papiros documentales e inscripciones en piedra, verso arcaico/epico, drama atico clasico, historia y prosa, filosofia y oratoria, prosa tecnica y medica, patristica, Septuaginta y koiné del Nuevo Testamento.
+pyaegean-grc-gemma4-12b-gguf es un ajuste fino de google/gemma-4-12B-it, desarrollado por Ryan Pavlicek (ryanpavlicek), especializado en la traducción filológica de griego antiguo a inglés. Se enmarca en el proyecto pyaegean (disponible en GitHub) y cubre nueve dominios del griego: papiros documentales e inscripciones, épica arcaica, teatro ático clásico, historia y prosa, filosofía y oratoria, prosa técnica y médica, patrística, Septuaginta y koine del Nuevo Testamento. El autor lo distribuye en formato GGUF, por lo que está pensado para inferencia local con llama.cpp.
 
-La version v2 incorpora un corpus con licencia abierta de 108.527 pares alineados sobre 3.123 obras y documentos (6,27 millones de palabras griegas), sin datos NonCommercial. Destaca por su vocabulario BPE nativo de 8.192 tokens para griego politonico (270.336 tokens totales), con embeddings split-tied que logran 1,17 tokens por palabra en Juan 1:1 y 1,50 en prosa atica, manteniendo un round-trip Unicode exacto del 100% dentro de llama.cpp y cero IDs extendidos en ingles.
+El modelo tiene 11.938.807.856 parámetros (aproximadamente 12.000 millones) y su mayor aportación es una tarea muy específica y difícil: tratar de mantener a la vez la fidelidad literal del texto griego y una salida inglesa legible. El repositorio añade un vocabulario BPE específico de 8.192 tokens para griego politónico (total de 270.336 tokens), lo que reduce el número de tokens por palabra. La versión v3, publicada en este repositorio, obtiene resultados medidos frente a la versión base sin ajustar y frente a versiones anteriores del mismo proyecto.
 
-El modelo resuelve un problema especifico de nicho: la traduccion filologica precisa de griego antiguo con fundamento en analisis morfologico (parse-grounded), ofreciendo conmutacion de estilo entre ingles moderno claro e ingles literario tradicional, ademas de notas de estudio gramaticales en ingles llano. Su relevancia actual radica en que permite ejecutar esta tarea en GPU de consumo (desde 8 GB de VRAM con cuantizacion Q4_K_M) y se integra con la herramienta pyaegean.
+La relevancia actual reside en que el modelo se distribuye en varios niveles de cuantización y con tarjetas gráficas relativamente modestas: la versión Q4_K_M ocupa 6,90 GiB y la Q5_K_M (recomendada por el autor) ocupa 7,98 GiB. El repositorio conserva además las versiones v1 y v2 para mantener la compatibilidad con instalaciones existentes de pyaegean (v0.83.0 a v0.86.0).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de google/gemma-4-12B-it, fine-tuning) |
-| Parametros totales | 11.938.807.856 (~12B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); BF16 merge disponible para conversion |
-| Idiomas soportados | grc (griego antiguo), en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors BF16 para el merge previo) |
+| Arquitectura | No disponible (derivada de google/gemma-4-12B-it) |
+| Parámetros totales | 11.938.807.856 (~12.000 millones) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q4_K_M, Q5_K_M, Q6_K y Q8_0 (v3); también v1 y v2 en cuatro cuantizaciones |
+| Idiomas soportados | Griego antiguo (grc) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (repo con tamaño total de 115,5 GB por incluir todas las versiones) |
+| Modelo base | google/gemma-4-12B-it |
+| Librería | gguf |
+| Pipeline | translation |
+| Tamaño por cuantización (v3) | 6,90 GiB (Q4_K_M), 7,98 GiB (Q5_K_M), 9,14 GiB (Q6_K), 11,83 GiB (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de google/gemma-4-12B-it, un transformer de aproximadamente 12B parametros. El autor no detalla la arquitectura interna del base (numero de capas, dimensiones de atencion, mecanismo de atencion), por lo que se asume la del modelo original de Google, no disponible en esta ficha.
+El autor describe v3 como un ajuste que amplía google/gemma-4-12B-it en nueve dominios del griego antiguo. No se documenta la arquitectura interna del modelo base (atención, tipos de capas, contexto máximo) más allá de ser un modelo de 12.000 millones de parámetros adaptado para traducción y tareas conversacionales. El entrenamiento de v3 se realizó de forma nativa en bf16 sobre 36.263 filas multitarea de nueve dominios: pasajes con contexto discursivo (prompts con campos "Discourse:" y "Preceding:" en griego), prompts independientes apoyados en seis léxicos offline, prompts crudos sin apoyo léxico y notas de estudio (Study Notes) en inglés sencillo. Después del ajuste se aplicó un pulido de fidelidad sobre el andamiaje y una fusión de pesos WiSE-FT con proporción 0,65 / 0,35. No se mencionan técnicas de RLHF, DPO ni datos de preentrenamiento del modelo base.
 
-El entrenamiento se realizo sobre un corpus v2 de 108.527 pares alineados griego-ingles procedentes de 3.123 obras y documentos, con 6,27 millones de palabras griegas y cero datos con licencia NonCommercial. El corpus expande la v1 con papiros documentales e inscripciones (HGV/DC3, IAph2007, IOSPE), las 19 obras supervivientes de Euripides mas Esquilo y Sofocles, patristica ampliada (Eusebio, Hechos primitivos, Padres Apostolicos, Basilio), Filon, Sexto Empirico, Aristoteles, Polibio y un registro tecnico/medico/cientifico dedicado.
-
-Las innovaciones tecnicas destacables incluyen: vocabulario BPE nativo de 8.192 tokens para griego politonico con embeddings split-tied (270.336 tokens totales); conmutacion de estilo explicita (Clear Modern English frente a Traditional/Literary English) con solo 0,8% de fuga arcaica en pasajes modernos; notas de estudio gramaticales en ingles llano con 27/27 formatos limpios y cero fugas de etiquetas UD; y evaluacion con grounding en grc-joint-v4 mas Autenrieth, Middle Liddell y Dodson. El merge BF16 paso 4/4 de paridad exacta de logits top-1 (peor diferencia absoluta de 1,375) antes de la conversion a GGUF con ggml-org/llama.cpp.
+La innovación técnica más destacable es el vocabulario BPE específico de 8.192 tokens para griego politónico, que eleva el total a 270.336 tokens con embeddings divididos y atados (split-tied). El autor reporta 1,17 tokens por palabra en Juan 1:1, 1,50 tokens por palabra en prosa ática y un 100% de ida y vuelta exacta de Unicode dentro de llama.cpp, con 0 identificadores extendidos en inglés. Antes de la conversión a GGUF, la fusión en BF16 superó una comprobación de paridad de logits top-1 de 4 de 4 con una diferencia absoluta máxima de 0,875 menggunakan el llama.cpp de ggml-org. Otras evidencias técnicas del informe son la ausencia de fugas de plantillas o de etiquetas think y la ausencia de salidas vacías en las tres cuantizaciones de v3 (frente a 4/360 salidas vacías en v2 Q4_K_M y v2 Q8_0).
 
 ## Capacidades
 
-- Traduccion de griego antiguo a ingles en nueve dominios: papiros documentales, epigrafia, verso epico/arcaico, drama atico, historia y prosa, filosofia y oratoria, prosa tecnica y medica, patristica, Septuaginta y koiné del Nuevo Testamento.
-- Traduccion fundamentada en analisis morfologico (parse-grounded) mediante grounding con grc-joint-v4, Autenrieth, Middle Liddell y Dodson.
-- Conmutacion de estilo de traduccion: ingles moderno claro o ingles literario tradicional, controlable mediante instruccion explicita.
-- Generacion de notas de estudio gramaticales en ingles llano, con formato estructurado y sin fugas de etiquetas UD.
-- Procesamiento de griego politonico con tokenizacion BPE nativa y round-trip Unicode exacto del 100%.
-- Capacidad conversacional (etiqueta conversational en el Hub), con soporte de modo de razonamiento desactivable (enable_thinking=false en llama-server).
-- Capacidad multilingue limitada a griego antiguo e ingles.
-- No se menciona soporte de tool calling, function calling ni vision en la informacion disponible.
+- Traducción de griego antiguo a inglés en nueve dominios: papiros documentales, epigrafía, épica arcaica (Homero, Hesíodo), teatro ático, prosa histórica, filosofía y oratoria, prosa técnica y médica, patrística, Septuaginta y koine del Nuevo Testamento.
+- Traducción con contexto discursivo: recepción de pasajes previos y contexto de discurso en griego.
+- Traducción apoyada en léxicos: combinación de seis léxicos offline con prompts estructurados para fijar términos y parses.
+- Generación de Study Notes en inglés sencillo (27 de 27 en el conjunto de evaluación de v3 Q5_K_M, sin truncados ni fugas).
+- Gestión de trapes filológicas (tmesis, símiles, onomástico, numerales): en el conjunto de 35 casos de trampas épicas y de géneros cruzados, 29/35 en Q8_0, 27/35 en Q4_K_M y 25/35 en Q5_K_M, con 0 errores de numerales y 0 intercambios de entidades en todas las cuantizaciones.
+- Conversación multimodal por texto (la etiqueta del repositorio indica endpoints_compatible y conversational); no se documentan vision ni audio.
+- No se documentan explícitamente function calling ni uso como agente; las etiquetas del Hub no lo mencionan.
+- El autor indica que en la evaluación se desactivó el modo de razonamiento con enable_thinking=false y que no se observaron fugas de etiquetas think.
 
 ## Casos de uso
 
-- Traduccion de papiros documentales y epigrafia: el modelo rinde especialmente en el registro documentary (chrF++ 55,67 / BLEU 29,12 en la evaluacion bloqueada), por lo que es adecuado para transcribir y traducir contratos, cartas y decretos sobre papiro o piedra con vocabulario tecnico especifico.
-- Edicion filologica de drama atico: con 19 obras de Euripides, Esquilo y Sofocles en el corpus, puede asistir en la traduccion de coros y dialogos con registro literario tradicional, util para ediciones academicas.
-- Analisis de textos patristicos: el registro patristic obtiene chrF++ 54,81 / BLEU 27,36, adecuado para traducir a los Padres de la Iglesia manteniendo terminologia teologica consistente.
-- Estudio de la Septuaginta y koiné del Nuevo Testamento: el modelo cubre ambos dominios con vocabulario BPE optimizado (1,17 tokens/palabra en Juan 1:1), util para trabajo exegetico y comparativo entre versiones.
-- Generacion de notas de estudio para estudiantes: las notas gramaticales en ingles llano (27/27 sin truncamientos en la prueba bloqueada) permiten crear material didactico de griego antiguo a partir de pasajes concretos.
-- Procesamiento de prosa tecnica y medica: el registro technical (chrF++ 50,37 / BLEU 20,01) lo hace adecuado para traducir tratados medicos y cientificos de la Antiguedad con terminologia especializada.
-- Despliegue local en flujos de investigacion: al ejecutarse en GPU de consumo desde 8 GB de VRAM, puede integrarse en pipelines de investigacion en humanidades digitales sin enviar textos a servicios en la nube.
+- Traducción de papiros e inscripciones para investigación documental: el modelo recibe el texto griego y, con los seis léxicos de apoyo, devuelve una versión inglesa que fija términos y numerales. En la evaluación de v3 se reportan 0 errores de numerales y 0 intercambios de entidades en todas las cuantizaciones, lo que resulta crítico en textos con medidas, nombres y dataciones.
+- Comentario de textos homéricos: el modelo entrenado con épica arcaica y con prompts de contexto discursivo ("Discourse:", "Preceding:") alcanza un chrF++ de 45,90 y un BLEU de 14,49 en Odisea y Trabajos y Días no vistos en v3 Q5_K_M, lo que permite asistir la preparación de ediciones y traducciones de pasajes con contexto amplio.
+- Estudio de la Septuaginta y del Nuevo Testamento: los incrementos medidos en v3 (por ejemplo, +3,66 chrF++ y +4,68 BLEU en Nuevo Testamento con Q5_K_M) hacen adecuado el modelo para alinear pasajes, glosarios y anotaciones en proyectos bíblicos digitales.
+- Anotación de corpus para filología digital: se puede integrar en una tubería local de llama.cpp que procese miles de pasajes en lotes, con la ventaja de que Q4_K_M cabe en 8 GiB de VRAM y Q5_K_M en 10-12 GiB, de forma que la anotación masiva se pueda ejecutar en estaciones de trabajo sin GPU de centro de datos.
+- Generación de Study Notes en inglés para docencia: el conjunto de evaluación de v3 modifica 27 de 27 pasajes de notas de estudio sin truncados ni fugas con Q5_K_M, por lo que el modelo puede redactar glosas y resúmenes en inglés sencillo a partir de un pasaje griego.
+- Asistencia a la lectura y revisión de prosa técnica y médica griega: el ajuste incluye prosa técnica y médica (macro de ocho dominios no épicos de 51,45 chrF++ en v3 Q5_K_M), útil para traducción supervisada de textos científicos antiguos.
+- Despliegue local en un servidor con llama-server --jinja: el autor documenta el protocolo exacto de inferencia (decodificación greedy, temperature=0, max_tokens=640, sin repeat_penalty, thinking desactivado), lo que permite reproducir las cifras publicadas y auditarlas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion one-shot bloqueada (n = 360, 40 pasajes x 9 registros sobre 60 obras no vistas), con llama-server --jinja, decodificacion greedy (temperatura 0, max_tokens 640), razonamiento desactivado y grounding activo (grc-joint-v4 + Autenrieth / Middle Liddell / Dodson):
+Datos proporcionados por el autor en la model card (conjunto bloqueado de 360 pasajes, 40 por registro en 60 obras no vistas, decodificación greedy, sin thinking):
 
-| Modelo (GGUF) | chrF++ / BLEU sin grounding | chrF++ / BLEU con grounding | Sondas de gramatica (grounded) | Fuga arcaica en moderno | Notas de estudio (27) | Velocidad (L4) |
-|---|---:|---:|---:|---:|---:|---:|
-| google/gemma-4-12B-it stock (Q4_K_M) | 42,07 / 13,97 | 42,28 / 13,87 | 83,5% | 0,4% | 27/27 (6 trunc.) | 56,1 tok/s |
-| pyaegean v1 (Q5_K_M) | 46,40 / 18,95 | 46,88 / 19,36 | 92,3% | 1,7% | n/a | 56,5 tok/s |
-| pyaegean v2 (Q4_K_M) | 46,83 / 19,88 | 46,45 / 19,91 | 96,7% | 0,4% | 26/27 (0 trunc.) | 60,3 tok/s |
-| pyaegean v2 (Q5_K_M, por defecto) | 47,38 / 20,37 | 48,13 / 21,30 | 96,7% | 0,8% | 27/27 (0 trunc.) | 55,4 tok/s |
-| pyaegean v2 (Q8_0) | 47,35 / 20,54 | 47,74 / 21,46 | 96,7% | 0,0% | 27/27 (0 trunc.) | 44,5 tok/s |
+| Modelo (GGUF) | Raw chrF++ / BLEU | Grounded chrF++ / BLEU | Macro 8 dominios (Grd) | Épica bloqueada (Grd) | Probes (Grd) | Study Notes (27) | Trampas-35 (cambios) | Vacíos (Grd) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| google/gemma-4-12B-it stock (Q4_K_M) | 42,07 / 13,97 | 42,28 / 13,87 | 44,76 | 40,07 / 8,47 | 83,5% | 27/27 (6 trunc.) | n/a | 0 |
+| pyaegean v1 (Q5_K_M) | 46,40 / 18,95 | 46,88 / 19,36 | 50,49 | 45,69 / 13,46 | 92,3% | n/a | n/a | 0 |
+| pyaegean v2 (Q4_K_M) | 46,83 / 19,88 | 46,45 / 19,91 | 49,78 | 44,28 / 11,90 | 96,7% | 26/27 (0 trunc.) | n/a | 4 |
+| pyaegean v2 (Q5_K_M) | 47,38 / 20,37 | 48,13 / 21,30 | 51,72 | 45,26 / 13,63 | 96,7% | 27/27 (0 trunc.) | 16/35 | 0 |
+| pyaegean v2 (Q8_0) | 47,35 / 20,54 | 47,74 / 21,46 | 51,25 | 44,67 / 12,86 | 96,7% | 27/27 (0 trunc.) | n/a | 4 |
+| pyaegean v3 (Q4_K_M) | 46,45 / 20,07 | 46,78 / 20,18 | 51,05 | 42,72 / 12,32 | 92,3% | 26/27 (0 fugas) | 27/35 (0) | 0 |
+| pyaegean v3 (Q5_K_M, por defecto) | 46,85 / 20,00 | 47,69 / 20,68 | 51,45 | 45,90 / 14,49 | 93,4% | 27/27 (0 fugas) | 25/35 (0) | 0 |
 
-Desglose por registro en locked_test_360 (grounded, chrF++ / BLEU):
-
-| Registro (40 pasajes no vistos) | Gemma 4 stock Q4_K_M | pyaegean v1 Q5_K_M | pyaegean v2 Q5_K_M | v2 vs stock | v2 vs v1 |
-|---|---:|---:|---:|---:|---:|
-| Documentary (papiros/epigrafia) | 42,28 / 13,42 | 44,56 / 16,90 | 55,67 / 29,12 | +13,39 / +15,70 | +11,11 / +12,22 |
-| Drama | 36,38 / 6,58 | 37,98 / 8,80 | 39,66 / 11,03 | +3,28 / +4,45 | +1,68 / +2,23 |
-| Technical (medico/cientifico) | 44,91 / 14,04 | 49,19 / 18,14 | 50,37 / 20,01 | +5,46 / +5,97 | +1,18 / +1,87 |
-| Patristic (Padres de la Iglesia) | 49,69 / 20,18 | 53,84 / 26,38 | 54,81 / 27,36 | +5,12 / +7,18 | +0,97 / +0,98 |
-| Epic Verse | 40,07 / 8,47 | 45,69 / 13,... | no disponible | no disponible | no disponible |
-
-Nota: la informacion proporcionada se corta en la fila Epic Verse; no se dispone de los valores completos de los registros restantes (epic verse, historia/prosa, filosofia/oratoria, Septuaginta, koiné). El autor reporta cero salidas vacias en las 1.125 salidas de DEV y test bloqueado con v2 Q5_K_M y cero fugas de plantilla o de etiquetas think en todos los modelos.
+No se han publicado resultados de benchmarks en la información disponible más allá de los de la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (v2): Q4_K_M 6,90 GiB (GPU de 8 GB VRAM o 16 GB de memoria unificada); Q5_K_M 7,98 GiB (GPU de 10-12 GB VRAM o 16 GB unificada, recomendado por defecto); Q6_K 9,14 GiB (GPU de 12-16 GB VRAM o 24 GB unificada); Q8_0 11,83 GiB (GPU de 16-24 GB VRAM o 32 GB+ unificada, referencia casi sin perdida).
-- GPU recomendadas: el autor cita GPU de 8 GB VRAM como minimo para Q4_K_M; la velocidad medida se realizo en una NVIDIA L4 (55,4 tok/s con Q5_K_M grounded). No se mencionan A100, H100 ni RTX 4090 en la informacion disponible, aunque por tamano caben en todas ellas.
-- Cabe en GPU de consumo: si, desde 8 GB de VRAM con Q4_K_M (por ejemplo, RTX 3060 8 GB o superiores).
-- Opciones de despliegue: llama.cpp (llama-server --jinja, con soporte de plantilla Jinja y modo thinking desactivable), integracion con la libreria pyaegean (>= 0.85.0 para v2), endpoints compatibles (tag endpoints_compatible). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: 60,3 tok/s (Q4_K_M), 55,4 tok/s (Q5_K_M), 44,5 tok/s (Q8_0) en NVIDIA L4 con grounding; 56,1 tok/s para el modelo stock Q4_K_M y 56,5 tok/s para v1 Q5_K_M.
+- VRAM estimada en función de la cuantización (v3): Q4_K_M 6,90 GiB (8 GB de VRAM o 16 GB de memoria unificada), Q5_K_M 7,98 GiB (10-12 GB de VRAM o 16 GB unificada, opción recomendada por el autor), Q6_K 9,14 GiB (12-16 GB de VRAM o 24 GB unificada), Q8_0 11,83 GiB (16-24 GB de VRAM o 32 GB o más unificada).
+- Cabe en GPU de consumo: Q4_K_M en tarjetas de 8 GB y Q5_K_M en tarjetas de 10-12 GB (nivel RTX 3060 de 12 GB, RTX 4070, RTX 3080); Q6_K y Q8_0 exigen tarjetas de 16 GB o más. No se nombran modelos concretos de GPU en la documentación.
+- Opciones de despliegue: llama.cpp y llama-server --jinja (protocolo de evaluación documentado), con GGUF como único formato; no se documenta compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponible (el autor no publica cifras de rendimiento temporal).
+- El repositorio completo ocupa 115,5 GB por acumular v1, v2 y v3; para desplegar basta descargar uno de los archivos GGUF correspondientes a la versión deseada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | chrF++ / BLEU grounded | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (chrF++/BLEU bloqueado, grounded) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pyaegean-grc-gemma4-12b v2 (Q5_K_M) | ~12B | no disponible | 48,13 / 21,30 | apache-2.0 | GGUF en Hugging Face |
-| google/gemma-4-12B-it (stock, Q4_K_M) | ~12B | no disponible | 42,28 / 13,87 | no disponible en esta ficha | Hugging Face |
-| pyaegean v1 (Q5_K_M) | ~12B | no disponible | 46,88 / 19,36 | apache-2.0 | GGUF en el mismo repo (compatibilidad) |
+| pyaegean v3 Q5_K_M (este) | ~12.000 M | No disponible | 47,69 / 20,68 (macro 8 dom. 51,45; épica 45,90 / 14,49; trampas 25/35) | Apache-2.0 | GGUF en Hugging Face |
+| google/gemma-4-12B-it stock Q4_K_M | ~12.000 M | No disponible | 42,28 / 13,87 (macro 8 dom. 44,76; épica 40,07 / 8,47) | No disponible en la ficha | Modelo base en Hugging Face |
+| pyaegean v2 Q5_K_M | ~12.000 M | No disponible | 48,13 / 21,30 (macro 8 dom. 51,72; épica 45,26 / 13,63; trampas 16/35) | Apache-2.0 | GGUF en el mismo repositorio |
+| pyaegean v2 Q8_0 | ~12.000 M | No disponible | 47,74 / 21,46 (macro 8 dom. 51,25; épica 44,67 / 12,86) | Apache-2.0 | GGUF en el mismo repositorio |
 
-No se dispone de otros modelos comparables de traduccion de griego antiguo en la informacion proporcionada. La comparativa se limita al modelo base sin fine-tuning y a la version anterior del propio modelo, que muestran una mejora de +5,85 chrF++ y +7,43 BLEU sobre el stock en la configuracion grounded.
+No se han encontrado en la información disponible otros modelos de ajuste fino equivalentes para griego antiguo con los que comparar; la comparación se limita al modelo base y a versiones previas del mismo proyecto.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo de traduccion de nicho, el riesgo de sesgo de dominio (sobrerrepresentacion de ciertos autores o registros del corpus) no esta cuantificado.
-- Riesgo de alucinacion: no se reportan tasas de alucinacion; el uso de grounding morfologico reduce el riesgo, pero la evaluacion se realizo con grounding activo y no se ofrecen cifras sin el.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible; el modelo solo cubre griego antiguo e ingles, sin soporte de otros idiomas.
-- Restricciones de licencia: licencia apache-2.0, que permite uso comercial; el corpus de entrenamiento se declara libre de datos NonCommercial, pero el modelo base google/gemma-4-12B-it tiene su propia licencia que debe verificarse antes de uso comercial.
-- Caveats para produccion: la evaluacion se hizo con decodificacion greedy (temperatura 0) y razonamiento desactivado; el rendimiento con muestreo o con thinking activado no esta documentado. La fuga arcaica en pasajes modernos es del 0,8% con Q5_K_M (0,4% con Q4_K_M, 0,0% con Q8_0), relevante si se exige ingles moderno estricto. Los resultados por registro solo estan completos para documentary, drama, technical y patristic en la informacion disponible. El repo ocupa 77,0 GB por incluir los cuatro GGUF de v2 y los cuatro historicos de v1, lo que hay que tener en cuenta al descargar.
+- El modelo está ajustado para traducción griego antiguo a inglés en los nueve dominios documentados; su uso fuera de ellos o en otros idiomas no se ha evaluado.
+- Aunque la licencia declarada es Apache-2.0, el modelo deriva de google/gemma-4-12B-it; conviene verificar que las condiciones de uso y redistribución del modelo base son compatibles con Apache-2.0 antes de su uso comercial, ya que la ficha no aclara esta cuestión.
+- Los rendimientos publicados se midieron con decodificación greedy, temperature=0, max_tokens=640, sin repeat_penalty y con thinking desactivado; otros parámetros de muestreo pueden alterar la fidelidad filológica.
+- En la evaluación de épica bloqueada, v3 Q4_K_M (42,72 / 12,32) rinde por debajo de v2 Q5_K_M (45,26 / 13,63), por lo que la cuantización Q4_K_M no es la mejor opción para textos épicos.
+- El conjunto de trampas filológicas indica 25/35 en Q5_K_M y 27/35 en Q4_K_M, mientras que Q8_0 alcanza 29/35 según el texto de la model card; la tabla proporcionada no incluye la fila de Q8_0.
+- La documentación no informa sobre sesgos, riesgo de alucinación ni límites de longitud de contexto; al ser un entorno de evaluación acotado, la generalización a textos muy largos debe validarse internamente.
+- El repositorio acumula 115,5 GB al conservar v1, v2 y v3; la descarga completa no es necesaria, pero puede confundir sobre el tamaño real de cada archivo.
+- Se recomienda usar los archivos v3 Q5_K_M o Q8_0 para producción, ya que las versiones anteriores presentan salidas vacías en algunos casos (4/360 en v2 Q4_K_M y Q8_0).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ryanpavlicek/pyaegean-grc-gemma4-12b-gguf
+- Repositorio en Hugging Face: https://huggingface.co/ryanpavlicek/pyaegean-grc-gemma4-12b-gguf
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Repositorio pyaegean: https://github.com/ryanpavlicek/pyaegean
-- llama.cpp (upstream usado para conversion): https://github.com/ggml-org/llama.cpp
-- Manifiesto del test bloqueado: https://huggingface.co/ryanpavlicek/pyaegean-grc-gemma4-12b-gguf/blob/main/locked_test_v2_balanced_360.manifest.json
-- Recibo de merge BF16: https://huggingface.co/ryanpavlicek/pyaegean-grc-gemma4-12b-gguf/blob/main/merge_receipt_v2.json
+- Proyecto pyaegean: https://github.com/ryanpavlicek/pyaegean
+- llama.cpp de referencia mencionado: https://github.com/ggml-org/llama.cpp
+- Recibo de fusión v3: ./merge_receipt_v3.json (dentro del repositorio)
+- Manifiesto del test bloqueado v3: ./locked_test_v3_balanced_360.manifest.json (dentro del repositorio)

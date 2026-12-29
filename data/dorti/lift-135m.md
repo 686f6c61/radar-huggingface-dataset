@@ -2,103 +2,112 @@
 
 ## Resumen
 
-LIFT-135M es un modelo de lenguaje de arquitectura Transformer desarrollado por Dor Tirosh, Ido Amos y Mor Geva, publicado inicialmente en el articulo arXiv:2609.38149 bajo el nombre de LIFT (Latent Information Feedback Transformer). Se trata de un modelo de 248,5 millones de parametros totales (134,3 millones no ligados a embeddings en el stack Transformer) que introduce un mecanismo de retroalimentacion de informacion latente: en cada posicion, el modelo recibe como estado la distribucion de probabilidad del siguiente token generada en la posicion anterior, truncada a los 1.024 tokens mas probables, suavizada a temperatura 1,5 y proyectada como suma ponderada de filas de embeddings. Esta senal se fusiona con el embedding del token mediante una capa de fusion entrenada.
+LIFT-135M es un modelo de lenguaje de tipo decoder-only desarrollado por Dor Tirosh (usuario `dorti`), que implementa la arquitectura LIFT (Latent Information Feedback Transformer). A diferencia de un transformer estandar, en cada posicion el modelo recibe un "estado" adicional: su propia distribucion de siguiente token desde la posicion anterior, truncada a los 1.024 tokens mas probables, suavizada con temperatura 1,5 y proyectada como suma ponderada de las filas de la matriz de embeddings. Esta senal se fusiona con el embedding del token mediante una capa de fusion entrenable.
 
-El modelo parte del decoder de OLMo 2 (8 capas, ancho 1024, 8 cabezas de atencion, contexto de 1024 tokens, tokenizador dolma2 con vocabulario de 100.278) y se entreno durante 13.400 millones de tokens del mix de la etapa 1 de OLMo 2, equivalente a 5 veces la asignacion Chinchilla. La innovacion clave es que durante el preentrenamiento los estados provienen de un profesor de 135 millones de parametros, lo que permite entrenar de forma completamente paralela, mientras que en inferencia el modelo retroalimenta sus propios estados. Este diseno logra una perplejidad en C4 de 30,65 frente a 32,43 de un Transformer de igual numero de tokens y 31,04 de un Transformer con el mismo computo, con solo 0,54 puntos de mejora adicional frente a la destilacion clasica.
+El modelo se basa en un decoder OLMo 2 de 8 capas y anchura 1.024, con 248,5 millones de parametros totales (134,3 millones no pertenecientes a embeddings en la pila Transformer, mas la capa de fusion) y una ventana de contexto de 1.024 tokens. Se entreno con 13,4 mil millones de tokens (5x Chinchilla) sobre la mezcla de la etapa 1 de OLMo 2, con supervisión de un transformer profesor de 135M de parametros entrenado con 29,6B de tokens.
 
-El modelo es relevante como prueba de concepto de una tecnica de entrenamiento alternativa que mejora la eficiencia de datos sin aumentar el coste computacional de preentrenamiento. No obstante, su licencia Apache 2.0, su tamano compacto y su contexto de 1024 tokens lo sitúan en una categoria experimental mas que en un uso productivo directo.
+Su relevancia reside en que propone un mecanismo alternativo al escalado puro de parametros: realimentar información latente entre pasos de generacion permite mejorar la perplejidad (30,65 en C4 frente a 32,43 de un transformer emparejado en tokens y 31,04 de uno emparejado en computo) con un coste de inferencia incremental por el procesamiento secuencial del prompt. El paper asociado es arXiv:2609.38149.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder OLMo 2 (Transformer) + capa de fusion de estado |
-| Parametros totales | 248,5 M (134,3 M no-embedding en el stack Transformer + capa de fusion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible (solo bfloat16 documentado en la model card) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (requiere `trust_remote_code=True`) |
+| Arquitectura | OLMo 2 decoder + capa de fusion de estado (Latent Information Feedback Transformer) |
+| Parametros totales | 248,5M (134,3M no-embedding en la pila Transformer, mas capa de fusion) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | no disponible (el repositorio solo publica safetensors; no hay GGUF oficial) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria `transformers`, requiere `trust_remote_code=True`) |
+| Capas / anchura / cabezas | 8 / 1.024 / 8 |
+| Embeddings | atados (tied) |
+| Tokenizer | dolma2 (OLMo 2), vocabulario de 100.278 tokens |
+| Tokens de entrenamiento | 13,4B (5x Chinchilla) |
+| Datos de entrenamiento | `allenai/olmo-mix-1124` (mezcla etapa 1 de OLMo 2) |
+| Profesor (teacher) | Transformer de 135M, 29,6B tokens, perplejidad 29,80 |
+| Configuracion del estado | top-1.024 tokens, temperatura 1,5 |
+| Tamano del repositorio | 6,0 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte del decoder de OLMo 2 con 8 capas, dimension oculta de 1024 y 8 cabezas de atencion, embeddings ligados al head de salida y tokenizador dolma2 con vocabulario de 100.278 tokens. Sobre esta base se anade una capa de fusion que integra un estado latente en cada posicion: el estado se construye a partir de la distribucion de probabilidad del siguiente token generada en la posicion anterior, truncada top-1.024, suavizada con temperatura 1,5 y proyectada como suma ponderada de las filas de la matriz de embeddings. Esta representacion continua se suma al embedding del token de entrada antes de entrar al bloque Transformer.
+El modelo es un transformer decoder-only con arquitectura OLMo 2 (8 capas, anchura 1.024, 8 cabezas de atencion, embeddings atados), al que se anade una capa de fusion que combina el embedding del token actual con un vector de estado. Ese vector de estado se construye a partir de la distribucion de siguiente token emitida por la posicion anterior: se conservan los 1.024 tokens mas probables, se aplica temperatura 1,5 y se calcula la suma ponderada de las filas de la matriz de embeddings correspondientes. Durante el preentrenamiento los estados provienen de un LM profesor preentrenado (135M, 29,6B tokens, perplejidad 29,80), lo que permite mantener el entrenamiento totalmente paralelo sobre secuencias.
 
-El entrenamiento utiliza 13.400 millones de tokens del mix `allenai/olmo-mix-1124` (etapa 1 de OLMo 2), con un horario WSD (Warmup-Stable-Decay): tasa de aprendizaje constante durante el 90% del entrenamiento y una fase de anneal del 10% en la que se activa la adaptacion autoregresiva del modelo. Durante el preentrenamiento, los estados provienen de un Transformer profesor de 135 millones de parametros entrenado con 29.600 millones de tokens (perplejidad 29,80), lo que permite mantener el calculo completamente paralelo. En inferencia, el modelo retroalimenta sus propios estados token a token con cache KV. Se ofrecen cuatro modos de operacion (`self`, `none`, `refine` y estados externos via `lift_states`), pero el modo `self` pierde el paralelismo del forward pass.
+En inferencia, el modelo realimenta sus propios estados. Esto implica que el prompt debe procesarse token a token con cache KV en el modo `self` (por defecto), ya que cada posicion necesita el estado de la anterior. El entrenamiento siguio un schedule WSD (constant learning rate durante el 90% del recorrido y annealing en el 10% final, con una fase de adaptacion self-feeding). El repositorio ofrece otros modos de ejecucion: `none` (estado placeholder aprendido en todas las posiciones, un solo pase paralelo), `refine` (varios pases paralelos encadenados, util para fine-tuning) y estados externos proporcionados por el usuario.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con decodificacion voraz y muestreo (no soporta busqueda por haces).
-- Modelado de lenguaje con perplejidad competitiva para su tamano en el benchmark C4 del articulo.
-- Razonamiento y generacion de codigo: no documentado explicitamente en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitado a ingles segun la model card.
-- Capacidades especiales: retroalimentacion de estado latente (mecanismo propio), soporte de modo `refine` para fine-tuning con multiples pasadas paralelas, y construccion de estados a partir de logits de otro modelo via `lift_states_from_logits`.
-- Sin capacidad de vision ni audio.
+- Generacion de texto autoregresiva en ingles con decodificacion greedy y por muestreo.
+- Modelado de lenguaje y calculo de perplejidad en modo `self`, `none`, `refine` o con estados externos.
+- Acepta estados construidos a partir de los logits de otro modelo mediante `lift_states_from_logits`, lo que permite usarlo como componente en pipelines de distillation o como modulo de refinamiento.
+- Soporte de fine-tuning con el canal de estado activo mediante el modo `refine` (pases paralelos con pases anteriores sin gradiente).
+- Capacidad de reconstruir estados de un profesor a partir de su distribucion de salida (herramienta de destilacion integrada en la API).
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito en la informacion disponible.
+- No es multilingue: la model card solo declara ingles.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas de Transformer con retroalimentacion latente: el modelo sirve como implementacion de referencia reproducible para probar la tecnica LIFT descrita en el articulo, dado que incluye checkpoints intermedios y estados de entrenamiento completos.
-- Experimentos controlados de eficiencia de datos: al comparar las revisiones `trunk-step*` (2,7B, 5,4B, 8,1B, 10,7B y 12,1B tokens) con el checkpoint final se puede trazar la curva de aprendizaje y evaluar el efecto del anneal con estados retroalimentados.
-- Fine-tuning con el modo `refine`: la posibilidad de ejecutar `lift_passes` pasadas paralelas permite entrenar modelos derivados con el canal de estado activo sin la penalizacion secuencial del modo `self`, util para adaptar el modelo a dominios concretos en ingles.
-- Evaluacion comparativa de tecnicas de preentrenamiento: el checkpoint final puede compararse con los baselines del articulo (Transformer con iguales tokens, Transformer con igual computo y destilacion) usando los scripts del repositorio, lo que interesa a grupos que estudian destilacion con profesor.
-- Generacion de texto en ingles para entornos con recursos muy limitados: con 248,5 millones de parametros y contexto de 1024 tokens, cabe en GPU de consumo y puede servir para prototipado de aplicaciones de completado de texto o generacion de titulares en ingles donde no se requiera contexto largo.
-- Docencia y cursos sobre LLMs: el codigo propio (`modeling_lift.py`) es pequeno y legible, lo que permite explicar una arquitectura Transformer con extension de estado latente y entender los pasos de fusión, tokenizacion y decodificacion autoregresiva.
-- Reproducibilidad de resultados academicos: con acceso a los checkpoints completos y al codigo del repositorio, el modelo permite verificar los numeros reportados en el articulo (perplejidad C4 e benchmarks de razonamiento aritmetico que el articulo reporta).
+- Investigacion de mecanismos de realimentacion latente en LMs: sirve para reproducir y extender los experimentos del paper (ablaciones con y sin estados, comparacion con transformers emparejados en tokens y computo) gracias a la disponibilidad de checkpoints intermedios y estados de entrenamiento completos.
+- Destilacion de profesores pequenos: el modo de estados externos (`lift_states_from_logits`) permite usar los logits de un modelo mayor como senal de entrada para mejorar la calidad de un modelo pequeno sin aumentar su numero de parametros.
+- Experimentos de fine-tuning con estado activo: el modo `refine` esta disenado para ajustar el modelo con el canal de estado en funcionamiento, util para estudiar si el mecanismo ayuda en tareas especificas tras el preentrenamiento.
+- Pruebas de generacion en entornos con pocos recursos: con 248,5M de parametros totales y 1.024 tokens de contexto, el modelo cabe en una GPU consumer, lo que permite validar prototipos de generacion de texto en ingles localmente.
+- Benchmarking metodologico: al incluir revisiones intermedias (2,7B, 5,4B, 8,1B, 10,7B y 12,1B tokens), permite trazar curvas de aprendizaje y comparar la evolucion de la perplejidad durante el preentrenamiento.
+- Educacion e investigacion sobre arquitecturas alternativas: es un ejemplo reproducible, con codigo y paper, de como modificar un transformer estandar con un modulo ligero para inyectar informacion del paso anterior.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados de perplejidad en un conjunto de evaluacion del articulo (971 secuencias de 1.024 tokens extraidas de la validacion C4 de OLMo 2):
+Perplejidad en C4 sobre el conjunto de evaluacion del paper (971 secuencias de 1.024 tokens del conjunto de validacion C4 de OLMo 2):
 
-| Modelo | Tokens de entrenamiento | Perplejidad C4 |
+| Modelo | Tokens | C4 PPL |
 |---|---|---|
-| LIFT-135M | 13,4B | 30,65 |
-| LIFT sin estados (`lift_mode="none"`) | 13,4B | 32,44 |
-| Transformer con iguales tokens | 13,4B | 32,43 |
-| Transformer con igual computo | 19,3B | 31,04 |
+| LIFT | 13,4B | 30,65 |
+| LIFT sin estados | 13,4B | 32,44 |
+| Transformer emparejado en tokens | 13,4B | 32,43 |
+| Transformer emparejado en computo | 19,3B | 31,04 |
 | Destilacion del mismo profesor | 13,4B | 31,77 |
 
-La model card indica que el articulo reporta ademas benchmarks downstream, aritmetica y medias de tres semillas, pero no se incluyen los valores concretos en la informacion disponible. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; la model card indica que el paper reporta benchmarks downstream y medias de tres semillas, pero sin cifras en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bfloat16 (248,5 M de parametros) el modelo ocupa aproximadamente 0,5 GB de memoria, mas el cache KV y el overhead de activaciones; en la practica cabe sobradamente en cualquier GPU con 4 GB o mas.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el ejemplo de la model card usa una GPU NVIDIA con `.cuda()`, pero el articulo no especifica modelos concretos de GPU.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso integradas con memoria compartida suficiente.
-- Opciones de despliegue: la model card solo documenta `transformers` con `trust_remote_code=True` y dependencia de OLMo 2. No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI, y el modo `self` (el que reproduce los numeros del articulo) requiere procesar el prompt token a token con cache KV, lo que limita la aceleracion que mejorarían los motores de inferencia con procesamiento en bloque.
-- Latencia y throughput: no disponible en la informacion proporcionada. El modo `self` es secuencial en el prompt, lo que previsiblemente aumenta la latencia frente a un forward paralelo del mismo tamano.
+- VRAM estimada para inferencia: con 248,5M de parametros y pesos en bfloat16, el modelo ocupa aproximadamente 0,5 GB; con cuantizacion INT8 o INT4 (no oficial) bajaría a unos 0,25 GB y 0,15 GB respectivamente. A esto se suma la cache KV para 1.024 tokens, que es pequena.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo cabe comodamente en GPUs consumer (RTX 3060, 4070, 4090) y tambien en CPU para pruebas.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` es el unico camino oficial documentado; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, y no hay conversiones GGUF oficiales.
+- Latencia y throughput: no disponibles. Debe tenerse en cuenta que el modo `self` procesa el prompt token a token con cache KV, por lo que la latencia de prellenado es mayor que en un transformer estandar.
+- El modo `none` permite un unico pase paralelo, lo que reduce el coste de inferencia a cambio de perder la realimentacion de estados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Perplejidad C4 | Notas |
+| Modelo | Parametros | Contexto | C4 PPL | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LIFT-135M | 248,5 M totales | 1024 | Apache 2.0 | 30,65 | Transformer con retroalimentacion latente |
-| LIFT sin estados | 248,5 M totales | 1024 | Apache 2.0 | 32,44 | Ablacion del mismo autor |
-| Transformer con iguales tokens | 135 M | no disponible | no disponible | 32,43 | Baseline del articulo |
-| Transformer con igual computo | 135 M | no disponible | no disponible | 31,04 | Baseline del articulo con 19,3B tokens |
-| Destilacion del mismo profesor | 135 M | no disponible | no disponible | 31,77 | Baseline de destilacion clasica |
+| LIFT-135M | 248,5M totales (134,3M no-embedding) | 1.024 | 30,65 | Apache-2.0 | Hugging Face (`dorti/LIFT-135M`) |
+| LIFT sin estados | 248,5M | 1.024 | 32,44 | Apache-2.0 | mismo repo, modo `lift_mode="none"` |
+| Transformer emparejado en tokens | no disponible | 1.024 | 32,43 | no disponible | `dorti/LIFT-baselines` |
+| Transformer emparejado en computo | no disponible | 1.024 | 31,04 | no disponible | `dorti/LIFT-baselines` |
+| Destilacion del mismo profesor | no disponible | 1.024 | 31,77 | no disponible | `dorti/LIFT-baselines` |
 
-No se han proporcionado datos para comparar con modelos publicos de tamano similar como OLMo 2 1B, SmolLM2 o Pythia, por lo que la comparativa se limita a los baselines internos del articulo.
+La comparativa se limita a los modelos incluidos en el paper del propio autor; no se dispone de datos de modelos externos equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay validacion multilingue y su tokenizador dolma2 esta entrenado para ese idioma.
-- Longitud de contexto de 1024 tokens, insuficiente para tareas de documentos largos o conversaciones extensas.
-- El modo de inferencia principal (`self`) procesa el prompt token a token con cache KV, lo que penaliza la latencia y complica su despliegue en motores optimizados de alto rendimiento.
-- No soporta busqueda por haces, porque cada haz requeriria su propio estado; tampoco se documentan tool calling ni capacidades de agente.
-- Riesgo de alucinacion propio de un modelo de 135 M de parametros: la model card no reporta tasas de alucinacion ni evaluaciones de fidelidad factual.
-- Sesgos conocidos no cuantificados en la informacion disponible; no se ha hecho evaluacion de sesgo de genero o etnicidad.
-- El diseno depende de un profesor de 135 M cuyos estados se usaron en el preentrenamiento; el estado de inferencia se construye con la distribucion top-1.024 a temperatura 1,5, lo que introduce una decision de diseno que puede no ser optima para dominios fuera del mix de entrenamiento.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo se publica como material de investigacion con cero descargas y cero likes en el Hub, sin pruebas de produccion; para uso comercial real se recomienda validar su rendimiento en el dominio objetivo antes de integrarlo.
-- El codigo requiere `trust_remote_code=True` y una version de `transformers` con soporte para OLMo 2; no se especifican versiones minimas.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- Contexto limitado a 1.024 tokens, insuficiente para tareas que requieran documentos largos.
+- El modo por defecto (`self`) procesa el prompt token a token con cache KV, lo que incrementa la latencia de prellenado frente a un transformer estandar.
+- No soporta beam search, porque cada haz necesitaria su propio estado; solo admite decodificacion greedy y muestreo.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo de 135M de parametros (248,5M totales), la calidad factual esperable es limitada.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo del repositorio (`modeling_lift.py`) y supone un riesgo de seguridad en produccion.
+- No hay cuantizaciones GGUF ni soporte oficial en vLLM, llama.cpp, Ollama o TGI; el despliegue queda restringido a `transformers`.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo no esta disenado para aplicaciones de produccion de alta fiabilidad; su proposito principal es la investigacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dorti/LIFT-135M
-- Articulo: https://arxiv.org/abs/2609.38149
-- Repositorio de codigo: https://github.com/dortirosh1/LIFT
+- Paper: https://arxiv.org/abs/2609.38149
+- Codigo: https://github.com/dortirosh1/LIFT
 - Checkpoints de entrenamiento: https://huggingface.co/dorti/LIFT-training-checkpoints
-- Modelos adicionales del articulo: https://huggingface.co/dorti/LIFT-paper-models
+- Otros modelos del paper: https://huggingface.co/dorti/LIFT-paper-models
+- Baselines y profesores: https://huggingface.co/dorti/LIFT-baselines
 - Dataset de entrenamiento: https://huggingface.co/datasets/allenai/olmo-mix-1124
+- Repositorio de issues: https://github.com/dortirosh1/LIFT/issues

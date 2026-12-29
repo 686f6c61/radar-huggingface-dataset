@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "RaghavPrasanna9207/the-tell-student-modernbert",
+  "slug": "raghavprasanna9207-the-tell-student-modernbert",
+  "author": "RaghavPrasanna9207",
+  "url": "https://huggingface.co/RaghavPrasanna9207/the-tell-student-modernbert",
+  "created_at": "2026-12-29T12:48:19.000Z",
+  "updated_at": "2026-12-29T12:50:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "multi-label-classification",
+    "scam-detection",
+    "distillation",
+    "license:mit",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149613323,
+  "parameters_human": "149.6M",
+  "storage_bytes": 598472268,
+  "storage_human": "598 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chaussures - Streetwear, Sport - JD Sports France",
+      "url": "https://www.jdsports.fr/c/chaussures/",
+      "snippet": "Nous offrons une grande variété de paires de grandes marques telles que Nike, Adidas, Jordan ou Asics. Découvre également nos …"
+    }
+  ]
+}

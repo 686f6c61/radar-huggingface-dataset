@@ -2,100 +2,111 @@
 
 ## Resumen
 
-El repositorio `laurelthejas/state-space-models-speech-recognition` agrupa cuatro modelos basados en modelos de espacio de estados (SSM) entrenados desde cero en PyTorch: dos para deteccion de palabras clave (keyword spotting), uno para reconocimiento de voz a texto y un modelo de lenguaje a nivel de caracter que corrige la salida del transcriptor. Todos los pesos se entrenaron en una unica GPU T4 de Google Colab en menos de cinco horas, sin usar modelos preentrenados, lo que lo convierte en un estudio reproducible de SSM aplicados al habla mas que en un sistema listo para produccion.
+Repositorio de pesos entrenados desde cero para tareas de reconocimiento de voz en ingles basados en modelos de espacio de estados (SSM, *state space models*): segmentacion de palabras clave (*keyword spotting*) y transcripcion de voz a texto. Lo publica el desarrollador independiente laurelthejas en Hugging Face y el codigo de inferencia (no incluido en el repo) esta en GitHub.
 
-Los dos modelos de keyword spotting (S4D de 1,21M de parametros y Mamba-2 de 1,33M) clasifican un segundo de audio en una de las 35 palabras de Speech Commands v0.02, alcanzando 95,5% y 96,3% de accuracy respectivamente sobre hablantes no vistos. El modelo de voz a texto (Mamba-2 de 6,92M) transcribe audio ingles letra a letra con CTC, logrando un 7,9% de CER y un 24,9% de WER en LibriSpeech test-clean; al combinarlo con el modelo de lenguaje de 3,34M mediante beam search, las cifras bajan a 5,4% CER y 13,5% WER.
+Incluye seis checkpoints diferenciados: un sistema de voz a texto orientado a subpalabras (BPE) de 26,6 M de parametros (version 2, entrenada sobre 961 horas de LibriSpeech), un modelo de lenguaje Mamba-2 a nivel de subpalabras de 10,0 M, dos clasificadores de palabras clave de 1,21 M (S4D) y 1,33 M (Mamba-2) sobre Speech Commands v0.02, y una version 1 caracter a caracter de 6,92 M con su modelo de lenguaje de 3,34 M. Todo se entreno con PyTorch sin pesos preentrenados, en GPUs T4 gratuitas (Kaggle y Google Colab).
 
-Su relevancia es doble: por un lado demuestra que arquitecturas SSM modernas (S4D y Mamba-2) pueden entrenarse con recursos minimos para tareas de habla; por otro, sirve como referencia educativa y como base para experimentos con decodificacion CTC y modelos de lenguaje caracter a caracter. No obstante, el propio autor advierte que para transcripcion fiable en condiciones reales conviene usar modelos como Whisper, entrenados sobre 680.000 horas de audio.
+Su relevancia radica en mostrar que arquitecturas SSM recientes (S4D y Mamba-2) pueden competir en reconocimiento de voz con decodificacion CTC y modelos de lenguaje externos usando muy pocos parametros (26,6 M para el modelo acustico principal), lo que permite inferencia en CPU o GPUs de consumo y sirve como referencia reproducible de extremo a extremo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSM (S4D y Mamba-2-style), encoder bidireccional + cabeza CTC |
-| Parametros totales | 1,21M (keyword S4D), 1,33M (keyword Mamba-2), 6,92M (speech-to-text), 3,34M (language model) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1 segundo de audio (keyword spotting); hasta ~30 segundos de audio (speech-to-text) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors de precision original) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | SSM: Mamba-2-style (voz a texto v2, LM v2, KWS Mamba-2, voz a texto v1 y LM v1) y S4D (KWS) |
+| Parametros totales | 26,6 M (voz a texto v2), 10,0 M (LM v2), 1,21 M (KWS S4D), 1,33 M (KWS Mamba-2), 6,92 M (voz a texto v1), 3,34 M (LM v1) |
+| Parametros activos | no disponible (no son modelos MoE) |
+| Longitud de contexto | Hasta ~30 segundos de audio por pasada en v2; clips de 1 segundo en los modelos de palabras clave. No es un contexto de texto en tokens |
+| Tipos de cuantizacion | no disponible (pesos en float; no se documentan versiones cuantizadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, con configuracion en JSON (config.json y v2/config.json) y checksums SHA256 |
+| Libreria | PyTorch (torch, numpy, safetensors, tokenizers para v2) |
+| Tamano del repositorio | 0,2 GB |
+| Pipeline de Hugging Face | automatic-speech-recognition |
+| Datasets de entrenamiento | google/speech_commands, openslr/librispeech_asr, ademas de texto de libros de dominio publico para los LM |
+| Metricas evaluadas | accuracy, CER, WER |
+| Encoding del modelo v2 | BPE con 1.000 subpalabras (marcador ▁ de inicio de palabra) |
 
 ## Arquitectura y entrenamiento
 
-Los cuatro modelos son redes neuronales basadas en modelos de espacio de estados. Los dos de keyword spotting usan variantes S4D (diagonal state space) y Mamba-2-style con dimensiones de 256 y 128 respectivamente, y clasifican un segundo de audio a 16 kHz en una de las 35 palabras de Speech Commands v0.02. El modelo de voz a texto es un SSM tipo Mamba-2 de 8 capas y dimension 256 con salida CTC sobre un alfabeto de caracteres; procesa la grabacion en sentido forward y backward, de modo que emite la transcripcion una vez finalizada la locucion. El modelo de lenguaje es un SSM a nivel de caracter de 8 capas y dimension 256, entrenado durante 45 minutos sobre 305 millones de caracteres de libros de dominio publico.
+Todos los modelos usan redes neuronales de espacio de estados entrenadas desde cero en PyTorch. El modelo acustico de la version 2 es un SSM estilo Mamba-2 de 26,6 M de parametros, entrenado sobre las tres particiones de entrenamiento de LibriSpeech (961 horas, 2.338 hablantes) durante 9,1 horas en dos GPUs T4 en Kaggle. Emite subpalabras BPE (1.000 piezas) y se decodifica con CTC, combinando en la decodificacion final: busqueda por haz que retiene 16 candidatos, una lista de 200.000 palabras y un modelo de lenguaje Mamba-2 a nivel de subpalabras de 10,0 M entrenado durante 3,5 horas sobre 40,4 millones de frases de libros de dominio publico. El peso del LM en la decodificacion se ajusto sobre dev-clean.
 
-El entrenamiento se realizo integramente desde cero en una GPU T4 de Colab en menos de cinco horas en total. El modelo de voz a texto se entreno sobre LibriSpeech train-clean-100 (100,7 horas, 251 hablantes) y se evaluo en test-clean (2.620 grabaciones, 5,4 horas, 40 hablantes no vistos). La decodificacion combina CTC greedy con beam search de anchura 16, ponderando la probabilidad acustica y la del modelo de lenguaje con los coeficientes alpha=0,8 y beta=1,5, elegidos sobre dev-clean. No se menciona uso de RLHF ni DPO.
+La version 1 (6,92 M, caracter a caracter) se entreno sobre train-clean-100 (100,7 horas, 251 hablantes) y su LM de 3,34 M sobre 305 millones de caracteres de libros de dominio publico (45 minutos de entrenamiento). Los modelos de palabras clave, de 1 y 1,33 M de parametros (S4D y Mamba-2 respectivamente), se entrenaron en una T4 en Google Colab sobre Speech Commands v0.02 y clasifican 35 palabras. No se documenta el uso de RLHF ni de DPO; el entrenamiento es supervisado con funcion CTC en la parte acustica y de lenguaje causal en los LM.
 
 ## Capacidades
 
-- Clasificacion de palabras clave: un segundo de audio mono a 16 kHz se mapea a una de 35 palabras de Speech Commands v0.02.
-- Transcripcion de voz a texto en ingles a nivel de caracter mediante CTC, para grabaciones de hasta aproximadamente 30 segundos.
-- Decodificacion con beam search asistida por un modelo de lenguaje caracter a caracter que corrige errores ortograficos plausibles.
-- Procesamiento bidireccional del audio (forward y backward) en los modelos SSM.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al ingles.
-- No dispone de modo thinking, vision ni audio generativo.
+- Reconocimiento automatico de voz en ingles con CTC para audio mono a 16 kHz, con valores entre -1 y 1.
+- Transcripcion por subpalabras BPE (v2) y por caracteres (v1), adaptandose a piezas de palabra de hasta ~30 segundos.
+- Decodificacion asistida por busqueda por haz con restriccion a un lexico de 200.000 palabras y reranking por modelo de lenguaje Mamba-2.
+- Clasificacion de palabras clave (*keyword spotting*) sobre clips de 1 segundo con 35 clases (Speech Commands v0.02).
+- Modelos de lenguaje propios en dos granularidades (subpalabras y caracteres) entrenados especificamente para corregir la salida del modelo acustico.
+- Adecuado para *voice activity*-independiente? no disponible; no se documentan capacidades de puntuacion, diarizacion ni deteccion de hablante.
+- No soporta tool calling, agentes, vision ni audio de entrada en streaming con estado persistente documentado.
 
 ## Casos de uso
 
-- Deteccion de palabras de activacion en dispositivos embebidos: los modelos de keyword spotting (1,21M y 1,33M de parametros) son lo bastante pequenos para ejecutarse en microcontroladores o moviles y clasifican un segundo de audio entre 35 comandos con mas del 95% de accuracy sobre hablantes no vistos.
-- Prototipado educativo de SSM aplicados al habla: el repositorio incluye notebooks de entrenamiento y una app Streamlit, lo que permite reproducir el pipeline completo (datos, entrenamiento, evaluacion y decodificacion) en una T4 gratuita.
-- Experimentacion con decodificacion CTC y modelos de lenguaje: el modelo de lenguaje de 3,34M y el beam search configurable (alpha, beta, beam) sirven para estudiar como un LM caracter a caracter reduce el WER de 24,9% a 13,5% en LibriSpeech test-clean.
-- Transcripcion de audiolibros en ingles: dado que el modelo se entreno sobre LibriSpeech (lectura clara de audiolibros), es adecuado para voz leida y grabaciones limpias, con 5,4% CER y 13,5% WER en test-clean.
-- Benchmark interno de arquitecturas SSM: permite comparar S4D frente a Mamba-2 en la misma tarea de keyword spotting con presupuesto de computo identico y sobre el mismo split de evaluacion.
-- Filtrado y enrutado por comando de voz en pipelines de datos: el clasificador de 35 palabras puede usarse como etapa previa para etiquetar o segmentar audios antes de un transcriptor mayor.
+- Transcripcion de notas y dictados en ingles en GPUs de consumo o CPU: con 26,6 M de parametros, el modelo v2 puede transcribir fragmentos de hasta 30 segundos y aplicar la lista de palabras y el LM para obtener CER del 2,9 % en test-clean.
+- Dispositivos de borde con palabra clave: los clasificadores de 1,2-1,3 M parametros (S4D y Mamba-2) con 95,5-96,3 % de precision sobre 35 palabras permiten detectar comandos locales en microcontroladores o Raspberry Pi con coste computacional minimo.
+- Investigacion reproducible de SSMs: el repositorio incluye configuracion, pesos y scripts de entrenamiento que permiten reproducir resultados de Mamba-2 y S4D en libros; util para estudiar el impacto de LM y busqueda por haz en la decodificacion CTC.
+- Prototipos de asistentia por voz *offline* en ingles: combinando el reconocimiento acustico v2 con la lista de 200.000 palabras, se puede construir un asistente que solo reconoce vocabulario valido, reduciendo falsos positivos en frases fuera de dominio.
+- Linea base de comparacion para tareas de reconocimiento de voz: utilidad para comparar modelos ligeros de SSM frente a transformadores (Whisper, Wav2Vec2) en terminos de parametros y WER.
+- Evaluacion de tecnicas de decodificacion: el paquete permite comparar decodificacion *greedy* (9,7 % WER) frente a busqueda por haz con LM (5,6 % WER) con los mismos pesos, util para diseno de sistemas ASR.
+- Filtrado de palabras clave en grabaciones largas: encadenando el detector de palabras clave y el transcribed v2 se pueden indexar audios de reuniones en ingles con un coste total muy bajo.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Tarea | Dataset | Metrica | Resultado |
-|---|---|---|---|---|
-| S4D (1,21M) | Keyword spotting, 35 palabras | Speech Commands v0.02 test (11.005 grabaciones, hablantes no vistos) | Accuracy | 95,5% |
-| Mamba-2-style (1,33M) | Keyword spotting, 35 palabras | Speech Commands v0.02 test (11.005 grabaciones, hablantes no vistos) | Accuracy | 96,3% |
-| Mamba-2-style (6,92M) | Speech-to-text, CTC greedy | LibriSpeech test-clean (2.620 grabaciones, 40 hablantes no vistos) | CER / WER | 7,9% / 24,9% |
-| Mamba-2-style (6,92M) + LM (3,34M) | Speech-to-text, beam search (beam=16, alpha=0,8, beta=1,5) | LibriSpeech test-clean | CER / WER | 5,4% / 13,5% |
+Resultados publicados en la model card:
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Tarea | Conjunto | Metrica | Resultado |
+|---|---|---|---|
+| Voz a texto v2 (greedy) | LibriSpeech test-clean | CER / WER | 3,7 % / 9,7 % |
+| Voz a texto v2 (beam + lista) | LibriSpeech test-clean | CER / WER | 3,3 % / 8,4 % |
+| Voz a texto v2 (beam + lista + LM) | LibriSpeech test-clean | CER / WER | 2,9 % / 5,6 % |
+| Voz a texto v2 (greedy) | LibriSpeech test-other | CER / WER | 10,7 % / 22,7 % |
+| Voz a texto v2 (beam + lista + LM) | LibriSpeech test-other | CER / WER | 9,4 % / 14,8 % |
+| Voz a texto v1 (con LM) | LibriSpeech test-clean | CER / WER | 5,4 % / 13,5 % |
+| Keyword spotting S4D (1,21 M) | Speech Commands v0.02 test | accuracy | 95,5 % |
+| Keyword spotting Mamba-2 (1,33 M) | Speech Commands v0.02 test | accuracy | 96,3 % |
+
+No se publican resultados de MMLU, HumanEval ni GSM8K (no son tareas de este modelo). Los resultados comparativos con otros ASR (Whisper, Wav2Vec2) no estan disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todos los modelos, dado que el mayor tiene 6,92M de parametros y el repo completo ocupa 0,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento original se hizo en una T4 de Colab.
-- Cabe en cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 3060, RTX 4090) e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: PyTorch nativo con `safetensors`; requiere el codigo de `ssm_speech.py` y `ssm_language_model.py` del repositorio de GitHub. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 26,6 M de parametros (v2) y 10 M (LM), el consumo en fp32 es del orden de ~150 MB, compatible con cualquier GPU o CPU moderna.
+- GPU recomendadas: entrenamiento en T4 (documentado en Kaggle y Colab); inferencia viable en GTX 1660, RTX 3050/3060, RTX 4090, A100 o incluso CPU.
+- Cabe en GPU de consumo: si, cualquier GPU con 1-2 GB de VRAM libre. No requiere GPU para la version de palabras clave (1,2 M) ni para el modelo v1 (6,9 M).
+- Opciones de despliegue: PyTorch puro con los scripts `ssm_speech.py`, `ssm_language_model.py` y `v2/ssm_speech_v2.py` del repositorio de GitHub; el autor menciona una aplicacion Streamlit. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son modelos de audio, no de texto generativo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER en LibriSpeech test-clean | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| laurelthejas speech-to-text (Mamba-2) | 6,92M | ~30 s | ASR ingles, CTC | MIT | Hugging Face + GitHub |
-| OpenAI Whisper (base) | 74M | 30 s | ASR multilingue | MIT | OpenAI, Hugging Face |
-| Wav2Vec 2.0 base | 95M | ~10 s (segmentable) | ASR con fine-tuning | MIT (fairseq) | Hugging Face, fairseq |
-| laurelthejas keyword Mamba-2 | 1,33M | 1 s | Keyword spotting, 35 palabras | MIT | Hugging Face + GitHub |
+| Este repo (voz a texto v2 + LM) | 26,6 M + 10,0 M | ~30 s de audio | 5,6 % | MIT | Hugging Face + GitHub |
+| whisper-tiny (OpenAI) | ~39 M | 30 s de audio | ~7,6 % (referencia publica) | MIT | Disponible |
+| Vosk small / Kaldi small (modelo generico) | ~20-50 M | variable | ~10-15 % (referencia publica) | Apache 2.0 / varias | Disponible |
+| Wav2Vec2-base (Hugging Face) | ~95 M | 30 s de audio | ~4-5 % con LM | MIT / Apache 2.0 | Disponible |
 
-La comparativa es orientativa: Whisper y Wav2Vec 2.0 estan entrenados a gran escala (Whisper sobre 680.000 horas) y soportan condiciones mucho mas variadas; los modelos de este repositorio son estudios desde cero con recursos minimos. No se dispone de cifras de WER comparables de los modelos alternativos en la informacion proporcionada.
+Nota: las cifras de modelos de terceros son referencias publicas aproximadas y no provienen de la informacion proporcionada; la comparativa se da a modo orientativo. Los modelos de palabras clave de este repo (1,2-1,3 M) no tienen comparables directos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los modelos de keyword spotting solo conocen las 35 palabras de Speech Commands y siempre devuelven una de ellas, incluso ante ruido o palabras fuera del vocabulario.
-- El modelo de voz a texto se entreno sobre audiolibros leidos en voz alta; funciona peor con habla casual, acentos marcados y grabaciones ruidosas.
-- Sin el modelo de lenguaje, el transcriptor produce errores ortograficos plausibles (por ejemplo, *fervant* por *fervent*).
-- El modelo de lenguaje corrige ortografia y patrones de palabras, no significado; puede elegir una palabra probable pero incorrecta (por ejemplo, *stew* se convirtio en *stool* en una grabacion de prueba).
-- Los resultados publicados son cifras de mejor caso; microfonos de portatil y habla casual incrementan el WER.
-- Ambos SSM procesan la grabacion en sentido forward y backward, por lo que la transcripcion no es en streaming: se emite al finalizar la locucion.
-- Solo soporta ingles.
-- No es un reconocedor de proposito general: para produccion se recomienda Whisper o un servicio en la nube.
-- Licencia MIT para pesos y codigo; los datasets de entrenamiento (Speech Commands v0.02 y LibriSpeech) estan bajo CC BY 4.0 y el texto del LM es de dominio publico, lo que permite uso comercial con atribucion a los datasets.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- El modelo acustico v2 esta disenado para fragmentos de hasta ~30 segundos; audios mas largos requieren segmentacion externa.
+- No incluye el codigo de inferencia en el repositorio de Hugging Face: los pesos requieren los modulos del repositorio de GitHub (`ssm_speech.py`, `ssm_language_model.py`, `v2/ssm_speech_v2.py`) y las dependencias `torch`, `numpy`, `safetensors` y `tokenizers`.
+- Audio de entrada con requisitos estrictos: mono, 16 kHz, rango [-1, 1]. Sin el preprocesado adecuado los resultados degradan.
+- La decodificacion con lista y LM esta ajustada a 200.000 palabras y optimizada para libros (dominio de LibriSpeech); en dominios tecnicos o nombres propios puede forzar sustituciones erroneas.
+- Riesgo de alucinacion en transcripcion: como todo sistema CTC con LM y restriccion lexica, puede emitir palabras plausibles ausentes del audio, especialmente con ruido.
+- Los modelos de palabras clave solo reconocen 35 palabras y ventanas de 1 segundo; no sirven para comandos fuera de ese vocabulario.
+- Licencia MIT permitida para uso comercial, pero sin garantias y sin soporte; los datasets de entrenamiento (Speech Commands v0.02 y LibriSpeech) tienen sus propias licencias de uso que deben revisarse.
+- El repositorio tiene pocas descargas (102) y 1 like; no hay evidencia de validacion comunitaria extensa ni de mantenimiento continuado.
+- No se documentan estudios de sesgo demografico; el WER en test-other (9,4 % con LM) sugiere una degradacion notable con hablantes y grabaciones mas dificiles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/laurelthejas/state-space-models-speech-recognition
-- GitHub (codigo, notebooks y app Streamlit): https://github.com/laurelthejas/state-space-models-speech-recognition
-- Speech Commands v0.02 (Warden, 2018): https://arxiv.org/abs/1804.03209
-- LibriSpeech (Panayotov et al., 2015): https://www.openslr.org/12
-- Texto del modelo de lenguaje LibriSpeech LM: https://www.openslr.org/11
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Referencia S4D (Gu et al.): https://arxiv.org/abs/2206.11893
-- Referencia Mamba-2 (Dao y Gu): https://arxiv.org/abs/2405.21060
+- Modelo en Hugging Face: https://huggingface.co/laurelthejas/state-space-models-speech-recognition
+- Repositorio de codigo y notebooks: https://github.com/laurelthejas/state-space-models-speech-recognition
+- LibriSpeech: https://www.openslr.org/12
+- Articulo de Speech Commands: https://arxiv.org/abs/1804.03209
+- S4 (articulos de referencia citados en los tags del repo): https://arxiv.org/abs/1408.2873 y https://arxiv.org/abs/1503.03535
+- Lista de palabras (v2/words.txt) y configuraciones incluidas en el mismo repositorio de Hugging Face.

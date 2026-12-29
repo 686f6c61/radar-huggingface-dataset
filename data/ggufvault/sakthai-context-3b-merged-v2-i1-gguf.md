@@ -1,111 +1,104 @@
 # ggufvault/sakthai-context-3b-merged-v2-i1-GGUF
 
 ## Resumen
+`sakthai-context-3b-merged-v2-i1-GGUF` es la version cuantizada en formato GGUF del modelo `Nanthasit/sakthai-context-3b-merged-v2`, un modelo de 3.085.938.688 parametros (3,09B) derivado de la linea de Qwen2.5-3B-Instruct y especializado en seleccion e invocacion de herramientas (tool calling y function calling). Ha sido cuantizado por el usuario `ggufvault` con la metodologia i1-GGUF basada en iMatrix, utilizando el corpus de calibracion `bartowski_v6` con mezcla de chat multi-turno, tool calling, codigo y razonamiento aritmetico (CoT).
 
-`sakthai-context-3b-merged-v2-i1-GGUF` es una coleccion de cuantizaciones GGUF en formato iMatrix (`IQ4_NL`, `IQ4_XS` e `IQ3_M`) del modelo `Nanthasit/sakthai-context-3b-merged-v2`, publicado por el usuario `ggufvault`. El modelo subyacente es un fine-tune de 3.085.938.688 parametros derivado de la linea de Qwen2.5-3B-Instruct, con arquitectura `Qwen2ForCausalLM` y una ventana de contexto maxima de 32.768 tokens.
+El modelo mantiene la arquitectura `Qwen2ForCausalLM` con una ventana de contexto de 32.768 tokens y plantilla de chat ChatML. Su relevancia actual reside en que ofrece capacidades de agente y llamada a funciones en un tamano de 3B que se puede ejecutar localmente en GPU de consumo mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI.
 
-El proposito principal del modelo es la llamada a herramientas y funciones en flujos de agentes. La model card declara soporte explicito de tool calling y function calling mediante el formato ChatML con etiquetas XML `tool_call`, y reporta resultados en BFCL v3 (93,4/70,4) y en el benchmark propio sakthai-bench-v2 (88,4 %). Es relevante ahora porque ofrece un modelo de 3B con contexto de 32K y enfoque en agentes en cuantizaciones de baja precision, pensadas para despliegue local en equipos de consumo con llama.cpp, Ollama, LM Studio, Jan u Open WebUI.
-
-La ficha describe la edicion i1-GGUF con calibracion iMatrix; las versiones K-quant estaticas (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) se distribuyen en un repositorio separado del mismo autor.
+La licencia Apache 2.0 y la disponibilidad de tres perfiles de cuantizacion no lineal (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) con proteccion de tensores de embeddings y salida a `Q8_0` lo hacen adecuado para prototipado de agentes con restricciones de hardware. El repositorio acumula 4.203 descargas y esta etiquetado exclusivamente para ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
-| Parametros totales | 3.085.938.688 (~3,09B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
+| Parametros totales | 3.085.938.688 (3,09B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix); tensor de salida/embeddings protegidos en Q8_0 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien en el repo base en transformers) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (metodo i1-GGUF con iMatrix y proteccion de tensores a Q8_0) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (calibracion con corpus `bartowski_v6`) |
+
+Datos adicionales de configuracion: plantilla de chat ChatML (copiada del modelo base `Nanthasit/sakthai-context-3b-merged-v2`, 2.506 caracteres, compatible con `--jinja`), tokens de parada `<|im_end|>` y `<|im_start|>`, y valores por defecto de muestreo `temperature=0.7`, `top_p=0.8`, `top_k=20`, `repetition_penalty=1.05`. Tamano del repositorio: 5,3 GB.
 
 ## Arquitectura y entrenamiento
+El modelo base subyacente sigue la arquitectura `Qwen2ForCausalLM` con atencion causal estandar y 3,09B de parametros densos (sin Mixture of Experts). El modelo `sakthai-context-3b-merged-v2` es un merge que parte de `Qwen/Qwen2.5-3B-Instruct` y esta orientado a tareas de seleccion de herramientas, argumentos de llamada a funciones y robustez ante consultas irrelevantes (modo "zero-leak" en las etiquetas). No se detallan en la informacion disponible los datos exactos de entrenamiento del modelo base (volumen de tokens, composicion del dataset ni existencia de fases de RLHF o DPO).
 
-El modelo sigue la arquitectura `Qwen2ForCausalLM`, un transformer decoder-only con mecanismo de atencion clasico y RoPE, tal como corresponde a la familia Qwen2.5. El checkpoint es un merge (`merged`) del modelo base `Nanthasit/sakthai-context-3b-merged-v2`, que a su vez procede de `Qwen/Qwen2.5-3B-Instruct`. El contexto maximo modelado es de 32.768 tokens y la plantilla de chat es ChatML (2.506 caracteres, con soporte de `--jinja` en llama.cpp).
-
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset de preentrenamiento ni si se aplico RLHF o DPO sobre el modelo base; estos datos figuran como no disponibles. Si se detalla el proceso de cuantizacion: se emplea el metodo iMatrix con corpus de calibracion `bartowski_v6` (GGUFVault v6 Hybrid), que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla busca preservar calidad en chat multiturno, tool calling, razonamiento matematico (CoT) y codigo tras la cuantizacion. El perfil de cuantizacion se etiqueta como `sota_protect` con proteccion en tensores de salida/embeddings en Q8_0, y la configuracion de generacion por defecto del modelo fuente es `temperature=0.7`, `top_p=0.8`, `top_k=20`, `repetition_penalty=1.05`.
+La cuantizacion se realizo con llama.cpp mediante cuantizacion no lineal `IQ*` e iMatrix, con calibracion sobre el corpus `bartowski_v6` (GGUFVault v6 Hybrid, que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`). La estrategia denominada `sota_protect` protege tensores de embeddings y capa de salida manteniendolos en `Q8_0` para reducir la perdida de calidad en generacion y en extraccion de argumentos JSON.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles con plantilla ChatML.
-- Llamada a herramientas y funciones (`tool calling` / `function calling`) bajo el formato de etiquetas `tool_call` con JSON de nombre y argumentos.
-- Seleccion de herramientas y gestion de irrelevancia: el modelo distingue cuando debe llamar a una funcion y cuando no debe hacerlo, segun los resultados de sakthai-bench-v2 y BFCL v3.
-- Razonamiento de multiples pasos orientado a agentes, con train de pensamiento implicito segun la calibracion (CoT) y sin etiquetas think literales en la model card.
-- Generacion de codigo y resolucion de problemas matematicos basicos, heredados del modelo base Qwen2.5-3B-Instruct y reforzados en la calibracion con `gsm8k` y `python_code_instructions`.
-- Capacidad conversacional multiturno con una ventana de 32.768 tokens.
-- Despliegue local en runtime compatibles con GGUF (`llama.cpp`, Ollama, LM Studio, Jan, Open WebUI).
-- Sin capacidades multimodales (vision o audio) descritas: solo texto.
+- Generacion de texto conversacional con plantilla ChatML y razonamiento multi-turno.
+- Tool calling y function calling mediante etiquetas XML `<tool_call></tool_call>` con objetos JSON de nombre y argumentos.
+- Seleccion de herramientas entre conjuntos (evaluada en sakthai-bench-v2 con 41 herramientas held-out) y deteccion de irrelevancia cuando no se debe invocar ninguna function.
+- Ejecucion como agente con razonamiento multi-paso orientado a pipelines de function calling.
+- Generacion y comprension de codigo (el corpus de calibracion incluye instrucciones Python).
+- Razonamiento aritmetico basico (CoT sobre `openai/gsm8k` en calibracion).
+- Capacidad multilingue: solo ingles declarado; no disponible para otros idiomas.
+- Modo pensamiento, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Automatizacion de atencion al cliente con asistente de agentes: el modelo puede mantener conversaciones multiturno con contexto de hasta 32K tokens y decidir cuando usar una herramienta (consulta de pedidos, devoluciones), lo que reduce el numero de idas y vueltas al orquestador.
-- Ejecucion local de agentes personales y copilotos de escritorio: al estar en GGUF y cuantizado a IQ4/IQ3, se puede ejecutar en Ollama o LM Studio en portatiles con GPU de consumo, sin depender de APIs externas.
-- Orquestacion de APIs mediante function calling: el modelo emite llamadas JSON bajo etiquetas `tool_call`, de modo que un orquestador puede parsear nombre y argumentos y ejecutar la accion correspondiente en servicios internos.
-- Asistentes de IDE y generacion de codigo en local: la cuantizacion se calibro con instrucciones de codigo Python y el modelo base esta orientado a generacion de codigo, lo que permite usarlo en entornos sin conexion.
-- Enrutamiento y clasificacion de consultas con deteccion de irrelevancia: con resultados del 100 % en `irrelevance_no_tools` y 82,7 % en `irrelevance_tools` en el benchmark declarado, el modelo puede decidir si una consulta requiere una herramienta o debe responderse directamente.
-- Evaluacion y prototipado de pipelines de agentes en entornos academicos: el modelo cabe en una GPU Tesla T4 (referencia usada en los benchmarks reportados) y permite reproducir experimentos de tool calling sin costes elevados.
-- Despliegue embebido en herramientas de escritorio (Open WebUI, Jan) para tareas de asistente personal y consulta de documentos con contexto largo.
+- Agentes locales de function calling: el modelo puede recibir una lista de funciones en el bloque `<tools>` y emitir llamadas estructuradas en JSON; es adecuado para asistentes de escritorio que orquestan APIs sin depender de la nube.
+- Enrutador de intención en aplicaciones de automatizacion: con 32.768 tokens de contexto puede analizar historiales largos y decidir si invocar una herramienta o responder en texto, apoyandose en la metrica `irrelevance_no_tools` (100% en 50 casos).
+- Prototipado de agentes en portatil con GPU integrada: las cuantizaciones IQ4_XS o IQ3_M permiten ejecutar el modelo en hardware limitado via llama.cpp u Ollama, utiles para desarrolladores que iteran sobre esquemas de herramientas sin coste de API.
+- Asistente de consultas a bases de datos via API: la generacion de argumentos JSON a partir de esquema de herramientas encaja en pipelines que convierten lenguaje natural en llamadas parametrizadas.
+- Integracion en entornos de desarrollo con LM Studio o Open WebUI: sirve como modelo por defecto en clientes que consumen GGUF y requieren chat multi-turno con soporte de plantillas Jinja.
+- Automatizacion de codigo en scripts Python: puede generar fragmentos de codigo y llamar a ejecutores externos mediante function calling en flujos de CI/CD locales.
+- Evaluacion comparativa de cuantizaciones en pipelines de investigacion: al ofrecer IQ3_M, IQ4_XS e IQ4_NL del mismo base model, permite medir el impacto de la cuantizacion en tareas de seleccion de herramientas.
 
 ## Benchmarks y rendimiento
+Resultados publicados para el modelo **base** `Nanthasit/sakthai-context-3b-merged-v2` (en float16 sobre Kaggle Tesla T4, antes de la cuantizacion):
 
-Los datos reportados corresponden al modelo base `Nanthasit/sakthai-context-3b-merged-v2` antes de la cuantizacion (ejecucion en Kaggle Tesla T4, float16, 2026-12-18):
-
-| Benchmark | Metrica | Tamano | Puntuacion |
+| Benchmark | Metrica | Tamano | Fecha |
 |---|---|---|---|
-| sakthai-bench-v2 | seleccion de herramientas, argumentos, irrelevancia (41 herramientas held-out) | 500 | 88,4 % (multiset-selection-v2) |
-| BFCL v3 | function calling (AST no live + irrelevancia) | 1.240 | 93,4 / 70,4 (AST match) |
+| sakthai-bench-v2 | 88,4% agregado (seleccion + argumentos + irrelevancia) | 500 | 2026-12-18 |
+| BFCL v3 | 93,4 / 70,4 (non-live AST + irrelevancia) | 1.240 | 2026-12-18 |
 
 Desglose de sakthai-bench-v2:
 
 | Categoria | Seleccion | Argumentos |
 |---|---|---|
-| simple | 142/150 (94,7 %) | 48/150 (32,0 %) |
-| parallel | 126/150 (84,0 %) | 51/150 (34,0 %) |
-| irrelevance_tools | 124/150 (82,7 %) | — |
-| irrelevance_no_tools | 50/50 (100,0 %) | — |
-| held-out tools | 35/41 (85,4 %) | — |
+| simple | 142/150 (94,7%) | 48/150 (32,0%) |
+| parallel | 126/150 (84,0%) | 51/150 (34,0%) |
+| irrelevance_tools | 124/150 (82,7%) | — |
+| irrelevance_no_tools | 50/50 (100,0%) | — |
+| held-out tools | 35/41 (85,4%) | — |
 
-No se han publicado resultados de benchmarks directamente sobre los archivos GGUF cuantizados en la informacion disponible; las cifras anteriores corresponden a la referencia en float16 del modelo base.
+No se han publicado resultados de benchmarks sobre las cuantizaciones GGUF `IQ4_NL`, `IQ4_XS` o `IQ3_M` en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia segun cuantizacion (modelo de ~3,09B parametros, repositorio de 5,3 GB con todos los archivos): alrededor de 2,5-3,5 GB para IQ3_M, 3-4 GB para IQ4_XS e IQ4_NL, mas overhead de contexto KV cache. Con ventana completa de 32K, el KV cache puede anadir varios GB adicionales.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para cuantizaciones IQ4/IQ3 con contexto completo. Los benchmarks del modelo base se ejecutaron en una Tesla T4 (16 GB). GPUs de datacenter como A100, H100 o L40S sobran para este modelo.
-- Cabe en GPU de consumo: si, en RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB), RTX 4070, RTX 4090 (24 GB), y en portatiles con GPU integrada de 8 GB o incluso en modo CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (soporte explicitado en la model card). Compatible con plantilla Jinja2 para `--jinja` en llama.cpp.
+- VRAM estimada: entre 1,8 y 2,5 GB en IQ3_M / IQ4_XS / IQ4_NL, mas el overhead de cache KV correspondiente al contexto; con 32.768 tokens la cache KV puede anadir entre 1 y 2 GB segun implementacion y cuantizacion de cache.
+- GPU recomendadas: Tesla T4 (16 GB) fue la plataforma usada para evaluar el modelo base; tambien adecuadas RTX 3060 12GB, RTX 4070, RTX 4090, A100 y H100, aunque el modelo queda muy sobredimensionado en GPUs de gama alta.
+- GPU de consumo: cabe en GPUs con 6-8 GB o mas (GTX 1660 6GB, RTX 2060, RTX 3050 8GB, Mac M1/M2). En GPU integrada con 4 GB puede funcionar en IQ3_M con contexto reducido.
+- Despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. La model card indica compatibilidad con `--jinja` para la plantilla de chat. No se menciona soporte de vLLM ni TGI con estos GGUF, si bien vLLM puede servir el base model en safetensors.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Formato |
 |---|---|---|---|---|---|
-| sakthai-context-3b-merged-v2-i1-GGUF | 3,09B | 32.768 | Tool calling / agentes en ingles, GGUF | Apache-2.0 | Hugging Face (este repo) |
-| Qwen/Qwen2.5-3B-Instruct | 3,09B | 32.768 | Instruct generalista, multilingue | Apache-2.0 | Hugging Face |
-| Nanthasit/sakthai-context-3b-merged-v2 | 3,09B | 32.768 | Modelo base en transformers (origen del GGUF) | Apache-2.0 | Hugging Face |
-| ggufvault/sakthai-context-3b-merged-v2-GGUF | 3,09B | 32.768 | Variante K-quants estaticas (Q8_0 a Q4_K_M) | Apache-2.0 | Hugging Face |
+| `sakthai-context-3b-merged-v2-i1-GGUF` (este) | 3,09B | 32.768 | si (evaluado) | Apache 2.0 | GGUF |
+| `Qwen/Qwen2.5-3B-Instruct` (upstream) | ~3,09B | 32.768 | soporte nativo | Apache 2.0 | safetensors |
+| `Nanthasit/sakthai-context-3b-merged-v2` (base) | 3,09B | 32.768 | si (benchmarks) | Apache 2.0 | safetensors |
+| `ggufvault/sakthai-context-3b-merged-v2-GGUF` (K-Quants) | 3,09B | 32.768 | si | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
 
-El modelo comparte base con Qwen2.5-3B-Instruct, por lo que hereda su arquitectura, contexto y licencia. La diferencia frente al original es el fine-tune orientado a tool calling y el empaquetado en GGUF iMatrix para despliegue local. No se dispone de cifras comparativas detalladas de rendimiento frente a Qwen2.5-3B-Instruct en los benchmarks publicados; no disponibles.
+El modelo se posiciona como alternativa local a Qwen2.5-3B-Instruct con mayor enfasis en tool calling, y esta version GGUF ofrece cuantizaciones compactas IQ frente a los K-Quants clasicos del repositorio hermano.
 
 ## Limitaciones y advertencias
-
-- El modelo esta declarado unicamente para ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta garantizado.
-- El porcentaje de acierto en argumentos de tool calling es bajo (32-34 % en las categorias simple y parallel de sakthai-bench-v2), por lo que la generacion de argumentos puede requerir validacion y reintento en produccion.
-- Riesgo de alucinacion inherente a modelos de 3B; la seleccion de herramientas puede producir llamadas erroneas o argumentos mal formados.
-- Los benchmarks reportados corresponden al modelo en float16; las cuantizaciones IQ3_M e IQ4 pueden degradar el rendimiento en tool calling, especialmente en los tensores de salida/embeddings (aunque estan protegidos en Q8_0).
-- Al tratarse de un merge de fine-tunes, pueden existir sesgos heredados del modelo base Qwen2.5 no evaluados en la model card.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la procedencia y terminos del modelo base en el repositorio original.
-- El contexto de 32K consume VRAM adicional para el KV cache; en GPUs de 8 GB con cuantizacion IQ3_M el contexto completo puede no caber sin reduccion o sin offload a CPU.
-- La model card no incluye datos de entrenamiento ni auditorias de seguridad; no se han publicado evaluaciones de sesgos o toxicidad.
+- Solo inglés declarado; cualquier uso en castellano u otros idiomas carece de soporte garantizado.
+- Los benchmarks se han medido en float16 sobre el base model; la cuantizacion IQ3_M puede degradar la tasa de acierto de argumentos (que ya es baja, 32-34% en el base) y de seleccion de herramientas.
+- Riesgo de alucinacion en llamadas a funciones cuando el prompt no proporciona el esquema de herramientas o cuando la consulta es ambigua; apoyarse en la plantilla ChatML oficial para incluir el bloque `<tools>`.
+- La generacion de argumentos JSON complejos (parallel calling, valores anidados) es debil segun los datos de argumentos publicados (34% en paralelo), por lo que conviene validar el JSON emitido antes de ejecutar llamadas.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero la trazabilidad de los datos de entrenamiento del base model no se detalla en la informacion.
+- Soporte de plantillas Jinja: la model card indica `--jinja` ready; en versiones antiguas de llama.cpp o de Ollama puede fallar la aplicacion del bloque `<tools>`.
+- La cuantizacion ha sido realizada por un tercero (`ggufvault`), no por el autor del modelo; no existe comparativa publicada de calidad frente al safetensors original.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/ggufvault/sakthai-context-3b-merged-v2-i1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/ggufvault/sakthai-context-3b-merged-v2-i1-GGUF
+- Autor de la cuantizacion: https://huggingface.co/ggufvault
 - Modelo base: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v2
-- Variante K-quants: https://huggingface.co/ggufvault/sakthai-context-3b-merged-v2-GGUF
-- Upstream original: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Benchmark sakthai-bench-v2: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
+- Upstream: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Repositorio hermano (K-Quants): https://huggingface.co/ggufvault/sakthai-context-3b-merged-v2-GGUF
+- Dataset de evaluacion sakthai-bench-v2: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
 - BFCL v3: https://huggingface.co/datasets/gorilla-llm/Berkeley-Function-Calling-Leaderboard
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del autor: https://huggingface.co/ggufvault

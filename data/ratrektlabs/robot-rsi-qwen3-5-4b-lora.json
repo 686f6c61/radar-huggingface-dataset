@@ -5,7 +5,7 @@
   "author": "ratrektlabs",
   "url": "https://huggingface.co/ratrektlabs/robot-rsi-qwen3.5-4b-lora",
   "created_at": "2026-12-28T13:09:10.000Z",
-  "updated_at": "2026-12-28T13:10:00.000Z",
+  "updated_at": "2026-12-28T15:12:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

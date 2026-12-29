@@ -2,114 +2,108 @@
 
 ## Resumen
 
-`breadchonk-nano-95b-lora` es un adaptador LoRA (formato PEFT `rsLoRA`) desarrollado por el usuario chleba sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo de arquitectura Mixture-of-Experts con 95.000 millones de parámetros totales y 7.000 millones activos. El adaptador tiene como objetivo mejorar la eficiencia del razonamiento y la ejecución de tareas agénticas de múltiples pasos sin modificar el modelo base, incorporando las mejoras directamente en los pesos mediante un proceso de destilación JEPA y DPO contrastivo.
+`chleba/breadchonk-nano-95b-lora` es un adaptador LoRA de tipo PEFT y `rsLoRA` desarrollado por chleba (CHD-Data, Lukas Franek) sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Se trata de un ajuste de precisión agnóstica y en BF16 nativo que modifica 88 objetivos del Shard-1 (32 de atención Global DSA Sparse MQA y 56 de expertos compartidos), con rango `r=64`, `alpha=128` y un tamaño de adaptador de 139 MB, entrenado a partir de los pesos del modelo base sin alterar el resto.
 
-La propuesta técnica se centra en reducir la verbosidad del modo de razonamiento del modelo base: según las métricas aportadas por el autor, el adaptador reduce un 32,5 % el número de tokens generados y un 47,2 % los bloqueos por límite de capacidad en un conjunto de evaluación de 24 benchmarks, manteniendo o mejorando la precisión. En tareas reales de terminal (Terminal-Bench 2.1), el autor reporta una tasa de resolución del 87,5 % frente al 50,0 % del modelo base, principalmente al eliminar bucles de razonamiento que agotaban el tiempo de ejecución.
+El adaptador resuelve un problema concreto de eficiencia y calidad de inferencia: mejora el rendimiento del modelo base en razonamiento, instrucciones, ciencia y uso de herramientas y código, al tiempo que reduce notablemente los tokens generados. Según la model card, frente al base se obtiene un Macro-24 de 85,33% (+1,59%) y Micro-24 de 85,18%, con 892 tokens de media (-38,3%) y un resultado de 22/24 en Terminal-Bench 2.1-Eval-24 (91,67%), sin retrocesos en los seis pilares evaluados.
 
-El repositorio ocupa 0,1 GB, cuenta con 185 descargas y está publicado con la licencia `mistral-5-ecosystem-open-weight-license`. Su relevancia radica en que demuestra una técnica de ajuste de bajo coste (adaptador de 69,5 MB) aplicada a un modelo MoE grande para mejorar el comportamiento agéntico en producción sin necesidad de inferencia personalizada.
+Es relevante ahora porque el adaptador es independiente del motor de inferencia (se puede cargar con PEFT estándar, vLLM o el motor BreadGin del autor), porque las ganancias están integradas en los pesos sin hooks personalizados, y porque existe una versión fusionada del modelo (`chleba/breadchonk-nano-95b`) verificada bit a bit (max_abs_diff = 0,0). El conjunto de shards 2-4 (512 expertos enrutados MXFP4, ViT de visión y MTP-3) permanece intacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT, `rsLoRA`, rango r=32, alfa=64) sobre modelo base MoE tipo transformer escaso (DSA Sparse MQA + expertos compartidos) |
-| Parametros totales | Adaptador de 69,5 MB; modelo base de 95B (95.000 millones) |
-| Parametros activos | 7B (7.000 millones) en el modelo base |
-| Longitud de contexto | Hasta 1M según el motor de inferencia recomendado (BreadGin); el modelo base no especifica un valor distinto en la información disponible |
-| Tipos de cuantizacion | Adaptador en BF16 nativo; el modelo base no especifica cuantizaciones en la información disponible |
-| Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (other) |
-| Formato de pesos | Safetensors (formato PEFT) |
-| Tamano del repositorio | 0,1 GB |
-| Capas objetivo LoRA | 88 objetivos BF16: 32 Global DSA Sparse MQA + 56 Shared Experts |
-| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
+| Arquitectura | Adaptador LoRA (`rsLoRA`) sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` (familia Mistral Large 5 / MoJEPA v5; arquitectura MoE del base) |
+| Parametros totales | No disponible para el adaptador (el base NemoChonk-Nano-95B-A7B-Preview declara 95B en su denominación) |
+| Parametros activos | 7B A (según la denominación `A7B` del base; MoE) |
+| Longitud de contexto | Hasta 1M según el motor BreadGin; datos exactos del adaptador no disponibles |
+| Tipos de cuantizacion | Adaptador en BF16 nativo (precision-agnostic); el base emplea Shards 2-4 con 512 expertos enrutados en MXFP4; otros cuantizaciones no disponibles |
+| Idiomas soportados | No disponibles (la model card no los especifica) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (Attribution notice: 2026 - Mistral) |
+| Formato de pesos | `safetensors` (PEFT LoRA; 88 objetivos BF16, `r=64`, `alpha=128`, `use_rslora=true`, 139,0 MB) |
+
+Especificaciones adicionales del adaptador: configuración PEFT con `use_rslora=true`, pérdida nula de precisión (max_alg_err = 4,37e-10), `rel_dW = 0,4533%`, `bf16_changed = 64,29%`. Tamaño del repositorio: 0,4 GB. Librería: `peft`. Creado el 2026-12-20, actualizado el 2026-12-29, 300 descargas y 3 likes. Modelo base: `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Pipeline no disponible.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base de arquitectura Mixture-of-Experts con atención dispersa (DSA Sparse MQA) y expertos compartidos. LoRA se inserta únicamente en 88 proyecciones BF16: 32 correspondientes a la atención global DSA Sparse MQA y 56 a los expertos compartidos, con rango r=32 y alpha=64 usando `use_rslora=true`. El adaptador parte de un modelo base sin modificar (100 % intacto) y produce un adaptador de 69,5 MB.
+El adaptador se construye sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, de arquitectura Mixture-of-Experts (MoE) y familia Mistral Large 5. Concretamente, modifica 88 objetivos de tipo Shard-1: 32 correspondientes a atención Global DSA Sparse MQA y 56 a expertos compartidos. Emplea `rsLoRA` (rank-stabilized LoRA) con rango 64 y alpha 128, y el adaptador es preciso en BF16 nativo. Según la model card, los shards 2 a 4 (los 512 expertos enrutados MXFP4, la torre ViT de visión y MTP-3) no se han tocado en absoluto.
 
-El entrenamiento emplea un modelo de mundo temporal JEPA auto-supervisado (con EMA y VICReg) sobre bloques densos de 64 tokens de etiquetas think de razonamiento, en 18 dominios no vistos. A partir de este modelo de mundo se definen recompensas de proceso a nivel de paso (`Delta U_k`) y un DPO contrastivo centrado en derivaciones, que penaliza el momento de divergencia en trazas fallidas y premia los avances latentes genuinos. Además, se aplica una alineación de estados ocultos (Slot-38 y Slot-71) con dos sondas contra un buen ajuste (*anti-Goodhart*). El autor indica que todas las mejoras quedan integradas en los pesos BF16 estándar, sin requerir hooks de inferencia personalizados, y que existe un modelo combinado verificado bit a bit (`chleba/breadchonk-nano-95b`, `max_abs_diff = 0.0`).
+El entrenamiento se describe como una destilación de foco múltiple (`MoJEPA v5`, "8-Focus-Master") partiendo de los pesos base intactos. El modelo resultante se coloca como una combinación exacta sin pérdida de rango 64 (`0,85·v4.0 + 0,40·v5.1_step45`). El apartado de etiquetas incluye `rlvr` (refuerzo con verificación de razonamiento), `reasoning`, `jepa` y `mojepa`, `coding`, `agents`, `cuda-kernels`, `mistral_large5`, `nemochonk`, `breadchonk` y `breadgin`. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se usó RLHF o DPO más allá de la mención a RLVR. La innovación destacable es que el adaptador es independiente del motor de inferencia y que las ganancias quedan integradas en los pesos sin necesidad de hooks personalizados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento encadenado con etiquetas think, con reducción de verbosidad respecto al modelo base.
-- Ejecución de tareas agénticas de múltiples pasos en entornos de terminal y sandboxes Docker (evaluado con el agente `terminus-2` sobre Harbor).
-- Codificación y herramientas: según el autor, mejora un 4,4 % en el bloque de 5 benchmarks de código y herramientas.
-- Ajuste selectivo de profundidad de pensamiento: la clausura de etiquetas think con factor 2,5x solo se aplica cuando supera los 900 tokens de pensamiento, preservando el razonamiento natural en dominios cortos o medios como BFCL, LegalBench, MedQA y MMLU-Pro.
-- Capacidades de visión Pixtral Vision a través del motor recomendado BreadGin (no son propiedades del adaptador en sí).
-- Soporte de decodificación especulativa MTP-3 y Draft LM Head W4 únicamente a través de BreadGin.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no documentado explícitamente en la información disponible.
+- Generación de texto y razonamiento avanzado (pilares Professional, Instructions y Science en Matilda-24).
+- Razonamiento de código y uso de herramientas: destacado en Code & Tools (88,0%) y Terminal-Bench 2.1-Eval-24 (22/24, 91,67%, con `interleaved_thinking=true`).
+- Razonamiento lógico y matemáticas estructuradas: ZebraLogic 98,8% (79/80).
+- Instrucciones y contexto largo: IFEval 88,3%, LongBench v2 68,8%, RULER 100%.
+- Conocimiento profesional y científico: LegalBench 91,7%, FinQA 71,0%, SuperGPQA 67,5%.
+- Uso de agentes y razonamiento multietapa: puntuaciones altas en Terminal-Bench 2.1 y reducción de timeouts (-85,7%, de 7 a 1) y de tokens de salida (-47,1%).
+- Capacidades multilingües: no disponibles (la model card no las detalla).
+- Capacidades especiales: visiones mediante el ViT del modelo base (Pixtral Vision, no modificado por el adaptador), MTP-3 sin pérdida y W4 Draft LM Head; funcionamiento con contexto de hasta 1M en el motor BreadGin.
+- Compatibilidad con PEFT estándar: se carga directamente como adaptador LoRA en frameworks como vLLM sin hooks propietarios.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo actúa como agente conversacional de múltiples turnos con contexto extenso (hasta 1M en BreadGin) y una reducción del 32,5 % en tokens generados, lo que abarata mantener conversaciones largas dentro de límites de coste y latencia.
-- Generación y mantenimiento de código en producción: el autor reporta un 89,2 % en su bloque de 5 benchmarks de código y herramientas, útil para pipelines de revisión y generación asistida con llamadas a herramientas.
-- Agentes de administración de sistemas y DevOps en terminal: los 21/24 en Terminal-Bench 2.1 con tiempos de ejecución de ~35 minutos y 3 timeouts frente a 12 en el modelo base lo hacen apto para tareas de shell como fusión de fuentes de datos, edición de texto a gran escala y optimización de consultas.
-- Gestión de registros y sistemas: tareas como `nginx-request-logging` y mantenimiento de servicios se resuelven de forma determinista dentro de sandboxes, con reducción del 75 % de los bloqueos por tiempo.
-- Automatización de entrenamiento y recuperación de modelos: casos como `pytorch-model-cli` y `pytorch-model-recovery` muestran que el modelo puede orquestar scripts de entrenamiento y recuperar checkpoints cuando se comporta como agente.
-- Optimización de cargas de trabajo de datos: `large-scale-text-editing`, `multi-source-data-merger` y `query-optimize` y `sparql-university` son tareas donde el modelo resuelve tareas que el base fallaba.
-- Integración en entornos con GPU diversa: el motor BreadGin soporta `sm_80` (A100) y `sm_120`, lo que permite desplegar el modelo en clústeres heterogéneos con particionado PP2/PP4 o DP1.
-- Sustitución en caliente del adaptador LoRA: BreadGin admite hot-swapping sin reinicio entre réplicas, lo que facilita evaluar cambios de versión del adaptador en un servicio activo.
+- Atención al cliente automatizada: el adaptador puede gestionar conversaciones multi-turno con ventanas de contexto amplias (hasta 1M en BreadGin) y reduce la longitud de las respuestas (-38,3% de tokens medios), lo que abarata el coste por llamada en producción.
+- Generación de código en producción: el buen rendimiento en Code & Tools (88,0%) y el soporte de tool calling y agents lo hacen adecuado para integrarse en pipelines de CI/CD, revisión automática de PRs y generación de parches.
+- Agentes autónomos de terminal: el resultado de 22/24 en Terminal-Bench 2.1-Eval-24 con pocos timeouts lo hace útil para tareas de shell, automatización de operaciones y flujos multi-paso.
+- Asistencia jurídica y financiera: las puntuaciones de LegalBench (91,7%) y FinQA (71,0%) permiten resumir documentos legales y responder preguntas sobre informes financieros.
+- Razonamiento científico y técnico: SuperGPQA (67,5%) y el pilar Science (80,1%) lo orientan a tutores técnicos y resolución de problemas de nivel universitario.
+- Servicio de inferencia multi-réplica con conmutación en caliente: el motor BreadGin permite hot-swap de LoRA sin reinicio en todas las réplicas (2× PP2 / PP4), lo que simplifica despliegues con varias versiones del adaptador.
+- Cumplimiento de instrucciones en asistentes internos: IFEval (88,3%) y RULER (100%) favorecen su uso en asistentes empresariales con requisitos estrictos de seguimiento de instrucciones y contexto largo.
 
 ## Benchmarks y rendimiento
 
-Resultados aportados por el autor sobre un conjunto de 24 benchmarks (Matilda-24, n=2.396, temperatura 1,0, sin juez LLM):
+Los datos provienen de la model card del autor. La configuración es `n=2.396` pares, 24 benchmarks completos de Matilda-24, `temp=1,0`, 100% no vistos, con pesos integrados y sin juez LLM.
 
-| Metrica | Base NemoChonk-Nano-95B-A7B | breadchonk v2.0 | breadchonk v3.0 |
-|---|---|---|---|
-| Macro-24 | 83,74 % | 84,88 % (+1,14 %) | 84,90 % (+1,16 %) |
-| Micro (n=2.396) | 83,60 % | 84,56 % (+0,96 %) | 84,85 % (+1,25 %) |
-| Tareas resueltas adicionales | 0 | +23 | +30 |
-| Bloqueos por límite de capacidad | 176 | 97 (−44,9 %) | 93 (−47,2 %) |
-| Tokens medios generados | 1.446 | 1.012 (−30,0 %) | 975 (−32,5 %) |
-| Bloque código y herramientas (5) | 84,8 % | 87,2 % | 89,2 % (+4,4 %) |
-| 3D-55 fijo | 96,4 % (53/55) | 94,5 % (52/55) | 96,4 % (53/55) |
-| Terminal-Bench 2.1 (TB21-24) | 50,0 % (12/24) | — | 87,5 % (21/24, +37,5 %) |
+| Modelo | Macro-24 | Micro-24 | Avg Tokens | TB21-Eval-24 | Professional (3) | Instructions (4) | Science (5) | Code & Tools (5) | 8K Kernel-24 |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Base `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 83,74% | 83,60% (2.003) | 1.446 | 70,8% (17/24, 7 TO) | 84,5% | 87,0% | 79,1% | 84,8% | 0,0% (0/24) |
+| `breadchonk-nano-95b` v3.0 | 84,90% | 84,85% (2.033) | 975 (-32,5%) | 83,3% (20/24, 2 TO) | 83,2% | 86,4% | 79,4% | 89,2% | 8,3% (2/24) |
+| `breadchonk-nano-95b` v4.0 | 84,84% | 84,77% (2.031) | 907 (-37,2%) | 87,5% (21/24, 1 TO) | 82,5% | 84,1% | 79,8% | 90,4% | 16,7% (4/24) |
+| `breadchonk-nano-95b` v5.0 (adaptador actual) | 85,33% | 85,18% (2.041) | 892 (-38,3%) | 91,67% (22/24, 5W/0L) | 85,9% | 88,3% | 80,1% | 88,0% | 12,5% (3/24) |
 
-Terminal-Bench 2.1 con Harbor v0.31.0 (`terminus-2`, `reasoning_effort="max"`, `temperature=1.0`, `max_input_tokens=131072`):
-
-| Modelo | Tasa de acierto | Timeouts del agente | Tokens totales | Tiempo de pared |
-|---|---|---|---|---|
-| Base NemoChonk-Nano-95B-A7B | 12/24 (50,0 %) | 12 | 298.451 | 58m 17s |
-| breadchonk v3.0 | 21/24 (87,5 %) | 3 (−75 %) | 255.854 (−14,3 %) | ~35m (1,66x más rápido) |
-
-El autor reporta significancia estadística: McNemar bilateral exacto p = 0,0039, IC 95 % bootstrap con 10.000 muestras [+16,7 %, +58,3 %], con 9 victorias, 0 derrotas y 15 empates. No se han publicado resultados de benchmarks independientes de terceros en la información disponible.
+Benchmarks específicos del v5.0 citados en la model card: LegalBench 91,7%, FinQA 71,0%, IFEval 88,3%, LongBench v2 68,8%, RULER 100%, SuperGPQA 67,5%, ZebraLogic 98,8% (79/80). Intervalo de confianza del 95% para la mejora del Macro-24 frente al base: [+0,45%, +2,70%].
 
 ## Requisitos de hardware
 
-- VRAM: el adaptador ocupa 69,5 MB, pero el modelo base MoE de 95B con 7B activos requiere hardware de clase servidor; el autor no publica valores de VRAM con cifras concretas.
-- GPU recomendadas: el motor BreadGin (Rust + CUDA) soporta `sm_80` (A100) y `sm_120`; no se indican requisitos específicos para otras GPU en la información disponible.
-- Encaje en GPU de consumo: no disponible. Un modelo MoE de 95B no cabe en GPU de consumo sin cuantización agresiva, que no se detalla.
-- Topologías de despliegue: BreadGin soporta 2x PP2, PP4 y 4x DP1; el adaptador es un LoRA PEFT estándar, por lo que también debería poder cargarse en cualquier librería compatible con PEFT (vLLM, TGI, etc.) sin hooks personalizados, según el autor.
-- Latencia y throughput: en Terminal-Bench 2.1 el tiempo de pared se reduce de 58m 17s a ~35m (1,66x), y los tokens de salida un 14,3 %.
+- VRAM estimada para el adaptador: 139 MB en BF16 (tamaño del repositorio de 0,4 GB). La inferencia depende del modelo base NemoChonk-Nano-95B-A7B-Preview, cuyos requisitos concretos de VRAM no están disponibles en la información proporcionada.
+- GPU recomendadas: el motor BreadGin exige `sm_80` (Ampere) o `sm_120`. Para el base de 95B en BF16 con MoE de 7B activos, orientativo: A100/H100/H200 para despliegues serios, y GPUs de consumo solo viables si se cuantiza el base (no confirmado para el adaptador).
+- Viability en GPU de consumo: no disponible (depende del base, no confirmado).
+- Opciones de despliegue: PEFT nativo, vLLM con `--enable-lora --max-lora-rank 64 --lora-modules breadchonk=chleba/breadchonk-nano-95b-lora`, y BreadGin (Rust + CUDA con hot-swap en caliente, 2× PP2 / PP4).
+- Latencia y throughput: no disponibles. Hay métricas relacionadas con la eficiencia: 892 tokens medios por tarea en Matilda-24 (-38,3% vs base), reducción de timeouts en TB21 del 85,7% y de tokens de salida del 47,1%.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Terminal-Bench 2.1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (base) | 95B | 7B | no disponible | 12/24 (50 %) | mistral-5-ecosystem-open-weight | Hugging Face |
-| `chleba/breadchonk-nano-95b` v2.0 | 95B | 7B | no disponible | no disponible | mistral-5-ecosystem-open-weight | Hugging Face (combina) |
-| `chleba/breadchonk-nano-95b-lora` v3.0 | 95B + LoRA 69,5 MB | 7B | hasta 1M (BreadGin) | 21/24 (87,5 %) | mistral-5-ecosystem-open-weight | Hugging Face |
+| Modelo | Parámetros / arquitectura | Contexto | Macro-24 / TB21 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `chleba/breadchonk-nano-95b-lora` (v5.0) | Adaptador LoRA sobre NemoChonk-Nano-95B (MoE, 95B / 7B activos) | Hasta 1M (BreadGin) | 85,33% / 91,67% | Mistral 5 Ecosystem Open-Weight License | HF + GitHub (BreadGin) |
+| `chleba/breadchonk-nano-95b` (modelo fusionado) | Mismo base, pesos integrados | Igual | Igual que el adaptador (bitwise-verified) | Mistral 5 Ecosystem Open-Weight License | HF |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | MoE 95B / 7B activos | No disponible | 83,74% / 70,8% | Mistral 5 Ecosystem Open-Weight License | HF |
+| `breadchonk-nano-95b` v4.0 / v3.0 | Versiones anteriores del adaptador | Igual | 84,84% / 87,5% y 84,90% / 83,3% | Igual | HF (tags v3.0, v4.0) |
 
-No se aportan alternativas externas (p. ej. otros MoE de tamaño comparable) en la información proporcionada. La comparativa anterior se limita a la familia anfitriona.
+Otros modelos comparables de terceros de la misma categoría (MoE open-weight de ~95B): no disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `mistral-5-ecosystem-open-weight-license`: las condiciones de uso comercial dependen del texto de `LICENSE.md` del repositorio, no disponible en la información; conviene revisarlo antes de producción.
-- Todos los benchmarks (Matilda-24, Terminal-Bench 2.1) proceden del autor y no han sido reproducidos de forma independiente.
-- Los idiomas soportados y la cobertura multilingüe no están documentados.
-- No se detallan tamaños de contexto nativos ni cuantizaciones del modelo base; los 1M de contexto dependen del motor BreadGin y no son una característica del adaptador.
-- La evaluación TB21 empata 15 de 24 tareas (`9W / 0L / 15T`), por lo que la ganancia se concentra en un subconjunto de tareas donde el base entraba en bucles y agotaba el tiempo.
-- El adaptador solo modifica 88 proyecciones BF16; el resto del modelo base no se retoca, y cualquier comportamiento heredado del base (sesgos, alucinaciones) persiste.
-- Se recomienda verificar la consistencia bit a bit con el modelo combinado (`chleba/breadchonk-nano-95b`) si se requiere reproducibilidad exacta.
-- El repositorio tiene un tamaño de 0,1 GB y fecha de creación reciente (2026-12-20); la madurez del ecosistema (BreadGin, Harbor, TB21) debe evaluarse antes de integrar en producción.
+- Licencia `mistral-5-ecosystem-open-weight-license` con obligación de atribución ("2026 - Mistral"): puede imponer restricciones adicionales para uso comercial; conviene revisar LICENSE.md antes de desplegar en producción.
+- No se especifican los idiomas soportados, por lo que el comportamiento multilingüe fuera del inglés no está verificado en la información disponible.
+- Los benchmarks son autoinformados por el autor con su propio conjunto de evaluación (Matilda-24), sin juez LLM; no están validados de forma independiente.
+- Riesgo de alucinación: no hay datos de calibración o de tasas de alucinación más allá de los benchmarks nombrados.
+- Al ser un adaptador, cualquier sesgo o limitación del modelo base NemoChonk-Nano-95B-A7B-Preview se hereda; el adaptador no modifica los shards 2-4 (expertos enrutados MXFP4, ViT de visión y MTP-3).
+- El rendimiento de `8K Kernel-24` es bajo (12,5%, 3/24) pese a la mejora frente al base (0%), lo que señala una debilidad concreta en tareas de kernels de 8K.
+- El motor recomendado (BreadGin) requiere arquitecturas CUDA `sm_80` o `sm_120`; en GPUs fuera de ese rango habrá que recurrir a PEFT estándar o vLLM.
+- Despliegue de 95B en BF16/MXFP4 exige hardware de datacenter; los requisitos exactos de VRAM no están publicados.
+- El adaptador es «precisión agnóstica en BF16 nativo»: aplicar cuantización adicional al adaptador puede invalidar las garantías de pérdida nula reportadas (`max_alg_err = 4,37e-10`).
 
 ## Enlaces
 
-- Modelo LoRA en Hugging Face: https://huggingface.co/chleba/breadchonk-nano-95b-lora
+- Modelo (adaptador): https://huggingface.co/chleba/breadchonk-nano-95b-lora
+- Modelo fusionado: https://huggingface.co/chleba/breadchonk-nano-95b
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo combinado (pesos integrados): https://huggingface.co/chleba/breadchonk-nano-95b
 - Motor de inferencia BreadGin: https://github.com/Chleba/breadgin
-- Arnés de evaluación Harbor: https://github.com/harbor-framework/harbor
-- Terminal-Bench 2.1: `terminal-bench/terminal-bench-2-1` (fuente citada por el autor; no se recoge URL literal en la model card)
+- Perfil GitHub del autor: https://github.com/Chleba
+- Perfil Hugging Face del autor: https://huggingface.co/chleba
+- Web del autor (CHD-Data): https://chdata.cz
+- LinkedIn: https://www.linkedin.com/in/lukas-franek-82120423/
+- Licencia: LICENSE.md (en el repositorio del modelo)
+- Cita BibTeX: `@misc{breadchonk-nano-95b, title={chleba/breadchonk-nano-95b}, author={Lukas Franek and {CHD-Data}}, year={2026}, url={https://huggingface.co/chleba/breadchonk-nano-95b}}`

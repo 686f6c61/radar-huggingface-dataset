@@ -2,106 +2,96 @@
 
 ## Resumen
 
-`kefallrain/comfyui-moss-sr` es un repositorio de pesos y material de demostración para el proyecto **comfyui-moss-sr**, un conjunto de nodos y workflows de ComfyUI que implementan superresolución rápida de 1K a 2K y de 1K a 4K sobre modelos de imagen latente de 32 canales compatibles con FLUX.2 y con MOSS-Image-Base Turbo v1. Lo publica el usuario kefallrain y se distribuye bajo licencia Apache 2.0.
+`kefallrain/comfyui-moss-sr` es un repositorio de pesos y material grafico para el proyecto comfyui-moss-sr, un conjunto de nodos y workflows de superresolucion para ComfyUI que aplican aumento de resolucion de 1K a 2K y de 1K a 4K sobre MOSS-Image-Base Turbo v1 y sobre modelos de latente de 32 canales compatibles con FLUX.2. El autor, kefallrain, publica aqui el unico checkpoint de pesos del proyecto (`MOSS-Flux2-LatentSR-32ch-v1.safetensors`, 44,6 MB) junto con las figuras de muestra, mientras que la logica de nodos y los workflows de referencia residen en el repositorio de GitHub enlazado.
 
-El componente técnico principal es `MOSS-Flux2-LatentSR-32ch-v1.safetensors`, un upsampler latente 2x de 32 canales y 11,15 millones de parámetros (44,6 MB) que se coloca en `ComfyUI/models/latent_upscale_models/`. El repositorio no contiene un modelo generativo completo: es un complemento de inferencia que acelera la etapa de superresolución dentro de pipelines de difusión ya existentes.
+El interes practico del proyecto es el coste de recursos: la etapa de superresolucion se ejecuta sobre latentes de 32 canales y codifica imagenes de 4K sin costuras de tile en 6 GB de VRAM, lo que permite generar 4096x4096 en GPUs de consumo como la RTX 5080 de 16 GB. El autor reporta una etapa SR caliente de 3,43-3,52 s y una mediana de 8,29 s de extremo a extremo en 30 escenas de 4096x4096, lo que lo sitúa como una alternativa de upscaling dentro del ecosistema ComfyUI para modelos FLUX.2 de 32 canales.
 
-Su relevancia radica en que permite alcanzar 4096x4096 en GPUs de consumo de 16 GB, con tiempos de etapa SR de 2,45 a 3,52 segundos en caliente y un extremo a extremo de 8,29 segundos de mediana en una RTX 5080, según los datos publicados por el autor.
+Se publica bajo licencia Apache 2.0, con 418 descargas y actualizacion el 24 de diciembre de 2026. No es un modelo de lenguaje ni un modelo multimodal autonomo: es un modelo de difusion/imagen a imagen especializado en upscaling latente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Upsampler latente 2x de 32 canales para modelos de difusion tipo FLUX.2 (MOSS-Image-Base) |
-| Parametros totales | 11,15 M (solo el upsampler `MOSS-Flux2-LatentSR-32ch-v1.safetensors`) |
+| Arquitectura | Modelo de difusion en espacio latente de 32 canales, disenado para superresolucion sobre latentes compatibles con FLUX.2; se ejecuta como nodo de ComfyUI |
+| Parametros totales | No disponible (el checkpoint publicado pesa 44,6 MB y el repo completo 0,1 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible; pesos en safetensors de 44,6 MB |
-| Idiomas soportados | No disponible (modelo de imagen) |
+| Longitud de contexto | No disponible (no aplica a un modelo de imagen) |
+| Tipos de cuantizacion | No disponible; arquitectura de pesos en coma flotante en un unico archivo safetensors (el tipo exacto, fp16 o bf16, no se especifica) |
+| Idiomas soportados | No disponible (no aplica) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (updater latente); workflows en JSON de API de ComfyUI |
-| Tamano del repositorio | 0,1 GB |
-| Modelo base | OpenMOSS-Team/MOSS-Image-Base |
-| Pipeline | image-to-image |
+| Formato de pesos | `safetensors` en archivo unico (`MOSS-Flux2-LatentSR-32ch-v1.safetensors`, SHA-256 `e762be36e54cce80d801829913da9ccd52f9398812a265229eac230c6bdfc88f`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio se compone de un upsampler latente de 32 canales con 11,15 millones de parámetros que opera en el espacio latente de los modelos FLUX.2 y MOSS-Image-Base Turbo v1. El nodo realiza un aumento de resolución 2x sobre el latente antes de la decodificación con el VAE, de modo que el pipeline completo puede pasar de 1K a 2K o de 1K a 4K sin regenerar la imagen desde cero. Los workflows publicados combinan este upsampler con el modelo de superresolución externo `Phips/2xHFA2k_LUDVAE_SPAN` (4,5 MB, CC-BY-4.0) en la variante "pixel-seeded" de máxima calidad.
+El checkpoint publicado es un unico archivo safetensors de 44,6 MB que actua como upscaler latente de 32 canales, pensado para colocarse en `ComfyUI/models/latent_upscale_models/` y ser encadenado con el modelo base MOSS-Image-Base Turbo v1 o con cualquier modelo FLUX.2 de 32 canales. En los workflows descritos, la superresolucion combina esta etapa de latente con un modelo de upscale clasico de espacio de pixeles, en concreto `2xHFA2k_LUDVAE_SPAN` (4,5 MB, licencia CC-BY-4.0) colocado en `ComfyUI/models/upscale_models/`, lo que da lugar al enfoque que el autor denomina 4K pixel-seeded.
 
-No se han publicado en la información disponible datos sobre el conjunto de entrenamiento, el número de tokens o imágenes, ni sobre si se empleó RLHF, DPO u otras técnicas de ajuste. Tampoco se detalla la arquitectura interna del upsampler más allá del número de canales y parámetros. El autor menciona una decodificación exacta con normalización de grupo ("Exact-GN") para el VAE de FLUX.2 a 4K, con 41,86-41,88 dB de PSNR en ida y vuelta y un pico de asignación de 5,99 GiB, lo que supone +16,43 dB respecto a la codificación por teselas de 512.
+La model card no proporciona informacion sobre la composicion del dataset de entrenamiento, el numero de pasos, el uso de procesos de refinamiento (RLHF, DPO u otros) ni sobre innovaciones internas de arquitectura mas alla de la mencion expresa a latentes de 32 canales y a la compatibilidad con FLUX.2. El modelo base es `OpenMOSS-Team/MOSS-Image-Base`, emparentado con la familia MOSS-Image-Base Turbo v1 del propio autor.
 
 ## Capacidades
 
-- Superresolución latente 2x de imágenes de 1K a 2K y de 1K a 4K en pipelines de difusión FLUX.2 y MOSS-Image-Base.
-- Integración nativa con ComfyUI mediante nodos y workflows de API en JSON.
-- Preservación de LoRAs de estilo de terceros entrenados sobre MOSS-Image-Base al escalar a 4K (demostrado en `assets/02-4k-lora-preservation-1to1.png`).
-- Decodificación exacta del VAE de FLUX.2 a 4K con normalización de grupo, sin teselado.
-- Compatibilidad declarada con modelos latentes de 32 canales de la familia FLUX.2.
-- No es un modelo de texto: no ofrece generación de lenguaje, razonamiento, código, tool calling ni capacidades de agentes.
-- No se declaran capacidades multilingües ni de audio.
+- Aumento de resolucion de 1K a 2K y de 1K a 4K en workflows de ComfyUI, con generacion de imagenes de 4096x4096.
+- Upscaling en espacio latente de 32 canales compatible con modelos FLUX.2 y con MOSS-Image-Base Turbo v1.
+- Encodificado de imagenes de 4K sin costuras de tile (sin seams) utilizando 6 GB de VRAM en la etapa correspondiente.
+- Preservacion de estilos de LoRA de terceros a 4K, segun la figura de muestra incluida en el repositorio.
+- Integracion mediante nodos de ComfyUI y workflows de referencia, con soporte descrito para la API de ComfyUI.
+- No dispone de capacidades de texto, codigo, tool calling, agentes, vision ni audio: es exclusivamente un modelo de procesamiento de imagen.
 
 ## Casos de uso
 
-- **Ampliación de renders 1K a 4K en producción gráfica**: el workflow `moss_sr_4k_pixel_seeded_frontier` permite obtener imágenes de 4096x4096 en 8,29 segundos de mediana en una RTX 5080 de 16 GB, adecuado para pipelines de ilustración o material de marketing donde se parte de una generación 1K.
-- **Superresolución rápida en tarjetas de consumo**: la variante `moss_sr_4k_fast_frontier` completa la etapa SR en 2,45 segundos en caliente, lo que permite iterar sobre variaciones de una misma escena sin salir de una GPU de 16 GB.
-- **Mantenimiento de estilos personalizados a alta resolución**: el repositorio demuestra la preservación de LoRAs de estilo de terceros sobre MOSS-Image-Base al escalar a 4K, útil para estudios que entrenan estilos propios y necesitan entregables en alta resolución.
-- **Prototipado de pipelines de imagen en ComfyUI**: los workflows de API en JSON permiten integrar la superresolución en flujos existentes de ComfyUI sin reescribir el grafo de generación.
-- **Generación de fondos y texturas 4K**: la galería de 12 renders 4096x4096 publicada por el autor muestra escenas de alto detalle, aplicable a fondos de escritorio, texturas o material editorial.
-- **Evaluación comparativa de upscalers**: el repositorio incluye comparativas 1:1 entre "1K Bicubic" y "4K Pixel-Seeded", lo que facilita validar la calidad frente a métodos clásicos antes de adoptar el nodo en un flujo de trabajo.
+- Escalado de imagenes generadas con FLUX.2: el usuario parte de una imagen 1K generada con un modelo de 32 canales y aplica el nodo de superresolucion latente para obtener 2K o 4K en una etapa adicional de pocos segundos, manteniendo la coherencia del latente original.
+- Produccion de material grafico de 4K en GPU de consumo: con 16 GB de VRAM (el autor reporta pruebas en RTX 5080) es posible generar render finales de 4096x4096 en un flujo ComfyUI sin recurrir a maquinas de datacenter.
+- Flujos de imagen a imagen con preservacion de estilo: al mostrar la preservacion de LoRA de terceros a 4K, el modelo es adecuado para ampliar renders de estilo consistente sin perder la estetica aplicada por el LoRA.
+- Ampliacion de fotografias y assets en pipelines de diseno: el modelo puede insertarse en un workflow automatizado que sube ficheros a la API de ComfyUI y devuelve versiones a 2K para previsualizacion y 4K para entrega.
+- Procesado por lotes de escenas de alta densidad de detalle: la mediana de 8,29 s por imagen 1K a 4K en 30 escenas de alto detalle sugiere viabilidad para lotes pequenos en una sola GPU, aunque no para un servicio de alto caudal.
+- Prototipado de flujos de superresolucion para MOSS-Image-Base: el repositorio incluye workflows `fast_frontier`, `2k_turbo`, `4k_hybrid`, `moss_sr_4k_pixel_seeded_frontier` y `moss_sr_4k_fast_frontier`, utiles como plantilla para ajustar el equilibrio entre calidad y tiempo de inferencia.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en RTX 5080 16 GB con ComfyUI v0.46.0:
+Datos declarados por el autor en una RTX 5080 de 16 GB con ComfyUI v0.46.0. No se han publicado resultados de benchmarks estandar (PSNR, SSIM, LPIPS ni comparativas contra modelos de upscaling) en la informacion disponible.
 
-| Workflow / metrica | Resultado |
-|---|---|
-| `moss_sr_4k_pixel_seeded_frontier`, etapa SR en caliente | 3,43-3,52 s |
-| `moss_sr_4k_pixel_seeded_frontier`, 1K a 4K extremo a extremo (mediana, 30 escenas) | 8,29 s |
-| PSNR de la escena 1K reducida (pixel-seeded 4K) | 30,98 dB |
-| Sesgo medio de color RGB | 0,027 |
-| Pendiente de contraste | 1,0011 |
-| `moss_sr_4k_fast_frontier`, etapa SR en caliente | 2,45 s |
-| Roundtrip VAE FLUX.2 a 4K con Exact-GN | 41,86-41,88 dB PSNR |
-| Pico de asignación de memoria en el roundtrip VAE | 5,99 GiB |
-| Mejora frente a codificación por teselas 512 | +16,43 dB |
-
-No se han publicado resultados de benchmarks estándar de imagen (FID, CLIP score, LPIPS) en la información disponible.
+| Workflow | Metrica | Resultado |
+|---|---|---|
+| `moss_sr_4k_pixel_seeded_frontier` | Etapa SR en caliente | 3,43-3,52 s |
+| `moss_sr_4k_pixel_seeded_frontier` | Extremo a extremo 1K a 4K (mediana, 30 escenas 4096x4096) | 8,29 s |
+| `moss_sr_4k_fast_frontier` | Etapa SR en caliente con `MOSS-Flux2-LatentSR-32ch-v1.safetensors` + `2xHFA2k_LUDVAE_SPAN` | 2,45 s |
+| Encodificado de 4K | VRAM utilizada | 6 GB sin costuras de tile |
 
 ## Requisitos de hardware
 
-- **VRAM**: los workflows están diseñados para GPUs de consumo de 16 GB; el pico de asignación medido en la decodificación Exact-GN a 4K es de 5,99 GiB.
-- **GPU recomendadas**: RTX 5080 16 GB es la plataforma de referencia de los benchmarks publicados. No se han publicado mediciones en A100, H100 ni RTX 4090.
-- **Compatibilidad con GPU de consumo**: sí, según el autor, en tarjetas de 16 GB.
-- **Despliegue**: ComfyUI v0.46.0 con los nodos del repositorio de GitHub; los pesos del upsampler se colocan en `ComfyUI/models/latent_upscale_models/` y el upscaler externo en `ComfyUI/models/upscale_models/`.
-- **Latencia y throughput**: etapa SR en caliente de 2,45 a 3,52 segundos; extremo a extremo 1K a 4K de 8,29 segundos de mediana en RTX 5080 16 GB.
+- VRAM: el autor indica 6 GB de VRAM para encodificar imagenes de 4K sin costuras de tile; el conjunto de modelos base de 32 canales requiere ademas memoria propia, y el proyecto se presenta como apto para GPUs de consumo de 16 GB.
+- GPU recomendadas: RTX 5080 de 16 GB es el entorno de pruebas reportado; no hay datos especificos publicados para A100, H100 ni RTX 4090, aunque al tratarse de workflow ComfyUI son compatibles las GPU NVIDIA con CUDA de suficiente VRAM.
+- Cabe en GPU de consumo: si, segun el autor en GPUs de 16 GB; no hay informacion que confirme el encaje en GPUs de 8 GB o menos.
+- Despliegue: nodos y workflows para ComfyUI (compatible con la API de ComfyUI). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, herramientas orientadas a modelos de lenguaje y no aplicables a este pipeline.
+- Latencia y throughput: etapa SR de 2,45 s (variante rapida) y 3,43-3,52 s (variante flagship) en caliente; extremo a extremo 1K a 4K con mediana de 8,29 s. No hay datos de throughput agregado ni de latencia en otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `kefallrain/comfyui-moss-sr` (este) | Upsampler latente 2x para FLUX.2 / MOSS-Image-Base | 11,15 M | 1K a 2K y 1K a 4K | Apache 2.0 | Hugging Face y GitHub |
-| `Phips/2xHFA2k_LUDVAE_SPAN` | Upscaler de imagen en espacio de píxeles | No disponible | Factor 2x | CC-BY-4.0 | Hugging Face |
-| `OpenMOSS-Team/MOSS-Image-Base` | Modelo generativo de imagen base | No disponible | No disponible | No disponible en la información | Hugging Face |
-| `kefallrain/moss-turbo-z3` (MOSS-Image-Base Turbo v1) | Checkpoint turbo de MOSS-Image-Base | No disponible | No disponible | No disponible en la información | Hugging Face |
+No disponible. La informacion proporcionada no incluye comparativas frente a otros upscalers de ComfyUI ni cifras de otros modelos latentes de superresolucion; el propio autor referencia modelos de la misma familia (MOSS-Image-Base Turbo v1, MOSS SFT Turbo v1) como piezas complementarias, no alternativas del mismo paso.
 
-No se dispone de datos suficientes para comparar rendimiento numérico frente a otros upscalers latentes de la familia FLUX.2.
+| Elemento | MOSS-Flux2-LatentSR-32ch-v1 | MOSS-Image-Base Turbo v1 (`kefallrain/moss-turbo-z3`) | `2xHFA2k_LUDVAE_SPAN` |
+|---|---|---|---|
+| Rol | Upscaler latente 32 canales | Modelo base de generacion | Upscaler de pixeles 2x |
+| Tamano | 44,6 MB | No disponible | 4,5 MB |
+| Licencia | Apache 2.0 | No disponible | CC-BY-4.0 |
+| Uso en el pipeline | Etapa SR sobre latentes | Generacion 1K base | Refinado en espacio de pixeles |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo generativo completo; requiere MOSS-Image-Base Turbo v1 o un modelo latente FLUX.2 de 32 canales compatible para funcionar.
-- Los benchmarks publicados se han medido únicamente en una RTX 5080 de 16 GB con ComfyUI v0.46.0; el rendimiento en otras GPUs no está verificado.
-- La variante "pixel-seeded" depende de un upscaler de terceros (`Phips/2xHFA2k_LUDVAE_SPAN`) con licencia CC-BY-4.0, distinta de la Apache 2.0 del repositorio; es necesario cumplir ambas licencias.
-- No se han publicado métricas de calidad perceptual estándar (FID, LPIPS, CLIP score); las cifras disponibles son PSNR, sesgo de color y pendiente de contraste.
-- No hay información sobre sesgos, alucinaciones ni comportamiento en dominios concretos, al tratarse de un componente de superresolución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria pública.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia de modelos base y upscalers de terceros puede introducir restricciones adicionales que deben revisarse caso por caso.
+- Es un modelo de imagen a imagen y upscaling, no un modelo de lenguaje: no admite prompts de texto, razonamiento ni generacion de codigo.
+- La model card no detalla sesgos, composicion del dataset ni riesgos de contenido de las imagenes resultantes; el control recae sobre el modelo base usado.
+- La superresolucion puede amplificar artefactos presentes en la imagen de entrada; no hay metricas objetivas publicadas (PSNR, SSIM, LPIPS) que cuantifiquen la fidelidad del upscaling.
+- Todas las cifras de rendimiento provienen de una unica configuracion (RTX 5080 de 16 GB, ComfyUI v0.46.0) y de 30 escenas; conviene tratarlas como orientativas en otros entornos.
+- El uso en produccion depende de dos piezas con licencias distintas: el checkpoint Apache 2.0 y el upscaler de pixeles `2xHFA2k_LUDVAE_SPAN` bajo CC-BY-4.0, que exige atribucion.
+- La licencia del modelo base (`OpenMOSS-Team/MOSS-Image-Base`) no se detalla en la informacion disponible; conviene verificarla antes de un uso comercial del paquete completo.
+- El repositorio tiene 0 likes y 418 descargas, por lo que hay poca validacion comunitaria independiente del proyecto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kefallrain/comfyui-moss-sr
-- Repositorio en GitHub: https://github.com/lepetitprince716-prog/comfyui-moss-sr
-- Colección MOSS Suite: https://huggingface.co/collections/kefallrain/moss-and-fast-image-gen-suite-6b1e1b23429ea80612c70a82
+- Modelo en Hugging Face: https://huggingface.co/kefallrain/comfyui-moss-sr
+- Repositorio GitHub de comfyui-moss-sr: https://github.com/lepetitprince716-prog/comfyui-moss-sr
+- Workflows de referencia: https://github.com/lepetitprince716-prog/comfyui-moss-sr/tree/main/workflows
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
 - MOSS-Image-Base Turbo v1: https://huggingface.co/kefallrain/moss-turbo-z3
 - MOSS SFT Turbo v1 LoRA: https://huggingface.co/kefallrain/moss-sft-turbo-v1
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Upscaler externo: https://huggingface.co/Phips/2xHFA2k_LUDVAE_SPAN
+- Coleccion MOSS Suite: https://huggingface.co/collections/kefallrain/moss-and-fast-image-gen-suite-6b1e1b23429ea80612c70a82
+- Upscaler de pixeles complementario: https://huggingface.co/Phips/2xHFA2k_LUDVAE_SPAN

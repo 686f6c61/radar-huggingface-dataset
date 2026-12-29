@@ -1,126 +1,113 @@
 # lanshi/variant-case-dora
 
 ## Resumen
+variant-case-dora es un modelo de clasificación de texto biomédico desarrollado por el usuario lanshi, disponible en Hugging Face bajo el identificador `lanshi/variant-case-dora`. Se trata de un encoder PubMedBERT congelado sobre el que se han entrenado adaptadores DoRA (PEFT) para resolver dos tareas independientes de clasificación binaria sobre una única representación documental: determinar si un texto es un caso clínico o serie de casos, y determinar si el texto reporta una variante genética real. El modelo está orientado al filtrado automatizado de literatura PMID, como el corpus de AutomatedPubMed.
 
-variant-case-dora es un modelo de clasificación de texto biomédico desarrollado por el usuario lanshi (repositorio de entrenamiento en GitHub: lanshi17/PubMedBERT-case_only). Se construye sobre el encoder NeuML/pubmedbert-base-embeddings y añade adaptadores DoRA (Weight-Decomposed Low-Rank Adaptation) más dos cabezas de clasificación independientes que operan sobre la misma representación documental: una cabeza `case` que determina si un documento es un caso clínico o serie de casos, y una cabeza `variant` que determina si el texto reporta una variante genética real.
+La relevancia del modelo reside en su enfoque eficiente: con solo 617.478 parámetros entrenables (0,56 % de los 110,1 millones totales del encoder), y utilizando DoRA sobre las proyecciones `query` y `value`, logra métricas de precisión media (AP) de hasta 0,9899 en la detección de casos clínicos y 0,9211 en la detección de variantes genéticas en holdouts con doble anotación y arbitraje. La versión actual es la v8 tierfocal seed 42 con un ajuste fino en segunda etapa denominada variant-only, promovida el 29 de diciembre de 2026.
 
-El modelo resuelve un problema concreto de cribado en literatura biomédica: filtrar corpus de casos clínicos y alimentar pipelines de extracción de variantes genéticas en inglés, chino, japonés, coreano y español. La arquitectura es un transformer encoder con 110,1 millones de parámetros totales, de los cuales solo 614.404 (0,56 %) son entrenables (adaptadores DoRA sobre las proyecciones `query`/`value` más las dos cabezas). El contexto efectivo se gestiona mediante chunking: fragmentos de 480 tokens, hasta 12 por documento, con pooling que combina la media de todos los chunks y la media de los dos primeros.
-
-Es relevante ahora porque demuestra que un ajuste paramétricamente eficiente sobre un encoder biomédico pequeño puede alcanzar métricas de clasificación muy altas (AP 0,937 en la cabeza `case`, AP 0,859 en `variant` sobre validación retenida) con un coste de entrenamiento y despliegue mínimo, y porque publica umbrales calibrados por población (inglés/multilingüe y chino) junto con métricas de evaluación externa honestas que documentan el colapso de precisión en regímenes de baja prevalencia.
+El modelo procesa documentos en fragmentos de 480 tokens (hasta 12 fragmentos) y combina dos representaciones (media global L2-normalizada de todos los fragmentos y media L2-normalizada de los dos primeros) en una característica de 1536 dimensiones, sobre la que se aplican las dos cabezas de clasificación con temperatura calibrada a 0,45 en ambas.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (PubMedBERT base) con adaptadores DoRA y dos cabezas de clasificación independientes |
-| Parametros totales | 110.096.644 |
-| Parametros activos | no disponible (no es MoE); 614.404 parámetros entrenables (0,56 %) |
-| Longitud de contexto | 480 tokens por chunk, hasta 12 chunks por documento (ventana efectiva de hasta 5.760 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh, ja, ko, es |
+| Arquitectura | Transformer encoder (PubMedBERT) congelado + adaptadores DoRA (query/value) + dos cabezas de clasificación |
+| Parámetros totales | 110.099.718 (encoder congelado) + 617.478 entrenables (DoRA + cabezas) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 480 tokens por fragmento, hasta 12 fragmentos (≤ 5.760 tokens por documento) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés, chino (zh); la autoría declara también ja, ko y es en las etiquetas de idioma |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors); también disponible como checkpoint torch.save bajo la clave `model_state` en el artefacto de entrenamiento |
+| Formato de pesos | `model.safetensors` (PyTorch / safetensors) |
+| Tarea | Clasificación de texto (dos cabezas: `case` y `variant`) |
+| Modelo base | `NeuML/pubmedbert-base-embeddings` |
+| Tamaño del repositorio | 2,2 GB |
+| Pipeline | Text-classification |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `NeuML/pubmedbert-base-embeddings`, un encoder de la familia PubMedBERT con salida de 768 dimensiones. Sobre él se entrenan adaptadores DoRA (Weight-Decomposed Low-Rank Adaptation) en las proyecciones `query` y `value` de la atención, manteniendo el encoder base congelado. Cada documento se divide en fragmentos de 480 tokens (hasta 12 fragmentos; se conservan los dos primeros y el resto se muestrea de manera uniforme), se obtiene una representación por fragmento y se concatenan la media global L2-normalizada y la media L2-normalizada de los dos primeros fragmentos para formar una característica de 1536 dimensiones. Sobre ella funcionan dos cabezas independientes: `case` (1 = caso clínico o serie de casos; 0 = cohorte, cribado, revisión, método, validación, registro o solo resumen) y `variant` (1 = variante positiva o patogénica; 0 = nombres de genes, paneles, pruebas negativas o cribado). El checkpoint publicado se obtiene recortando una cabeza auxiliar `relevance` del entrenamiento de tres tareas, sin que ello altere las puntuaciones de las dos cabezas conservadas.
 
-El modelo parte de `NeuML/pubmedbert-base-embeddings`, un encoder de 768 dimensiones congelado. Sobre él se insertan adaptadores DoRA en las proyecciones `query` y `value` de la atención. Cada documento se divide en fragmentos de 480 tokens (máximo 12; se conservan los dos primeros y el resto se muestrea de forma equidistante). Cada chunk produce un vector de 768 dimensiones que se agrega mediante `L2(mean_all) ‖ L2(mean_first_2)`, generando una característica documental de 1536 dimensiones. Sobre esa representación operan dos cabezas lineales separadas (`case` y `variant`), cuyos logits se calibran por temperatura (0,35 para `case`, 0,3 para `variant`) antes del umbralado. Las puntuaciones de ambas cabezas son independientes y no se aplica ninguna restricción conjunta.
-
-El entrenamiento utiliza un corpus fuente de 234.681 documentos (166.268 de ellos casos) con etiquetas silver generadas por un pipeline de cribado basado en reglas y modelos, no anotación manual exhaustiva. Se añade un conjunto de aumento multilingüe de 6.380 documentos en chino, japonés y coreano para enseñar señales de caso y variante entre idiomas; los casos clínicos chinos se recolectaron de PMC de acceso abierto (NCBI efetch) y se anotaron a ciegas en Label Studio. No se redistribuye texto de artículos, identificadores ni ficheros de corpus en el repositorio; solo se publican pesos y configuraciones. El ruido de etiquetas por cabeza se estima en torno al 10 % de las etiquetas humanas en ambas direcciones.
+El entrenamiento se realizó sobre 5.982 documentos (versión v8train = v7 más 500 documentos duros o de frontera provenientes de active learning v3). En la segunda etapa se carga el checkpoint v8 de dos cabezas y se ajustan únicamente las 3.538 filas etiquetadas para variante durante 2 épocas con tasa de aprendizaje 5e-5, enmascarando las etiquetas de `case`. Se menciona un entrenamiento base de tipo tierfocal, y se probaron alternativas (reequilibrado OOF, currículum, top-k MIL, DoRA en todas las capas y co-teaching de dos redes) que no superaron al checkpoint tierfocal. La fusión de puntuaciones con BioLink-large, BioLink-base y MedCPT no aportó ganancias significativas en AP de variante. Las temperaturas de calibración se fijan en 0,45 para ambas cabezas en `config.json`.
 
 ## Capacidades
-
-- Clasificación binaria de documentos biomédicos como caso clínico o serie de casos (cabeza `case`), distinguiendo de cohortes, cribados, revisiones, métodos, validaciones, registros y documentos solo con abstract.
-- Clasificación binaria de presencia de variante genética real (cabeza `variant`), distinguiendo de menciones de nombres de genes, paneles, pruebas negativas o cribados.
-- Procesamiento de documentos largos mediante chunking de 480 tokens con pooling multi-chunk.
-- Soporte multilingüe declarado en inglés, chino, japonés, coreano y español, con calidad medida solo en chino y español (pares).
-- Umbrales calibrados por población de despliegue: inglés/multilingüe (case 0,877; variant 0,687) y chino (case 0,823; variant 0,935).
-- No soporta tool calling, function calling, razonamiento multi-paso ni generación de texto: es un clasificador, no un modelo generativo.
-- No dispone de modo thinking, visión ni audio.
+- Clasificación binaria de documentos biomédicos en dos tareas independientes: detección de casos clínicos o series de casos (`case`) y detección de variantes genéticas reales en el texto (`variant`).
+- Procesamiento de documentos largos mediante fragmentación en trozos de 480 tokens (hasta 12 trozos, con muestreo uniforme) y agregación de representaciones en una sola característica de 1536 dimensiones.
+- Detección de discriminación fina entre terminología genética: variantes positivas frente a nombres de genes, paneles, pruebas negativas y cribado.
+- Manejo de documentos multimodales en longitud (artículos completos, resúmenes) gracias a la agregación por fragmentos.
+- Capacidad bilingüe en inglés y chino, con umbrales de decisión y calibración específicos para cada idioma.
+- Probabilidad calibrada (temperatura 0,45) para permitir decisiones con umbral ajustable y revisión manual mediante margen de revisión.
+- Etiquetado auxiliar no publicado (cabeza `relevance`) disponible durante entrenamiento, aunque no se distribuye en el artefacto de producción.
+- No se declara soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto (es exclusivamente un encoder de clasificación).
 
 ## Casos de uso
-
-- Cribado de corpus de casos clínicos: la cabeza `case` permite filtrar grandes volúmenes de literatura biomédica para construir un corpus de reportes de caso con umbral ajustado a la prevalencia esperada (0,877 en inglés con precisión 0,898 y recall 0,851).
-- Alimentación de pipelines de extracción de variantes: la cabeza `variant` actúa como filtro previo al extractor, reduciendo el coste computacional al descartar documentos que solo mencionan genes o paneles sin reportar una variante real.
-- Revisión sistemática asistida: combinación de ambas cabezas para priorizar documentos que sean simultáneamente caso clínico y reporten variante, reduciendo el número de documentos a revisar manualmente.
-- Vigilancia de literatura multilingüe: con umbrales específicos para chino (0,935 para alta precisión o 0,887 para alto recall), se puede integrar en flujos de monitorización de publicaciones en chino de acceso abierto.
-- Enrutado documental en bases de conocimiento clínicas: clasificar entradas antes de asignarlas a índices de casos o de variantes, usando las dos puntuaciones independientes como señales separadas.
-- Análisis de cohorts retrospectivas: procesar abstracts y textos completos de estudios para separar diseños de caso/serie de casos de cohortes o cribados en tareas de caracterización de evidencia.
-- Preetiquetado para anotación humana: usar las salidas del modelo como sugerencias iniciales en herramientas de anotación (Label Studio), dado que el ruido de etiquetas estimado es de aproximadamente el 10 % en ambas direcciones.
+- Filtrado y priorización de literatura PMID en corpus automatizados: el modelo actúa como clasificador de dos cabezas sobre documentos completos fragmentados, permitiendo seleccionar documentos candidatos con una tasa de aceptación controlada (por ejemplo, 25,7 % del corpus en la calibración conjunta) y umbrales ajustados a la prevalencia de la fuente.
+- Detección de casos clínicos o series de casos para revisiones sistemáticas: la cabeza `case` alcanza F1 de 0,941 en `gold_v4_v2` y 0,968 en `gold_v5`, lo que permite enrutar automáticamente literatura clínica relevante hacia revisores especializados o hacia pipelines de extracción de datos clínicos.
+- Identificación de documentos con variantes genéticas positivas en cribados: la cabeza `variant` con umbral 0,3522 obtiene recuperación del 91,6 % en `gold_v4_v2`, adecuada para construir conjuntos de entrenamiento de modelos de extracción de variantes o de bases de datos curadas.
+- Enrutamiento multilingüe de literatura biomédica: con umbrales específicos para chino (case 0,5435, variant 0,5719) y umbrales ingleses separados, el mismo artefacto puede prefiltrar documentos en ambos idiomas sin reentrenar el encoder.
+- Asistente de selección de estudios en plataformas de revisión sistemática: el modelo puede actuar como primera fase de cribado y delegar el resto a revisión humana usando el margen de revisión (`review_margin` = 0,01 para variante) para generar la cola manual.
+- Construcción de datasets etiquetados semi-automáticamente: la calibración de temperaturas y la auditoría de concordancia inter-anotador (κ de 0,817–0,937 en `gold_v4_v2`/`gold_v5`) permiten generar etiquetas automáticas de alta calidad y auditar los desacuerdos para añadir documentos de frontera al entrenamiento.
+- Filtro en pipelines de vigilancia de publicaciones bioinformáticas: combinando las dos cabezas en una regla conjunta con probabilidad calibrada, el modelo puede emitir alertas cuando un artículo nuevo satisface simultáneamente los criterios de caso clínico y variante genética, reduciendo el volumen de revisión manual.
 
 ## Benchmarks y rendimiento
 
-Validación retenida por grupo y tiempo (23.573 documentos, ratio de casos 1:11):
+Los resultados se reportan sobre holdouts congelados nunca usados en entrenamiento. `gold_v4_v2` (400 documentos con doble anotación y consenso arbitrado) y `gold_v5` (200 documentos independientes con anotación A/B y arbitraje) son los conjuntos principales; `gold_v3` corresponde al benchmark Lingua.
 
-| Cabeza | AP | AUC | Mejor F1 | Mejor umbral |
-|---|---|---|---|---|
-| case | 0,9372 | 0,9820 | 0,9083 | 0,888 |
-| variant | 0,8587 | 0,8720 | 0,7931 | 0,685 |
+| Conjunto | Cabeza | n (positivos) | AP / AUC (3 semillas) | P / R / F1 (seed42) | Umbral |
+|---|---|---:|---:|---:|---:|
+| gold_v3 | case | 200 (41) | 0,9606 ± 0,0047 / 0,9878 | 0,939 / 0,756 / 0,838 | 0,6014 |
+| gold_v3 | variant | 190 (107) | 0,8719 ± 0,0057 / 0,8788 | 0,825 / 0,879 / 0,851 | 0,3522 |
+| gold_v4_v2 | case | 399 (223) | 0,9899 ± 0,0012 / 0,9880 | 0,946 / 0,937 / 0,941 | 0,6014 |
+| gold_v4_v2 | variant | 400 (95) | 0,9126 ± 0,0034 / 0,9612 | 0,680 / 0,916 / 0,780 | 0,3522 |
+| gold_v5 | case | 199 (111) | 0,9794 ± 0,0058 / 0,9839 | 0,982 / 0,955 / 0,968 | 0,6014 |
+| gold_v5 | variant | 199 (43) | 0,9211 ± 0,0054 / 0,9611 | 0,691 / 0,884 / 0,776 | 0,3522 |
 
-Tres semillas (42/7/123), cada una validada en su propio split:
+| Evaluación en chino (seed42) | Cabeza | n (positivos) | AP / AUC | P / R / F1 | Umbral |
+|---|---|---:|---:|---:|---:|
+| zh random OA | case | 60 (3) | 1,000 / 1,000 | 1,000 / 0,667 / 0,800 | 0,5435 |
+| zh random OA | variant | 59 (2) | 0,667 / 0,965 | 0,333 / 0,500 / 0,400 | 0,5719 |
+| zh case-targeted | case | 59 (59) | Clase única | 1,000 / 0,881 / 0,937 | 0,5435 |
+| zh case-targeted | variant | 59 (47) | 0,983 / 0,936 | 0,956 / 0,915 / 0,935 | 0,5719 |
 
-| Cabeza | AP (3 semillas) | AUC (3 semillas) |
-|---|---|---|
-| case | 0,9304 ± 0,0136 | 0,9803 |
-| variant | 0,8519 ± 0,0068 | 0,8621 |
+| Calibración conjunta inglesa | n (positivos) | AP / AUC | P / R / F1 | Tasa de marcado |
+|---|---:|---:|---:|---:|
+| case | 293 (161) | 0,9978 / 0,9973 | 0,9755 / 0,9876 / 0,9815 | 0,5563 |
+| variant | 298 (67) | 0,8594 / 0,9435 | 0,6040 / 0,8658 / 0,7121 | 0,338 |
 
-Documentos externos nunca usados en entrenamiento (`eval_gold`):
+Además, la comparación de la segunda etapa (variant-only) frente al checkpoint v8 tierfocal completo muestra: AP OOF de variante 0,9374 → 0,9386 (AUC 0,9508 → 0,9530); AP de variante en `gold_v4_v2` 0,9103 → 0,9126; AP de variante en `gold_v5` 0,9059 → 0,9211; AP de variante en `gold_v3` 0,8758 → 0,8719; y la AP de `case` estable dentro de ±0,004. En la regla conjunta con umbrales ingleses (case 0,6014; variant 0,3522), la calibración conjunta obtiene P/R/F1 = 0,715 / 0,905 / 0,799, y el corpus completo acepta 8.023 documentos (25,7 %) frente a 8.384 con la versión anterior.
 
-| Conjunto | Cabeza | n (positivos) | Métrica |
-|---|---|---|---|
-| gold-49, inglés | case | 49 | AP 0,9938 |
-| gold-49, inglés | variant | 49 | AP 1,000 con umbral 0,881 (30 positivos) |
-| gold de variantes en/es (anotado con Lingua) | variant | 100 | AP 0,8610 / AUC 0,8705 (v3 semilla 42); referencia ajustada con Lingua: 0,8310 |
-| pares en español | variant | 30 (14 pares) | precisión por pares 0,900 (27/30) |
-| casos clínicos chinos (dirigido a casos) | variant | 59 (47) | AP 0,9504 / AUC 0,821; P 0,797 / R 1,000 con umbral 0,687 |
-| literatura china aleatoria de acceso abierto | variant | 59 (2) | AP 0,750 / AUC 0,982; con umbral 0,687 marca 23/59 (P 0,087) |
-
-Umbrales de despliegue publicados:
-
-| Población | Cabeza | Umbral | Precisión | Recall |
-|---|---|---|---|---|
-| inglés/multilingüe (tal cual) | case | 0,877 | 0,898 | 0,851 |
-| inglés/multilingüe (tal cual) | variant | 0,687 | 0,766 | 0,822 |
-| chino, P≥0,9 con 3,8 % de positivos | variant | 0,935 | 1,000 | 0,449 |
-| chino, R≥0,9 con 3,8 % de positivos | variant | 0,887 | 0,272 | 0,959 |
-
-El conjunto aleatorio chino solo contiene 2 positivos: documenta el colapso de precisión con una tasa de positivos del ~3 %, no la calidad de ranking.
+La fiabilidad de la doble anotación se reporta como acuerdo/κ de 0,919/0,817 (relevancia), 0,939/0,876 (caso) y 0,952/0,863 (variante) en `gold_v4_v2`; y 0,938/0,839, 0,969/0,937 y 0,944/0,841 en `gold_v5`. Existe además un suplemento enriquecido en variantes (100 documentos, 50 positivos) que se reporta por separado por ser más difícil.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo completo en fp32 ocupa aproximadamente 0,44 GB (110 M de parámetros); en fp16 alrededor de 0,22 GB. El repositorio pesa 0,4 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; se ha validado con `device="cuda"` en el loader de ejemplo. Para lotes grandes, una RTX 3090/4090 o A100/H100 permiten mayor throughput.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 2060 o superior, e incluso en CPU para volúmenes moderados).
-- Opciones de despliegue: `load_model.py` del repositorio (torch + transformers + peft); el repositorio de entrenamiento ofrece `MultiTaskPredictor` con el comando `pb-multitask predict --config config.deploy.json --input docs.jsonl --output scores.jsonl`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (es un clasificador, no un modelo generativo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita en la ficha del modelo. El encoder base PubMedBERT tiene 110,1 millones de parámetros; en precisión de 16 bits los pesos del encoder rondan los 220 MB, más los adaptadores DoRA y las dos cabezas (617.478 parámetros entrenables). Sin embargo, esta estimación no se deriva de datos de pesos publicados y debe tratarse como orientativa.
+- GPU recomendadas: no disponibles en la información proporcionada. Un modelo de encoder con menos de 1 GB de pesos efectivos es apto para GPUs de consumo, pero el autor no publica recomendaciones específicas.
+- Cabe en GPU de consumo: probablemente sí (encoder de 110 M de parámetros), aunque no se aportan datos oficiales de VRAM ni latencia.
+- Opciones de despliegue: el repositorio incluye `load_model.py` como cargador autocontenido y archivos de configuración `config.json`, `config.deploy.json` y `config.deploy_zh.json` para aplicar los umbrales. No se mencionan despliegues con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El modelo procesa hasta 12 fragmentos de 480 tokens por documento, lo que determina el coste de inferencia por documento, pero no se publican medidas.
 
 ## Comparativa con modelos similares
+No se dispone de comparativas con modelos de la misma categoría dentro del material proporcionado. El propio autor reporta que la fusión de puntuaciones de PubMedBERT con BioLink-large, BioLink-base y MedCPT no aportó ganancias significativas de AP de variante (las mejores calibraciones fueron solo con PubMedBERT, y los intervalos de confianza bootstrap incluían el cero). No se dispone de datos comparativos con otros clasificadores de casos clínicos o de variantes genéticas.
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros base | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| variant-case-dora | 110,1 M (614 K entrenables) | 480 tokens por chunk, hasta 12 chunks | Clasificación multitarea biomédica (caso + variante) | Apache 2.0 | Hugging Face (lanshi/variant-case-dora) |
-| NeuML/pubmedbert-base-embeddings | ~110 M | 512 tokens (BERT base) | Embeddings biomédicos | Apache 2.0 | Hugging Face |
-| PubMedBERT (Microsoft) | ~110 M | 512 tokens | Modelo base biomédico | MIT | Hugging Face (microsoft/BiomedNLP-PubMedBERT-base-uncased-abstract-fulltext) |
-
-No se dispone de datos de benchmarks comparativos directos con alternativas en la información proporcionada. La comparación se limita a parámetros, contexto y licencia.
+| lanshi/variant-case-dora | PubMedBERT (110 M) + 617.478 entrenables | 480 tokens × ≤ 12 fragmentos | AP case hasta 0,9899; AP variant hasta 0,9211 | Apache 2.0 | Hugging Face |
+| NeuML/pubmedbert-base-embeddings | PubMedBERT (110 M) | Contexto de PubMedBERT | No disponible | No disponible | Hugging Face (modelo base) |
+| BioLink-large / BioLink-base / MedCPT | No disponible | No disponible | Sin ganancia significativa al fusionar con PubMedBERT en la tarea variante | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo base es de orientación inglesa; la calidad en chino, japonés y coreano solo se ha medido en chino y es inferior a la del inglés. Los umbrales dependen de la población de despliegue.
-- La cabeza `case` se entrena con etiquetas de esquema; los documentos en inglés solo con abstract (marcados como "unknown") se excluyen del entrenamiento, por lo que la cabeza es menos fiable cuando solo se dispone de abstract.
-- No se deben reutilizar los umbrales ingleses sobre entrada en chino; es necesario recalibrar con `calibrate_thresholds.py` cuando la tasa de positivos difiere.
-- El ruido de etiquetas por cabeza se estima en torno al 10 % de las etiquetas humanas en ambas direcciones, ya que las etiquetas de entrenamiento son silver, no anotación manual exhaustiva.
-- En regímenes de baja prevalencia (por ejemplo, ~3 % de positivos en literatura china aleatoria) la precisión colapsa: con umbral 0,687 se marcan 23 de 59 documentos con solo 2 positivos reales (P 0,087).
-- Las dos cabezas son independientes y no se aplica ninguna restricción conjunta; las puntuaciones pueden ser inconsistentes entre sí.
-- Riesgo de alucinación no aplicable en el sentido generativo (es un clasificador), pero sí hay riesgo de falsos positivos y falsos negativos en ambas cabezas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no redistribuye texto de artículos ni identificadores; el cumplimiento de las licencias de las fuentes de datos (PMC de acceso abierto) es responsabilidad del usuario.
-- No se han publicado datos de latencia ni throughput en la información disponible.
+- Rendimiento limitado en chino para la cabeza de variante en documentos aleatorios: AP 0,667 con solo 2 positivos de 59 documentos, con F1 de 0,400; no debe extrapolarse a otros dominios sin recalibrar.
+- Los umbrales son dependientes de la población: el propio autor advierte que deben recalibrarse para la tasa de positivos objetivo. Los umbrales ingleses se optimizaron sobre 891 documentos etiquetados (calibration_v1 + gold_v4_v2 + gold_v5) y los chinos sobre un conjunto diferente; aplicar los umbrales por defecto a otra distribución puede degradar la precisión o la recuperación.
+- La cabeza de variante presenta una precisión más baja que la de caso (P de 0,60–0,69 con recuperación alta, y P de 0,825–0,956 según conjunto): el modelo está calibrado para priorizar recuperación, con riesgo de falsos positivos.
+- Existe un suplemento enriquecido en variantes (100 documentos, 50 positivos) que es más difícil y que debe reportarse por separado, sin mezclarse con el núcleo aleatorio; sus métricas son peores que las del núcleo aleatorio.
+- Las etiquetas de relevancia no se distribuyen en el artefacto de dos cabezas; no se pueden reproducir las métricas de relevancia del entrenamiento de tres tareas a partir del checkpoint publicado.
+- El alcance del recuento de parámetros no está verificado y no se deriva directamente de los pesos; no se deben inferir requisitos de VRAM a partir de él.
+- El modelo es exclusivamente un clasificador de encoder: no genera texto, no realiza razonamiento multi-paso, no soporta tool calling, agentes, visión ni audio.
+- El tokenizador es de PubMedBERT con contexto de 480 tokens por fragmento; documentos con estructura muy distinta (resúmenes muy cortos, tablas extensas) pueden caer fuera de la distribución de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `NeuML/pubmedbert-base-embeddings` y los datos de entrenamiento (literatura PubMed) tienen sus propias condiciones que conviene verificar antes de un despliegue comercial.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea en fronteras ambiguas (caso clínico vs. cohorte pequeña; variante real vs. mención de gen); se recomienda revisión manual con el margen configurado (`review_margin` = 0,01 para variante).
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/lanshi/variant-case-dora
-- Repositorio de entrenamiento: https://github.com/lanshi17/PubMedBERT-case_only
-- Modelo base: https://huggingface.co/NeuML/pubmedbert-base-embeddings
-- Figura de arquitectura (en el repositorio del modelo): assets/architecture.png, assets/architecture.svg, assets/architecture.pdf
-- Loader de ejemplo: load_model.py (en el repositorio del modelo)
-- Configuraciones de despliegue: config.deploy.json, config.deploy_zh.json (en el repositorio del modelo)
-- Métricas de evaluación: eval_metrics.json (en el repositorio del modelo)
+- Repositorio en Hugging Face: https://huggingface.co/lanshi/variant-case-dora
+- Modelo base: `NeuML/pubmedbert-base-embeddings` (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Archivos citados en la model card: `model.safetensors`, `config.json`, `config.deploy.json`, `config.deploy_zh.json`, `tokenizer.json`, `tokenizer_config.json`, `load_model.py`, `eval_metrics.json`, `assets/architecture.png`, `assets/architecture.pdf`, `assets/architecture.svg`
+- Documento de evidencias mencionado: `EVIDENCE-040.md` (no se proporciona URL)
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

@@ -2,110 +2,111 @@
 
 ## Resumen
 
-follicle-fu-v0.1 es un modelo de deteccion de objetos orientado a la tricoscopia, desarrollado por el colectivo openhairstack como linea base de un proyecto de investigacion abierta sobre analisis capilar. Su tarea consiste en localizar unidades foliculares en imagenes de cuero cabelludo y clasificarlas segun el numero de pelos que contienen (clases `fu1` a `fu5`, donde `fu5` agrupa cinco o mas). Se distribuye bajo licencia Apache 2.0 y esta pensado exclusivamente para investigacion, benchmarking academico y demostraciones educativas, no para diagnostico clinico.
+`follicle-fu-v0.1` es un modelo de deteccion de objetos desarrollado por el proyecto openhairstack (Salik Shah) para la deteccion de unidades foliculares en imagenes de tricoscopia. Se trata de un checkpoint baseline de investigacion basado en YOLO11n y exportado tambien a ONNX, pensado como punto de partida reproducible para estudiar la deteccion de unidades foliculares y la clasificacion del numero de pelos por unidad (`fu1` a `fu5`).
 
-Tecnicamente es una red de deteccion de la familia YOLO, concretamente la variante YOLO11n (nano) con cajas alineadas a los ejes. Se publica en dos formatos: pesos PyTorch (`best.pt`) y un export a ONNX (`model.onnx`) destinado a ejecucion en el navegador mediante ONNX Runtime Web. El entrenamiento se realizo en Google Colab sobre una GPU Tesla T4 durante 60 epocas, con imagenes de 640 px y un lote de 16.
+El propio autor declara que se trata de un resultado negativo: en el split de validacion reportado (122 imagenes, 1.013 instancias anotadas) el modelo obtiene mAP50 de 0,001 y mAP50-95 de 0,000, con precision de 0,001 y recall de 0,050. Es decir, el checkpoint no establece una deteccion, conteo o estimacion de densidad folicular util.
 
-La relevancia del modelo es mas documental que practica: el propio autor publica un analisis honesto en el que las metricas de validacion son practicamente nulas (mAP50 de 0.001 y un recall global del 5 %), lo que convierte esta version en un punto de partida reproducible y en un ejemplo de transparencia sobre limitaciones, mas que en una herramienta lista para produccion. La hoja de ruta anunciada apunta a una v0.2 con mayor resolucion de entrada y cajas orientadas.
+Su relevancia actual es metodologica: documenta de forma transparente un fallo de entrenamiento (desbalance extremo de clases, resolucion insuficiente a 640 px, cobertura limitada del dataset) y sirve como base para iteraciones futuras (v0.2 con `imgsz=1280` y cajas orientadas `yolo11n-obb`). No debe emplearse en cribado, evaluacion clinica, diagnostico ni planificacion quirurgica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (deteccion de objetos, cajas alineadas a los ejes) |
-| Parametros totales | no disponible (el autor no publica el recuento del checkpoint; YOLO11n es la variante nano de la familia YOLO11) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (deteccion sobre imagenes) |
+| Arquitectura | YOLO11n (deteccion con cajas axis-aligned) |
+| Parametros totales | no disponible (variante YOLO11n de Ultralytics) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no secuencial) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch `.pt` y ONNX `.onnx` sin cuantizar) |
+| Idiomas soportados | no disponible (el tag de idioma es `en`, sin relevancia para la tarea) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`best.pt`) y ONNX (`model.onnx`) |
+| Formato de pesos | PyTorch (`best.pt`) y ONNX (`model.onnx`, uso con ONNX Runtime Web) |
+
+Datos adicionales: tarea de deteccion de objetos mas clasificacion de conteo de pelo en las clases `fu1` (1 pelo), `fu2` (2 pelos), `fu3` (3 pelos), `fu4` (4 pelos) y `fu5` (5 o mas). Entrenamiento en Google Colab con GPU Tesla T4, 60 epocas, `imgsz=640`, `batch=16`, `seed=0`. Tamano del repo en el Hub: 0,0 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO11n en su configuracion de deteccion estandar, con prediccion de cajas delimitadoras alineadas a los ejes. La tarea combina localizacion y clasificacion en cinco clases discretas segun el numero de pelos por unidad folicular (`fu1` = 1 pelo, `fu2` = 2 pelos, `fu3` = 3, `fu4` = 4 y `fu5` = 5 o mas). El entrenamiento se llevo a cabo en Google Colab sobre una Tesla T4, con 60 epocas, resolucion de entrada de 640 px, tamano de lote de 16 y semilla fijada a 0 para reproducibilidad.
+El modelo es una instancia de YOLO11n, la variante nano de la familia YOLO11 de Ultralytics, una arquitectura de deteccion de objetos en una sola etapa basada en redes convolucionales con cabezal de prediccion densa. La salida son cajas axis-aligned etiquetadas con la clase de unidad folicular segun el numero de pelos. Se distribuyen dos artefactos con hash SHA-256 documentado: `best.pt` (PyTorch) y `model.onnx` (para inferencia en cliente con ONNX Runtime Web).
 
-El conjunto de datos, `follicle-v0.1`, consta de 688 imagenes tricoscopicas originales bajo licencia CC BY 4.0, procedentes del dataset `ranaudio/hair-follicle-detection-gjgak` alojado en Roboflow Universe. No se menciona el uso de tecnicas de ajuste por refuerzo ni de preferencias humanas (RLHF/DPO), algo coherente con una tarea de vision supervisada. La division de validacion comprende 122 imagenes y 1.013 instancias anotadas.
+El entrenamiento se realizo sobre 688 imagenes tricoscopicas de origen, con un split de validacion reportado de 122 imagenes y 1.013 instancias anotadas. La distribucion de clases en validacion esta fuertemente sesgada hacia `fu2` (587 instancias), seguida de `fu1` (277), `fu3` (133), `fu4` (15) y `fu5` (1). No se menciona uso de RLHF, DPO ni tecnicas de ajuste por refuerzo. El registro de procedencia (`provenance.json`) documenta el identificador de la fuente original; el dataset de origen se cita como `ranaudio/hair-follicle-detection-gjgak` bajo licencia CC BY 4.0. El autor reconoce como debilidades el desbalance de clases, la resolucion insuficiente para foliculos microscopicos a 640 px y la falta de cobertura de patrones de rizo, pelo canoso y tonos de piel diversos.
 
 ## Capacidades
 
-- Deteccion de unidades foliculares en imagenes de tricoscopia (localizacion de cajas delimitadoras).
-- Clasificacion del recuento de pelos por unidad en cinco categorias (`fu1` a `fu5`).
-- Export a ONNX para inferencia en el lado del cliente dentro del navegador mediante ONNX Runtime Web.
-- Ejecucion en entornos ligeros, incluida la inferencia en CPU, gracias al tamano reducido de la variante nano.
-- Soporte de tool calling, function calling o agentes: no disponible (modelo de vision, sin interfaz de lenguaje).
-- Razonamiento multi-paso, capacidades multilingues, modo de pensamiento, vision-lenguaje o audio: no disponible.
+- Deteccion de objetos en imagenes de tricoscopia con clasificacion por numero de pelos por unidad folicular (`fu1` a `fu5`).
+- Inferencia en navegador o en cliente mediante el artefacto ONNX y ONNX Runtime Web.
+- Reproduccion del baseline de investigacion y analisis de errores.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, soporte de agentes ni capacidades multilingues.
+- El rendimiento medido es practicamente nulo (mAP50 0,001; recall 0,050), por lo que no se le puede atribuir capacidad funcional de deteccion folicular.
 
 ## Casos de uso
 
-- Investigacion academica sobre analisis capilar: el modelo sirve como linea base reproducible para comparar futuras versiones o metodos alternativos en tareas de deteccion de unidades foliculares, dado que el autor documenta la procedencia de los datos y las metricas de validacion.
-- Benchmarking de deteccion de objetos en dominios medicos: util para estudiar el comportamiento de arquitecturas YOLO en imagenes con clases muy desbalanceadas y objetos de escala microscopica.
-- Demostraciones educativas: su export a ONNX permite ilustrar el ciclo completo de entrenamiento, exportacion e inferencia en navegador sin infraestructura de servidor.
-- Pruebas de integracion en cliente web: valida el flujo de carga de un modelo ONNX en el navegador para prototipos de analisis de imagen en tiempo real.
-- Desarrollo del pipeline de datos de openhairstack: sirve para verificar la cadena de anotacion, versionado de datasets y publicacion de modelos del proyecto.
-- Punto de partida para reentrenamiento: dado que las metricas son casi nulas, un equipo puede reutilizar la configuracion de entrenamiento como plantilla y corregir el desbalance de clases y la resolucion.
-- Prototipado de herramientas no clinicas de bienestar capilar: siempre que se respete la advertencia explicita de que el modelo no es apto para diagnostico ni triaje medico.
+- Reproduccion de experimentos academicos: el checkpoint y sus hashes permiten replicar el fallo documentado y comparar con futuras versiones (v0.2 con `imgsz=1280`, `yolo11n-obb`) en el estudio de sensibilidad a resolucion y cajas orientadas.
+- Analisis de errores y depuracion de pipelines de anotacion: inspeccionar las predicciones sobre el split de 122 imagenes ayuda a identificar problemas de etiquetado, desbalance de clases y escalas en imagenes tricoscopicas.
+- Estudio de tecnicas de rebalanceo de clases: comparar estrategias de sobremuestreo o perdidas ponderadas frente a este baseline con recall de 0,249 solo en `fu2`.
+- Pruebas de integracion de modelos ONNX en cliente: el artefacto `model.onnx` sirve para validar el flujo de inferencia en navegador con ONNX Runtime Web antes de sustituirlo por un checkpoint funcional.
+- Educacion metodologica sobre evaluacion de modelos medicos: sirve como ejemplo publico de como reportar metricas desfavorables y limitaciones de forma honesta.
+- Pruebas de carga y evaluacion de infraestructura: dado su tamano nano, permite validar pipelines de despliegue (Ultralytics, ONNX Runtime) sin coste computacional relevante, aun sin uso productivo.
+
+No se recomienda ningun caso de uso clinico, de cribado, de conteo folicular para decisiones, de estimacion de densidad o injertos, ni de planificacion quirurgica.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor sobre el conjunto de validacion (122 imagenes, 1.013 instancias):
+Metricas reportadas en el split de validacion (122 imagenes, 1.013 instancias):
 
 | Metrica | Valor |
 |---|---|
-| mAP50 | 0.001 |
-| mAP50-95 | 0.000 |
-| Precision | 0.001 |
-| Recall | 0.050 |
+| mAP50 | 0,001 |
+| mAP50-95 | 0,000 |
+| Precision | 0,001 |
+| Recall | 0,050 |
 
 Rendimiento por clase:
 
-| Clase | Etiqueta | mAP50-95 | Precision | Recall | Instancias de validacion |
+| Clase | Etiqueta | mAP50-95 | Precision | Recall | Instancias en validacion |
 |---|---|---|---|---|---|
-| `fu1` | 1 pelo | 0.000 | 0.000 | 0.000 | 277 |
-| `fu2` | 2 pelos | 0.001 | 0.004 | 0.249 | 587 |
-| `fu3` | 3 pelos | 0.000 | 0.000 | 0.000 | 133 |
-| `fu4` | 4 pelos | 0.000 | 0.000 | 0.000 | 15 |
-| `fu5` | 5+ pelos | 0.000 | 0.000 | 0.000 | 1 |
+| `fu1` | 1 pelo | 0,000 | 0,000 | 0,000 | 277 |
+| `fu2` | 2 pelos | 0,001 | 0,004 | 0,249 | 587 |
+| `fu3` | 3 pelos | 0,000 | 0,000 | 0,000 | 133 |
+| `fu4` | 4 pelos | 0,000 | 0,000 | 0,000 | 15 |
+| `fu5` | 5+ pelos | 0,000 | 0,000 | 0,000 | 1 |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible. Los valores anteriores reflejan un rendimiento practicamente nulo en deteccion, con un unico resultado apreciable en el recall de la clase mayoritaria `fu2` (0.249).
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Por la naturaleza de la variante nano de YOLO11 y una entrada de 640 px, la inferencia cabe holgadamente en GPUs de gama baja o incluso en CPU, aunque el autor no publica cifras.
-- GPU recomendadas: no especificadas por el autor. El entrenamiento se realizo en una GPU Tesla T4, lo que sugiere que cualquier GPU con prestaciones equivalentes o superiores es suficiente para reentrenar.
-- GPU de consumo: es razonable esperar que quepa en GPUs de consumo (por ejemplo, series RTX xx60 o superiores), aunque no hay cifras publicadas que lo confirmen.
-- Opciones de despliegue: PyTorch (carga directa de `best.pt`) y ONNX Runtime Web para inferencia en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no son aplicables a un modelo de vision de este tipo.
-- Latencia y throughput: no disponibles. No se publican mediciones de latencia ni de imagenes por segundo.
+- El modelo es una variante nano de YOLO11n, por lo que la inferencia cabe holgadamente en cualquier GPU consumer y en CPU.
+- VRAM estimada: no disponible de forma explicita; por la arquitectura nano y la resolucion de 640 px, del orden de cientos de MB en FP32, apto para tarjetas con 4 GB o menos.
+- GPU recomendadas para entrenamiento: el autor uso una Tesla T4 (Google Colab). Para inferencia, cualquier GPU consumer (por ejemplo RTX 3060 o superiores) o CPU es suficiente.
+- Cabe en GPU consumer: si, cualquier GPU consumer moderna y tambien en CPU.
+- Opciones de despliegue: Ultralytics (libreria nativa del checkpoint), ONNX Runtime y ONNX Runtime Web para inferencia en navegador. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, propios de modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles. Dado que el modelo no produce detecciones utiles, la evaluacion de latencia carece de interes practico.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada. A continuacion se indica el contexto de categoria sin cifras inventadas:
+No se han encontrado modelos comparables en la informacion proporcionada. Como referencia de arquitectura, otras variantes de la familia YOLO11 (por ejemplo `yolo11n-obb` citada por el propio autor para v0.2) podrian servir de punto de partida, pero no hay datos de rendimiento publicados en esta informacion para comparar.
 
-| Modelo | Arquitectura | Tarea | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| follicle-fu-v0.1 | YOLO11n | Deteccion de unidades foliculares | 640 px | Apache 2.0 | Hugging Face (PyTorch + ONNX) |
-| Alternativas de deteccion capilar | no disponible | Deteccion de unidades foliculares | no disponible | no disponible | no disponible |
-| Variantes generalistas YOLO (YOLO11n/YOLOv8n sin ajuste) | YOLO | Deteccion generica de objetos | configurable | AGPL-3.0 (Ultralytics) | repositorios publicos |
-
-No se han encontrado en la informacion proporcionada modelos comparables especificos de deteccion de unidades foliculares con los que contrastar metricas.
+| `follicle-fu-v0.1` | no disponible (YOLO11n) | no aplica | mAP50 0,001; mAP50-95 0,000 | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento casi nulo: mAP50 de 0.001 y precision de 0.001 en validacion; el modelo no es funcional para ninguna aplicacion real de deteccion fiable.
-- Desbalance de clases severo: el entrenamiento esta dominado por unidades de 2 pelos (`fu2`), donde se concentra el unico recall apreciable (0.249); las clases `fu3`, `fu4` y `fu5` son extremadamente escasas y no se detectan.
-- Limitacion de resolucion: los foliculos en recortes de 640 px son microscopicos, lo que degrada la deteccion; el autor senala que la v0.2 probara resoluciones de 1280 px y cajas orientadas (`yolo11n-obb`).
-- Falta de diversidad en los datos: las 688 imagenes no cubren toda la variedad de patrones de rizo, pelo canoso ni tonos de piel Fitzpatrick, lo que puede introducir sesgos y limitar la generalizacion.
-- Restriccion de uso: no apto para diagnostico clinico, triaje medico ni planificacion quirurgica. El proyecto incluye un aviso medico (`scalp-analyzer/MEDICAL_DISCLAIMER.md`) que debe respetarse.
-- Licencia: el modelo se publica bajo Apache 2.0, permisiva para uso comercial, pero el dataset de origen esta bajo CC BY 4.0 y requiere atribucion. El estado "research-only" aparece en las etiquetas de la model card, por lo que conviene revisar las condiciones antes de cualquier uso comercial.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos o detecciones espurias dada la baja precision.
-- Privacidad: el autor declara que el conjunto de entrenamiento no contiene datos identificables de pacientes.
+- Resultado negativo declarado: mAP50 de 0,001 y mAP50-95 de 0,000 en el split de validacion; el modelo no realiza deteccion folicular util.
+- Las metricas provienen de un split de validacion reportado, no de una validacion clinica independiente ni prospectiva.
+- Desbalance extremo de clases: `fu2` domina el conjunto (587 de 1.013 instancias); `fu4` (15 instancias) y `fu5` (1 instancia) son practicamente inexistentes en entrenamiento.
+- Limitacion de resolucion: a 640 px los foliculos resultan microscopicos; se planea probar `imgsz=1280` y cajas orientadas en v0.2.
+- Cobertura demografica insuficiente: las 688 imagenes no cubren todo el rango de patrones de rizo, pelo canoso ni tonos de piel Fitzpatrick diversos.
+- Riesgo de interpretacion erronea: el autor advierte explicitamente de que el modelo no debe usarse para cribado, evaluacion clinica, diagnostico, planificacion quirurgica, conteo de pelos o foliculos, estimacion de densidad o injertos, ni mediciones en el mundo real.
+- La afirmacion de que los datos no contienen informacion identificable de pacientes requiere revision documentada de procedencia, consentimiento y privacidad; la publicacion de metadatos no constituye dicha evidencia.
+- Restricciones de licencia: Apache 2.0 para el modelo; los datos de origen se citan como CC BY 4.0, con atribucion documentada en el proyecto.
+- El modelo no dispone de capacidades de lenguaje, razonamiento, tool calling ni agentes, por lo que no es adecuado para tareas de texto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/openhairstack/follicle-fu-v0.1
-- Dataset `follicle-v0.1`: openhairstack/follicle-v0.1
-- Dataset de origen en Roboflow Universe: `ranaudio/hair-follicle-detection-gjgak` (CC BY 4.0)
-- Documentacion de procedencia de datos: https://github.com/openhairstack/data-pipeline/blob/main/DATASETS.md
-- Aviso medico del proyecto: `scalp-analyzer/MEDICAL_DISCLAIMER.md`
-- Discusiones en GitHub: https://github.com/orgs/openhairstack/discussions
-- Contacto en X: https://x.com/salik
+- Registro de procedencia del run: `provenance.json` (en el repositorio del modelo)
+- Documentacion de atribucion de datasets: https://github.com/openhairstack/data-pipeline/blob/main/DATASETS.md
+- Descargo medico del proyecto: `scalp-analyzer/MEDICAL_DISCLAIMER.md`
+- Discusiones del proyecto: https://github.com/orgs/openhairstack/discussions
+- Contacto del autor en X: https://x.com/salik
+- Dataset de origen citado: `ranaudio/hair-follicle-detection-gjgak` (CC BY 4.0)

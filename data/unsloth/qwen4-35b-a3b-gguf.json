@@ -5,7 +5,7 @@
   "author": "unsloth",
   "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
   "created_at": "2026-12-03T04:11:31.000Z",
-  "updated_at": "2026-12-28T14:21:26.000Z",
+  "updated_at": "2026-12-29T06:20:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -25,9 +25,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 5138,
-  "downloads_30d": 47589146,
-  "trending_score": 303,
+  "likes": 5179,
+  "downloads_30d": 48935010,
+  "trending_score": 320,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
   "storage_bytes": 1474318177472,
@@ -49,28 +49,28 @@
   "sources": [
     {
       "title": "Unsloth - Run and Train Models Locally",
-      "url": "https://unsloth.ai/",
+      "url": "https://www.unsloth.ai/",
       "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
     },
     {
-      "title": "GitHub - unslothai/unsloth: Local UI to run and train LLMs and ...",
+      "title": "GitHub - unslothai/unsloth: Run and train LLMs and diffusion models ...",
       "url": "https://github.com/unslothai/unsloth",
-      "snippet": "The core Unsloth package remains licensed under Apache 2.0, while certain optional components, such as the Unsloth Studio UI are …"
-    },
-    {
-      "title": "Introducing Unsloth Desktop | Unsloth Documentation",
-      "url": "https://unsloth.ai/docs/desktop",
-      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …"
-    },
-    {
-      "title": "Unsloth, what's the catch? Seems too good to be true. - Reddit",
-      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1ar7e4m/unsloth_whats_the_catch_seems_too_good_to_be_true/",
-      "snippet": "Feb 15, 2024 · Unsloth is free and Apache 2 open source licensed, is 2.2x faster, uses 70% less VRAM, has 0% degradation in …"
+      "snippet": "Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
     },
     {
       "title": "Get started with Unsloth | Unsloth Documentation",
       "url": "https://unsloth.ai/docs/new/studio/start",
-      "snippet": "Unsloth is a local, browser-based GUI for fine-tuning LLMs without writing any code. It wraps the training pipeline in a clean interface …"
+      "snippet": "A guide for getting started with training, data recipes, model exporting, and chat in Unsloth."
+    },
+    {
+      "title": "Models – Hugging Face",
+      "url": "https://huggingface.co/models?other=unsloth",
+      "snippet": "LuffyTheFox/Qwen4-35B-A3B-Genesis-BF16-GGUF ... DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX …"
+    },
+    {
+      "title": "Fine-Tune Faster with Unsloth | DGX Spark",
+      "url": "https://build.nvidia.com/spark/unsloth",
+      "snippet": "Unsloth is a performance-focused library for fine-tuning large language models. It reduces training time and memory use compared …"
     }
   ]
 }

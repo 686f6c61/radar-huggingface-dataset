@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "grapeV-ai/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "slug": "grapev-ai-nemochonk-nano-95b-a7b-preview-gguf",
+  "author": "grapeV-ai",
+  "url": "https://huggingface.co/grapeV-ai/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "created_at": "2026-12-29T16:20:16.000Z",
+  "updated_at": "2026-12-29T16:34:55.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 98492739727,
+  "parameters_human": "98.49B",
+  "storage_bytes": 128237845440,
+  "storage_human": "128.2 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

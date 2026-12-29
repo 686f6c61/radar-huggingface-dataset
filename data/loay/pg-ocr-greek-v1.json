@@ -55,6 +55,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Greek)",
+      "metric": "Overall (Greek)",
+      "value": 65.84
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Greek)",
+      "metric": "Text Edit Distance",
+      "value": 0.089
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Greek)",
+      "metric": "Reading Order Edit",
+      "value": 0.031
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Greek)",
+      "metric": "Table TEDS",
+      "value": 40.62
+    }
+  ],
   "sources": []
 }

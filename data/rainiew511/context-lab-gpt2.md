@@ -2,97 +2,117 @@
 
 ## Resumen
 
-Context Lab GPT-2 es una exportación a ONNX del modelo GPT-2 small de OpenAI (commit `607a30d`), publicada por el desarrollador rainiew511 para alimentar Context Lab, una aplicación web que ejecuta el modelo directamente en el navegador. No es un modelo nuevo ni reentrenado: los pesos son los originales de GPT-2 small en float32, convertidos a formato ONNX para poder ejecutarse en ONNX Runtime Web.
+`rainiew511/context-lab-gpt2` es una exportación a ONNX de GPT-2 small (124,4 millones de parámetros), derivada del checkpoint `openai-community/gpt2` (commit `607a30d`), creada por el usuario rainiew511 para el proyecto Context Lab, una aplicación web que ejecuta el modelo en el navegador y visualiza cómo el contexto modifica las predicciones y los pesos de atención. No es un modelo entrenado desde cero: los pesos son los valores originales en float32, convertidos a ONNX sin reentrenamiento alguno.
 
-El propósito del artefacto es la interpretabilidad didáctica. A diferencia de una exportación convencional, el grafo devuelve las matrices de atención de las 12 capas y los estados ocultos de las 13 etapas (embeddings más salida de cada capa), lo que permite visualizar cómo el contexto modifica las predicciones y la distribución de atención en tiempo real dentro de un navegador.
+Su valor diferencial está en el grafo exportado, que expone de forma nativa las matrices de atención de las 12 capas, los estados ocultos de cada capa y la salida de un *logit lens* en una posición configurable, además de incluir interruptores por cabeza, por capa de atención y por capa feed-forward para realizar ablaciones en tiempo de inferencia. Todo ello en una única pasada forward sobre la secuencia completa, sin caché KV y en float32.
 
-El modelo conserva la arquitectura y el tamaño de GPT-2 small (124 millones de parámetros, 1.024 tokens de contexto) y la licencia MIT modificada de OpenAI. Su relevancia es acotada: es una herramienta de análisis y docencia, no un modelo de producción para generación de texto a gran escala.
+Es relevante ahora porque permite hacer interpretabilidad mecánica reproducible (ablaciones por cabeza, *zero ablation*, lectura de estados intermedios) sin escribir código de enganche en PyTorch: basta con pasar tensores de conmutación en la entrada. El repositorio ocupa 1,5 GB y el fichero `model.onnx` pesa 497.906.822 bytes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT-2), atención eager, sin caché KV |
-| Parametros totales | 124 millones (aproximado, GPT-2 small); fichero ONNX de 497.891.156 bytes |
+| Arquitectura | Transformer decoder-only de GPT-2 small (12 capas, 12 cabezas de atención, dimensión de modelo 768), con atención eager |
+| Parametros totales | 124,4 millones (GPT-2 small; no se indica recuento propio en la model card) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens (entrada de 2 a 1.024 tokens) |
-| Tipos de cuantizacion | float32 únicamente (el autor indica que los pesos son los valores originales en float32) |
-| Idiomas soportados | no disponible (GPT-2 se entrenó principalmente en inglés; la model card no declara idiomas) |
+| Longitud de contexto | 1.024 tokens (T entre 2 y 1.024 según la firma de entrada) |
+| Tipos de cuantizacion | no disponible; el grafo exportado opera en float32 (la etiqueta de cuantización aparece en los tags del repo, pero la card declara pesos float32 originales) |
+| Idiomas soportados | no disponibles (heredados de GPT-2; la card no los declara) |
 | Licencia | MIT (licencia MIT modificada de OpenAI, incluida en `LICENSE`) |
-| Formato de pesos | ONNX (`model.onnx`), tokenizer en JSON |
+| Formato de pesos | ONNX (`model.onnx`, 497,9 MB); tokenizer en `tokenizer.json` y `tokenizer_config.json` |
+
+Entradas y salidas declaradas en la model card:
+
+| Tensor | Forma | Tipo | Descripción |
+|---|---|---|---|
+| `input_ids` | [1, T], T entre 2 y 1.024 | int | Tokens de entrada |
+| `head_switches` | [12, 12] | float32 | Interruptor por cabeza (0 = zero ablation) |
+| `attention_switches` | [12] | float32 | Interruptor por capa de atención |
+| `feed_forward_switches` | [12] | float32 | Interruptor por capa feed-forward |
+| `lens_position` | [1] | int64 | Token donde se lee el logit lens |
+| `logits` | [1, T, 50.257] | float32 | Logits de salida |
+| `attn.0` … `attn.11` | [1, 12, T, T] | float32 | Pesos de atención por capa |
+| `hidden.0` … `hidden.12` | [1, T, 768] | float32 | Embeddings y salida de cada capa |
+| `lens_logits` | [13, 50.257] | float32 | Logit lens en `lens_position` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de GPT-2 small: un transformer decoder-only con 12 capas, 12 cabezas de atención y dimensión oculta de 768, con atención causal completa. La exportación se realizó con atención eager para que el grafo pudiera exponer las matrices de atención de cada capa (`attn.0` a `attn.11`, con forma [1, 12, T, T]) y los estados ocultos (`hidden.0` a `hidden.12`). El modelo realiza una pasada forward completa sobre la secuencia, sin caché KV y en float32.
+La arquitectura es la de GPT-2 small: transformer decoder-only con 12 bloques, 12 cabezas de atención, dimensión de modelo 768 y contexto máximo de 1.024 tokens. La exportación se hizo con atención eager para que el grafo pueda devolver los pesos de atención y los estados ocultos de todas las capas. Los interruptores se implementan como multiplicaciones añadidas al grafo: el de una cabeza multiplica su salida antes de la proyección de salida de la capa (0 equivale a zero ablation) y los de atención y feed-forward multiplican lo que esas partes suman al residual, de modo que una capa con ambos a 0 propaga su entrada sin cambios. El *logit lens* reutiliza la norma final y el *unembedding* sobre el estado oculto de `lens_position` en cada nivel (fila 0 tras los embeddings, fila r tras la capa r−1, fila 12 tras la capa 11).
 
-No hubo entrenamiento ni ajuste alguno: los pesos son los de GPT-2 small originales. La herramienta de exportación es `tools/export.py` del repositorio Context Lab (commit `2e35491`), y la verificación se hizo con `tools/check.py` usando PyTorch 2.15.0, transformers 5.24.1 y ONNX Runtime 1.32.0. Sobre CPU con ONNX Runtime, comparando con PyTorch float32 en 64 y 256 tokens aleatorios y 16 prompts, la diferencia máxima fue de 2,0e-5 en pesos de atención y 6,9e-6 en probabilidades del siguiente token, con coincidencia total en el top 10 de siguientes tokens.
+No hubo entrenamiento ni ajuste fino: los pesos son los float32 originales de `openai-community/gpt2` convertidos a ONNX. La validación numérica se hizo en ONNX Runtime CPU con todos los interruptores a 1 sobre 64 y 256 tokens aleatorios y 16 prompts: las diferencias máximas frente a PyTorch float32 fueron de 2,0e-5 en pesos de atención y 6,9e-6 en probabilidades de siguiente token. Con partes desactivadas, comparando contra PyTorch calculando lo mismo por otra vía, las diferencias fueron 2,0e-5 y 4,3e-6; el top 10 de siguientes tokens coincidió siempre. El logit lens quedó a 4,5e-6 o menos de PyTorch, con el mismo top 10 salvo tokens con probabilidades que difieren en menos de 1e-5, y su última fila igual a los logits. Herramientas empleadas: `tools/export.py` y `tools/check.py` del repo Context Lab (commit `6feb608`), con PyTorch 2.15.0, transformers 5.24.1 y ONNX Runtime 1.32.0.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés, heredada de GPT-2 small.
-- Predicción del siguiente token con logits completos sobre el vocabulario.
-- Exposición de pesos de atención por capa y cabeza, útil para análisis de interpretabilidad.
-- Exposición de estados ocultos intermedios (embeddings y salida de cada capa).
-- Ejecución en navegador mediante ONNX Runtime Web, sin servidor.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento.
-- No tiene capacidades multimodales (ni visión ni audio).
-- Capacidad multilingüe muy limitada, no declarada por el autor.
+- Generación de texto autorregresiva de siguiente token con GPT-2 small (vocabulario de 50.257 tokens).
+- Extracción de pesos de atención de las 12 capas en una sola pasada, con formas [1, 12, T, T].
+- Acceso a los estados ocultos intermedios (`hidden.0` a `hidden.12`), incluyendo embeddings y salida de cada capa.
+- Logit lens en una posición arbitraria del contexto, con las 13 filas correspondientes a embeddings y a cada capa.
+- Ablación por cabeza (144 interruptores), por capa de atención (12) y por capa feed-forward (12), sin modificar pesos.
+- Inferencia sin caché KV: una pasada forward sobre la secuencia completa en float32.
+- Ejecución en navegador mediante ONNX Runtime Web, orientada a la aplicación Context Lab.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no declaradas en la información disponible.
+- Capacidades especiales: no se declaran modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Docencia de mecanismos de atención: la aplicación Context Lab muestra cómo cambian las matrices de atención al modificar el contexto de entrada, usando las salidas `attn.0` a `attn.11` directamente en el navegador.
-- Análisis de sensibilidad al contexto: comparar los logits y las probabilidades del siguiente token para la misma secuencia con contextos distintos, con la garantía de que las diferencias respecto a PyTorch son inferiores a 1e-5.
-- Visualización de representaciones internas: los estados ocultos `hidden.0` a `hidden.12` permiten trazar cómo se transforma la representación token a token capa a capa.
-- Prototipado de herramientas de interpretabilidad sin backend: al ejecutarse con ONNX Runtime Web, se puede desplegar como página estática y evitar costes de infraestructura.
-- Pruebas de regresión de exportaciones ONNX: el fichero `check.json` incluye la comparación con PyTorch y los valores de autocomprobación en carga, útil como referencia para validar otras exportaciones.
-- Demostraciones educativas de modelos de lenguaje: el tamaño de 124 millones de parámetros y el contexto de 1.024 tokens permiten ejecutar ejemplos completos en un portátil sin GPU dedicada.
+- Visualización didáctica de atención en el navegador: el grafo devuelve `attn.0` a `attn.11` directamente, lo que permite a Context Lab pintar qué tokens atienden a cuáles y actualizar el diagrama al cambiar el prompt sin instrumentación adicional.
+- Estudios de zero ablation: fijar a 0 una entrada de `head_switches` [12, 12] y medir el cambio en los logits o en las probabilidades del siguiente token permite localizar cabezas críticas para una tarea concreta sin tocar los pesos.
+- Análisis de capas por bloque: los interruptores `attention_switches` y `feed_forward_switches` permiten apagar atención o feed-forward en capas individuales (una capa con ambos a 0 actúa como identidad sobre el residual) para estudiar contribuciones por bloque.
+- Lectura de predicciones intermedias con logit lens: eligiendo `lens_position` y examinando `lens_logits` [13, 50.257] se observa en qué capa emerge la respuesta correcta, útil para depurar prompts y comparar hipótesis de circuitos.
+- Docencia y demos reproducibles: al ser un ONNX de 497,9 MB con tokenizer original y licencia MIT, se puede distribuir en entornos de aula y ejecutar en CPU con ONNX Runtime, con un autotest de carga incluido en `check.json`.
+- Integración en pipelines de análisis de contexto: usar `hidden.0` a `hidden.12` como representaciones congeladas para sondas lineales o clasificadores ligeros que estudien sesgo o codificación de propiedades en GPT-2 small.
+- Generación de texto básica en local: el modelo conserva los logits originales de GPT-2 small, por lo que puede usarse para completions de hasta 1.024 tokens en scripts de prueba con ONNX Runtime CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de fidelidad de la exportación frente a PyTorch:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor |
-|---|---|
-| Diferencia maxima en pesos de atencion (ONNX vs PyTorch float32) | 2,0e-5 |
-| Diferencia maxima en probabilidades del siguiente token | 6,9e-6 |
-| Coincidencia en top 10 de siguientes tokens | 100 % en las pruebas realizadas |
-| Condiciones de prueba | 64 y 256 tokens aleatorios, 16 prompts, ONNX Runtime CPU |
+Los únicos datos numéricos reportados son de equivalencia numérica frente a PyTorch, no de calidad de tarea:
+
+| Comprobacion | Diferencia maxima | Condiciones |
+|---|---|---|
+| Pesos de atencion vs. PyTorch float32 | 2,0e-5 | Todos los interruptores a 1, 64 y 256 tokens aleatorios, 16 prompts, ONNX Runtime CPU |
+| Probabilidades de siguiente token vs. PyTorch | 6,9e-6 | Mismas condiciones |
+| Partes desactivadas vs. PyTorch (zero ablation equivalente) | 2,0e-5 atencion / 4,3e-6 probabilidades | Interruptores a 0 comparados con corte de proyeccion en PyTorch |
+| Logit lens vs. PyTorch | ≤ 4,5e-6 | Posicion inicial, intermedia y final de 64 y 256 tokens y un prompt de control; top 10 identico salvo diferencias < 1e-5 |
+| Coincidencia de top 10 siguientes tokens | 100 % | Todas las comparaciones anteriores |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica de forma directa; el fichero ONNX ocupa 0,5 GB en float32 y en ejecución en CPU requiere del orden de 1 GB de RAM para el grafo y los tensores intermedios.
-- GPU recomendadas: no disponibles; el artefacto está pensado para ONNX Runtime Web y CPU.
-- Cabe en GPU de consumo: sí, cualquier GPU con 2 GB o más podría cargar el modelo, aunque no es el escenario previsto por el autor.
-- Opciones de despliegue: ONNX Runtime (CPU y Web), con los ficheros `model.onnx` y `tokenizer.json`; no se proporcionan pesos en safetensors, GGUF ni formatos para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La atención eager sin caché KV implica recalcular toda la secuencia en cada paso, lo que penaliza la generación autorregresiva frente a una implementación con caché.
+- VRAM estimada: no publicada. El fichero `model.onnx` ocupa 497,9 MB en float32; los pesos de GPT-2 small son 124,4 millones de parámetros. La memoria adicional depende de T: las salidas `attn.0` a `attn.11` suman 12 × 12 × T × T × 4 bytes por lote, es decir, unos 602 MB en T = 1.024, más los estados ocultos `hidden.0` a `hidden.12` (13 × T × 768 × 4 bytes, unos 40,9 MB en T = 1.024).
+- GPU recomendadas: no disponibles en la información del autor, que solo valida con ONNX Runtime CPU.
+- GPU de consumo: no se indica compatibilidad; por tamaño de pesos el modelo cabe en cualquier GPU de consumo moderna, pero el coste dominante es el tensor de atención O(T²) que impone la salida de pesos de atención.
+- Opciones de despliegue: ONNX Runtime (CPU y, presumiblemente, Web), que es lo usado en `check.json` y en Context Lab; vLLM, llama.cpp, Ollama y TGI no están mencionados ni es esperable que carguen este grafo con interruptores y salidas extra.
+- Latencia y throughput: no disponibles. El modelo ejecuta siempre una pasada completa sin caché KV, de modo que el coste por paso crece con T.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Context Lab GPT-2 (este) | 124 M | 1.024 | ONNX | MIT | Interpretabilidad en navegador |
-| openai-community/gpt2 | 124 M | 1.024 | safetensors, PyTorch | MIT modificada | Modelo base original |
-| DistilGPT-2 | 82 M | 1.024 | safetensors, PyTorch | MIT modificada | Variante destilada, más rápida |
-| GPT-2 medium | 355 M | 1.024 | safetensors, PyTorch | MIT modificada | Mayor capacidad, más coste |
+| `rainiew511/context-lab-gpt2` (esta ficha) | 124,4 M | 1.024 | Solo equivalencia numérica con PyTorch (≤ 2,0e-5) | MIT | Hugging Face, ONNX, repo Context Lab |
+| `openai-community/gpt2` | 124,4 M | 1.024 | Benchmarks de GPT-2 publicados por OpenAI; no citados en esta ficha | MIT modificada de OpenAI | Hugging Face, pesos PyTorch y TensorFlow |
+| Otros modelos de la misma categoria con herramientas de interpretabilidad | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría (exportaciones ONNX de GPT-2 para interpretabilidad) no está disponible en la información proporcionada.
+La diferencia práctica frente al GPT-2 original no está en la calidad de generación (los pesos son idénticos), sino en el grafo ONNX con salidas de atención, estados ocultos, logit lens e interruptores de ablación. Otras alternativas de interpretabilidad para GPT-2 (librerías de circuitos o TransformerLens) no se describen en la información disponible, por lo que no se comparan cifras.
 
 ## Limitaciones y advertencias
 
-- Es una exportación, no un modelo mejorado: hereda todas las limitaciones de GPT-2 small, incluida la tendencia a generar texto incoherente en secuencias largas y a reproducir sesgos presentes en los datos de entrenamiento originales.
-- Riesgo de alucinación alto: GPT-2 small no está alineado con instrucciones ni con preferencias humanas, y no incorpora RLHF ni DPO.
-- Contexto limitado a 1.024 tokens; no admite entradas más largas.
-- Sin caché KV: cada token generado requiere una pasada completa sobre la secuencia, lo que hace inviable su uso en generación de texto interactiva de baja latencia.
-- Idiomas: no se declaran idiomas soportados; el rendimiento fuera del inglés es previsiblemente bajo.
-- Licencia: MIT modificada de OpenAI; se permite uso comercial, pero OpenAI solicita indicar claramente que el contenido ha sido generado con GPT-2 y usarlo de forma responsable.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 1 de diciembre de 2026; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- La model card no documenta evaluación de sesgos ni de seguridad.
+- Sesgos: hereda íntegramente los sesgos conocidos de GPT-2 small, ya que no hubo ajuste fino ni alineamiento posterior.
+- Alucinaciones: al ser un modelo base de 124 millones de parámetros sin instrucción, produce completions que pueden ser factualmente incorrectas; no debe usarse como fuente de verdad.
+- Logit lens: el autor advierte explícitamente de que las capas intermedias no fueron entrenadas para dar respuestas, por lo que las filas intermedias de `lens_logits` son lecturas de estados intermedios y no predicciones calibradas.
+- Contexto e idioma: ventana máxima de 1.024 tokens (T entre 2 y 1.024); los idiomas no están declarados en la ficha, y GPT-2 está entrenado predominantemente en inglés.
+- Sin caché KV: cada token nuevo obliga a reprocesar la secuencia completa; no es adecuado para generación interactiva con latencia estricta.
+- Licencia: MIT según OpenAI, con la petición de usar GPT-2 de forma responsable e indicar claramente el contenido generado con él; el uso comercial está permitido por MIT, pero la atribución de contenido generado es una recomendación del autor original.
+- Etiqueta de cuantización: el repo incluye el tag de cuantización respecto a `openai-community/gpt2`, pero la card afirma que los pesos son float32; quien necesite cuantización int8 o int4 debe convertirla por su cuenta.
+- Memoria en T grande: la salida de `attn.0` a `attn.11` escala cuadráticamente con T; en ventanas de 1.024 tokens hay que reservar unos 600 MB extra solo para las matrices de atención.
+- Estado del repositorio: 0 descargas y 0 likes en la información proporcionada, y validación limitada a ONNX Runtime CPU; el soporte en Web u otras GPU no está verificado en la documentación.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rainiew511/context-lab-gpt2
-- Modelo base GPT-2 small: https://huggingface.co/openai-community/gpt2
+- Modelo base: https://huggingface.co/openai-community/gpt2
 - Repositorio Context Lab: https://github.com/rainiew511/context-lab
-- Script de exportación: https://github.com/rainiew511/context-lab/blob/2e35491/tools/export.py
-- Script de verificación: https://github.com/rainiew511/context-lab/blob/2e35491/tools/check.py
+- Script de exportación: https://github.com/rainiew511/context-lab/blob/6feb608/tools/export.py
+- Script de comprobación: https://github.com/rainiew511/context-lab/blob/6feb608/tools/check.py

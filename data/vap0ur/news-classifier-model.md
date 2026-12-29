@@ -2,88 +2,107 @@
 
 ## Resumen
 
-`vaP0ur/news-classifier-model` es un adaptador LoRA publicado por el usuario vaP0ur que se apoya en el modelo base `meta-llama/Llama-3.2-1B`. Por el identificador del repositorio, su proposito declarado es la clasificacion de noticias, aunque la model card no documenta la tarea concreta, las etiquetas de salida ni el procedimiento de entrenamiento. Tecnicamente es un repositorio PEFT de aproximadamente 0,1 GB, coherente con un adaptador ligero en lugar de un conjunto de pesos completos.
+`vaP0ur/news-classifier-model` es un adaptador LoRA publicado por Aryan Mukherjee (usuario vaP0ur) que convierte el modelo base `meta-llama/Llama-3.2-1B` en un clasificador de secuencias para articulos de noticias en ingles. El modelo asigna cada texto a una de cinco categorias cerradas: business, climate, health, politics y science. Se entreno con QLoRA (base cuantizada a 4 bits NF4 y adaptadores de bajo rango) sobre articulos extraidos de las secciones homonimas de NPR.
 
-El modelo resulta relevante como ejemplo de adaptacion de bajo coste de un modelo de 1.000 millones de parametros para una tarea downstream concreta. Al heredar la arquitectura y la ventana de contexto de Llama 3.2 1B y distribuirse en formato safetensors, puede cargarse en una GPU de consumo junto con el modelo base y enlazarse mediante la libreria `peft` y `transformers`.
-
-La informacion publicada es muy escasa: la model card conserva la plantilla original sin rellenar, la licencia y los idiomas figuran como no disponibles y no constan descargas ni valoraciones. Cualquier despliegue en produccion exige auditar primero el adaptador, verificar los datos de entrenamiento y respetar la licencia del modelo base.
+Se trata de un proyecto de aprendizaje y portfolio, no de un sistema listo para produccion. Su relevancia practica es que demuestra el patron de adaptar un LLM pequeno de 1.000 millones de parametros a una tarea discriminatoria usando solo 11,3 millones de parametros entrenables y un repositorio de 0,1 GB, lo que permite desplegar clasificacion de texto con un adaptador ligero sobre el modelo base. En la particion de test retenida obtuvo una precision del 88,9 % y un macro-F1 de 0,888 sobre 379 articulos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer decoder-only (modelo base `meta-llama/Llama-3.2-1B`) |
-| Parametros totales | No disponible para el adaptador; el modelo base declara 1.000 millones de parametros en su nomenclatura |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en el repositorio; heredada del modelo base Llama 3.2 1B |
-| Tipos de cuantizacion | No disponible (el repositorio contiene pesos del adaptador en safetensors; no se publican versiones GGUF ni cuantizadas) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Llama 3.2) con adaptador LoRA y cabeza de clasificacion de secuencia |
+| Parametros totales | Modelo base de 1B (no se indica el numero exacto); adaptador con unos 11,3 M de parametros entrenables |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens en entrenamiento; los articulos mas largos se truncan (contexto nativo del base no disponible en la informacion) |
+| Tipos de cuantizacion | Base cargada en 4 bits NF4 con doble cuantizacion (bitsandbytes); adaptador en safetensors |
+| Idiomas soportados | Ingles unicamente |
+| Licencia | Etiqueta del repo: MIT; la model card remite a Llama 3.2 Community License |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el modelo base `meta-llama/Llama-3.2-1B` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene un adaptador LoRA (etiqueta `lora`, libreria `peft 0.22.0`) construido sobre `meta-llama/Llama-3.2-1B`, un transformer decoder-only de la familia Llama 3.2 con atencion causal y 1.000 millones de parametros. El adaptador se almacena en safetensors junto con la configuracion de PEFT y se aplica sobre las capas del modelo base en tiempo de carga; no se distribuyen pesos completos.
+El modelo es un adaptador LoRA (r=16, alpha=32, dropout 0,05) aplicado sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de Llama-3.2-1B, junto con una cabeza de clasificacion de 5 clases. Todo el stack se entreno con QLoRA: base en 4 bits NF4 con doble cuantizacion, precision mixta (bf16 o fp16 segun la GPU), optimizador AdamW, learning rate 2e-4 con warmup del 5 % y decaimiento lineal, weight decay 0,01, batch efectivo de 16 y perdida de entropia cruzada ponderada por clase. Se registraron 10 epocas con reanudaciones intermedias, y el mejor checkpoint (epoca 5) se eligio por macro-F1 de validacion con early stopping de paciencia 2.
 
-No se dispone de informacion sobre el conjunto de datos de entrenamiento, el numero de tokens, la composicion del corpus, los hiperparametros del ajuste ni la existencia de fases de RLHF o DPO. Tampoco se documentan el numero de rangos LoRA, los modulos adaptados ni la duracion del entrenamiento. La unica referencia bibliografica presente en las etiquetas es el identificador `arxiv:1910.09700`, correspondiente a la calculadora de impacto de Lacoste et al., citada en la plantilla para estimar emisiones de carbono, no como paper del modelo.
+Los datos provienen de articulos de las secciones de politics, business, health, science y climate de NPR. Se elimino HTML, pies de foto y creditos, se descartaron articulos listados en mas de una categoria, duplicados exactos y textos de menos de 30 palabras. La particion estratificada es aproximadamente 70/15/15: unas 1.770 muestras de entrenamiento, 379 de validacion y 379 de test. Los articulos no se distribuyen con el modelo.
 
 ## Capacidades
 
-- Clasificacion de texto: el nombre del repositorio sugiere un clasificador de noticias, pero no se documentan el esquema de etiquetas, el numero de clases ni el porcentaje de acierto.
-- Generacion de texto base: heredada del modelo Llama 3.2 1B, condicionada al supuesto de que el adaptador no los degrade.
-- Razonamiento y comprension de texto corto: disponibles solo en la medida en que los proporciona el modelo base de 1.000 millones de parametros.
-- Tool calling y function calling: no documentados en el adaptador; dependen de las capacidades del modelo base.
-- Uso en agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles como dato; el modelo base Llama 3.2 declara soporte multilingue, pero el adaptador puede haberlo sesgado hacia el idioma de sus datos de entrenamiento.
-- Capacidades especiales: no se documentan vision, audio ni modo de razonamiento extendido; cualquier etiqueta think solo seria aplicable si el modelo base la incorpora, y no hay evidencia de ello en este repositorio.
+- Clasificacion de texto en ingles en 5 categorias fijas: business, climate, health, politics, science.
+- Devuelve una etiqueta unica por entrada, con logits y probabilidad softmax asociada.
+- Entrada esperada: articulos de noticias de cuerpo completo (se normalizan espacios y se truncan a 512 tokens).
+- No soporta generacion de texto, razonamiento multi-paso, codigo, matematicas, vision ni audio.
+- No incluye tool calling, function calling ni capacidades de agente.
+- Capacidad multilingue: no disponible (solo ingles).
+- Pensamiento explicito / etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Clasificacion de titulares y noticias por categoria: el modelo se invocaria tras cargar el adaptador sobre Llama 3.2 1B para asignar una etiqueta a cada texto; es adecuado si el autor lo entreno con etiquetas etiquetadas, extremo que hay que verificar antes de usarlo.
-- Enrutado de contenidos en un agregador de noticias: clasificacion de articulos entrantes para dirigirlos a secciones (economia, deportes, tecnologia) antes de pasar a un sistema de recomendacion o editorial.
-- Moderacion y deteccion de tematica sensible: etiquetado rapido de piezas informativas para filtrar contenidos antes de la revision humana, aprovechando el bajo coste del modelo de 1B.
-- Prototipado academico de clasificacion con adaptadores: estudio de LoRA sobre modelos pequenos comparando con tecnicas de fine-tuning completo, gracias al tamano de 0,1 GB del repositorio.
-- Clasificacion por lotes en entornos con recursos limitados: el modelo cabe en una GPU de consumo y permite procesar grandes volumenes de textos cortos en pipelines offline.
-- Generacion de datasets etiquetados asistida: uso del clasificador como preetiquetador para revision posterior por humanos, si se valida su fiabilidad con una muestra.
-- Integracion como componente en un sistema RAG: filtrado tematico previo a la recuperacion de documentos sobre una base de noticias indexada.
+- Clasificacion de boletines informativos internos: ingestas articulos en ingles de un unico medio con estilo similar a NPR y obtienes una etiqueta por seccion para enrutar contenidos en un CMS.
+- Prototipado academico de clasificacion de texto con LLM: sirve como ejemplo reproducible de QLoRA + cabeza de clasificacion para ensenar el pipeline PEFT sobre un modelo base de 4 bits.
+- Etiquetado asistido para construir datasets: genera etiquetas preliminares sobre articulos en ingles que luego se revisan manualmente, aprovechando el macro-F1 de 0,888 en test.
+- Filtrado tematico de feeds RSS en ingles: separa rapidamente articulos de salud o ciencia de los de politica o negocios antes de pasarlos a un sistema de recomendacion.
+- Comparacion de enfoques: referencia para contrastar un clasificador basado en LLM ajustado frente a enfoques clasicos como TF-IDF + regresion logistica (el autor indica que aun no hay baseline).
+- Analisis de cobertura por seccion en un corpus de un solo medio: agrupa articulos historicos por tematica y permite calcular distribuciones por periodo.
+- Demostraciones educativas y portfolio: muestra como publicar un adaptador ligero (0,1 GB) sobre un modelo base abierto con licencia comunitaria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Particion | Accuracy | Macro-F1 |
+|---|---|---|
+| Train (muestra aleatoria de 1.000) | 0,997 | 0,997 |
+| Validacion (usada para elegir checkpoint) | 0,900 | 0,896 |
+| Test (retenido) | 0,889 | 0,888 |
+
+Resultados de test por categoria:
+
+| Categoria | Precision | Recall | F1 | Articulos |
+|---|---|---|---|---|
+| business | 0,878 | 0,823 | 0,850 | 79 |
+| climate | 0,925 | 0,949 | 0,937 | 78 |
+| health | 0,909 | 0,921 | 0,915 | 76 |
+| politics | 0,828 | 0,923 | 0,873 | 78 |
+| science | 0,918 | 0,824 | 0,868 | 68 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de comparativas con modelos externos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador en si ocupa pocos cientos de MB (repositorio de 0,1 GB); el modelo base Llama 3.2 1B en bf16 ocupa aproximadamente 2,5 GB, por lo que el conjunto ronda los 3 GB en bf16.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (RTX 3060, RTX 4060, GTX 1660 Super con cuantizacion del base), y con holgura equipos como RTX 4090 o A100/H100 para lotes grandes.
-- Compatibilidad con GPU de consumo: si; cabe en GPUs de gama media-alta con 6-8 GB gracias al tamano del modelo base.
-- Opciones de despliegue: `transformers` con `peft` como via natural (el repositorio declara esta libreria); llama.cpp y Ollama si se fusiona el adaptador con el base y se cuantiza a GGUF; vLLM y TGI si se fusiona el adaptador o se usan adaptadores LoRA dinamicos.
-- Latencia y throughput estimados: no disponibles; no se publican mediciones del autor.
-- Nota: el modelo funcional completo incluye el base `meta-llama/Llama-3.2-1B`, que no esta incluido en el repositorio y debe descargarse aparte bajo los terminos de su licencia.
+- VRAM estimada para inferencia: no disponible como cifra oficial. Con base en el modelo de 1B en 4 bits NF4 y el adaptador, el pico de memoria se situa tipicamente por debajo de 2 GB de pesos, mas activaciones y cache de atencion para 512 tokens; conviene reservar al menos 3-4 GB.
+- GPU recomendadas: el autor indica que requiere GPU CUDA (transformers, peft y bitsandbytes). Modelos de datacenter recomendables para produccion: A100 y H100 sobran para este tamano; tambien es valido en T4, L4, A10G o cualquier GPU consumer con CUDA.
+- GPU consumer: si cabe en GPUs de 4 GB o mas (RTX 3050, RTX 4060, RTX 4090). La quantizacion 4-bit es parte del codigo de ejemplo, por lo que la ejecucion en GPU de gama media es viable.
+- Opciones de despliegue: transformers + peft + bitsandbytes (ruta oficial documentada). vLLM, TGI, llama.cpp u Ollama: no disponible especificamente para este adaptador en la informacion. Nota: vLLM y TGI soportan adaptadores LoRA en general, pero el autor solo documenta la ruta con transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `vaP0ur/news-classifier-model` (adaptador LoRA) | 1B (base) | No disponible | No publicado | No disponible | Hugging Face |
-| `meta-llama/Llama-3.2-1B` (base) | 1B | No disponible en esta ficha | No publicado en esta ficha | Llama 3.2 Community License | Hugging Face |
-| FT DistilBERT / RoBERTa for news classification (referencias tipicas del ecosistema) | ~66M-125M | 512 tokens tipicos | No disponible | Varía segun autor | Hugging Face |
+| vaP0ur/news-classifier-model | Base 1B + 11,3 M entrenables | 512 tokens | Accuracy 0,889 / macro-F1 0,888 en test propio | MIT (repo); Llama 3.2 Community License (model card) | Hugging Face, requiere grant del base Llama 3.2 1B |
+| Clasificador TF-IDF + regresion logistica | No disponible | No disponible | No disponible | No disponible | Referencia conceptual mencionada por el autor; no hay baseline publicado |
+| Modelos de clasificacion de texto especificos (p. ej. familias encoder tipo BERT) | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
-No se dispone de datos comparativos de rendimiento para este adaptador ni de modelos equivalentes verificados en la busqueda web; la comparacion se limita a parametros, contexto y licencia.
+La informacion disponible no permite una comparativa numerica con alternativas concretas; el propio autor senala que no ha comparado el modelo con un clasificador mas simple.
 
 ## Limitaciones y advertencias
 
-- Model card sin rellenar: todos los campos de descripcion, uso, entrenamiento y evaluacion figuran como "[More Information Needed]"; no hay informacion verificable sobre la tarea real ni sobre el proceso de ajuste.
-- Licencia indeterminada: el repositorio no declara licencia; la licencia del modelo base (`Llama 3.2 Community License`) impone sus propios terminos, incluidos requisitos para uso comercial, por lo que este adaptador no puede considerarse libre por defecto.
-- Sesgos desconocidos: al no documentarse los datos de entrenamiento, no puede evaluarse el sesgo de dominio (posibles sesgos periodisticos, geograficos o de idioma).
-- Riesgo de alucinacion: heredado del modelo base; no se ha medido su efecto tras el ajuste LoRA.
-- Contexto y idiomas no verificados: la ventana y el soporte multilingue dependen del base y del posible sesgo del adaptador hacia el idioma de los datos.
-- Ausencia de metricas: no hay precision, recall, F1 ni matriz de confusion; no debe usarse en produccion sin una bateria de evaluacion propia.
-- Cero descargas y cero valoraciones: el modelo no tiene trazabilidad ni uso publicado que permita inferir calidad.
-- Dependencia de versiones: declara PEFT 0.22.0; la compatibilidad con otras versiones de PEFT y transformers no esta probada.
+- Sobreajuste: las metricas de entrenamiento estan unos 11 puntos por encima de las de test (0,997 frente a 0,889).
+- Conjunto de test pequeno: 379 articulos, con un margen de error aproximado de +-3 puntos en accuracy.
+- Sobreconfianza: la confianza media en test es 0,98 frente a una accuracy de 0,889, por lo que el softmax no debe interpretarse como probabilidad de acierto.
+- Categorias solapadas: muchos errores corresponden a articulos que encajan razonablemente en dos secciones, especialmente business y politics (11 de 79 articulos de business se predicen como politics).
+- Fuga de etiquetas: quedan promociones de programas (Planet Money, Short Wave, boletines de salud) que correlacionan con la categoria; en los 106 articulos que las contienen la accuracy sube a 0,943 y cae a 0,868 en los otros 273.
+- Fuente unica: solo se evaluo con datos de NPR; no se ha probado con otros medios.
+- Sesgo de particion: se eliminaron los articulos cruzados (los mas dificiles) y el split es aleatorio, no cronologico, lo que puede inflar las metricas.
+- Clasificacion forzada: todo texto recibe una de las cinco etiquetas aunque ninguna encaje.
+- Idiomas: solo ingles. Cualquier otro idioma queda fuera de alcance.
+- Restricciones de licencia: el repo declara MIT, pero la model card remite a la Llama 3.2 Community License; la licencia del modelo base puede imponer condiciones adicionales al uso comercial. Conviene revisar ambos textos antes de desplegar en produccion y solicitar acceso al base en Hugging Face.
+- Uso fuera de alcance segun el autor: decision automatizada de moderacion y cualquier escenario de alto riesgo.
+- Advertencia tecnica: al cargar el base aparece un aviso de `score.weight` recien inicializado; la cabeza entrenada se restaura desde el adaptador, pero hay que seguir el orden de carga del ejemplo para no usar pesos aleatorios.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/vaP0ur/news-classifier-model
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B
-- Paper citado en la plantilla (Lacoste et al., 2019, estimacion de impacto): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de carbono citada en la model card: https://mlco2.github.io/impact#compute
+- Licencia Llama 3.2 citada por el autor: https://www.llama.com/llama3_2/license/
+- PEFT: https://github.com/huggingface/peft
+- bitsandbytes: https://github.com/bitsandbytes-foundation/bitsandbytes
+- Pais de origen (region:us) y resto de enlaces de busqueda web: no disponibles

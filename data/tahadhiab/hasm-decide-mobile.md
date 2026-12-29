@@ -1,95 +1,108 @@
 # tahadhiab/hasm-decide-mobile
 
 ## Resumen
-hasm-decide-mobile es un modelo de decisión y clasificación calibrada presentado como un "paquete móvil" independiente de unos 137 millones de parámetros, vinculado al proyecto Hasm_decide del autor tahadhiab. Se deriva del modelo de embeddings multilingüe silma-ai/silma-embedding-matryoshka-v0.1 mediante ajuste con LoRA (r=16 sobre query/key/value), lo que indica que parte de una pila de embeddings/encoder reutilizada para una tarea concreta de decisión con salida probabilística.
 
-El modelo está orientado a textos en árabe (con especial atención a variantes yemeníes según las etiquetas de la model card) e inglés, y su rasgo diferencial es la ingeniería de calibración: el autor reporta métricas de ECE (0,0198), FAR (0,0333) y tasa de flip (0,0000) sobre un conjunto de 300 muestras árabes, junto con una "puerta de paridad" de cuantización que rechaza explícitamente la variante ONNX INT8 dinámica por degradar la calibración y la precisión.
+Hasm-decision Mobile (v1.0.0) es un clasificador de texto calibrado para enrutamiento semantico en arabe, con soporte especifico de arabe estandar moderno (MSA) y dialecto yemeni, exportado a ONNX para inferencia de baja latencia en CPU y dispositivos moviles. Lo desarrolla Taha Mohammed Mohammed Saleh Dhiab (tahadhiab) y deriva del modelo base de embeddings `silma-ai/silma-embedding-matryoshka-v0.1`, empaquetado como un "pack" de decision con proposito acotado: asignar una etiqueta de decision valida a una consulta en lugar de generar texto libre.
 
-Se encuentra en estado de borrador privado (v0.3) con 0 descargas registradas en el momento de la consulta, por lo que es relevante más como referencia de metodología de exportación ONNX con control de calibración que como componente listo para producción. El artefacto publicado es ONNX en FP32; no se publica el binario INT8 rechazado.
+Su relevancia practica esta en el nicho: los modelos conversacionales en arabe suelen ser pesados y con un control de formato poco fiable en despliegues periféricos. Este modelo declara una tasa de salidas fuera de esquema (`OOS`) de 0.0000 y una suite de evaluacion con 5 de 5 criterios SLA aprobados, lo que lo hace candidato para routers de intencion, clasificacion previa a un LLM y tareas de moderacion local en terminales con CPU.
+
+El tamano del repositorio es de 0,6 GB y la licencia es Apache 2.0, sin restricciones comerciales. La informacion publicada no detalla el numero exacto de parametros ni la longitud de contexto, por lo que esos datos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; derivada de un modelo de embeddings (silma-ai/silma-embedding-matryoshka-v0.1) con adaptadores LoRA (r=16 en query/key/value) |
-| Parametros totales | ~137 millones (citado en la model card como "~137M mobile decision pack") |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX FP32 (publicado); ONNX INT8 dinámico evaluado y rechazado por la puerta de paridad; FP16 y INT8 estático calibrado previstos para v0.3.1 |
-| Idiomas soportados | Árabe (ar, con etiqueta específica "yemeni") e inglés (en) |
+| Arquitectura | Modelo de embeddings (encoder tipo transformer) del base `silma-ai/silma-embedding-matryoshka-v0.1`, convertido a ONNX y rematado con una cabeza de clasificacion calibrada; detalles internos de capas no disponibles |
+| Parametros totales | no disponible (tamano del repo ONNX: 0,6 GB) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (existen exportaciones ONNX; se citan dos lineas base, `oddadmix/laya-arabic` y `silma-ai/silma-embedding-matryoshka-v0.1`) |
+| Idiomas soportados | arabe (`ar`, con MSA y arabe yemeni) e ingles (`en`) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
-La model card describe un ajuste comparativo entre dos configuraciones: LoRA con rango 16 aplicado a los módulos query/key/value, que obtuvo un `dev_composite` de 0,9723, frente a un ajuste "head-only" que obtuvo 0,8348. El modelo ganador reconstruye un paquete independiente de ~137M parámetros sobre el modelo base silma-ai/silma-embedding-matryoshka-v0.1, un modelo de embeddings multilingüe con capacidad de truncamiento tipo Matryoshka, lo que abre la puerta a reducir dimensionalidad en despliegue móvil aunque no se detalla la dimensión efectiva usada.
 
-El entrenamiento se evalúa sobre el conjunto `hasm_eval_ar_v01.jsonl` (n=300), centrado en árabe, con partición de desarrollo para la selección. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni hiperparámetros de optimización. La innovación destacable no está en la arquitectura sino en el control de exportación: una puerta de paridad que exige que la conversión a ONNX reproduzca la salida FP32 de PyTorch (diferencia máxima de probabilidad 6e-6, sin flips en 300 muestras) y que bloquea la publicación de binarios cuantizados que degraden ECE o la precisión.
+La model card no publica detalles de la arquitectura interna mas alla de identificarlo como una variante compacta y "edge-ready" construida sobre `silma-ai/silma-embedding-matryoshka-v0.1`, con exportacion a ONNX Runtime y soporte declarado de runtime Tencent NCNN. El pipeline registrado es `text-classification`, y el objetivo declarado es el enrutamiento semantico calibrado: producir una decision de esquema valido en lugar de texto generativo. El repositorio ocupa 0,6 GB, coherente con un encoder pequeno con pesos en precision reducida, pero no se especifica si hubo destilacion, pruning o cuantizacion adicional.
+
+En cuanto al entrenamiento, la unica evidencia disponible es la existencia de un conjunto de evaluacion propio, `tahadhiab/hasm-decision-eval-ar`, y la referencia a `nomeda-lab/arabic-decision-benchmark` como inspiracion de benchmarking. No se documentan numero de tokens de entrenamiento, composicion del dataset, ni uso de RLHF o DPO. El autor menciona calibracion como caracteristica tecnica destacable, lo que sugiere post-procesado de probabilidades para fiabilidad de umbral, pero sin especificar el metodo.
 
 ## Capacidades
-- Tarea principal de decisión/clasificación con puntuación probabilística calibrada (tres o más categorías según se deduce de Macro-F1 y FAR reportados; el número exacto de clases no está disponible).
-- Calibración de probabilidades verificada: ECE de 0,0198 en el conjunto de evaluación árabe, útil para umbrales de confianza.
-- Rechazo de falsos positivos controlado: FAR de 0,0333 en n=300.
-- Estabilidad numerica en la exportacion: tasa de flip 0,0000 y error maximo de 6e-6 entre ONNX FP32 y PyTorch FP32.
-- Multilingüe limitado a árabe (con foco yemení) e inglés.
-- No consta soporte de tool calling, function calling, razonamiento multi-paso ni modo "thinking".
-- No consta capacidad de generación de texto libre ni de visión o audio: el pipeline y la naturaleza de embeddings indican un modelo de clasificación/puntuación, no un generador.
+
+- Clasificacion de texto con salida restringida a esquema (el autor reporta `OOS = 0.0000`), pensada para decisiones deterministas.
+- Enrutamiento semantico: asignacion de consultas a multiples etiquetas o rutas de decision plausibles en el flujo de una aplicacion.
+- Cobertura linguistica doble: arabe estandar moderno y arabe yemeni, en un mismo paquete, segun los tags declarados.
+- Soporte de ingles (`en`) en la metainformacion del modelo.
+- Ejecucion en CPU y entornos moviles mediante ONNX Runtime (y NCNN citado por el autor).
+- Empaquetado con CLI: instalacion de `hasm_decision[core,server]` y despliegue de servidor HTTP sobre el pack ONNX.
+- Calibracion de umbrales para fiabilidad en produccion segun la documentacion del autor.
+- Generacion de texto, razonamiento abierto, codigo, matematicas, vision, audio, tool calling y capacidades de agentes: no disponibles o no declaradas en la informacion proporcionada.
 
 ## Casos de uso
-- Enrutado de peticiones en atención al cliente árabe: usar la probabilidad calibrada del modelo como umbral para decidir si una consulta se responde automáticamente o se escala a un agente humano, aprovechando el ECE de 0,0198 para fijar el umbral con riesgo controlado.
-- Filtrado de contenido en dialectos yemeníes árabes: clasificar publicaciones antes de su publicación en una plataforma comunitaria, usando el FAR de 0,0333 como garantía de baja tasa de bloqueo erróneo.
-- Bandeja de entrada de peticiones administrativas: clasificar solicitudes escritas en árabe e inglés y enrutarlas a la cola correcta en un sistema de gestión interna.
-- Triaje en aplicaciones de salud pública sobre móvil: despliegue ONNX de ~137M parámetros en Android/iOS para clasificar síntomas o mensajes entrantes sin conexión a red.
-- Detección de intención en asistentes de voz en árabe: sustituir un clasificador de intenciones entrenado ad hoc por esta cabeza calibrada y usar la confianza para decidir si se activa el ASR completo.
-- Control de calidad en pipelines de moderación: ejecutar el modelo como pre-filtro en el borde (edge) y solo enviar al servidor los casos en la banda de probabilidad intermedia, reduciendo coste de inferencia.
-- Auditoría de paridad en despliegues heterogéneos: usar el informe ONNX FP32 vs PyTorch FP32 como plantilla de verificación en un pipeline de CI que compare salidas numéricas antes de promocionar un artefacto a producción.
+
+- Router de intencion previo a un LLM en aplicaciones de atencion al cliente en arabe: el clasificador decide la ruta (consulta de pedido, queja, informacion) con salida controlada, evitando coste de tokens en el modelo generativo cuando la consulta no lo requiere.
+- Moderacion y triaje en terminales de bajo recursos: la exportacion ONNX permite ejecutar el modelo en CPU local sin GPU, con latencias p50 de 193,94 ms en un entorno Linux de 4 hilos con n=50.
+- Clasificacion de intenciones en aplicaciones moviles offline para usuarios de dialecto yemeni, habilitando una capa de decision sin conexion que filtra peticiones antes de la llamada de red.
+- Integracion en pipelines de CI/CD para validar esquemas y rutas de una aplicacion: el CLI `hasm-decision serve` expone un servidor HTTP que se puede levantar dentro de un contenedor de pruebas.
+- Filtro de entrada en sistemas de busqueda o FAQ: la clasificacion previa desvia consultas fuera de dominio con baja probabilidad de salida no conforme al esquema.
+- Soporte para sistemas de dialogo hibridos donde un router asociado al base `silma-ai/silma-embedding-matryoshka-v0.1` decide si conviene recuperar documentos o invocar una accion.
+- Punto de control de calidad sobre evaluaciones propias: el dataset `hasm-decision-eval-ar` permite comparar el comportamiento del modelo ante cambios de version y comprobar regresiones en la tasa OOS.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto / condicion |
-|---|---|---|
-| dev_composite (LoRA r=16, q/k/v) | 0,9723 | Desarrollo |
-| dev_composite (head-only) | 0,8348 | Desarrollo |
-| Accuracy | 0,8967 | hasm_eval_ar_v01.jsonl, n=300, ONNX FP32 |
-| Macro-F1 | 0,8767 | hasm_eval_ar_v01.jsonl, n=300, ONNX FP32 |
-| ECE | 0,0198 | hasm_eval_ar_v01.jsonl, n=300, ONNX FP32 |
-| FAR | 0,0333 | hasm_eval_ar_v01.jsonl, n=300, ONNX FP32 |
-| Flip rate (ONNX FP32 vs PyTorch FP32) | 0,0000 (0/300) | n=300 |
-| Max prob diff (ONNX FP32 vs PyTorch FP32) | 6e-6 | n=300 |
-| ONNX Dynamic INT8 vs ONNX FP32 | Rechazado: flip_rate 0,3500, ECE 0,2131, acc 0,6300 | n=300 |
+El autor publica una tabla de verificación de `v1.0.0` con los siguientes datos. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
-No hay comparación publicada con modelos de terceros en la información disponible.
+| Metrica | Valor |
+|---|---:|
+| Suite A SLA Gates | 5 / 5 PASS |
+| Linux CPU limpio (4 hilos, n=50), p50 | 193,94 ms |
+| Linux CPU limpio (4 hilos, n=50), p95 | 354,10 ms |
+| Linux CPU limpio (4 hilos, n=50), media | 220,92 ms |
+| `peak_rss_mb` | 2324,09 MB |
+| Out-of-Schema (`OOS`) | 0,0000 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- Modelo de ~137M parámetros: en FP32 ocupa aproximadamente 0,55 GB solo en pesos; el repositorio declara 0,6 GB totales, coherente con el artefacto ONNX FP32.
-- En FP16 el espacio de pesos bajaría a unos 0,27 GB y en INT8 a unos 0,14 GB, aunque solo la variante FP32 está publicada y avalada por la puerta de paridad.
-- Cabe en cualquier GPU consumer con más de 1 GB de VRAM (GTX 1650 4 GB, RTX 3060, RTX 4090) con enorme margen; en la práctica es un modelo de CPU/móvil.
-- Recomendado para despliegue en CPU con ONNX Runtime, tanto en servidores ligeros como en dispositivos Android/iOS y Raspberry Pi; GPU no necesaria.
-- Opciones de despliegue: ONNX Runtime (formato publicado). vLLM, TGI, llama.cpp y Ollama no aplican, ya que es un modelo de clasificación/embeddings en ONNX, no un generador con decodificación de tokens.
-- No se publican cifras de latencia ni throughput. Por tamaño (137M, ONNX FP32), la inferencia por muestra en CPU moderna debería situarse en el orden de decenas de milisegundos, pero es una estimación no confirmada por el autor.
+
+- VRAM estimada: el modelo esta pensado para CPU; no necesita GPU. El repositorio ONNX ocupa 0,6 GB. El pico de memoria RAM reportado es de 2324,09 MB (`peak_rss_mb`) en el entorno de referencia, por encima del tamano del repositorio, lo que indica overlays y copias en memoria del runtime.
+- GPU recomendadas: no disponibles ni necesarias; el despliegue declarado es CPU y movil.
+- Encaje en GPUs de consumo: si, dado que es un paquete ONNX de 0,6 GB orientado a CPU; no se recomienda GPU salvo paralelizacion del servidor. No hay datos de latencia en GPU.
+- Opciones de despliegue: ONNX Runtime (runtime principal), Tencent NCNN (citado por el autor para moviles), y el servidor propio del proyecto (`hasm-decision serve --pack onnx --pack-dir ./models/mobile --port 8080`), instalado con `pip install "hasm_decision[core,server]"`. No se menciona soporte de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: p50 193,94 ms, p95 354,10 ms, media 220,92 ms en Linux CPU de 4 hilos con n=50. Throughput no publicado.
+- Consumo: ~2,3 GB de RAM en el entorno de referencia; para despliegues moviles habra que validar el presupuesto real, pues no se publican mediciones de memoria en dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tahadhiab/hasm-decide-mobile | ~137M | No disponible | Decisión/clasificación calibrada (ar, en) | Apache 2.0 | ONNX FP32 en Hugging Face; 0 descargas |
-| silma-ai/silma-embedding-matryoshka-v0.1 | No disponible | No disponible | Embeddings multilingües (Matryoshka) | No disponible | Modelo base en Hugging Face |
-| Clasificadores de intención árabes basados en BERT (p. ej. familias CAMeLBERT/AraBERT) | ~110M-135M | 512 tokens típicamente | Clasificación de texto en árabe | Variable (MIT/Apache según variante) | Amplia disponibilidad |
-| Modelos de moderación multilingües tipo encoder pequeños | 100M-300M | Variable | Clasificación de contenido | Variable | Disponible |
+No hay datos comparativos publicados en la informacion disponible. Como referencia de alternativas de la misma categoria (clasificacion multilingue/arabe con despliegue compacto), se indican dos puntos de comparacion, aunque sus metricas no son comparables con las del autor:
 
-La comparación cuantitativa de rendimiento con alternativas no está disponible: el autor solo reporta métricas internas sobre su propio conjunto de evaluación árabe, no resultados de benchmarks públicos (MMLU, HumanEval, GSM8K no aplican a este tipo de modelo).
+| Modelo | Tipo | Contexto | Rendimiento publicado | Licencia | Formatos |
+|---|---|---|---|---|---|
+| Hasm-decision Mobile v1.0.0 | Clasificador ONNX sobre embedding calibrado | no disponible | p50 193,94 ms en CPU; OOS 0,0000 | Apache 2.0 | ONNX |
+| `silma-ai/silma-embedding-matryoshka-v0.1` (base) | Modelo de embeddings | no disponible | no disponible | no disponible | no disponible |
+| `oddadmix/laya-arabic` (base citada) | Modelo arabe | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Estado "Private Draft" (v0.3): el propio autor lo etiqueta como borrador sujeto a puerta de paridad, con 0 descargas y actualización reciente; no debe tratarse como versión estable.
-- La evaluación se limita a 300 muestras en árabe (`hasm_eval_ar_v01.jsonl`); la generalización a otros dominios, longitudes o al inglés no está medida, pese a declarar soporte de inglés.
-- El sesgo hacia árabe yemení puede traducirse en menor rendimiento en otras variantes del árabe (magrebí, egipcio, golfo) o en árabe estándar moderno; no hay datos desagregados por dialecto.
-- La cuantización INT8 dinámica está explícitamente rechazada (ECE 0,2131, accuracy 0,6300, flip rate 0,3500): no usar ese binario aunque circule, y no asumir que una cuantización posterior mantendrá la calibración sin revalidar.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí riesgo de clasificación errónea silenciosa: la salida es una probabilidad, y la calibración medida puede degradarse fuera de la distribución de evaluación.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero el modelo base silma-ai/silma-embedding-matryoshka-v0.1 debe verificarse por separado, ya que su licencia no figura en la información disponible.
-- La model card no documenta el número de clases, el esquema de etiquetas ni el formato exacto de entrada/salida ONNX, lo que impide integrarlo sin inspeccionar el artefacto.
-- No hay datos de latencia, throughput ni consumo energético en dispositivo móvil, pese a la orientación "mobile" del paquete.
+
+- Idioma: aunque los tags declaran `ar` e `en`, la documentacion enfatiza arabe MSA y yemeni; no hay datos de cobertura real fuera de esos idiomas ni de dialectos arabes distintos.
+- Contexto: no se especifica la longitud maxima de entrada; las consultas largas pueden quedar truncadas sin aviso.
+- Cobertura de evaluacion: la verificacion publicada se limita a la Suite A del autor con n=50; no hay benchmark independiente, ni metricas habituales de clasificacion (F1, precision, recall, calibracion esperada - ECE).
+- Sesgo y dominio: al ser una etiqueta de decision cerrada, las entradas fuera del esquema se fuerzan a una de las etiquetas disponibles; la cifra OOS=0,0000 indica ausencia de salida invalida, no ausencia de error de clasificacion.
+- Calibracion: la calibracion reportada depende del entorno y del umbral de despliegue; debe revalidarse con datos propios antes de produccion.
+- Repositorio joven: descargas registradas 0 y un solo "like" en el momento de la consulta, con commits muy recientes (25-28 de diciembre de 2026). No hay historial de mantenimiento ni de soporte.
+- Memoria: el pico reportado de 2324,09 MB es alto para un modelo de 0,6 GB; verificar el presupuesto de memoria en dispositivos moviles.
+- Licencia: Apache 2.0, sin restricciones para uso comercial; citar la fuente segun el BibTeX del autor.
+- Dependencia de terceros: el despliegue usa el paquete `hasm_decision` del autor, de codigo no auditado en la informacion disponible.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/tahadhiab/hasm-decide-mobile
-- Repositorio del proyecto Hasm_decide: https://github.com/tahadeab-ai/Hasm_decide
-- Modelo base: https://huggingface.co/silma-ai/silma-embedding-matryoshka-v0.1
-- Badge de descargas (API de Hugging Face): https://huggingface.co/api/models/tahadhiab/hasm-decide-mobile
+
+- Modelo en Hugging Face: https://huggingface.co/tahadhiab/hasm-decide-mobile
+- Repositorio GitHub: https://github.com/tahadeab-ai/Hasm-decision
+- Demo (Space): https://huggingface.co/spaces/tahadhiab/hasm-decision-studio
+- Dataset de evaluacion: https://huggingface.co/datasets/tahadhiab/hasm-decision-eval-ar
+- Perfil GitHub del autor: https://github.com/tahadeab-ai
+- LinkedIn del autor: https://www.linkedin.com/in/taha-dhiab
+- Referencia de benchmarking citada: `nomeda-lab/arabic-decision-benchmark` (no se proporciona URL)
+- Modelo base citado: `silma-ai/silma-embedding-matryoshka-v0.1` (no se proporciona URL)
+- Modelo base citado: `oddadmix/laya-arabic` (no se proporciona URL)
+- Runtimes citados: ONNX Runtime, Tencent NCNN (no se proporciona URL)

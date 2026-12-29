@@ -52,6 +52,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Tamil)",
+      "metric": "Overall (Tamil)",
+      "value": 60.34
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Tamil)",
+      "metric": "Text Edit Distance",
+      "value": 0.267
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Tamil)",
+      "metric": "Reading Order Edit",
+      "value": 0.051
+    },
+    {
+      "task": "Multilingual Document Parsing",
+      "dataset": "ahmedheakl/DocAtlas-Bench (Tamil)",
+      "metric": "Table TEDS",
+      "value": 47.42
+    }
+  ],
   "sources": []
 }

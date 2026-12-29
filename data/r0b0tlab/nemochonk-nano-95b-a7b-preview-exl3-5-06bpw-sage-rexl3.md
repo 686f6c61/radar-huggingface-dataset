@@ -2,95 +2,102 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-EXL3-5.06bpw-SAGE-REXL3 es un pack cuantizado en formato EXL3 del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario r0b0tlab. Se trata de una cuantizacion de pesos Mixture-of-Experts (MoE) a 5,06 bits por peso de media, realizada con el cuantizador REXL3 y el metodo propietario SAGE de precision mixta, pensada para servirse con el runtime REXL3 en una unica NVIDIA DGX Spark (GB10).
+NemoChonk-Nano-95B-A7B-Preview-EXL3-5.06bpw-SAGE-REXL3 es una cuantización en formato EXL3 del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario r0b0tlab (revisión `9cd610c3f4de49ebdaed5ca745acee74757713d6` del modelo base) mediante el cuantizador REXL3. El pack está pensado para servirse con el runtime REXL3 sobre un único NVIDIA DGX Spark (GB10), con una ventana de 262.144 tokens y capacidad multimodal de texto e imagen.
 
-El modelo base es un transformer MoE con 28 capas de expertos enrutados, 512 expertos por capa, mezcladores de atencion dispersa y recurrente, y un bloque de prediccion multi-token usado como drafter. El repositorio ocupa 67,2 GB y los metadatos del Hub declaran 33.581.428.447 parametros en los pesos cargados, aunque el nombre del modelo base indica 95B totales y 7B activos. La ventana de contexto declarada en la evaluacion es de 262.144 tokens.
+El modelo base es un transformer de tipo Mixture-of-Experts con mezcladores de atención recurrente y atención dispersa, un bloque de predicción multi-token (MTP) utilizable como drafter y una torre de visión. El repositorio pesa 33.581.428.447 parámetros totales según los metadatos del Hub, con una media de 5,06 bits por peso en 30.018 capas lineales cuantizadas y un tamaño en disco de 67,18 GB. La cuantización utiliza el método SAGE de precisión mixta, no publicado, con anchuras de 5 bits en los expertos enrutados, 6 bits en expertos compartidos y proyecciones densas, y 8 bits en las proyecciones latentes de expertos y en la cabeza de salida.
 
-Su relevancia radica en que permite ejecutar un MoE de gran escala en un equipo de escritorio con una sola GPU GB10, manteniendo una divergencia medida respecto al modelo original comparable a la del propio modelo en bf16 (KL de 0,0063 y 95,5 % de acuerdo en el token mas probable), lo que lo convierte en una alternativa practica para inferencia local de contexto largo.
+Es relevante porque demuestra que un modelo MoE de gran tamaño puede ejecutarse en un único nodo GB10 con calidad prácticamente indistinguible de la versión en bf16: la divergencia medida frente a la referencia de alta precisión es KL 0,0063 con un 95,5 % de acuerdo en el top-1, cifras que se solapan con las del propio modelo base evaluado en bf16. La licencia es la Mistral 5 Ecosystem Open-Weight License, que exige una licencia comercial separada para negocios de Model-as-a-Service y para organizaciones por encima de su umbral de ingresos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa y recurrente, expertos compartidos y bloque de prediccion multi-token |
-| Parametros totales | 33.581.428.447 en los pesos del pack (el nombre del modelo base indica 95B) |
-| Parametros activos | No disponible (el nombre del modelo base indica 7B, A7B) |
-| Longitud de contexto | 262.144 tokens (ventana configurada en la evaluacion) |
-| Tipos de cuantizacion | EXL3 trellis, 5,06 bits por peso de media (SAGE, precision mixta: 5 bits expertos enrutados, 6 bits expertos compartidos y capas densas, 8 bits proyecciones latentes y head) |
-| Idiomas soportados | No disponible (calibracion con texto en ingles, chino y multilingue) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other" de Mistral) |
-| Formato de pesos | safetensors en shards EXL3 (config.json, rexl3-pack.json), 67,2 GB en disco |
+| Arquitectura | Transformer MoE con mezcladores de atención recurrente y atención dispersa, bloque de predicción multi-token (MTP) y torre de visión |
+| Parametros totales | 33.581.428.447 (metadatos del Hub); el nombre del pack indica A7B (aproximadamente 7.000 millones activos) |
+| Parametros activos | No disponible con cifra exacta; la nomenclatura A7B del modelo base apunta a unos 7.000 millones |
+| Longitud de contexto | 262.144 tokens (ventana del runtime REXL3 sobre GB10) |
+| Tipos de cuantizacion | EXL3 trellis con método SAGE de precisión mixta: 5 bits en expertos enrutados (28 capas MoE x 512 expertos, más 512 del bloque MTP), 6 bits en expertos compartidos, capas feed-forward densas y proyecciones de los mezcladores, 8 bits en proyecciones latentes de expertos y cabeza de salida; media de 5,06 bits por peso |
+| Idiomas soportados | No disponible con lista oficial; el conjunto de calibración incluye inglés, chino y texto multilingüe |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia de pesos abiertos con condiciones comerciales adicionales) |
+| Formato de pesos | EXL3 trellis, almacenado en safetensors; requiere el loader de REXL3 |
+| Parametros no cuantizados | Embeddings de tokens, normas, pesos del router, pequeños parámetros por capa de los mezcladores, indexador de atención dispersa y torre de visión |
+| Tamano en disco | 67,18 GB (repositorio de 67,2 GB) |
+| Libreria | rexl3 |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina capas MoE con 28 capas de expertos enrutados y 512 expertos por capa, proyecciones latentes hacia un espacio de 768 dimensiones, expertos compartidos y capas feed-forward densas. Incorpora mezcladores de atencion recurrente y atencion dispersa, donde la atencion dispersa selecciona 2.048 posiciones anteriores por token, y un bloque de prediccion multi-token que REXL3 utiliza como drafter (decodificacion especulativa). El pack tambien conserva sin cuantizar embeddings, normas, pesos del router, parametros pequenos por capa del mezclador, el indexador de atencion dispersa y la torre de vision (almacenada pero no servida por el runtime solo texto).
+El modelo base, desarrollado por Mistral, combina capas MoE con un diseño híbrido de atención: mezcladores de atención recurrente junto con mecanismos de atención dispersa que seleccionan 2.048 posiciones anteriores por token. Incorpora además un bloque de predicción multi-token (MTP) que en el pack cuantizado se utiliza como drafter para decodificación especulativa, y una torre de visión que permanece sin cuantizar.
 
-La cuantizacion se realizo con el cuantizador REXL3 y el metodo SAGE de precision mixta (no publicado). La calibracion empleo aproximadamente 1,0 millon de tokens (415 filas de hasta 32.768 tokens) de texto enciclopedico en ingles, chino y multilingue, libros, codigo, matematicas, texto estructurado y JSON, asi como conversaciones de chat y de uso de herramientas, formateadas con el tekken.json del modelo en sus tres niveles de esfuerzo de razonamiento. No se ha realizado fine-tuning de los pesos: el pack aproxima los pesos originales.
+El pack no fue reentrenado: las únicas modificaciones son la cuantización de las capas lineales al formato EXL3 trellis con las anchuras indicadas y el re-empaquetado de los shards. Se generaron `config.json` (con bloque `quantization_config`, ya que el original incluye `params.json`), `generation_config.json`, `rexl3-pack.json` (manifiesto del pack) y el README; `params.json`, `tekken.json` y `LICENSE.md` provienen sin cambios del modelo base. La calibración usó aproximadamente 1,0 millón de tokens repartidos en 415 filas de hasta 32.768 tokens, con texto enciclopédico en inglés, chino y multilingüe, libros, código, matemáticas, texto estructurado y JSON, y conversaciones de chat y de uso de herramientas renderizadas con el formato de chat propio `tekken.json` en sus tres niveles de esfuerzo de razonamiento. Las filas de evaluación son disjuntas en documentos respecto a las de calibración.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con tres niveles de esfuerzo de razonamiento configurable (segun el formato de chat tekken.json usado en calibracion).
-- Razonamiento multi-paso y conversaciones de chat y de uso de herramientas, segun los datos de calibracion.
-- Atencion dispersa sobre ventanas de hasta 262.144 tokens con seleccion de 2.048 posiciones anteriores por token.
-- Decodificacion especulativa mediante el bloque de prediccion multi-token usado como drafter en el runtime REXL3.
-- Capacidades multilingues (ingles, chino y otros idiomas, segun los datos de calibracion).
-- Torre de vision almacenada en el pack, pero no servida por el runtime solo texto de REXL3.
-- Uso como modelo de texto unicamente con el runtime nemochonk de REXL3 (rama de desarrollo).
+- Generación de texto autorregresiva con ventana de hasta 262.144 tokens.
+- Capacidad multimodal de texto e imagen, gracias a la torre de visión del modelo base conservada sin cuantizar.
+- Razonamiento con tres niveles de esfuerzo configurables, según el formato de chat `tekken.json` del modelo base.
+- Conversaciones multi-turno y uso de herramientas (tool calling), presentes en el conjunto de calibración y en las filas de evaluación de uso de herramientas.
+- Decodificación especulativa nativa mediante el bloque de predicción multi-token (MTP) como drafter, soportada por el runtime REXL3.
+- Atención dispersa con selección de 2.048 posiciones anteriores por token para contextos largos.
+- Generación de código, matemáticas y texto estructurado o JSON, evidenciada por la composición del conjunto de calibración.
+- Muestreo recomendado en `generation_config.json`: `temperature` 1,0, `top_p` 1,0, `min_p` 0,005 y sin corte de `top_k` (valor 0); token de fin de secuencia `</s>` (id 2).
+- Capacidades de agente y razonamiento multi-paso: no documentadas de forma específica en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto, el modelo puede gestionar conversaciones multi-turno con historiales muy extensos y documentacion adjunta, sin truncar el contexto.
-- Analisis de documentos largos: resumen y extraccion de informacion sobre libros enteros, informes o bases de codigo completas gracias a la ventana de 262.144 tokens.
-- Generacion de codigo asistida: su calibracion incluye codigo y uso de herramientas; puede integrarse en asistentes de programacion que necesitan razonamiento sobre repositorios extensos.
-- Agentes con uso de herramientas: las filas de calibracion incluyen conversaciones de tool use y JSON estructurado, lo que lo hace adecuado para agentes que encadenan llamadas a funciones.
-- Razonamiento matemático y textual en local: el bloque de prediccion multi-token como drafter acelera la decodificacion en una unica GPU GB10, util para entornos con presupuesto de hardware limitado.
-- Investigacion sobre cuantizacion: el pack documenta KL, acuerdo top-1 y cambio de log-loss, lo que lo convierte en referencia para evaluar tecnicas EXL3 y SAGE frente al modelo en bf16.
-- Despliegue en escritorio con DGX Spark: el objetivo declarado del pack es servirse en una NVIDIA DGX Spark (GB10), por lo que encaja en puestos de trabajo con una sola GPU de memoria compartida.
+- Servicio de chat de largo contexto sobre hardware único: el runtime REXL3 permite una ventana de 262.144 tokens en un solo DGX Spark (GB10), suficiente para conversaciones con documentos extensos o repositorios completos sin troceado agresivo.
+- Análisis de imágenes asistido por texto: la torre de visión sin cuantizar permite consultas multimodales combinadas con texto dentro de la misma ventana larga, útil en flujos de revisión de documentos o capturas.
+- Agentes con tool calling: el modelo base está entrenado y calibrado con conversaciones de uso de herramientas y el pack conserva las proyecciones de los mezcladores para contexto largo, lo que permite encadenar varias llamadas a APIs en una misma conversación.
+- Generación asistida de código en contextos de repositorio: la ventana de 262.144 tokens facilita pasar ficheros completos y el conjunto de calibración incluye código, por lo que la cuantización no degrada de forma apreciable la distribución de salida en esa área.
+- Inferencia con decodificación especulativa para reducir latencia: el bloque MTP reutilizado como drafter permite acelerar la generación en el runtime REXL3 sin un modelo borrador adicional.
+- Despliegue en entornos con restricciones de VRAM: con 67,18 GB en disco y una media de 5,06 bits por peso, el pack evita la necesidad de bf16 (que ocuparía aproximadamente el doble en pesos) y hace viable un modelo MoE de este tamaño en un único nodo GB10.
+- Prototipado de investigación en cuantización híbrida: el pack incluye una evaluación reproducible frente a la referencia de alta precisión (KL y acuerdo top-1 con intervalos bootstrap), útil para comparar métodos de cuantización sobre un modelo MoE grande.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la informacion disponible. La evaluacion publicada mide la divergencia del pack cuantizado respecto al modelo de referencia:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible. La evaluación documentada mide la divergencia de la cuantización frente al modelo original:
 
-| Comparacion | KL (referencia || pack) | Acuerdo top-1 |
+| Comparación | KL (referencia \|\| pack) | Acuerdo top-1 |
 |---|---|---|
-| Este pack vs referencia | 0,0063 [0,0038, 0,0083] | 95,5 % |
-| Este pack vs fuente en bf16 | 0,0063 [0,0035, 0,0092] | 95,3 % |
-| Fuente en bf16 vs referencia (sin cuantizacion) | 0,0063 [0,0033, 0,0096] | 95,2 % |
+| Este pack vs. referencia en alta precisión con redondeo FP8 de activaciones y caché | 0,0063 [0,0038, 0,0083] | 95,5 % |
+| Este pack vs. modelo base calculado en bf16 | 0,0063 [0,0035, 0,0092] | 95,3 % |
+| Modelo base en bf16 vs. referencia (sin cuantización) | 0,0063 [0,0033, 0,0096] | 95,2 % |
 
-El metodo de evaluacion usa 8 filas de 512 tokens (2.591 posiciones puntuadas de 6 filas), con probabilidades top-20 mas un bucket de cola e intervalos del 95 % por bootstrap de 2.000 remuestreos. El cambio medio de log-loss por token es de +0,0066 nats con intervalo que incluye cero. Las filas de mas de 2.048 tokens no estan incluidas en la evaluacion.
+Metodología y matices: el pack, servido por REXL3 en un GB10 con ventana de 262.144 tokens, devuelve log-probabilidades de 8 filas retenidas de 512 tokens; se puntúan las posiciones que el modelo está entrenado para producir (2.591 posiciones de 6 filas; dos filas de uso de herramientas terminan dentro del prompt de sistema y no puntúan). La KL es una cota inferior sobre el top-20 más un cubo de cola; los intervalos son al 95 % con bootstrap de 2.000 remuestreos por fila. El cambio en log-loss medio por token es +0,0066 nats, con intervalo que incluye cero. Solo hay 6 filas puntuadas, por lo que las diferencias pequeñas no se resuelven, y las filas de más de 2.048 tokens (donde la atención dispersa selecciona 2.048 posiciones anteriores) aún no están cubiertas.
 
 ## Requisitos de hardware
 
-- Inferencia en una unica NVIDIA DGX Spark (GB10), que es el destino declarado del pack; los shards ocupan 67,18 GB en disco.
-- Con 5,06 bits por peso de media, la VRAM necesaria se situa del orden de la memoria requerida para los shards mas las activaciones, que el autor no detalla.
-- GPU recomendadas: NVIDIA DGX Spark (GB10) segun el autor; no se especifican otras GPU para este runtime.
-- Opciones de despliegue: runtime nemochonk de REXL3 (rama de desarrollo), solo texto, con el bloque de prediccion multi-token como drafter. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el pack ocupa 67,18 GB en disco; en memoria durante la inferencia necesita espacio adicional para la caché KV y activaciones de una ventana de hasta 262.144 tokens, por lo que en la práctica se requiere un nodo con memoria unificada o VRAM de al menos el tamaño de los pesos más la caché (la información disponible no desglosa la cifra exacta de memoria total).
+- GPU recomendada: un NVIDIA DGX Spark (GB10), configuración de referencia con la que se ha validado el servido y la evaluación.
+- Cabe en GPU consumer: no disponible; no se documenta ejecución en RTX 4090 o tarjetas similares, y el runtime REXL3 está orientado al GB10.
+- Opciones de despliegue: exclusivamente REXL3 (`rexl3`, perfil `nemochonk-nano-95b-a7b-sage-rexl3-5.06`); el pack está maquetado para su loader y verifica cada fichero contra una revisión concreta del repositorio. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; la decodificación especulativa mediante el bloque MTP se menciona como mecanismo de aceleración, pero no se publican cifras.
+- Descarga: es necesario fijar la revisión `2d3d9a01dd697c5f75c14dea0ce492c852cd5aa4` con `hf download` para que el loader de REXL3 valide el pack.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| Este pack (r0b0tlab/NemoChonk-Nano-95B-A7B-Preview-EXL3-5.06bpw-SAGE-REXL3) | 33,58B en pesos (nombre 95B-A7B) | 262.144 tokens | EXL3 5,06 bits | Mistral 5 Ecosystem Open-Weight License | Hugging Face, runtime REXL3 |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B-A7B segun nombre | No disponible en los datos | Original (sin EXL3) | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
-| Otras cuantizaciones del mismo base | No disponible | No disponible | No disponible | Mistral 5 Ecosystem Open-Weight License | No disponible |
+| Este pack (r0b0tlab, EXL3 5.06bpw) | 33.581.428.447 | ~7B según nombre A7B (no detallado) | 262.144 tokens en REXL3 | mistral-5-ecosystem-open-weight-license | EXL3 safetensors en Hugging Face; requiere REXL3 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | No disponible | ~7B según nombre A7B | No disponible en la información | mistral-5-ecosystem-open-weight-license | Pesos originales con `params.json`; referencia de precisión del pack |
+| Otras alternativas de la misma categoría (MoE ~30-100B cuantizados para un nodo) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La comparación con modelos de otros desarrolladores no está respaldada por datos de la información proporcionada; únicamente se dispone del par pack cuantizado y modelo base.
 
 ## Limitaciones y advertencias
 
-- La evaluacion de la cuantizacion se limita a 6 filas puntuadas de hasta 512 tokens, por lo que diferencias pequenas no son resueltas.
-- Las filas de mas de 2.048 tokens no estan incluidas en la evaluacion, a pesar de la ventana de 262.144 tokens declarada.
-- El metodo SAGE no esta publicado; solo se describe la asignacion de bits por tipo de capa.
-- El runtime REXL3 esta en rama de desarrollo y el autor declara que el pack esta distribuido para su propio loader.
-- La torre de vision se almacena pero no se sirve: el modelo es solo texto en este entorno.
-- La licencia Mistral 5 Ecosystem Open-Weight License exige licencia comercial separada para negocios de Model-as-a-Service y para organizaciones por encima de su umbral de ingresos; las limitaciones y usos previstos del modelo base aplican a este derivado.
-- El contenido generado puede contener sesgos y alucinaciones; la evaluacion no cubre usos reales de produccion.
-- Los metadatos del Hub (33,58B) y el nombre del modelo base (95B-A7B) no coinciden; no se dispone de la explicacion.
+- La evaluación se limita a 6 filas puntuadas de 512 tokens: las diferencias pequeñas de calidad no se resuelven y las secuencias de más de 2.048 tokens (con atención dispersa) no han sido evaluadas.
+- El método de cuantización SAGE no está publicado, lo que dificulta auditar o reproducir el proceso de decisión de anchuras por capa.
+- El pack está atado del loader de REXL3 y a una revisión concreta del repositorio; usar otra revisión o un runtime distinto puede impedir la carga.
+- La licencia Mistral 5 Ecosystem Open-Weight License exige una licencia comercial separada para negocios de Model-as-a-Service y para organizaciones por encima de su umbral de ingresos; no es uso comercial libre sin más.
+- Se desconocen los sesgos concretos, la lista oficial de idiomas soportados y las alusiones a alucinación del modelo base; el autor indica que las limitaciones y declaraciones de uso previsto de la model card original se aplican a este derivado.
+- No se han publicado cifras de latencia ni throughput.
+- Riesgo de alucinación: no disponible en la información proporcionada.
+- El repositorio tiene pocas descargas (179) y ningún "like", por lo que la trayectoria de mantenimiento comunitario es limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/r0b0tlab/NemoChonk-Nano-95B-A7B-Preview-EXL3-5.06bpw-SAGE-REXL3
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio REXL3: https://github.com/REXL3/REXL3
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Runtime REXL3: https://github.com/REXL3/REXL3
+- ExLlamaV3 (formato EXL3): https://github.com/turboderp-org/exllamav3

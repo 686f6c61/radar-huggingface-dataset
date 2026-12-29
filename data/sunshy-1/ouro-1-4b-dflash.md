@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Ouro-1.4B-DFlash es un modelo borrador (draft model) paralelo entrenado por el usuario sunshy-1 para acelerar la inferencia de ByteDance/Ouro-1.4B mediante decodificacion especulativa. No es un modelo generativo autonomo, sino un componente auxiliar de un sistema de speculative decoding disenado especificamente para transformers con bucles (looped transformers), una arquitectura poco habitual que repite capas internas en lugar de apilarlas linealmente.
+Ouro-1.4B-DFlash es un modelo borrador (draft model) paralelo entrenado para acelerar la inferencia de ByteDance/Ouro-1.4B mediante decodificacion especulativa. Lo publica el usuario sunshy-1 en Hugging Face como parte del proyecto LoopedSpec-Bench, asociado al articulo "The Generalist Edge: Revisiting Speculative Decoding for Looped Transformers" (arXiv:2612.41996). No es un modelo generativo autonomo: su funcion es proponer tokens candidatos que el modelo objetivo Ouro-1.4B verifica en paralelo con DDTree, reduciendo la latencia de decodificacion.
 
-El modelo se publica como parte del trabajo *The Generalist Edge: Revisiting Speculative Decoding for Looped Transformers* y de la coleccion LoopedSpec-Bench, que evalua tecnicas de decodificacion especulativa sobre este tipo de arquitecturas. El objetivo es reducir el coste por token en inferencia manteniendo la distribucion de salida del modelo objetivo. La verificacion mediante arbol se realiza con DDTree, reutilizando los mismos pesos del borrador.
+El interes tecnico reside en que Ouro-1.4B es un transformer con bucles (looped transformer), una arquitectura poco habitual donde la decodificacion especulativa clasica no funciona igual que en transformers estandar. DFlash aborda ese caso concreto y el repositorio incluye el codigo de evaluacion, los prompts y los scripts para medir speedup y longitud media de aceptacion tanto en peticiones individuales como en batching continuo.
 
-El repositorio tiene un tamano de 0.9 GB y las metadatos del Hub indican 432.052.224 parametros de pesos completos, aunque el identificador del modelo referencia una familia de 1.4B. No se especifica licencia, idiomas ni pipeline en la informacion disponible, y el modelo cuenta con cero descargas y cero likes en el momento de la consulta, lo que sugiere un lanzamiento muy reciente o de nicho.
+El checkpoint ocupa 0,9 GB en el Hub y declara 432.052.224 parametros en los metadatos de pesos. La model card no documenta licencia, idiomas ni pipeline, y el repositorio tiene un uso muy bajo (28 descargas, 0 likes), por lo que debe tratarse como material de investigacion mas que como componente listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped transformers), modelo borrador paralelo para decodificacion especulativa |
-| Parametros totales | 432.052.224 (segun metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se distribuyen pesos en safetensors) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (pytorch) |
+| Arquitectura | Modelo borrador paralelo para decodificacion especulativa sobre un transformer con bucles (looped transformer); compatible con verificacion por arbol DDTree |
+| Parametros totales | 432.052.224 (metadatos de pesos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors en precision original) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (config.json + model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un draft model paralelo, es decir, predice varios tokens candidatos de forma simultanea en una sola pasada hacia delante, en lugar de generar token a token como un drafter autoregresivo clasico. Esta disenado para emparejarse con Ouro-1.4B, un transformer con bucles de ByteDance en el que las capas se aplican repetidamente. El script de evaluacion menciona que DDTree utiliza los mismos pesos para la verificacion en arbol, de modo que las candidaturas del borrador se validan con la infraestructura de arbol de decision del framework LoopedSpec-Bench.
+DFlash es un draft model paralelo disenado especificamente para Ouro-1.4B, un modelo base de ByteDance construido sobre looped transformers. En lugar de generar candidatos de forma autoregresiva token a token, el borrador propone varios tokens de una vez y el modelo objetivo los verifica en paralelo; la model card indica que DDTree emplea los mismos pesos para la verificacion en arbol. El objetivo declarado es medir speedup y longitud media de aceptacion en dos regimenes: peticiones individuales y batching continuo.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. Tampoco se especifica el mecanismo exacto de entrenamiento del borrador (por ejemplo, destilacion del modelo objetivo o entrenamiento con perdida de aceptacion). La innovacion tecnica principal es precisamente adaptar la decodificacion especulativa al regimen de transformers con bucles, donde el drafter debe alinearse con la dinamica iterativa del modelo objetivo.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se especifica la dimension oculta, el numero de capas ni el mecanismo de atencion del borrador. La innovacion destacable es precisamente el enfoque: adaptar la decodificacion especulativa a transformers con bucles, un regimen donde las tecnicas estandar de drafting pierden eficacia, y hacerlo dentro de un banco de pruebas reproducible (LoopedSpec-Bench) con scripts de evaluacion publicados.
 
 ## Capacidades
 
-- Generacion de candidatos de token para decodificacion especulativa sobre Ouro-1.4B (no es un modelo de proposito general).
-- Prediccion paralela de multiples tokens por paso, lo que permite verificar candidaturas con DDTree.
-- Integracion en el framework LoopedSpec-Bench para medir speedup y longitud media de aceptacion.
-- Soporte de batching continuo segun el script de evaluacion (`code/run.sh`), que reporta metricas para peticiones individuales y batching continuo.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingueismo.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
+- Generacion de tokens candidatos para decodificacion especulativa sobre Ouro-1.4B.
+- Verificacion en arbol mediante DDTree reutilizando los mismos pesos del borrador.
+- Evaluacion de speedup y longitud media de aceptacion en peticiones individuales.
+- Evaluacion en regimen de batching continuo.
+- Integracion con el arnes de LoopedSpec-Bench (comandos `run.sh` con tareas como GSM8K y metodo DFlash).
+- No es un modelo de proposito general: no se documentan capacidades de razonamiento, codigo, vision, tool calling, agentes ni multilingueismo propias.
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia con Ouro-1.4B: desplegar el par draft-target reduce el tiempo por token en tareas de generacion larga, siempre que el trafico permita amortizar la verificacion en arbol.
-- Evaluacion de tecnicas de speculative decoding en investigacion: el repositorio LoopedSpec-Bench permite reproducir experimentos de speedup y longitud media de aceptacion sobre GSM8K con el metodo DFlash.
-- Benchmarking de arquitecturas con bucles: sirve como referencia para medir cuanto gana la decodificacion especulativa en un transformer con bucles frente a un drafter autoregresivo estandar.
-- Despliegue en produccion de asistentes conversacionales con Ouro-1.4B: el batching continuo reportado en la evaluacion facilita el escalado con multiples peticiones concurrentes.
-- Integracion en pipelines de generacion de codigo o matematicas con Ouro-1.4B, donde las secuencias largas se benefician de la prediccion paralela de tokens.
-- Educacion y divulgacion tecnica: el repositorio y el articulo asociado documentan de forma reproducible como construir un drafter paralelo para una arquitectura no estandar.
+- Aceleracion de inferencia de Ouro-1.4B en investigacion: el borrador se carga junto al modelo objetivo y se usa para reducir el numero de pasos de decodificacion, midiendo el speedup con los scripts de LoopedSpec-Bench.
+- Reproduccion de resultados del paper: el repositorio permite replicar las cifras de speedup y aceptacion del articulo arXiv:2612.41996 sobre las tareas publicadas (por ejemplo GSM8K).
+- Estudio de decodificacion especulativa en looped transformers: sirve como referencia para comparar metodos de drafting en arquitecturas con bucles frente a transformers estandar.
+- Evaluacion en batching continuo: util para medir como se comporta la aceptacion de candidatos cuando el servidor atiende varias peticiones simultaneas, un escenario relevante para despliegues con vLLM o TGI.
+- Base para entrenar borradores propios: el par config.json + model.safetensors y el codigo asociado sirven de plantilla para adaptar DFlash a otros modelos de la familia Ouro.
+- Docencia y formacion tecnica: ejemplo practico y reproducible de verificacion por arbol (DDTree) con pesos compartidos entre borrador y verificador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente describe el procedimiento de evaluacion (comandos `hf download` y `bash code/run.sh --models ouro14 --tasks GSM8K --methods DFlash`) y senala que el benchmark reporta speedup y longitud media de aceptacion, sin incluir cifras concretas.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card indica que el arnes de evaluacion reporta speedup y longitud media de aceptacion, pero no incluye las cifras obtenidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: 0.9 GB en precision completa (repo de 0.9 GB con 432M parametros); en fp16 el peso ronda los 0.86 GB, y en cuantizacion de 8 bits o 4 bits se reduce aproximadamente a la mitad o a la cuarta parte.
-- GPU recomendadas: no disponibles en la documentacion; para ejecutar el par completo (Ouro-1.4B + drafter) se necesita VRAM adicional para el modelo objetivo, no especificada.
-- Cabe en GPU de consumo: si, el borrador por si solo cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.); el modelo objetivo de 1.4B tambien deberia caber en GPU con 8-12 GB de VRAM en fp16, aunque no se proporcionan cifras oficiales.
-- Opciones de despliegue: el repositorio usa PyTorch (`pytorch`) y el codigo de LoopedSpec-Bench; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles numericamente; la evaluacion reporta speedup y longitud media de aceptacion en el marco del benchmark.
+- El checkpoint del borrador ocupa 0,9 GB en disco y declara 432 millones de parametros; en fp16 el peso ronda los 0,86 GB, por lo que cabe holgadamente en cualquier GPU consumer.
+- Requiere cargar ademas el modelo objetivo ByteDance/Ouro-1.4B, de 1.4B parametros, lo que suma aproximadamente 2,8 GB en fp16.
+- GPU recomendadas: no hay datos especificos; por tamano, el conjunto borrador + objetivo cabe en RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100.
+- Opciones de despliegue: el flujo documentado es el arnes de LoopedSpec-Bench (`bash code/run.sh --models ouro14 --tasks GSM8K --methods DFlash`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la evaluacion publicada mide speedup y longitud media de aceptacion, pero sin cifras en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sunshy-1/Ouro-1.4B-DFlash | 432.052.224 | no disponible | no disponible (pendiente de benchmark) | no disponible | Hugging Face, repositorio de codigo |
-| ByteDance/Ouro-1.4B (objetivo) | 1.4B (familia) | no disponible | no disponible en esta ficha | no disponible | Hugging Face |
-| Otros draft models para speculative decoding | no disponible | no disponible | no disponible | no disponible | no disponible |
+| sunshy-1/Ouro-1.4B-DFlash | 432 M | no disponible | Borrador paralelo para Ouro-1.4B | no disponible | Hugging Face, 28 descargas |
+| ByteDance/Ouro-1.4B | 1.4 B (nominal) | no disponible | Modelo objetivo (looped transformer) | no disponible | Hugging Face |
+| Borradores EAGLE / Medusa para transformers estandar | no disponible | no disponible | Decodificacion especulativa generica | variable | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa numerica con alternativas de la misma categoria; los unicos modelos directamente relacionados son el propio Ouro-1.4B y las otras entradas de la coleccion LoopedSpec-Bench, cuyas cifras no aparecen en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento entre DFlash y otros metodos de drafting en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo borrador dependiente de Ouro-1.4B; no funciona como modelo de proposito general y su salida debe verificarse contra el modelo objetivo.
-- La licencia no esta disponible, por lo que no se puede confirmar el uso comercial; se recomienda contactar con el autor antes de integrarlo en produccion.
-- Idiomas y dominio de entrenamiento no documentados; no hay garantias de cobertura multilingue.
-- No hay resultados de benchmarks publicados en la informacion disponible, por lo que el speedup real es desconocido.
-- Riesgo de alucinacion propio de un draft model: las candidaturas erroneas se descartan en la verificacion, pero una aceptacion incorrecta degradaria la fidelidad frente al modelo objetivo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; puede tratarse de un trabajo muy reciente y sin validacion externa.
-- Requiere el framework LoopedSpec-Bench y los prompts de evaluacion especificos; el uso fuera de ese entorno no esta documentado.
-- No se documentan cuantizaciones oficiales ni soporte en runtimes populares.
+- No es un modelo autonomo: sin el modelo objetivo Ouro-1.4B y el arnes de evaluacion no genera respuestas utiles.
+- La licencia no esta declarada en el repositorio, lo que impide confirmar si el uso comercial esta permitido; conviene consultar la licencia de ByteDance/Ouro-1.4B antes de cualquier despliegue.
+- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinacion; al ser un borrador, los errores se manifiestan como rechazos de candidatos y perdida de speedup, no como texto incorrecto.
+- El repositorio tiene un uso muy bajo (28 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de mantenimiento ni de soporte de la comunidad.
+- No se documenta compatibilidad con servidores de inferencia estandar (vLLM, TGI, llama.cpp), por lo que la integracion en produccion exigiria trabajo adicional.
+- El articulo asociado (arXiv:2612.41996) y el codigo de LoopedSpec-Bench son la referencia obligada para validar cualquier cifra de rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sunshy-1/Ouro-1.4B-DFlash
-- Modelo objetivo (Ouro-1.4B): https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1
+- Repositorio Hugging Face: https://huggingface.co/sunshy-1/Ouro-1.4B-DFlash
+- Modelo objetivo ByteDance/Ouro-1.4B: https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1
 - Coleccion LoopedSpec-Bench: https://huggingface.co/collections/sunshy-1/loopedspec-bench
-- Codigo del proyecto: https://github.com/sunshy-1/LoopedSpec-Bench
+- Codigo LoopedSpec-Bench: https://github.com/sunshy-1/LoopedSpec-Bench
+- Articulo arXiv: https://arxiv.org/abs/2612.41996

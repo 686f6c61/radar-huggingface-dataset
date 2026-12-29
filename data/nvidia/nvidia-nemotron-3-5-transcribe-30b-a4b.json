@@ -124,10 +124,11 @@
     "license:other",
     "eval-results",
     "deploy:azure",
+    "deploy:sagemaker",
     "region:us"
   ],
   "likes": 1053,
-  "downloads_30d": 83415,
+  "downloads_30d": 85527,
   "trending_score": 12,
   "parameters": 33697781029,
   "parameters_human": "33.70B",

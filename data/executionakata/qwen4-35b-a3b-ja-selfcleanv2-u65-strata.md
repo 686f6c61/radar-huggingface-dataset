@@ -1,101 +1,98 @@
 # executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata
 
 ## Resumen
-Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata es una adaptación al japonés, en formato nativo `.strata` (strata_v1.2), del modelo MoE `strata-engine/Qwen4-35B-A3B-Strata`, a su vez derivado de `Qwen/Qwen4-35B-A3B`. Lo publica el usuario de Hugging Face `executionakata` y su objetivo es conservar íntegra la geometría y los pesos cuantizados del contenedor original (`±0 B` de variación de tamaño) mientras se sustituye únicamente la Sección 1 (S1) por un LoRA japonés propio 100% Apache-2.0 (`Self Clean v2`, `scale=0.65`) junto con una `lm_head.weight` condicional japonesa de la versión v0.6.0 con 53.510 filas puestas a cero, lo que elimina el «leak» de chino simplificado y hangul en la salida.
+Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata es un modelo derivado de Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos, adaptado al japones mediante un LoRA propio entrenado por executionakata. Sobre el paquete oficial `strata-engine/Qwen4-35B-A3B-Strata` (packs `Ultra`, `Balanced-v3` y `Compact-v3`) se aplica un LoRA japones 100 % Apache-2.0 con escala 0,65 (`Self Clean v2`) y un `lm_head.weight` condicionado que anula 53.510 filas, todo probablemente orientado a reducir la fuga de chino (`no-zh-leak`).
 
-Se distribuye en tres packs de cuantización nativa `.strata` (`Ultra` 28,08 GB / 6,21 bpw, `Balanced-v3` 24,87 GB y `Compact-v3` 15,26 GB) y dos perfiles (`Coding` y `Novel`), con un total de seis configuraciones dentro de un repositorio de 136,4 GB. Resulta relevante porque demuestra que se puede aplicar un ajuste japonés preciso sin degradar la cuantización v3 QAT del modelo base: el pack `Balanced-v3 + u65` alcanza menor perplejidad que la referencia `UD-Q8_K_XL` pese a ocupar menos espacio, con 104,5 tok/s medidos en una RTX 4070 Ti SUPER de 16 GB de un solo GPU.
+Se distribuye en formato nativo `.strata`, un contenedor por secciones que permite preservar byte a byte las secciones no modificadas (S0, S2, S3, S4 y S5) y aplicar los cambios solo en la seccion S1, con seis configuraciones (tres packs x dos perfiles: `Coding` y `Novel`). Es relevante porque demuestra un flujo de cuantizacion QAT con `S8_K` y una tecnica de fusion sobre transformada FWHT-128 que mantiene la compatibilidad con el paquete original, y porque el pack `Balanced-v3` reporta una perplejidad (7,296 en el conjunto global) inferior a la del GGUF `UD-Q8_K_XL` del mismo modelo (37,75 GiB) segun las mediciones del autor.
 
-El soporte se limita a japonés e inglés, y el uso en producción exige copiar del repositorio upstream el tokenizador y las tablas PLE, además de aplicar ajustes de muestreo concretos (`top_k=20`).
+El repositorio pesa 136,4 GB y aloja modelos de 15,26 GB (`Compact-v3`), 24,87 GB (`Balanced-v3`) y 28,08 GB (`Ultra`), pensados para GPU de 12, 24 y 32 GB respectivamente. Es un modelo de investigacion y ajuste de formato mas que un modelo listo para produccion: requiere companions obligatorios y una unica GPU.
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), según los sufijos `35B-A3B` (35B totales, 3B activos) |
-| Parámetros totales | 35B (según nomenclatura del modelo base) |
-| Parámetros activos | 3B (según nomenclatura del modelo base) |
+| Arquitectura | Transformer MoE (mezcla de expertos); contenedor nativo `.strata` con secciones S0-S5 y cuantizacion `S8_K` |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones, segun la nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | `.strata` nativo: `Ultra` (6,21 bpw), `Balanced-v3` (v3 QAT, 24,87 GB), `Compact-v3` (v3 QAT, 15,26 GB); recodificación estocástica `S8_K` (escala efectiva mediana 0,6489/0,6500); PLE en `Q8_0` / `BF16` / `Q4` según el companion usado |
-| Idiomas soportados | japonés (ja), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.strata` v1.2 (contenedor de 6 secciones S0–S5); con conversión oficial a GGUF mediante `qwen4_strata_to_gguf.py` + `qwen4_strata_pack_fix.py --q4s` |
-| Relación con el modelo base | cuantizado / adaptación nativa del pack `strata_v1.2` |
-| Tamaño del repositorio | 136,4 GB (6 configuraciones) |
+| Tipos de cuantizacion | `.strata` nativo: `Ultra` 6,21 bpw, `Balanced-v3` (v3 QAT), `Compact-v3` (v3 QAT); reescalado estocastico `S8_K`; PLE companion en `Q8_0` / `Q4_0` |
+| Idiomas soportados | japones (`ja`) e ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.strata` (nativo Strata); companions en `.gguf` (tokenizer y tabla PLE / ngram) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `strata-engine/Qwen4-35B-A3B-Strata`, un contenedor `.strata` v1.2 de seis secciones (S0–S5) con expertos enrutados en la sección S4 y un esquema de cuantización QAT v3 denominado `v3_antiloop_langdrift_wsp_qat`, que incorpora mecanismos anti-bucle y contra el desvío de idioma. La adaptación japonesa no sobrescribe los pesos QAT upstream: los fusiona por adición sobre la transformación inversa `FWHT-128` y los recodifica con el esquema determinista estocástico `S8_K`, motivo por el que el tamaño del contenedor no cambia (`±0 B`). Las secciones S0, S2, S3, S4 (expertos enrutados) y S5 son byte a byte idénticas al original, con verificación SHA-256 de las seis secciones.
+El modelo base es Qwen4-35B-A3B, un MoE con 35.000 millones de parametros de los que se activan unos 3.000 millones por token. Sobre el paquete Strata oficial (entrenado con QAT, etiqueta `v3_antiloop_langdrift_wsp_qat`), el autor aplica un LoRA japones 100 % Apache-2.0 denominado `Self Clean v2` con escala 0,65 y un `v0.6.0` condicionado en `lm_head.weight` que pone a cero 51.510 filas para limitar la generacion en chino. Los pesos se fusionan sobre la transformada inversa FWHT-128 y se recodifican de forma deterministica con cuantizacion estocastica `S8_K` (escala efectiva mediana de 0,6489 y 0,6500 segun el autor), sin sobrescribir los pesos QAT originales.
 
-El ajuste añade un LoRA japonés propio (`Self Clean v2`, `scale=0.65`, licencia Apache 2.0) aplicado únicamente a S1 y una `lm_head.weight` condicional de la versión v0.6.0 con 53.510 filas forzadas a cero, distinta para los perfiles `Coding` y `Novel`. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni métodos de alineación como RLHF o DPO del modelo base. En ejecución se recomienda acompañar el pack con las tablas PLE del repositorio upstream o, para evitar bucles de razonamiento, con el archivo de n-gramas `Qwen4-35B-A3B-ngram-BF16.gguf` de ISTA-DASLab.
+La modificacion se limita a la seccion S1 del contenedor; las secciones S0, S2, S3, S4 (expertos enrutados) y S5 se mantienen identicas byte a byte al original y se verifican con SHA-256, lo que garantiza compatibilidad completa de contenedor con el paquete oficial. El repositorio incluye seis variantes (packs `Ultra`, `Balanced-v3` y `Compact-v3` para los perfiles `Coding` y `Novel`). No hay informacion disponible sobre el numero de tokens, composicion del dataset de entrenamiento, ni uso de RLHF o DPO.
 
 ## Capacidades
-- Generación de texto en japonés e inglés, con tags `japanese`, `coding` y `creative-writing`.
-- Codificación: el perfil `Coding` obtiene la perplejidad más baja en el subconjunto `code` (1,845).
-- Escritura creativa y novela larga: el perfil `Novel` está optimizado para narrativa en japonés.
-- Reducción de fugas de idioma: el perfil v0.6.0 elimina caracteres no JIS y hangul en las etiquetas think y en el texto (medido `non_jis=0 / hangul=0 / en_slip=0`) y corrige vocabulario chino en la salida del cuerpo.
-- Razonamiento tipo agente: el benchmark incluye un subconjunto `agent`; no se especifica si existe soporte de tool calling explícito.
-- Soporte de modo pensamiento (thinking) con parámetros de muestreo recomendados.
-- Resumen de documentos largos: validado con una acta de 6.241 tokens resumida en 21,5 s.
-- Capacidades multimodales (visión, audio): no disponibles.
+- Generacion de texto en japones e ingles, con enfasis declarado en generacion de codigo (`Coding`) y escritura creativa (`Novel`).
+- Mitigacion de fuga al chino (`no-zh-leak`) mediante el `lm_head.weight` condicionado del pack `v0.6.0`.
+- Modo de razonamiento propio del modelo base Qwen4 (etiquetas think): el autor recomienda los parametros oficiales `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `presence_penalty=0.0` y `repeat_penalty=1.0`, y advierte de que hay que activar `top_k=20` o `min_p >= 0.01` para el funcionamiento correcto.
+- Contexto largo: el autor reporta pruebas con prefijos de 6,2K tokens en el perfil `Novel`, sin detallar la ventana maxima.
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
-- Generación de código y asistencia de programación en proyectos con equipo japonés: el perfil `Coding` mantiene la perplejidad en código en 1,845, por debajo de `UD-Q8_K_XL` (1,874), con un contenedor de 24,87 GB apto para GPU de 24 GB.
-- Escritura creativa y novelas largas en japonés: el perfil `Novel` alcanza 104,5 tok/s en una RTX 4070 Ti SUPER de 16 GB, 1,85× el stock (56,5 tok/s), lo que permite generar capítulos de forma interactiva en local.
-- Resumen de actas y documentos corporativos en japonés: se ha probado con un documento de 6.241 tokens resumido en 21,5 s (66,1 tok/s de pared) respondiendo correctamente a condiciones de detalle.
-- Agentes de razonamiento en japonés: el subconjunto `agent` baja de 32,543 de perplejidad (stock) a 23,298 con el ajuste, y el modelo incorpora entrenamiento QAT anti-bucle y anti-desvío de idioma.
-- Despliegue en estaciones de trabajo con 12–16 GB de VRAM: `Compact-v3` ocupa 15,26 GB y arranca en 15–16 s en un único GPU, adecuado para herramientas internas de traducción o redacción asistida.
-- Entornos sensibles al idioma donde la salida no debe mezclar caracteres chinos ni hangul: la `lm_head` condicional con 53.510 filas a cero reduce el riesgo de contaminación léxica en aplicaciones de cara al cliente japonés.
-- Evaluación e investigación de cuantización MoE: la publicación ofrece mediciones de perplejidad y de divergencia KL frente a GGUF Q8/Q4 en 5.994 posiciones, útil para estudiar métodos de fusión de LoRA sobre pesos QAT.
+- Redaccion de ficcion y novelas en japones: el perfil `Novel` del pack `Balanced-v3` ofrece la mejor perplejidad medida en el subconjunto `ja_novel` segun el autor (28,815 en `Balanced-v3`, frente a 36,502 del stock), lo que lo hace adecuado para continuaciones de texto largo con estilo coherente.
+- Asistencia a la programacion en japones: el perfil `Coding` logra un PPL de 1,845 en el subconjunto de codigo, lo que refleja una buena modelizacion de la sintaxis; se puede usar como autocompletado o explicacion de codigo con comentarios y consultas en japones.
+- Agentes y pipelines de desarrollo en entornos japoneses: al estar basado en Qwen4-35B-A3B, hereda la estructura del modelo base, aunque el soporte de tool calling no esta verificado en esta ficha y deberia validarse antes de integrarlo en CI/CD.
+- Despliegue en equipos de 12-16 GB: el pack `Compact-v3` (15,26 GB) permite ejecutar el modelo en GPU consumer como la RTX 4070 Ti SUPER de 16 GB, con una puesta en marcha medida de 15-16 s.
+- Investigacion sobre cuantizacion y formatos de contenedor: la fusion sobre FWHT-128 con recodificacion `S8_K` y la verificacion por secciones ofrece un caso reproducible para estudiar el impacto de la cuantizacion QAT en la perplejidad.
+- Evaluacion comparativa de LoRA y poda de vocabulario: el `lm_head.weight` con 51.510 filas anuladas sirve como referencia para medir la reduccion de fuga entre idiomas.
+- Traduccion y generacion bilingue japones-ingles: el modelo declara soporte para ambos idiomas y puede emplearse en tareas de reescritura o localizacion con control de la deriva de idioma que justifica el nombre `antiloop_langdrift`.
 
 ## Benchmarks y rendimiento
-Medidos con `Balanced-v3` sobre Strata `0.1.94` con PLE `Q8_0`, en 5.994 posiciones:
+Datos medidos por el autor con `Balanced-v3`, Strata `0.1.94` y PLE `Q8_0`, sobre 5.994 posiciones:
 
-| Modelo | `all` PPL ↓ | `ja_novel` ↓ | `code` ↓ | `english` ↓ | `agent` ↓ | KL vs `UD-Q8_K_XL + u65` ↓ | Top-1 ↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `Balanced-v3.strata` Stock (referencia) | 8,227 | 36,502 | 1,947 | 5,291 | 32,543 | 0,0636 (vs Unsloth Stock) | 91,02% |
-| **`Balanced-v3.strata + u65 Coding` (este repo)** | **7,296** | **28,815** | **1,845** | **5,153** | **23,298** | **0,04511** (ja 0,0319; code 0,0104) | **92,49%** |
-| `UD-Q8_K_XL + u65 Coding` (37,75 GiB) | 7,503 | 29,104 | 1,874 | 5,240 | 25,992 | 0,00000 | 100,00% |
-| `UD-Q4_K_XL + u65 Coding` (23,02 GiB) | 7,557 | 29,456 | 1,893 | 5,259 | 26,405 | 0,03852 | 92,71% |
-| `GSQ-RCO Q4_K_S + u65 Coding` (19,49 GiB) | 7,503 | 29,623 | 1,864 | 5,263 | 25,352 | 0,05374 | 91,52% |
+| Modelo | `all` PPL | `ja_novel` | `code` | `english` | `agent` |
+|---|---:|---:|---:|---:|---:|
+| `Balanced-v3.strata` Stock (referencia) | 8,227 | 36,502 | 1,947 | 5,291 | 32,543 |
+| `Balanced-v3 + u65` (este modelo) | 7,296 | 28,815 | 1,845 | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son perplejidad y KL sobre un conjunto interno.
+Segun la model card, la variante `Balanced-v3 + u65` supera en `quant_quality.py` al `UD-Q8_K_XL + u65` (37,75 GiB) en las cinco regiones evaluadas, aunque la fila completa de esa comparativa no aparece en la informacion disponible. Tambien se informa de una tasa de generacion de 104,5 tok/s en el perfil `Novel` y de 66,1 tok/s con un prefijo de 6,2K tokens sobre una RTX 4070 Ti SUPER de 16 GB.
 
 ## Requisitos de hardware
-- VRAM según pack: `Compact-v3` 15,26 GB (GPU de 12–16 GB); `Balanced-v3` 24,87 GB (GPU de 24 GB); `Ultra` 28,08 GB (GPU de 32 GB). Hay que sumar el companion PLE (`Q8_0`, `BF16` o `Q4`).
-- GPU recomendadas por pack: 12–16 GB para `Compact-v3` (RTX 4070 Ti SUPER validado), 24 GB para `Balanced-v3` (RTX 3090 / 4090), 32 GB o más para `Ultra`.
-- Cabe en GPU consumer: sí, con `Compact-v3` en tarjetas de 16 GB como la RTX 4070 Ti SUPER.
-- Despliegue: Strata `0.1.94` con conversión oficial a GGUF (`qwen4_strata_to_gguf.py` y `qwen4_strata_pack_fix.py --q4s`); no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Restricción multi-GPU: con `.strata` Q4S `S_K`, `--expert-cache-device1 auto` no está soportado y se detiene, por lo que hay que ejecutar con un único GPU (`CUDA_VISIBLE_DEVICES=0`).
-- Rendimiento medido: arranque en 15–16 s; `Novel` 104,5 tok/s; con prefijo largo de 6,2K tokens, 66,1 tok/s de pared.
-- Muestreo obligatorio: `top_k=20` (o `min_p >= 0.01`) y valores recomendados `temperature=1.0, top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repeat_penalty=1.0`.
+- VRAM estimada: 12 GB para `Compact-v3` (15,26 GB en disco), 24 GB para `Balanced-v3` (24,87 GB) y 32 GB para `Ultra` (28,08 GB).
+- GPU recomendadas: RTX 4070 Ti SUPER 16 GB (verificada por el autor con `Compact-v3`), GPUs de 24 GB como la RTX 4090 para `Balanced-v3` y de 32 GB para `Ultra`. No hay datos de A100 ni H100 en la informacion disponible.
+- Ejecucion en GPU consumer: si, con `Compact-v3` en tarjetas de 12-16 GB.
+- Despliegue: via Strata `0.1.94` y la ruta oficial `qwen4_strata_to_gguf.py` + `qwen4_strata_pack_fix.py --q4s`, con una sola GPU (`CUDA_VISIBLE_DEVICES=0`). No se documenta compatibilidad con vLLM, llama.cpp estandar, Ollama ni TGI para este contenedor `.strata`.
+- Latencia y throughput: arranque de 15-16 s, 104,5 tok/s en generacion `Novel` y 66,1 tok/s con prefijo de 6,2K tokens, medidos en una RTX 4070 Ti SUPER de 16 GB.
+- Requisitos adicionales: tokenizer del repositorio oficial `strata-engine/Qwen4-35B-A3B-Strata` y tabla PLE (se recomienda `Qwen4-35B-A3B-ngram-BF16.gguf` de ISTA-DASLab para evitar bucles de razonamiento, o `PLE-Q8_0.gguf` / `PLE-Q4.gguf`).
+- Limitacion multi-GPU: el volcado de expertos a una segunda GPU (`--expert-cache-device1 auto`) no esta soportado en Strata `0.1.94` y detiene la ejecucion; hay que usar una sola GPU.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | `all` PPL (5.994 pos.) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **Este repo (`Balanced-v3 + u65 Coding`)** | 35B totales / 3B activos | no disponible | 7,296 | Apache 2.0 | `.strata` nativo |
-| `strata-engine/Qwen4-35B-A3B-Strata` Stock (Balanced-v3) | 35B / 3B | no disponible | 8,227 | Apache 2.0 (según repositorio upstream) | `.strata` nativo |
-| `UD-Q8_K_XL + u65 Coding` (Unsloth GGUF) | 35B / 3B | no disponible | 7,503 | Apache 2.0 | GGUF, 37,75 GiB |
-| `GSQ-RCO Q4_K_S + u65 Coding` | 35B / 3B | no disponible | 7,503 | Apache 2.0 | GGUF, 19,49 GiB |
 
-No hay datos disponibles de otros modelos comparables de la categoría MoE 35B/3B fuera de la familia Qwen4 y sus derivados de cuantización.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | no disponible | Apache-2.0 | modelo base oficial de Qwen |
+| Qwen4-35B-A3B-Strata (oficial) | 35B / 3B activos | no disponible | stock `all` PPL 8,227 con PLE `Q8_0` | Apache-2.0 | packs `Ultra`, `Balanced-v3`, `Compact-v3` |
+| Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata (este modelo) | 35B / 3B activos | no disponible | `Balanced-v3 + u65`: `all` PPL 7,296, `ja_novel` 28,815, `code` 1,845 | Apache-2.0 | 6 packs `.strata` en Hugging Face |
+| Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF (mismo autor) | 35B / 3B activos | no disponible | no disponible | Apache-2.0 | 9 cuantizaciones GGUF |
+
+No hay datos publicos de MMLU, HumanEval ni GSM8K en la informacion proporcionada para ninguno de estos modelos; las comparativas se apoyan solo en la perplejidad medida por el autor.
 
 ## Limitaciones y advertencias
-- Riesgo de bucles de razonamiento: el propio autor recomienda usar el companion `Qwen4-35B-A3B-ngram-BF16.gguf` de ISTA-DASLab o tablas PLE cuantizadas para mitigarlo.
-- Sin muestreo configurado (`top_k=20` o equivalente) el modelo puede degradarse; los valores recomendados son los indicados en la sección de hardware.
-- Soporte limitado a japonés e inglés; el resto de idiomas no está garantizado even con los controles anti-leak.
-- Contexto máximo no documentado, lo que impide planificar aplicaciones con ventanas de contexto largas sin pruebas propias.
-- Multi-GPU no soportado en la ruta `.strata` Q4S con caché de expertos en dispositivo 1; fuerza despliegues de uno a tres GPU según el pack.
-- `lm_head` con 53.510 filas puestas a cero: es una modificación agresiva que puede penalizar la generación fuera del dominio japonés o de vocabulario poco frecuente; conviene evaluar con el perfil adecuado (`Coding` vs `Novel`).
-- El repositorio no incluye tokenizador ni tablas PLE; sin los companions del upstream el modelo no arranca.
-- No se documentan sesgos específicos, pero al ser una adaptación de un modelo MoE multilingüe cuantizado, los sesgos heredados del modelo base no están auditados en la información disponible.
-- El proyecto se actualiza en iteraciones frecuentes (v0.6.0) con perfiles y repositorios paralelos (`SC117`, `CHiPS-Abliterated`, `GSQ-RCO`), por lo que la trazabilidad de artefactos puede complicarse en producción.
+- Sesgos conocidos: no hay informacion disponible sobre sesgos de genero, etnograficos o idiomaticos; el ajuste se centra en japones e ingles y podria degradar otros idiomas.
+- Riesgo de alucinacion: inherente a un modelo de 3B parametros activos; no se han publicado evaluaciones especificas de factualidad.
+- Limitaciones de idioma: solo japones e ingles; la anulacion de 51.510 filas de `lm_head.weight` puede afectar a tokens de otros idiomas.
+- Contexto: la ventana maxima no esta documentada; los datos de rendimiento solo cubren prefijos de hasta 6,2K tokens.
+- Restricciones de licencia: el modelo declara Apache-2.0, pero las condiciones del modelo base Qwen4 y del paquete Strata deben verificarse antes de uso comercial.
+- Advertencia de ejecucion: requiere companions externos (tokenizer y PLE); sin la tabla PLE recomendada aparecen bucles de razonamiento.
+- Configuracion del muestreo: es obligatorio habilitar `top_k=20` (o `min_p >= 0.01`); con otros valores el comportamiento no esta garantizado.
+- Limitacion multi-GPU: el volcado de expertos a una segunda GPU no funciona en Strata `0.1.94`.
+- Repositorio de 136,4 GB: la descarga de un unico pack exige usar filtros (`--include`) o descargar directamente los archivos enlazados.
+- Datos de calidad: las cifras de perplejidad y velocidad son mediciones del autor sobre 5.994 posiciones, sin una evaluacion independiente que las respalde.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata
-- Modelo base upstream: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante sin censura SC117 `.strata`: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-Strata
-- Variante GGUF estándar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
-- Variante SC117 GGUF: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
-- Variante CHiPS-Abliterated GGUF: https://huggingface.co/executionakata/Qwen4-35B-A3B-CHiPS-JA-SelfCleanV2-u65-GGUF
-- Variante ligera GSQ-RCO: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
-- Variante ligera GSQ-RCO sin censura: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
-- Kit de herramientas (cabeza individual, sondas `.npz`, scripts): https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paquete Strata oficial: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Version sin censura `SC117` `.strata`: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-Strata
+- Version GGUF estandar (9 cuantizaciones): https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
+- Version `SC117` GGUF (5 cuantizaciones): https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
+- Version `CHiPS-Abliterated` GGUF (5 cuantizaciones): https://huggingface.co/executionakata/Qwen4-35B-A3B-CHiPS-JA-SelfCleanV2-u65-GGUF
+- Version GSQ-RCO (8 cuantizaciones): https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
+- Version `SC117` GSQ-RCO (3 cuantizaciones): https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
+- Kit japones (cabezas, sondas `.npz` y scripts): https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
+- Repositorio de codigo y CLI: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit
+- Tableta ngram recomendada: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF

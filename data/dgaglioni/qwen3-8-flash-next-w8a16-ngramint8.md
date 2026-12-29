@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-W8A16-NGramINT8 es una versión cuantizada del modelo multimodal Qwen3.8-Flash-Next de Qwen, publicada por el usuario dgaglioni. Se trata de una cuantización nativa W8A16 (pesos INT8 simétricos por grupos de 128 con escalas BF16 y activaciones en 16 bits) combinada con una tabla de embeddings n-gram PLE cuantizada a INT8 por fila, diseñada específicamente para ejecutar el modelo en configuraciones de consumo de 2 a 4 GPU de 24 GB (48–96 GB de VRAM) mediante el motor QEngine.
+Qwen3.8-Flash-Next-W8A16-NGramINT8 es una cuantización de precisión mixta del modelo multimodal Qwen3.8-Flash-Next (Qwen), publicada por el usuario dgaglioni. El checkpoint reduce el peso original en BF16 de 360 GB a aproximadamente 173 GB (un 52 %) aplicando pesos INT8 simétricos group-128 con activaciones de 16 bits (W8A16) y una tabla de embeddings n-grama PLE cuantizada por fila a INT8, todo sin emplear FP8 ni FP4 en ningún componente.
 
-El modelo base es un transformer híbrido multimodal con 48 capas (36 Gated DeltaNet y 12 Qwen Sparse Attention), arquitectura MoE de 512 expertos con top-10 selección activa, que incluye un drafter MTP de una capa y un vision encoder Qwen ViT de 27 capas. La cuantización reduce el tamaño en disco de 360 GB en BF16 a aproximadamente 173 GB, manteniendo un rendimiento cercano al modelo sin cuantizar (KL divergence de 0.03556 frente a BF16, un 92,69 % de acuerdo top-1).
+La relevancia del modelo está en que permite ejecutar el base multimodal (MoE de 512 expertos con top-10 y 48 capas) en rigs de consumo de 2 a 4 GPUs de 24 GB (48 a 96 GB de VRAM) mediante el motor QEngine. Según la model card, en una configuración 4× RTX 3090 alcanza 202,6 tok/s en decodificación narrativa y hasta 260,9 tok/s en código, con una divergencia KL de 0,03556 frente a BF16 (92,69 % de acuerdo top-1), entre 3,2 y 3,5 veces mejor que cuantizaciones de 4 y 3 bits como W4A16-AutoRound o EXL3.
 
-Su relevancia actual radica en que demuestra una alternativa viable a FP8 y FP4 para modelos MoE de gran tamaño en hardware consumer (RTX 3090), con una degradación de calidad inferior a cuantizaciones de 4 y 3 bits (W4A16-AutoRound y EXL3) y soporte de contexto largo (1M por defecto, hasta 4M con flags).
+Es un artefacto de nicho: depende de un motor no estándar (QEngine, `qfn-int8-v2`) que no cargan vLLM, SGLang ni Transformers de serie. Su interés es para desarrolladores que necesiten el modelo base en hardware de consumo con contexto de hasta 1M tokens (extensible a 2M–4M).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 36 capas Gated DeltaNet + 12 capas Qwen Sparse Attention, MoE de 512 expertos con top-10 |
-| Parámetros totales | No disponible (el repo pesa 185,1 GB; el modelo BF16 original 360 GB) |
-| Parámetros activos | No disponible (MoE top-10 sobre 512 expertos) |
-| Longitud de contexto | 1M por defecto; 2M–4M verificados mediante `--max-ctx` |
-| Tipos de cuantización | W8A16 (INT8 simétrico group-128, escalas BF16, activaciones 16 bits); tabla n-gram PLE INT8 por fila; KV cache QSA INT8 por (fila, cabeza) |
+| Arquitectura | MoE híbrida: 36 capas Gated DeltaNet + 12 capas Qwen Sparse Attention (QSA), 48 capas totales; incluye drafter MTP de 1 capa y ViT de 27 capas (333 tensores BF16) |
+| Parametros totales | No disponible de forma explícita (base BF16 de 360 GB; MoE de 512 expertos con top-10) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1M por defecto; 2M–4M verificado mediante `--max-ctx 2M\|4M` |
+| Tipos de cuantizacion | W8A16: INT8 simétrico group-128 con escalas BF16 y búsqueda de clip-ratio L2.4; tabla n-grama PLE INT8 simétrico por fila; KV cache QSA INT8 simétrico por (fila, cabeza) |
 | Idiomas soportados | No disponible |
-| Licencia | qwen-community-1.0 (licencia `other`, con fichero LICENSE) |
-| Formato de pesos | Safetensors con formato propietario `qfn-int8-v2` (`weight_packed` + `weight_scale`), manifiesto `qfn-int8-manifest.json` |
+| Licencia | qwen-community-1.0 (etiqueta `other`) |
+| Formato de pesos | safetensors con esquema propietario `qfn-int8-v2` (`model-00001-of-00007.safetensors`, `model_mtp.safetensors`, `ngram_int8.safetensors`) + `qfn-int8-manifest.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer híbrido con 48 capas compuestas por 36 capas Gated DeltaNet (basadas en state-space/atención lineal) y 12 capas de Qwen Sparse Attention. Es un modelo MoE con 512 expertos y top-10 activo por token. Incorpora además una tabla de embeddings PLE n-gram de 320 millones de filas, un drafter MTP (multi-token prediction) de una capa con 11 matrices cuantizadas y un vision encoder Qwen ViT de 27 capas con 333 tensores BF16.
+El modelo base combina 36 capas de Gated DeltaNet con 12 capas de Qwen Sparse Attention, una mezcla de estado recurrente y atención dispersa diseñada para escalar a contextos de un millón de tokens. El bloque MoE tiene 512 expertos con top-10 activos. A la arquitectura multimodal se le suma un ViT de 27 capas (todos sus tensores se conservan en BF16) y un drafter MTP de una capa con 11 matrices cuantizadas para decodificación especulativa.
 
-El proceso de cuantización (WORKFLOW del autor: `tools/quant_int8.py --search 100 --norm 2.4`) utiliza búsqueda de factor de recorte L2.4 y cuantización INT8 simétrica por grupos de 128 con escalas BF16, además de cuantización por fila de la tabla n-gram (error relativo medio del 0,655 %, máximo del 1,131 %). Los datos de entrenamiento, composición del dataset y procesos de RLHF/DPO del modelo base no están disponibles en la información proporcionada.
-
-Las innovaciones destacadas son la eliminación total de FP8 y FP4 en pesos, tabla n-gram y KV cache (usando INT8 nativo en todo el pipeline), la decodificación especulativa con el drafter MTP W8A16 y una gestión de memoria multinivel (streaming host-RAM para el KV cache QSA, expansión prefilling en tres niveles y balanceo de expertos por PCIe).
+La cuantización se aplica a 398 matrices cuantificadas más embeddings, `lm_head`, routers, normas y proyecciones pequeñas de DeltaNet; algunas partes del trunk se mantienen en BF16. La tabla PLE n-grama de 320 001 446 filas (más 90 de relleno) pasa de ~103 GB a 48,3 GiB con un error relativo medio del 0,655 % y máximo del 1,131 %. No se dispone de información sobre datos de entrenamiento, número de tokens ni fases de RLHF o DPO del modelo base en la documentación proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno (pipeline `image-text-to-text`, modelo conversacional).
-- Comprensión de imágenes: el vision encoder Qwen ViT de 27 capas procesa entrada visual junto al texto.
-- Soporte de contexto muy largo: 1M tokens por defecto, con 2M–4M verificados.
-- Decodificación especulativa mediante drafter MTP de una capa (aumenta el throughput de código y narración).
-- Capacidad MoE con 512 expertos y routing mediante sidecars (`cold_experts.json`, `expert_prior.bin`, `token_rank.bin`).
-- Capacidades de generación de código: el autor reporta hasta 278,68 tok/s en decodificación, aunque no specification explícita de tool calling o function calling en la información disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto multilingüe: el modelo base es conversacional y admite varios idiomas; la lista concreta de idiomas no está disponible.
+- Entrada multimodal de imagen y texto (`image-text-to-text`), con ViT de 27 capas para tareas de visión.
+- Razonamiento de largo alcance: contextos de 1M tokens por defecto y hasta 4M con configuración explícita, útil para documentos extensos.
+- Generación de código: la model card reporta 248,3–260,9 tok/s en decodificación de código (pico 278,68 tok/s).
+- Decodificación especulativa mediante el drafter MTP incluido.
+- Modo agente y tool calling: no se documenta explícitamente en la model card; no disponible.
+- Etiquetas think (modo de razonamiento extendido): no se mencionan en la documentación disponible.
+- Soporte de KV cache cuantizada INT8 en capas QSA, con streaming a RAM del host para contextos extremos.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: aprovechar la ventana de 1M tokens para mantener historiales de conversación extensos en un único contexto sin fragmentación, con soporte de imagen para tickets que incluyan capturas o documentos escaneados.
-- Asistente de análisis documental multimodal: combinar la entrada de imágenes (ViT integrado) con contexto largo para responder preguntas sobre documentación extensa (informes, manuales, contratos) en una sola pasada.
-- Generación de código en producción: con el drafter MTP y el rendimiento de decodificación reportado (248–278 tok/s en código), es adecuado para pipelines de CI/CD que requieran generación iterativa con latencia baja.
-- Despliegue en infraestructura de consumo: ejecutar un modelo MoE de tamaño frontera en 4× RTX 3090 (96 GB), lo que reduce el coste frente a servidores con A100/H100 para prototipos y entornos de desarrollo con contexto de hasta 1M.
-- Investigación en cuantización de MoE: disponible como caso de referencia para estudiar W8A16 frente a W4A16 y EXL3, con métricas KL publicadas y dataset de logits BF16 para reproducibilidad.
-- Procesamiento de grandes volúmenes con contexto extendido: escenarios de summarización de libros, correos o logs con hasta 2M–4M tokens usando las flags de contexto extendido y el KV cache en RAM host.
-- Sistemas de análisis de imágenes con seguimiento conversacional: soporte de imagen a demanda (`QE_VISION_ONDEMAND=1`) para aprovechar el ViT sin penalización permanente de VRAM.
+- **Análisis de documentos muy extensos**: con 1M tokens de contexto (2M–4M configurables) y una degradación de rendimiento mínima (197,9 tok/s a 952K), el modelo puede procesar libros completos, expedientes judiciales o repositorios enteros en una sola pasada.
+- **Razonamiento sobre imágenes en flujo conversacional**: el ViT integrado permite diálogos multi-turno con entrada de imagen y texto, adecuado para asistentes de análisis documental con capturas, gráficos o fotos.
+- **Generación de código en producción**: los 248–261 tok/s en decodificación de código y el drafter MTP especulativo hacen viable integrarlo en flujos de autocompletado o revisión de código, siempre que se acepte la dependencia de QEngine.
+- **Investigación en cuantización**: al publicar la receta completa (clip-ratio L2.4, group-128, tabla n-grama INT8) y métricas de KL frente a BF16, sirve como referencia para estudiar cuantización W8A16 en MoE multimodales.
+- **Despliegue en hardware de consumo**: laboratorios o desarrolladores con 2–4 GPUs de 24 GB (por ejemplo, 4× RTX 3090) pueden ejecutar el base de 360 GB sin recurrir a infraestructura de centro de datos.
+- **Sistemas de agentes con memoria de largo plazo**: la combinación de contexto de millón de tokens y KV cache cuantizada a 1040 B por token y capa QSA reduce el coste de memoria de conversaciones y sesiones prolongadas.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Qwen3.8-Flash-Next-W8A16 | W4A16-AutoRound | EXL3 3.05 bpw |
-|---|---|---|---|
-| KL media respecto a BF16 (macro, 7 dominios) | 0,03556 | 0,114 | 0,12633 |
-| Acuerdo top-1 (%) | 92,69 | No disponible | No disponible |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| KL macro frente a BF16 | 0,03556 | 7 dominios, 3187 posiciones, dataset `jyohukuchan/qwen38-flash-next-bf16-logits` |
+| Acuerdo top-1 con BF16 | 92,69 % | Mismo conjunto de evaluación |
+| KL W4A16-AutoRound | 0,114 | Referencia de 4 bits |
+| KL EXL3 3,05 bpw | 0,12633 | Referencia de 3 bits |
+| Decodificación narrativa | 202,61 tok/s (pico 207,11) | 4× RTX 3090, QEngine v2.7.0 |
+| Decodificación de código | 248,3–260,9 tok/s (pico 278,68) | 4× RTX 3090 |
+| Decodificación a 90K de contexto | 235,2 tok/s | 4× RTX 3090 |
+| Decodificación a 952K de contexto | 197,9 tok/s | 4× RTX 3090, 0 B de swap |
+| Reducción de huella en disco/VRAM | 360 GB → ~173 GB | Integración completa con n-grama, MTP y ViT |
 
-Datos de rendimiento del autor (4× RTX 3090, 96 GB VRAM, contexto 1M):
-
-| Escenario | Velocidad |
-|---|---|
-| Decodificación narrativa | 202,61 tok/s (pico 207,11) |
-| Decodificación de código | 248,3–260,9 tok/s (pico 278,68) |
-| Decodificación en caliente con 952K de contexto | 197,9 tok/s |
-| Decodificación con 90K de contexto | 235,2 tok/s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No hay resultados de benchmarks académicos estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores miden fidelidad frente a BF16 y velocidad de inferencia, no calidad de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 48–96 GB (escenarios de 2 a 4 GPU de 24 GB); el modelo completo ocupa ~173 GB en disco, con los pesos cuantizados (~123,3 GB) residiendo en memoria GPU+host.
-- GPU recomendadas por el autor: 4× RTX 3090 (sm_86) como configuración de referencia; compilación CUDA multi-arquitectura para `sm_80;86;89;90;120` (A100, H100, Blackwell compatibles).
-- Cabe en consumer GPU: sí, en configuraciones de 2–4 tarjetas de 24 GB (48–96 GB), con el KV cache en RAM host mediante `--kv-ram 1`.
-- Opciones de despliegue: QEngine (rama `qfn-w8a16`, versión ≥ 2.7.0) es el único motor compatible; vLLM, SGLang y Transformers estándar NO cargan `qfn-int8-v2`. Soporta `TP=2..4`, `PP` y `PP×TP` hasta 16 GPU.
-- Latencia y throughput estimados: ~200 tok/s en decodificación narrativa y ~250 tok/s en código con 4× RTX 3090; contexto de 1M con `0 B` de swap.
+- **VRAM**: ~173 GB de peso completo en disco; en ejecución, repartidos entre 2–4 GPUs de 24 GB (48–96 GB de VRAM total) con offload de expertos fríos a CPU y streaming de KV a RAM del host.
+- **GPU recomendadas**: el autor reporta funcionamiento probado en 4× RTX 3090 (sm_86) por PCIe Gen4 sin P2P. Las binarias CUDA cubren sm_80, sm_86, sm_89, sm_90 y sm_120, por lo que también son compatibles A100, RTX 4090, H100 y Blackwell.
+- **Consumer GPU**: sí, en configuraciones de 2 a 4 tarjetas de 24 GB. No cabe en una sola GPU de 24 GB.
+- **Motor de despliegue**: exclusivamente QEngine (fork `dgaglioni/QEngine` en rama `main`, basado en v2.7.0). No es compatible de serie con vLLM, SGLang, llama.cpp, Ollama ni TGI.
+- **Paralelismo**: TP=2..4, PP y PP×TP hasta 16 GPUs.
+- **Latencia y throughput**: según la model card, 202,61 tok/s narrativa y 248–261 tok/s en código en 4× RTX 3090; caída moderada a 197,9 tok/s en contexto de 952K.
+- **Extras**: `--kv-ram 1` activa KV cache en RAM del host (pool de 4M tokens); `FLASH_KV_DEV_ROWS=262144` acota la caché en GPU; el ViT puede cargarse bajo demanda (`QE_VISION_ONDEMAND=1`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización | Tamaño en disco | KL vs BF16 | Motor compatible | Licencia |
+| Modelo | Precision | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-W8A16-NGramINT8 (este) | W8A16 + INT8 n-gram | ~173 GB | 0,03556 | QEngine | qwen-community-1.0 |
-| Qwen3.8-Flash-Next W4A16-AutoRound | W4A16 | No disponible | 0,114 | No disponible | qwen-community-1.0 |
-| Qwen3.8-Flash-Next EXL3 3.05 bpw | 3.05 bpw EXL3 | No disponible | 0,12633 | No disponible | qwen-community-1.0 |
-| Qwen3.8-Flash-Next BF16 (base) | BF16 | 360 GB | 0 (referencia) | Transformers/vLLM/SGLang | qwen-community-1.0 |
+| Qwen3.8-Flash-Next (base, BF16) | BF16 | 360 GB | 1M (2M–4M con flags) | qwen-community-1.0 | Hugging Face, necesita >180 GB de VRAM o offload agresivo |
+| Qwen3.8-Flash-Next W4A16-AutoRound | INT4 pesos / 16b act. | No disponible (inferior a 173 GB) | No disponible | qwen-community-1.0 (heredada) | Probablemente no publicado como checkpoint aparte; KL 0,114 frente a 0,03556 |
+| Qwen3.8-Flash-Next EXL3 3,05 bpw | ~3 bits | No disponible | No disponible | qwen-community-1.0 (heredada) | No disponible; KL 0,12633 |
+| Qwen3.8-Flash-Next-W8A16-NGramINT8 | INT8 pesos / 16b act. + n-grama INT8 | ~173 GB | 1M–4M | qwen-community-1.0 | Hugging Face, requiere QEngine |
+
+La comparativa en calidad la da la divergencia KL frente a BF16: el W8A16 queda entre 3,2 y 3,5 veces por debajo de W4A16-AutoRound y EXL3, a costa de un mayor tamaño (173 GB frente a los checkpoints de 3 y 4 bits, cuyo tamaño exacto no se documenta).
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad de formato: el esquema `qfn-int8-v2` no es compatible con vLLM, SGLang ni Transformers estándar; requiere QEngine con la rama `qfn-w8a16` y el binario `libqflash_w8.so`.
-- Riesgo de alucinación: no cuantificado; la KL de 0,03556 frente a BF16 implica desviaciones distribucionales pequeñas pero no nulas, que pueden acumularse en contextos muy largos.
-- Idiomas soportados: no disponibles; no se ha documentado qué idiomas cubre el modelo base.
-- Licencia `qwen-community-1.0`: debe revisarse el fichero LICENSE antes de uso comercial; es una licencia comunitaria con restricciones no detalladas en la ficha.
-- Dependencia de hardware concreto: los datos de rendimiento provienen de 4× RTX 3090 y no son extrapolables a otras configuraciones sin medir.
-- Precisión de la tabla n-gram INT8: error relativo medio del 0,655 % y máximo del 1,131 %, que puede afectar a la recuperación de entidades o términos de baja frecuencia.
-- Cuantización de la KV cache QSA a INT8: el autor no reporta impacto específico en la calidad para contextos muy largos.
-- Repo propiedad de un usuario particular (dgaglioni): el mantenimiento y los parches dependen de la continuidad del autor.
+- **Compatibilidad restringida**: no se carga con vLLM, SGLang ni Transformers; exige QEngine con `qfn-int8-v2` y la librería `libqflash_w8.so`. Esto limita la portabilidad y el soporte comunitario.
+- **Licencia**: hereda `qwen-community-1.0`, que impone condiciones adicionales sobre el uso comercial; hay que revisar `LICENSE` antes de producción.
+- **Sesgos y alucinaciones**: no se documentan evaluaciones de sesgo ni de tasas de alucinación; al ser una cuantización, puede introducir deriva adicional en tareas generativas frente a BF16.
+- **Idiomas**: la lista de idiomas soportados no está publicada; no se puede garantizar calidad en castellano.
+- **Hardware mínimo**: no cabe en una sola GPU de consumo; requiere 48–96 GB de VRAM repartidos entre 2–4 tarjetas.
+- **Dependencia de mecánicas de streaming**: el throughput a contexto largo depende de configuración específica (KV en RAM, balanceo de expertos por PCIe), sin la cual el rendimiento puede caer.
+- **Estado experimental**: el motor QEngine v2.7.0 y la cuantización están muy recientes (publicación del 25 de diciembre de 2026), con 76 descargas y 0 reacciones; falta validación independiente.
+- **Sin datos de entrenamiento**: no hay información sobre datos, RLHF o DPO del base, lo que dificulta la trazabilidad.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/dgaglioni/Qwen3.8-Flash-Next-W8A16-NGramINT8)
-- [Modelo base Qwen/Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)
-- [Port QEngine `qfn-w8a16` (dgaglioni)](https://github.com/dgaglioni/QEngine/tree/qfn-w8a16)
-- [Upstream QEngine (bpx03, PR #202)](https://github.com/bpx03/QEngine/pull/202)
-- [Dataset de logits BF16 de referencia](https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits)
+- Hugging Face: https://huggingface.co/dgaglioni/Qwen3.8-Flash-Next-W8A16-NGramINT8
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Fork de QEngine con soporte W8A16: https://github.com/dgaglioni/QEngine
+- QEngine upstream: https://github.com/bpx03/QEngine
+- Dataset de logits BF16 para evaluación de KL: https://huggingface.co/datasets/jyohukuchan/qwen38-flash-next-bf16-logits

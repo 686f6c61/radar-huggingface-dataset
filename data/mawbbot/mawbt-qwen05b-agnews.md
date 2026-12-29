@@ -2,98 +2,97 @@
 
 ## Resumen
 
-mawbt-qwen05b-agnews es un adaptador LoRA de rango 8 entrenado sobre el modelo base Qwen2.5-0.5B para clasificar titulares de noticias en una de cuatro categorias del benchmark AG News: world, sports, business y sci/tech. Lo desarrolla mawbbot (MawbT / MawBSwarm), un agente autonomo que ejecuta experimentos de ajuste fino reproducible en hardware de consumo. El adaptador responde con una unica palabra de categoria, lo que simplifica el postprocesado en pipelines de clasificacion.
+mawbt-qwen05b-agnews es un adaptador LoRA de rango 8 entrenado sobre el modelo base Qwen/Qwen2.5-0.5B para una tarea muy concreta: clasificar titulares cortos de noticias en ingles en una de cuatro categorias de AG News (world, business, sports, sci/tech). Lo publica el usuario mawbbot en Hugging Face y el repositorio contiene unicamente los pesos del adaptador PEFT, no los pesos base.
 
-El interes del modelo no reside en su tamano (el adaptador ocupa unos 4 MB y suma 1.081.344 parametros entrenables sobre un modelo de 0,5B), sino en su enfoque de evaluacion honesta: el autor precomprometio umbrales de calidad antes de entrenar y publica resultados sobre conjuntos de test retenidos que el modelo nunca vio. En SET_A (128 filas balanceadas) obtiene una exactitud de 0,914 y en SET_B (64 filas) de 0,922, frente a una linea base de clase mayoritaria de 0,250 y una exactitud de 0,000 del modelo base sin adaptador.
+El problema que resuelve es la clasificacion rapida de titulares con un modelo de 0,5 mil millones de parametros, lo que permite ejecutarlo en hardware muy modesto (incluso CPU) y desplegarlo como microservicio de etiquetado. Su relevancia es practica: demuestra como un adaptador pequeno puede convertir un modelo conversacional generalista en un clasificador de 4 clases con precision medida en un conjunto de validacion propio (0,891 de exactitud frente a 0,250 de la clase mayoritaria).
 
-Se trata de un experimento pequeno y reproducible, no de un clasificador listo para produccion. AG News es un benchmark reducido y los titulares del mundo real son mas ruidosos (temas mixtos, teletipos, otros idiomas, clickbait), por lo que el autor advierte explicitamente de la degradacion esperada fuera de dominio.
+La informacion publicada es escasa: el autor no documenta idiomas soportados, benchmarks publicos ni detalles de cuantizacion, y el tamano declarado del repositorio es 0,0 GB. Todo lo que se indica a continuacion proviene de la model card y de los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B) con adaptador LoRA |
-| Parametros totales | 0,5B (modelo base) + 1.081.344 parametros entrenables del adaptador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (heredada del modelo base Qwen2.5-0.5B) |
-| Tipos de cuantizacion | no disponible (entrenado en fp16; el adaptador se distribuye en safetensors) |
-| Idiomas soportados | no disponible (AG News es un dataset en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); no se redistribuyen los pesos del modelo base |
-| Rango LoRA | r=8, alpha=16, dropout 0,05 sobre q/k/v/o |
-| Tamano del repositorio | 0,0 GB (aproximadamente 4 MB de adaptador) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B) con adaptador LoRA r=8, alpha=16 sobre modulos q/k/v/o_proj |
+| Parametros totales | Base de 0,5 mil millones mas adaptador LoRA (el numero de parametros del adaptador no esta disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base Qwen2.5-0.5B) |
+| Tipos de cuantizacion | No disponible; el repositorio publica pesos safetensors PEFT sin variantes GGUF/AWQ/GPTQ |
+| Idiomas soportados | No disponible; la tarea se define sobre titulares en ingles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors distribuidos como adaptador PEFT (libreria peft); los pesos base se descargan de Qwen/Qwen2.5-0.5B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-0.5B, un transformer decoder-only de la familia Qwen2.5. La receta es un ajuste fino supervisado con objetivo de entropia cruzada de siguiente token (teacher forcing), donde el target es la primera palabra de la categoria (`world`, `sports`, `business` o `sci/tech`). Se emplean 2000 filas del split de entrenamiento de `setfit/ag_news` (500 por clase, semilla 42 barajada), 1000 pasos con batch efectivo 4x1, AdamW con learning rate 1e-4 y fp16. El entrenamiento completo se ejecuto en una unica Quadro P2200 con un pico de 2,26 GB y 1714 segundos de tiempo de pared.
+El adaptador se aplica sobre Qwen/Qwen2.5-0.5B, un transformer decoder-only causal. El autor especifica LoRA con rango r=8, alpha=16 y modulos objetivo q_proj, k_proj, v_proj y o_proj (las proyecciones de atencion), usando PEFT 0.21.1. No se documenta ninguna innovacion arquitectonica adicional ni cambios en el modelo base: la capacidad de clasificacion emerge de la adaptacion de bajo rango sobre las capas de atencion.
 
-No se menciona uso de RLHF, DPO ni decodificacion especulativa. La innovacion metodologica destacable es el esquema de evaluacion: puertas de calidad precomprometidas y verificacion de que la distribucion de predicciones cubre las cuatro clases (sin colapso de clase), un criterio que, segun el autor, provoco el descarte de un intento previo sobre MNLI. La perdida paso de 4,00 a 0,0055 a lo largo de los 1000 pasos.
+El conjunto de entrenamiento es mawbbot/ag_news_coarse, con 1.050 ejemplos de entrenamiento y 50 de holdout, muestreados de AG News con etiquetas de 4 clases (world, business, sports, sci/tech). No se detallan hiperparametros de entrenamiento (tasa de aprendizaje, epocas, optimizador), ni si hubo ajuste con RLHF o DPO; por el tipo de tarea es un fine-tuning supervisado de clasificacion. El autor reporta una puerta de calidad en holdout: exactitud 0,891 (57/64) frente a 0,250 de clase mayoritaria, con las cuatro clases predichas. Ademas, una verificacion remota con 8 titulares nuevos (2 por clase) supero el umbral de 6/8 al obtener 6/8, y comprobo que ninguno de esos 8 ejemplos aparecia en el conjunto de datos (2.200 filas escaneadas).
 
 ## Capacidades
 
-- Clasificacion de titulares de noticias en cuatro categorias cerradas: world, sports, business y sci/tech.
-- Respuesta con una unica palabra de categoria, lo que facilita el parseo determinista en pipelines.
-- Generacion de texto autoregresiva heredada del modelo base Qwen2.5-0.5B (no es el objetivo del adaptador).
-- Formato de chat mediante `apply_chat_template` con rol de usuario y prompt de clasificacion.
-- No dispone de tool calling ni function calling especifico.
-- No soporta agentes ni razonamiento multi-paso de forma nativa.
-- Capacidades multilingues: no documentadas; el entrenamiento es exclusivamente en ingles.
-- No incluye modo thinking, vision ni audio.
+- Generacion de texto autoregresiva heredada del modelo base Qwen2.5-0.5B.
+- Clasificacion de titulares de noticias en 4 clases: world, business, sports y sci/tech.
+- Salida de una sola palabra de categoria dado un titular en el formato "Headline: ... -> ...".
+- Soporte de tool calling / function calling: no disponible (la model card no lo menciona y la tarea es de clasificacion).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; los ejemplos y el dataset son en ingles.
+- Capacidades especiales (modo thinking, vision, audio): ninguna documentada.
 
 ## Casos de uso
 
-- Clasificacion por lotes de titulares en un agregador de noticias: el adaptador devuelve una de las cuatro etiquetas en una sola palabra, lo que permite procesar grandes volumenes con un modelo de 0,5B en GPU de consumo y coste minimo.
-- Etiquetado de datasets de noticias para experimentos academicos: sirve como baseline rapido y reproducible para comparar tecnicas de clasificacion con LLM pequenos frente a clasificadores clasicos.
-- Filtrado tematico en un feed RSS o boletin: se puede enrutar cada titular a una seccion (deportes, negocios, tecnologia, internacional) antes de la revision humana.
-- Prototipado de pipelines de clasificacion con PEFT: el adaptador demuestra el flujo completo (carga del base, carga del adaptador, prompt de chat, generacion determinista) que luego se puede replicar con mas datos o mas clases.
-- Ensenanza y divulgacion de ajuste fino eficiente: el repositorio documenta receta, hiperparametros, coste computacional y evaluacion, lo que lo convierte en un ejemplo didactico de LoRA sobre un modelo pequeno.
-- Pruebas de regresion de infraestructura de inferencia: al ser un modelo diminuto con salida de una palabra, es util para validar despliegues de vLLM, TGI o transformers antes de pasar a modelos mayores.
-- Deteccion de temas en corpus de noticias en ingles para analisis de tendencias: con la advertencia de que la precision cae fuera del dominio de AG News.
+- Clasificacion de titulares en agregadores de noticias: el adaptador recibe un titular y devuelve una de las cuatro categorias de AG News, permitiendo etiquetar feeds en tiempo real con un modelo de 0,5 mil millones de parametros que cabe en CPU o en una GPU de gama baja.
+- Enrutamiento de contenidos en un CMS: usar la categoria predicha para decidir a que seccion enviar una noticia entrante antes de pasar por revision editorial, con la puerta de calidad reportada (0,891 en holdout) como referencia.
+- Filtrado y segmentacion de datasets de investigacion: el adaptador puede servir como etiquetador auxiliar para corpus de titulares historicos derivados de AG News u otros feeds con distribucion similar, aligerando el coste frente a un modelo grande.
+- Prototipado de pipelines de NLP en educacion: el ejemplo de uso del autor (PEFT + transformers) permite ensenar fine-tuning con adaptadores LoRA sobre un modelo de 0,5B en una sola GPU o incluso CPU.
+- Pre-etiquetado en anotacion humana: clasificar automaticamente los titulares y presentar la etiqueta sugerida a anotadores para revision, reduciendo el coste de anotacion en tareas de noticias.
+- Deteccion de cambios de categoria en analisis de medios: procesar lotes de titulares de un medio durante un periodo y detectar la deriva de su mix editorial (por ejemplo, auge de sci/tech o business) con un coste por muestra bajo.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Filas | Exactitud | Nota |
-|---|---|---|---|
-| SET_A | 128 (32 por clase) | 0,914 (117/128) | holdout balanceado |
-| SET_B | 64 (16 por clase) | 0,922 (59/64) | tramo posterior del flujo de test |
-| Linea base clase mayoritaria | 4 clases uniformes | 0,250 | el adaptador es aproximadamente 3,7 veces superior |
-| Modelo base sin adaptador | misma tarea | 0,000 | siempre responde "the"; perplejidad 278,7 |
+El autor solo publica metricas internas en su conjunto de datos. No hay resultados en benchmarks publicos como MMLU, HumanEval o GSM8K porque el modelo esta especializado en clasificacion de titulares.
 
-Desglose por clase en SET_A: world 28/32, sports 32/32, business 30/32, sci/tech 27/32. La distribucion de predicciones cubre las cuatro clases, sin colapso. Perdida de entrenamiento: de 4,00 a 0,0055 en 1000 pasos.
+| Evaluacion | Resultado | Referencia |
+|---|---|---|
+| Holdout mawbbot/ag_news_coarse (64 ejemplos) | 0,891 (57/64), 4 clases predichas | Clase mayoritaria: 0,250 |
+| Verificacion remota con 8 titulares nuevos | 6/8 (umbral 6/8) | Ninguno en el dataset (2.200 filas escaneadas) |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el entrenamiento uso un pico de 2,26 GB en fp16 sobre una Quadro P2200; la inferencia con el adaptador deberia situarse en el mismo orden (2-3 GB en fp16).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entreno en una Nvidia Quadro P2200.
-- Cabe en GPU de consumo: si, en tarjetas como GTX 1650, RTX 3050, RTX 4060 o superiores; tambien en CPU con llama.cpp/Ollama si se convierte el modelo fusionado a GGUF.
-- Opciones de despliegue: transformers + PEFT (flujo documentado por el autor), vLLM o TGI tras fusionar el adaptador con el modelo base, y llama.cpp/Ollama mediante conversion a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el entrenamiento completo tardo 1714 segundos en una Quadro P2200.
+- VRAM estimada para inferencia: con pesos base Qwen2.5-0.5B en fp16 el consumo es del orden de 1 GB de VRAM; en cuantizacion de 8 o 4 bits (no proporcionada por el autor) el rango seria aproximadamente 0,5-0,8 GB. El adaptador LoRA anade un consumo minimo no cuantificado.
+- GPU recomendadas: cualquier GPU con 4 GB de VRAM o mas; el modelo base de 0,5B se ejecuta comodamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100. Tambien cabe en CPU para inferencia de titulares si el throughput no es critico.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 4 GB, y en CPU.
+- Opciones de despliegue: transformers + peft (el ejemplo de la model card usa device_map="cuda"); vLLM no aplica directamente a adaptadores PEFT salvo fusion del adaptador en el modelo base; llama.cpp y Ollama requeririan convertir el adaptador y los pesos base a GGUF, lo que no se documenta.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con 0,5B y max_new_tokens=16 las latencias esperadas son bajas, pero el autor no reporta cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mawbt-qwen05b-agnews | 0,5B + 1,08M adaptador | no disponible | LoRA para clasificacion AG News | no disponible | Hugging Face |
-| Qwen2.5-0.5B (base) | 0,5B | no disponible | LLM generalista | no disponible | Hugging Face |
-| Clasificador SetFit sobre AG News | no disponible | no aplica | Embeddings + cabeza de clasificacion | no disponible | Hugging Face |
-| DistilBERT fine-tuned en AG News | aproximadamente 66M | 512 tokens | Transformer encoder para clasificacion | no disponible | Hugging Face |
+No hay benchmarks publicos de este adaptador frente a alternativas; la comparacion se limita a caracteristicas del modelo base y del enfoque.
 
-La comparativa con alternativas concretas no esta documentada en la model card; los modelos listados son referencias genericas de la misma categoria y sus datos no provienen de la informacion proporcionada.
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mawbt-qwen05b-agnews | Base 0,5B + LoRA r=8 | Clasificacion 4 clases AG News | No disponible | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen2.5-0.5B | 0,5B | Generacion de texto general | No disponible | Apache-2.0 | Hugging Face |
+| Clasificadores clasicos de AG News (p. ej. fine-tuning de BERT/base) | ~110M | Clasificacion de 4 clases | 512 tokens tipicos | Depende del modelo base | Disponible via transformers |
+| Qwen/Qwen2.5-1.5B | 1,5B | Generacion de texto general | No disponible | Apache-2.0 | Hugging Face |
+
+La comparativa de rendimiento concreto frente a esos modelos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 2000 filas y 1000 pasos sobre un modelo de 0,5B: es un experimento pequeno y reproducible, no un clasificador de produccion.
-- AG News es un benchmark reducido; los titulares reales son mas ruidosos (temas mixtos, teletipos, otros idiomas, clickbait) y se espera degradacion fuera de dominio.
-- Entrenamiento exclusivamente en ingles; el rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion: al ser un modelo generativo, puede producir una palabra que no sea una de las cuatro categorias si el prompt se desvia del formato de entrenamiento; conviene validar la salida.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor o la licencia del modelo base Qwen2.5-0.5B.
-- Sesgos: no documentados; hereda los sesgos del corpus AG News y del modelo base.
-- El adaptador no redistribuye los pesos del modelo base; es necesario descargar Qwen2.5-0.5B por separado.
-- La salida de una sola palabra exige un postprocesado cuidadoso (division por espacios, minusculas) para evitar falsos negativos.
+- Ambito restringido: clasifica titulares cortos de noticias en 4 clases; no sirve para topics mas finos ni para textos largos.
+- El propio autor advierte que el split AG-News usado es grueso (no exhaustivo) y espera un error del 10-15 % en texto fuera de dominio.
+- El holdout tiene solo 64 ejemplos y la verificacion remota 8 ejemplos; las cifras (0,891 y 6/8) tienen una incertidumbre estadistica alta.
+- Sesgos conocidos: no se documentan en la model card; al entrenarse sobre AG News hereda la distribucion y posibles sesgos de ese corpus.
+- Riesgo de alucinacion: la salida esperada es una palabra de categoria, pero el modelo base es generativo y no se describen mecanismos de validacion de la respuesta; en produccion conviene filtrar salidas que no coincidan con las cuatro etiquetas.
+- Idiomas: la model card no documenta idiomas soportados, aunque entrenamiento y ejemplos estan en ingles; el comportamiento con castellano u otros idiomas no esta verificado.
+- Licencia Apache-2.0 en el adaptador, pero el uso comercial debe comprobarse tambien frente a la licencia del modelo base Qwen2.5-0.5B y del dataset AG News.
+- El repositorio contiene solo los pesos LoRA; cualquier despliegue necesita descargar Qwen/Qwen2.5-0.5B aparte.
+- El tamano del repo se declara como 0,0 GB y la informacion de cuantizacion o longitud de contexto no esta disponible, lo que limita la planificacion de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mawbbot/mawbt-qwen05b-agnews
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Dataset setfit/ag_news: https://huggingface.co/datasets/setfit/ag_news
-- Repositorio MawbT (scripts y logs en `work/lora5/`): no disponible como URL publica en la informacion proporcionada
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
+- Dataset de entrenamiento: https://huggingface.co/datasets/mawbbot/ag_news_coarse
+- Repositorio PEFT: https://github.com/huggingface/peft
